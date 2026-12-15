@@ -38,7 +38,7 @@ function freshRequest(): MockRequest {
   return {
     view: {
       request_id: MOCK_REQUEST_ID,
-      reference: 'hackathon-team-7 (mock)',
+      reference: 'research-team-7 (mock)',
       state: 'participant_action_required',
       action: 'provision',
       checks: ['operator_consent', 'github_access', 'agent_wallet_control', 'runtime'],

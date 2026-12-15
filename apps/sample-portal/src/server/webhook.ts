@@ -28,7 +28,7 @@ const reply = (status: number, body: Record<string, unknown>): WebhookReply => (
 
 /**
  * onleash retries 408/425/429/5xx and treats every other status as final. Reply 503 only when a
- * retry could succeed (keys, store, receiver configuration or chain evidence unavailable): such a
+ * retry could succeed (keys, store, receiver configuration or issuer status unavailable): such a
  * delivery is not recorded, so its retry is evaluated again. A bad signature, a foreign
  * organization or an unauthentic report is final and changes nothing. An authentic run that does
  * not qualify is final too, and is recorded as a locked decision so it replaces an older unlock.
@@ -105,7 +105,6 @@ export async function receiveWebhook(
       status: admission.status,
       message: admission.message,
       reference: v.reference,
-      ens: v.agent?.ens ?? null,
       issued_at: new Date(v.issued_at),
     });
   } catch {

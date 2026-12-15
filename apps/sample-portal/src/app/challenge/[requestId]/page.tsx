@@ -48,11 +48,9 @@ export default async function Challenge({ params }: { params: Promise<{ requestI
           <h2>Your agent qualified</h2>
           <p>
             The agent completed research on the approved repository’s README and recorded its result
-            hash through the governed account. This is a demonstration challenge.
+            result in a signed report. This is a demonstration challenge.
           </p>
-          <p>
-            {decision.reference ?? 'Request'} · {decision.ens ?? 'No ENS name reported'}
-          </p>
+          <p>{decision.reference ?? 'Request'}</p>
           <p>
             Rechecked {new Date().toISOString()} · run {decision.run_id}
           </p>

@@ -1,7 +1,6 @@
 import type { CheckOutcome } from '@onleash/shared';
 import type { Adapters } from './adapters.js';
 import { unavailable } from './adapters.js';
-import { createChainCheck, type ChainAdapterConfig } from './services/chain-check.js';
 import { createRuntimeAdapters, type RuntimeConfig } from './services/runtime.js';
 import { verifyAgentEndpoint } from './endpoint-proof.js';
 import { checkRoster, recheckConsent, recordConsent } from '@onleash/operator';
@@ -16,7 +15,7 @@ import { consentStatement } from './app.js';
 import { sqlParticipantStore, type ParticipantStore } from './participant-store.js';
 import type { Database } from './database.js';
 
-export interface AdapterConfig extends ChainAdapterConfig, RuntimeConfig {
+export interface AdapterConfig extends RuntimeConfig {
   GITHUB_APP_ID?: string | undefined;
   githubPrivateKey?: string | undefined;
   LEASH_GITHUB_STATE_SECRET?: string | undefined;
@@ -30,15 +29,12 @@ const failed = (reason: string, method: string): CheckOutcome => ({
 });
 
 /** Integration entry point owned jointly with djay.
- * ENS discovery is read-only. Missing services stay unavailable; never install test doubles.
- * Resource provisioning may compose identity/account helpers only after separately persisted approvals.
- * Check refreshes are read-only and must not call registration/configuration helpers.
+ * Missing services stay unavailable; never install test doubles.
  * Consent needs the database; GitHub needs the database, App credentials and the state secret. */
 export function createAdapters(
   config: AdapterConfig,
   deps: { sql?: Database; store?: ParticipantStore; github?: GithubAppApi } = {},
 ): Adapters {
-  const chain = createChainCheck(config, deps.sql);
   const store = deps.store ?? (deps.sql ? sqlParticipantStore(deps.sql) : undefined);
   const stateSecret = config.LEASH_GITHUB_STATE_SECRET;
   const github =
@@ -48,7 +44,7 @@ export function createAdapters(
           ? createGithubAppApi({ appId: config.GITHUB_APP_ID, privateKey: config.githubPrivateKey })
           : undefined))
       : undefined;
-  if (!chain && !store) return {};
+  if (!store) return {};
   const runtime = createRuntimeAdapters(config, deps.sql, github);
   const adapters: Adapters = {
     ...(runtime.provisionAgent ? { provisionAgent: runtime.provisionAgent } : {}),
@@ -58,8 +54,6 @@ export function createAdapters(
       signal.throwIfAborted();
       if (runtime.check && ['sample_task', 'runtime', 'agent_control'].includes(name))
         return runtime.check(context);
-      if (chain && ['ens_resolution', 'ens_binding', 'account_policy'].includes(name))
-        return chain(context);
       if (name === 'operator_consent' && store) {
         const row = await store.getRequest(requestId);
         if (!row) return unavailable('request_unavailable');

@@ -10,10 +10,6 @@ export function createHostedRuntime(
   return async (request: Request) => {
     try {
       // Retry failed initialization; do not freeze a missing configuration forever.
-      // This handler ships in the API project: project-level secrets are shared with its
-      // functions and worker. Never turn that environment into receipt-executor custody.
-      if (env.LEASH_RUNTIME_EXECUTOR_SEED)
-        throw Error('Receipt signing requires a separately isolated runtime');
       runtime ??= createRuntimeService(loadRuntimeConfig(env));
       const result = await runtime({
         path: new URL(request.url).pathname,

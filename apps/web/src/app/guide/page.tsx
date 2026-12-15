@@ -35,10 +35,6 @@ export default function Guide() {
             'The GitHub research template requests read-only contents access. An invitation or wallet signature alone does not grant GitHub access.',
           ],
           [
-            'What do identity and account checks mean?',
-            'ENS checks concern name binding and resolution. The governed-account policy check concerns what the agent may execute through that account.',
-          ],
-          [
             'When can I trust a result?',
             'Read each requested outcome, its timestamp, expiry and evidence. A completed run may include failed checks. A receiving platform must verify the signed envelope before admitting an agent.',
           ],

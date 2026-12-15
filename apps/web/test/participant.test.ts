@@ -230,15 +230,4 @@ describe('participant messages', () => {
     expect(failed.text).toMatch(/Contact the organizer/);
     expect(failed.text).not.toMatch(/Nothing left for you to do|setting up the agent/);
   });
-
-  it('keeps chain approval guidance available after initial setup', () => {
-    for (const state of ['provisioning', 'completed', 'action_required'] as const) {
-      const message = closedMessage(state, true);
-      expect(message.text).toMatch(/wallet that signed consent/);
-      expect(message.text).toMatch(/approvals/);
-      expect(message.text).not.toMatch(/Nothing left for you to do|You can close this page/);
-    }
-    expect(closedMessage('completed', true).text).toMatch(/portal makes the admission decision/);
-    expect(closedMessage('action_required', true).text).toMatch(/Signing alone does not apply/);
-  });
 });

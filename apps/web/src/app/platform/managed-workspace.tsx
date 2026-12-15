@@ -37,7 +37,6 @@ export function ServiceReadiness() {
             ['Repository research jobs', state.research_jobs],
             ['GitHub verification adapter', state.qualification.github],
             ['Qualification runtime', state.qualification.runtime],
-            ['Qualification chain reads', state.qualification.chain_reads],
           ].map(([label, configured]) => (
             <div key={String(label)}>
               <dt>{label}</dt>
@@ -80,8 +79,8 @@ export function ManagedAgent({
         public GitHub repository after you approve an event with research access.
       </p>
       <p className="platform-muted">
-        No private key to copy. ENS publication, private repository access and wallet transactions
-        require their own qualification workflow.
+        No private key to copy. Private repository access and wallet transactions are outside this
+        research workflow.
       </p>
       {enabled === false ? (
         <p role="status">

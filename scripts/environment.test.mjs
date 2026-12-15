@@ -21,16 +21,12 @@ const values = {
   LEASH_RUNTIME_PORT: '3003',
   LEASH_RUNTIME_HOST: '127.0.0.1',
   LEASH_RUNTIME_SECRET: 'test-runtime-credential',
-  LEASH_RUNTIME_EXECUTOR_SEED: 'test-executor-seed',
   LEASH_AGENT_SEED: 'test-http-identity-seed',
   LEASH_SETUP_SECRET: 'test-setup-secret',
   LEASH_SIGNING_KEY: 'test-result-signing-key',
   GITHUB_APP_PRIVATE_KEY: 'test-app-signing-key',
   GITHUB_APP_CLIENT_SECRET: 'test-oauth-secret',
   LEASH_ORGANIZATION_KEY: 'test-organization-key',
-  LEASH_WALLET_RPC: 'http://127.0.0.1:8545',
-  LEASH_PARENT_WALLET_FILE: 'private/parent.json',
-  LEASH_OPERATIONAL_WALLETS_FILE: 'private/roles.json',
   GEMINI_API_KEY: 'unused-test-credential',
   UNRECOGNIZED_SECRET: 'never-selected-from-root',
 };
@@ -83,18 +79,6 @@ test('normal services exclude migration and signing authorities from root and in
   assert.equal(researcher.LEASH_SETUP_SECRET, undefined);
   assert.equal(researcher.LEASH_SIGNING_KEY, undefined);
   assert.equal(researcher.DATABASE_URL, undefined);
-});
-
-test('executor seed requires the explicit isolated receipt-runtime scope', () => {
-  const env = serviceEnvironment('receipt-runtime', values, {}, repo);
-  assert.equal(env.LEASH_RUNTIME_EXECUTOR_SEED, values.LEASH_RUNTIME_EXECUTOR_SEED);
-  assert.equal(env.LEASH_AGENT_SEED, values.LEASH_AGENT_SEED);
-  assert.equal(env.DATABASE_URL, undefined);
-  assert.equal(env.LEASH_WALLET_RPC, undefined);
-  const chain = serviceEnvironment('chain', values, {}, repo);
-  assert.equal(chain.LEASH_WALLET_RPC, values.LEASH_WALLET_RPC);
-  assert.equal(chain.LEASH_PARENT_WALLET_FILE, resolve(repo, values.LEASH_PARENT_WALLET_FILE));
-  assert.equal(chain.LEASH_RUNTIME_EXECUTOR_SEED, undefined);
 });
 
 test('explicit migration scope maps only named migration credentials and never defaults to service SQL', () => {

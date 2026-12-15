@@ -54,12 +54,7 @@ export function ResearchResult({ job }: { job: PlatformJob }) {
           </details>
         </>
       )}
-      {job.state === 'succeeded' && (
-        <p>
-          This result confirms the repository research task. ENS identity and governed-account
-          qualification are separate checks.
-        </p>
-      )}
+      {job.state === 'succeeded' && <p>This result confirms the repository research task.</p>}
       <small>
         Job {job.id} · Updated {new Date(job.updated_at).toLocaleString()}
       </small>

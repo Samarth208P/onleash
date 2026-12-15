@@ -39,7 +39,7 @@ export const eventInput = z
   .object({
     name: label,
     description: z.string().trim().min(1).max(2000),
-    kind: z.enum(['hackathon', 'task', 'event']),
+    kind: z.enum(['task', 'event']),
     resource: z.string().trim().min(1).max(512),
     expires_at: z.string().datetime({ offset: true }),
     redirect_uri: platformUrl.optional(),
@@ -89,7 +89,7 @@ export interface PlatformCapabilities {
   managed_agents: boolean;
   research_jobs: boolean;
   /** Configuration presence only; never live qualification evidence. */
-  qualification: { github: boolean; runtime: boolean; chain_reads: boolean };
+  qualification: { github: boolean; runtime: boolean };
 }
 export interface PlatformJob {
   id: string;

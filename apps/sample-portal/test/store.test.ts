@@ -28,7 +28,6 @@ describe.skipIf(!url)('portal store with real PostgreSQL', () => {
       status: unlocked ? 'eligible' : 'withheld',
       message: unlocked ? 'Eligible' : 'Withheld',
       reference: 'sample',
-      ens: 'agent.onleash.eth',
       issued_at: new Date(issued),
     });
     expect(await store.unlock(request)).toBeNull();

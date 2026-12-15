@@ -33,15 +33,6 @@ export function report(
       id: 'agent',
       mode: 'provisioned',
       wallets: [],
-      ens: 'agent.onleash.eth',
-      governed_account: {
-        chain_id: 11155111,
-        address,
-        operator: address,
-        executor: address,
-        recovery: address,
-        broadcaster: address,
-      },
     },
     checks: Object.fromEntries(
       checkNames.map((name) => [

@@ -18,47 +18,14 @@ if (command === 'keygen') {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
   const sql = connectDatabase(process.env.DATABASE_URL, process.env.DATABASE_SCHEMA ?? 'public');
   try {
-    if (command === 'chain') {
-      const { runChainCommand } = await import('./chain-command.js');
-      const { runQualificationPlan } = await import('./services/qualification-plan.js');
-      const { receiptSignerConfig } = await import('./services/receipt-signer.js');
-      const { BaseError } = await import('viem');
-      const argv = process.argv.slice(3);
-      // Validate signer selection before any earlier qualification step can broadcast.
-      if (argv[0] === 'complete') receiptSignerConfig(process.env);
-      const operation =
-        argv[0] === 'complete'
-          ? runQualificationPlan(argv, (step) => runChainCommand(sql, step))
-          : runChainCommand(sql, argv);
-      const result = await operation.catch((error: unknown) => {
-        // Provider errors may include signed bytes or credentials embedded in an RPC URL.
-        if (error instanceof BaseError)
-          throw new Error(
-            'Wallet or Sepolia RPC operation failed. Check signer access, fee cap and journal before retrying.',
-          );
-        throw error;
-      });
-      process.stdout.write(
-        JSON.stringify(result, (_, v) => (typeof v === 'bigint' ? v.toString() : v)) + '\n',
-      );
-      if (
-        typeof result === 'object' &&
-        result !== null &&
-        'status' in result &&
-        result.status === 'action_required'
-      )
-        process.exitCode = 1;
-    } else if (command === 'migrate') {
+    if (command === 'migrate') {
       await migrate(sql);
       process.stdout.write('Migrations applied.\n');
     } else if (command === 'organization')
       process.stdout.write(
         `${JSON.stringify(await createOrganization(sql, process.argv[3] ?? ''))}\n`,
       );
-    else
-      throw new Error(
-        'Commands: migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
-      );
+    else throw new Error('Commands: migrate, organization <name>, keygen <path>');
   } finally {
     await sql.end();
   }

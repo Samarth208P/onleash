@@ -1,13 +1,7 @@
 import type { CheckOutcome, RequestState } from '@onleash/shared';
 
-/**
- * Initial setup and later chain approvals are separate stages. A completed run
- * does not prove that a receiving portal admitted the agent.
- */
-export function closedMessage(
-  state: Exclude<RequestState, 'participant_action_required'>,
-  hasChainApprovals = false,
-): {
+/** A completed run does not prove that a receiving portal admitted the agent. */
+export function closedMessage(state: Exclude<RequestState, 'participant_action_required'>): {
   tone: 'info' | 'attention';
   text: string;
 } {
@@ -15,23 +9,17 @@ export function closedMessage(
     case 'provisioning':
       return {
         tone: 'info',
-        text: hasChainApprovals
-          ? 'onleash is setting up the agent. Once it is ready, review the separate identity and account approvals requested below with the wallet that signed consent. Reload this page to check progress.'
-          : 'Nothing left for you to do. onleash is setting up the agent, and the organizer will see the results. You can close this page.',
+        text: 'Nothing left for you to do. onleash is setting up the agent, and the organizer will see the results. You can close this page.',
       };
     case 'completed':
       return {
         tone: 'info',
-        text: hasChainApprovals
-          ? 'onleash has finished the latest check run. Review any identity and account approvals requested below with the wallet that signed consent. The organizer applies approved changes and refreshes the checks; the receiving portal makes the admission decision.'
-          : 'onleash has finished setting up and checking the agent. The organizer has the results. You can close this page.',
+        text: 'onleash has finished setting up and checking the agent. The organizer has the results. You can close this page.',
       };
     case 'action_required':
       return {
         tone: 'attention',
-        text: hasChainApprovals
-          ? 'This request needs attention. Contact the organizer to review the failed checks. If an identity or account approval is needed, reconnect the wallet that signed consent and review the separate approvals below. Signing alone does not apply the changes.'
-          : "onleash couldn't finish setting up or checking the agent, so this request needs attention. Contact the organizer: they can see what failed and send you a new setup link if needed.",
+        text: "onleash couldn't finish setting up or checking the agent, so this request needs attention. Contact the organizer: they can see what failed and send you a new setup link if needed.",
       };
   }
 }

@@ -84,3 +84,24 @@ export async function reloadRequest(token: string) {
   const r = await (await import('@/lib/participant/client')).getParticipant(token);
   return r.ok ? { ok: true as const } : r;
 }
+
+export async function withdrawConsent(token: string, statement: string, signature: string) {
+  const { participantCall } = await import('@/lib/participant/client');
+  const { z } = await import('zod');
+  return participantCall(token, '/revoke', z.object({ revoked: z.literal(true) }), {
+    statement: z.string().max(4096).parse(statement),
+    signature: z
+      .string()
+      .regex(/^0x[0-9a-fA-F]{130}$/)
+      .parse(signature),
+  });
+}
+export async function withdrawalStatement(token: string) {
+  const { participantCall } = await import('@/lib/participant/client');
+  const { z } = await import('zod');
+  return participantCall(
+    token,
+    '/revoke',
+    z.object({ revocation_statement: z.string().max(4096) }),
+  );
+}

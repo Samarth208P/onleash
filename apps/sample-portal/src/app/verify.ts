@@ -25,7 +25,6 @@ export async function inspectResult(raw: string, organizationId: string, request
       data: {
         admission: admission.message,
         reference: v.reference,
-        ens: v.agent?.ens ?? null,
         expires: v.expires_at,
         run: v.run_id,
       },

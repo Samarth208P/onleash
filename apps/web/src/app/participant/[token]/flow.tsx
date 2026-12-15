@@ -21,8 +21,7 @@ import {
 } from './actions';
 import { notify as bubble } from '../../chrome';
 import { getAgentChallenge, verifyAgent } from './actions';
-import { withdrawConsent } from './chain-actions';
-import { ChainApproval } from './chain-approval';
+import { withdrawConsent } from './actions';
 import { WalletProviders } from './wallet';
 
 const checkLabels: Record<CheckName, string> = {
@@ -32,9 +31,6 @@ const checkLabels: Record<CheckName, string> = {
   github_access: 'Read access to the repository',
   agent_control: 'Control of your existing agent',
   agent_wallet_control: "Control of the agent's wallet",
-  ens_binding: 'ENS name',
-  ens_resolution: 'ENS resolution',
-  account_policy: 'Governed account policy',
   runtime: 'Agent is reachable',
   sample_task: 'Sample task',
 };
@@ -104,13 +100,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
   const [busy, setBusy] = useState<ParticipantStep | null>(null);
 
   const open = view.state === 'participant_action_required';
-  const hasChainApprovals = view.checks.some(
-    (name) => name === 'ens_binding' || name === 'account_policy',
-  );
-  const closed =
-    view.state === 'participant_action_required'
-      ? null
-      : closedMessage(view.state, hasChainApprovals);
+  const closed = view.state === 'participant_action_required' ? null : closedMessage(view.state);
   const steps = participantSteps.filter(
     (name) =>
       view.checks.includes(name) && !(name === 'agent_control' && view.action === 'provision'),
@@ -222,11 +212,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
             ))}
           </ol>
         ) : (
-          <p className="mt-3">
-            onleash is about to start.
-            {hasChainApprovals &&
-              ' Return here after setup to review the separate identity and account approvals requested below.'}
-          </p>
+          <p className="mt-3">onleash is about to start.</p>
         )}
         <button type="button" className="btn mt-3" onClick={() => router.refresh()}>
           Reload progress
@@ -292,26 +278,10 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
         </Card>
       ) : null}
 
-      {consentDone &&
-        (['publication', 'account_policy'] as const).map((purpose) =>
-          view.checks.includes(purpose === 'publication' ? 'ens_binding' : 'account_policy') ? (
-            <ChainApproval
-              key={purpose + (address ?? '') + token}
-              purpose={purpose}
-              token={token}
-              requestId={view.request_id}
-              address={address}
-            />
-          ) : null,
-        )}
-
       {isDone('operator_consent') && view.revocation_statement && (
         <details className="card">
           <summary>Withdraw operator consent</summary>
-          <p>
-            This stops new onleash operations for this request. Published chain history remains
-            public. The organizer can revoke the receipt permission separately.
-          </p>
+          <p>This stops new onleash operations for this request.</p>
           <pre className="whitespace-pre-wrap break-all">{view.revocation_statement}</pre>
           <button
             type="button"
@@ -343,8 +313,8 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
           }
         >
           <p className="muted text-sm">
-            Install the onleash GitHub App on <strong>{view.resource_scope.repo}</strong> only. It can
-            read the repository&apos;s contents and nothing else.
+            Install the onleash GitHub App on <strong>{view.resource_scope.repo}</strong> only. It
+            can read the repository&apos;s contents and nothing else.
           </p>
           {!isDone('github_access') && open ? (
             githubReady ? (

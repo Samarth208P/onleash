@@ -68,7 +68,7 @@ try {
     seed: randomBytes(32).toString('hex'),
   });
   await new Promise((resolve) => runtime.listen(3293, '127.0.0.1', resolve));
-  const org = await createOrganization(sql, 'Open research hackathon'),
+  const org = await createOrganization(sql, 'Open research event'),
     pem = join(dir, 'sign.pem');
   await writeFile(
     pem,
@@ -91,8 +91,8 @@ try {
     name: 'Open research sprint',
     description:
       'Read the event brief and submit a repository analysis. Access ends with the sprint.',
-    kind: 'hackathon',
-    resource: 'hackathon:research',
+    kind: 'event',
+    resource: 'event:research',
     expires_at: new Date(Date.now() + 86400000).toISOString(),
     redirect_uri: portalOrigin + '/connect/callback',
     roles: [{ name: 'Researcher', permissions: ['tasks:read'], max_calls: 2 }],
@@ -173,7 +173,7 @@ try {
   await receiver.getByRole('button', { name: 'Connect with onleash' }).click();
   const popup = await popupPromise;
   await expect(popup.getByRole('heading', { name: 'Review access' })).toBeVisible();
-  await expect(popup.getByText('Open research hackathon', { exact: true }).last()).toBeVisible();
+  await expect(popup.getByText('Open research event', { exact: true }).last()).toBeVisible();
   await expect(popup.getByText('tasks:read', { exact: true })).toBeVisible();
   await popup.getByRole('button', { name: 'Approve and connect agent' }).click();
   await expect(popup.getByRole('heading', { name: 'Your agent is connected.' })).toBeVisible();

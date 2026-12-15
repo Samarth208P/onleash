@@ -11,14 +11,9 @@ import {
   type Job,
 } from '@onleash/agent';
 import { checkGithubAccess, type GithubAppApi } from '@onleash/github';
-import {
-  assertAgentPublicKey,
-  createIdentityClient,
-  predictGovernedAccount,
-} from '@onleash/identity';
+import { assertAgentPublicKey } from '@onleash/identity';
 import { recheckConsent } from '@onleash/operator';
 import type { AgentRecord, CheckOutcome } from '@onleash/shared';
-import { getAddress, zeroAddress } from 'viem';
 import { unavailable, type Adapters, type OperationContext } from '../adapters.js';
 import { consentStatement } from '../app.js';
 import type { Database } from '../database.js';
@@ -27,20 +22,12 @@ import { sqlParticipantStore } from '../participant-store.js';
 export interface RuntimeConfig {
   LEASH_RUNTIME_URL?: string | undefined;
   LEASH_RUNTIME_SECRET?: string | undefined;
-  LEASH_SEPOLIA_RPC_URL?: string | undefined;
-  LEASH_EXECUTOR_ADDRESS?: string | undefined;
-  LEASH_BROADCASTER_ADDRESS?: string | undefined;
-  LEASH_RECOVERY_ADDRESS?: string | undefined;
 }
 
 const cardSchema = z.object({
   protocolVersion: z.literal('0.3.0'),
   url: z.string(),
   leash_signing_key: z.string().max(256),
-  leash_executor_address: z
-    .string()
-    .regex(/^0x[\da-fA-F]{40}$/)
-    .optional(),
 });
 const rpcSchema = z.object({
   jsonrpc: z.literal('2.0'),
@@ -213,7 +200,7 @@ export function createRuntimeAdapters(
   }
   return {
     provisionAgent: async (context) => {
-      const accountOwner = await operator(context);
+      await operator(context);
       const endpoint = agentEndpoint(origin, context.requestId);
       const card = await readAgentCard(endpoint, context.signal);
       const signing_key = card.leash_signing_key;
@@ -224,33 +211,6 @@ export function createRuntimeAdapters(
         signing_key,
         wallets: [],
       };
-      if (context.input.checks.includes('account_policy')) {
-        const {
-          LEASH_SEPOLIA_RPC_URL: rpc,
-          LEASH_BROADCASTER_ADDRESS: br,
-          LEASH_RECOVERY_ADDRESS: rec,
-        } = config;
-        const exe = card.leash_executor_address ?? config.LEASH_EXECUTOR_ADDRESS;
-        if (!rpc || !exe || !br || !rec) throw Error('Governance role addresses required');
-        const executor = getAddress(exe),
-          broadcaster = getAddress(br),
-          recovery = getAddress(rec),
-          roles = [executor, broadcaster, recovery, getAddress(accountOwner)];
-        if (roles.includes(zeroAddress) || new Set(roles).size !== 4)
-          throw Error('Distinct governance roles required');
-        record.governed_account = {
-          chain_id: 11155111,
-          address: await predictGovernedAccount(
-            createIdentityClient(rpc),
-            context.requestId,
-            accountOwner,
-          ),
-          operator: accountOwner,
-          executor,
-          broadcaster,
-          recovery,
-        };
-      }
       return record;
     },
     check: async (context) => {

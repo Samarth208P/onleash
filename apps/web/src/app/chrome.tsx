@@ -61,7 +61,6 @@ const links = [
   ['/platform/organizations', 'For organizations'],
   ['/dashboard', 'Qualification'],
   ['/setup', 'Agent setup'],
-  ['/evidence', 'Evidence'],
   ['/guide', 'Guide'],
 ] as const;
 /** The strap-loop mark: a loop you hold (also the "o"), the lead, and the agent at its end. */
@@ -169,7 +168,7 @@ function Footer() {
         <b>
           <span className="slant">onleash</span>
         </b>
-        <p>Agent identity and access. Register once, connect on your terms, revoke any time.</p>
+        <p>Agent connections and access. Register once, approve scope, revoke any time.</p>
       </div>
       <Link className="foot-tile sun" href="/platform">
         <span>Agent platform</span>

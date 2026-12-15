@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { OrganizationWorkspace } from '../workspace';
 export const dynamic = 'force-dynamic';
 
@@ -15,8 +14,8 @@ export default function Organizations() {
             On your terms.
           </h1>
           <p>
-            Define access once. Share a hosted invitation, or add “Connect with onleash” to your app.
-            onleash hosts consent and checks permissions; your server protects the resource.
+            Define access once. Share a hosted invitation, or add “Connect with onleash” to your
+            app. onleash hosts consent and checks permissions; your server protects the resource.
           </p>
           <div className="platform-actions">
             <a className="btn black" href="#organization-access">
@@ -68,12 +67,6 @@ export default function Organizations() {
         <p>
           <strong>Website integration:</strong> use the receiving portal starter. It handles the
           consent redirect, one-time code exchange, server cookies and protected resource checks.
-        </p>
-        <p>
-          <strong>On-chain qualification:</strong>{' '}
-          <Link href="/dashboard/new">create a qualification request</Link> when you need GitHub,
-          ENS and governed-account evidence. This requires additional setup and separate participant
-          approvals.
         </p>
         <a href="https://github.com/Samarth208P/onleash/blob/sam/docs/organization-quickstart.md">
           Read the integration quickstart

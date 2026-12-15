@@ -1,9 +1,6 @@
 import { registerPlatform } from './platform.js';
 import type { WorkflowOptions } from './platform-workflows.js';
 import { runtimeMetrics } from './metrics.js';
-import { acceptApproval, issueApproval, requireApproval } from './services/approvals.js';
-import { loadChainPlan, type ChainPlanConfig } from './services/chain-plan.js';
-import { approvalTypedData } from '@onleash/identity';
 import { verifyConsentSignature } from '@onleash/operator';
 import { createReadinessCheck } from './readiness.js';
 import { createHmac, randomUUID } from 'node:crypto';
@@ -45,7 +42,6 @@ export interface AppOptions {
   signingKey: string;
   setupSecret: string;
   publicUrl: string;
-  chainConfig?: Omit<ChainPlanConfig, 'PUBLIC_API_URL'>;
   adapters?: Adapters;
   workflows?: WorkflowOptions;
   organizationRateLimit?: number;
@@ -98,7 +94,7 @@ function revocationStatement(row: RequestRow, origin: string) {
     `Request: ${row.id}`,
     `Scope digest (SHA-256): ${row.input_hash}`,
     'I withdraw onboarding consent. Stop future checks and signing for this request.',
-    'This cannot remove public chain records or undo transactions already sent.',
+    'Previously completed actions remain in audit history.',
   ].join('\n');
 }
 export function buildApp(options: AppOptions) {
@@ -567,68 +563,6 @@ export function buildApp(options: AppOptions) {
         await tx`UPDATE agent_requests SET state='action_required',latest_run_id=NULL WHERE id=${row.id}`;
       });
       return { revoked: true };
-    },
-  );
-  type ApprovalParams = { setupToken: string; purpose: string };
-  const getPlan = async (params: ApprovalParams) => {
-    const purpose = z.enum(['publication', 'account_policy']).parse(params.purpose);
-    const row = await participant(params.setupToken);
-    return loadChainPlan(
-      sql,
-      row,
-      { ...options.chainConfig, PUBLIC_API_URL: publicUrl.origin },
-      purpose,
-    );
-  };
-  app.post<{ Params: ApprovalParams }>(
-    '/participant/:setupToken/approvals/:purpose/preview',
-    async (request) => {
-      z.object({})
-        .strict()
-        .parse(request.body ?? {});
-      const { purpose, preview, scope } = await getPlan(request.params);
-      const challenge = await issueApproval(sql, scope);
-      const data = approvalTypedData(challenge);
-      let accepted = false;
-      try {
-        await requireApproval(sql, scope);
-        accepted = true;
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.code !== 'approval_unavailable') throw error;
-      }
-      return {
-        purpose,
-        preview,
-        accepted,
-        typed_data: {
-          ...data,
-          types: {
-            ...data.types,
-            EIP712Domain: [
-              { name: 'name', type: 'string' },
-              { name: 'version', type: 'string' },
-              { name: 'chainId', type: 'uint256' },
-            ],
-          },
-          message: {
-            ...data.message,
-            issuedAt: data.message.issuedAt.toString(),
-            expiresAt: data.message.expiresAt.toString(),
-          },
-        },
-      };
-    },
-  );
-  app.post<{ Params: ApprovalParams }>(
-    '/participant/:setupToken/approvals/:purpose/accept',
-    async (request) => {
-      const { signature } = z
-        .object({ signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/) })
-        .strict()
-        .parse(request.body);
-      const plan = await getPlan(request.params);
-      await acceptApproval(sql, plan.scope, signature);
-      return { accepted: true };
     },
   );
   app.post<{ Params: { setupToken: string } }>(

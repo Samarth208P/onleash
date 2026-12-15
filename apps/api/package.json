@@ -11,8 +11,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node ../../scripts/with-env.mjs migration tsx src/cli.ts migrate",
     "organization:create": "node ../../scripts/with-env.mjs organization tsx src/cli.ts organization",
-    "keygen": "node ../../scripts/with-env.mjs keygen tsx src/cli.ts keygen",
-    "chain": "node ../../scripts/with-env.mjs chain tsx src/cli.ts chain"
+    "keygen": "node ../../scripts/with-env.mjs keygen tsx src/cli.ts keygen"
   },
   "dependencies": {
     "@fastify/cors": "11.4.3",

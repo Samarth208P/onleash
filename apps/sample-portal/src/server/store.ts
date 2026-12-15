@@ -8,7 +8,6 @@ export type Unlock = {
   status: string;
   message: string;
   reference: string | null;
-  ens: string | null;
   issued_at: Date;
   decided_at: Date;
 };
@@ -74,7 +73,6 @@ export function postgresStore(url: string, schema = 'portal', initialize = true)
           status text NOT NULL,
           message text NOT NULL,
           reference text,
-          ens text,
           issued_at timestamptz NOT NULL,
           decided_at timestamptz NOT NULL DEFAULT now())`);
       })
@@ -91,11 +89,11 @@ export function postgresStore(url: string, schema = 'portal', initialize = true)
       await setup();
       await sql.begin(async (tx) => {
         await tx`INSERT INTO deliveries(delivery_id, request_id) VALUES (${id}, ${u.request_id}) ON CONFLICT DO NOTHING`;
-        await tx`INSERT INTO unlocks(request_id, run_id, unlocked, status, message, reference, ens, issued_at)
-          VALUES (${u.request_id}, ${u.run_id}, ${u.unlocked}, ${u.status}, ${u.message}, ${u.reference}, ${u.ens}, ${u.issued_at})
+        await tx`INSERT INTO unlocks(request_id, run_id, unlocked, status, message, reference, issued_at)
+          VALUES (${u.request_id}, ${u.run_id}, ${u.unlocked}, ${u.status}, ${u.message}, ${u.reference}, ${u.issued_at})
           ON CONFLICT (request_id) DO UPDATE SET run_id = EXCLUDED.run_id, unlocked = EXCLUDED.unlocked,
             status = EXCLUDED.status, message = EXCLUDED.message, reference = EXCLUDED.reference,
-            ens = EXCLUDED.ens, issued_at = EXCLUDED.issued_at, decided_at = now()
+            issued_at = EXCLUDED.issued_at, decided_at = now()
           WHERE unlocks.issued_at <= EXCLUDED.issued_at`;
       });
     },

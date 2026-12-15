@@ -18,8 +18,6 @@ import {
   refreshChecks,
 } from '@/lib/organizer';
 import { Info, notify } from '../chrome';
-import { chainEvidence, evidenceLink } from '@/lib/chain-evidence';
-import { Outcomes } from '../evidence/outcomes';
 const names: Record<string, string> = {
   participant_action_required: 'Awaiting participant',
   provisioning: 'Processing',
@@ -30,9 +28,6 @@ const names: Record<string, string> = {
   agent_wallet_control: 'Agent wallet control',
   runtime: 'Runtime reachability',
   sample_task: 'Repository summary',
-  ens_binding: 'ENS binding',
-  ens_resolution: 'ENS resolution',
-  account_policy: 'Governed account policy',
   team_membership: 'Team membership',
 };
 const label = (k: string) => names[k] ?? k.replaceAll('_', ' '),
@@ -260,9 +255,6 @@ const options: CheckName[] = [
   'operator_consent',
   'github_access',
   'agent_wallet_control',
-  'ens_binding',
-  'ens_resolution',
-  'account_policy',
   'runtime',
   'sample_task',
   'team_membership',
@@ -621,7 +613,7 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
                 ['Organization ID', record?.organization_id ?? '—'],
                 ['Created', record ? time(record.created_at) : '—'],
                 ['Deadline', record ? time(record.deadline) : '—'],
-                ['Agent', record?.agent?.ens ?? record?.agent?.id ?? '—'],
+                ['Agent', record?.agent?.id ?? '—'],
               ].map(([k, v]) => (
                 <div className="kv" key={k}>
                   <span>{k}</span>
@@ -639,7 +631,7 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
                   {c.expires_at && <p>Expires {time(c.expires_at)}</p>}
                   {c.method && <p>Method · {c.method}</p>}
                   {c.evidence?.map((v, n) => {
-                    const href = evidenceLink(v.kind, v.ref);
+                    const href: string | undefined = undefined;
                     return (
                       <p className="ref" key={n}>
                         {v.kind} ·{' '}
@@ -686,7 +678,7 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
               <>
                 <p>
                   Refresh all requested checks together before admission. The receiving portal
-                  verifies fresh evidence and the onchain receipt independently.
+                  verifies fresh signed evidence independently.
                 </p>
                 <button
                   className="btn black"
@@ -710,8 +702,8 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
                   Request refresh ↻
                 </button>
                 <Info label="About refresh">
-                  Queues an observation run. It does not sign approvals, send chain transactions or
-                  grant admission. The report updates when the run finishes; reload to see it.
+                  Queues an observation run. It does not sign approvals or grant admission. The
+                  report updates when the run finishes; reload to see it.
                 </Info>
               </>
             )}
@@ -719,7 +711,6 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
           {!report && <Metrics m={measured} />}
         </div>
       )}
-      {id === chainEvidence.requestId && <Outcomes evidence={chainEvidence} />}
     </main>
   );
 }
@@ -766,9 +757,9 @@ function Metrics({ m }: { m: RuntimeMetrics | null }) {
           ))}
           {m.cost && <p className="muted">{m.cost.note}</p>}
           <Info label="About these numbers">
-            onleash measures these from its own records. Participant setup runs from request creation
-            to the participant finishing; provisioning from then until the agent was ready. Latest
-            run includes time waiting in the queue.
+            onleash measures these from its own records. Participant setup runs from request
+            creation to the participant finishing; provisioning from then until the agent was ready.
+            Latest run includes time waiting in the queue.
           </Info>
         </>
       )}

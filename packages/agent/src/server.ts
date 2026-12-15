@@ -2,14 +2,6 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import {
-  executorAccount,
-  receiptJobSchema,
-  receiptJobToken,
-  receiptJson,
-  signRuntimeReceipt,
-  type ReceiptJob,
-} from './receipt.js';
-import {
   agentEndpoint,
   InsufficientReadme,
   attest,
@@ -37,10 +29,7 @@ const requestSchema = z
               z
                 .object({
                   kind: z.literal('data'),
-                  data: z.union([
-                    jobSchema,
-                    receiptJobSchema.transform((job) => JSON.parse(receiptJson(job)) as ReceiptJob),
-                  ]),
+                  data: jobSchema,
                 })
                 .strict(),
             ]),
@@ -65,9 +54,6 @@ export interface RuntimeOptions {
   origin: string;
   secret: string;
   seed: string;
-  executorSeed?: string;
-  receipt?: string;
-  maxGasPrice?: bigint;
   run?: (repo: string, commit: string, signal: AbortSignal) => Promise<Summary>;
 }
 
@@ -83,19 +69,6 @@ export interface RuntimeRequest {
 export function createRuntimeService(options: RuntimeOptions) {
   if (options.secret.length < 32 || options.seed.length < 32 || options.seed === options.secret)
     throw Error('Independent runtime secrets of at least 32 characters required');
-  if (options.executorSeed || options.receipt || options.maxGasPrice) {
-    if (
-      !options.executorSeed ||
-      !options.receipt ||
-      !options.maxGasPrice ||
-      options.maxGasPrice <= 0n ||
-      options.executorSeed.length < 32 ||
-      [options.seed, options.secret].includes(options.executorSeed)
-    )
-      throw Error(
-        'Receipt signing requires an independent executor seed, receipt and positive fee cap',
-      );
-  }
   // Validate startup configuration before serving requests. Invalid origins must not crash a listener.
   agentEndpoint(options.origin, '00000000-0000-4000-8000-000000000000');
   let active = 0;
@@ -134,9 +107,6 @@ export function createRuntimeService(options: RuntimeOptions) {
         securitySchemes: { job: { type: 'http', scheme: 'bearer' } },
         security: [{ job: [] }],
         leash_signing_key: publicKey(options.seed, requestId),
-        ...(options.executorSeed
-          ? { leash_executor_address: executorAccount(options.executorSeed, requestId).address }
-          : {}),
       });
     if (req.method !== 'POST' || path[2]) return reply(405, { error: 'Unsupported method' });
     if (active >= 8) return reply(429, { error: 'Runtime busy' });
@@ -151,14 +121,9 @@ export function createRuntimeService(options: RuntimeOptions) {
           id: null,
           error: { code: -32602, message: 'Invalid job' },
         });
-      const job: Job | ReceiptJob = rpc.data.params.message.parts[0].data;
+      const job: Job = rpc.data.params.message.parts[0].data;
       const token = Buffer.from(req.authorization),
-        expected = Buffer.from(
-          'Bearer ' +
-            (job.operation === 'sign-receipt'
-              ? receiptJobToken(job, options.secret)
-              : jobToken(job, options.secret)),
-        );
+        expected = Buffer.from('Bearer ' + jobToken(job, options.secret));
       if (
         job.request_id !== requestId ||
         job.expires_at <= Date.now() ||
@@ -171,21 +136,6 @@ export function createRuntimeService(options: RuntimeOptions) {
       if (used.has(job.nonce)) return reply(409, { error: 'Job was already accepted' });
       if (used.size >= 2048) return reply(429, { error: 'Runtime busy' });
       used.set(job.nonce, job.expires_at);
-      if (job.operation === 'sign-receipt') {
-        if (!options.executorSeed || !options.receipt || !options.maxGasPrice)
-          return reply(503, { error: 'Receipt signing is not configured' });
-        try {
-          const signature = await signRuntimeReceipt(job, {
-            seed: options.seed,
-            executorSeed: options.executorSeed,
-            receipt: options.receipt,
-            maxGasPrice: options.maxGasPrice,
-          });
-          return reply(200, { jsonrpc: '2.0', id: rpc.data.id, result: { signature } });
-        } catch {
-          return reply(403, { error: 'Receipt request refused by runtime policy' });
-        }
-      }
       const summary =
         job.operation === 'probe'
           ? null

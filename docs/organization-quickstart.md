@@ -49,6 +49,5 @@ Revocation is permanent for that agent/event pair; reconnecting an active grant 
 | Connection cannot start | Event is active, selected role exists, callback matches exactly |
 | Callback fails | Start again in the same browser; codes last 60 seconds and work once |
 | Protected operation denied | Exact resource/action, token expiry, call limit, event expiry, revocation |
-| Missing GitHub/ENS evidence | Research jobs are separate from sponsor qualification; use the qualification dashboard and configure its adapters |
 
 For webhook qualification, use a private portal database role, organization ID and the signed receiver in the starter. See [portal setup](../apps/sample-portal/README.md) and [deployment operations](vercel-deployment.md). Webhook setup is not required for ordinary agent connections.

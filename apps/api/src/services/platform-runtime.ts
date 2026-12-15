@@ -86,7 +86,6 @@ export function platformWorkflowOptions(
         config.LEASH_GITHUB_STATE_SECRET
       ),
       runtime: !!(config.LEASH_RUNTIME_URL && config.LEASH_RUNTIME_SECRET),
-      chain_reads: !!config.LEASH_SEPOLIA_RPC_URL,
     },
   };
 }

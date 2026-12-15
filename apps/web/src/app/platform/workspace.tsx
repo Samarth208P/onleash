@@ -330,8 +330,8 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           <div className="platform-empty">
             <h3>No agents yet</h3>
             <p>
-              Create a research agent that onleash runs for you, or register an agent you already run
-              using its public key and a signature from its runtime.
+              Create a research agent that onleash runs for you, or register an agent you already
+              run using its public key and a signature from its runtime.
             </p>
           </div>
         ) : (
@@ -833,7 +833,6 @@ function CreateEvent({ done }: { done: () => Promise<void> }) {
         <label>
           Type
           <select name="kind">
-            <option value="hackathon">Hackathon</option>
             <option value="task">Task</option>
             <option value="event">Event</option>
           </select>
@@ -856,9 +855,7 @@ function CreateEvent({ done }: { done: () => Promise<void> }) {
           <input
             name="resource"
             required
-            placeholder={
-              preset === 'research' ? 'github:owner/repository' : 'hackathon:summer-2026'
-            }
+            placeholder={preset === 'research' ? 'github:owner/repository' : 'event:research'}
             maxLength={512}
             defaultValue={preset === 'research' ? '' : 'demo:research'}
             pattern={preset === 'research' ? 'github:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' : undefined}

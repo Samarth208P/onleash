@@ -92,12 +92,3 @@ CREATE TABLE rate_buckets (
   window_start timestamptz NOT NULL,
   count integer NOT NULL
 );
-CREATE TABLE chain_transactions (
-  operation_id text PRIMARY KEY,
-  sender text NOT NULL,
-  chain_id integer NOT NULL CHECK (chain_id = 11155111),
-  nonce bigint NOT NULL CHECK (nonce >= 0),
-  data jsonb NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (chain_id, sender, nonce)
-);

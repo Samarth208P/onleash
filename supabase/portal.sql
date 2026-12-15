@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS portal.deliveries (
 );
 CREATE TABLE IF NOT EXISTS portal.unlocks (
   request_id uuid PRIMARY KEY, run_id uuid NOT NULL, unlocked boolean NOT NULL,
-  status text NOT NULL, message text NOT NULL, reference text, ens text,
+  status text NOT NULL, message text NOT NULL, reference text,
   issued_at timestamptz NOT NULL, decided_at timestamptz NOT NULL DEFAULT now()
 );
 REVOKE ALL ON ALL TABLES IN SCHEMA portal FROM PUBLIC, anon, authenticated, service_role;

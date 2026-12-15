@@ -44,8 +44,8 @@ export default async function Page({
         />
       ) : (
         <p role="status">
-          Set the onleash event, role, resource, organization key and callback configuration to enable
-          this integration. See the receiving portal README.
+          Set the onleash event, role, resource, organization key and callback configuration to
+          enable this integration. See the receiving portal README.
         </p>
       )}
       <Link href="/">Inspect qualification evidence</Link>

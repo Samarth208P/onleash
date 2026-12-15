@@ -84,7 +84,7 @@ export function jobView(row: Record<string, unknown>, includeResult = false): Pl
   };
 }
 
-/** Owns organization onboarding and durable read-only execution. It never dispatches chain writes. */
+/** Owns organization onboarding and durable read-only execution. */
 export function registerPlatformWorkflows(
   app: FastifyInstance,
   sql: Database,
@@ -100,7 +100,7 @@ export function registerPlatformWorkflows(
     organization_signup: true,
     managed_agents: !!options.runtime,
     research_jobs: !!options.runtime,
-    qualification: options.qualification ?? { github: false, runtime: false, chain_reads: false },
+    qualification: options.qualification ?? { github: false, runtime: false },
   }));
   app.get(base + '/organizations', async (request) => {
     const owner = await auth.owner(request.headers.authorization);

@@ -7,9 +7,6 @@ export const checkNames = [
   'github_access',
   'agent_control',
   'agent_wallet_control',
-  'ens_binding',
-  'ens_resolution',
-  'account_policy',
   'runtime',
   'sample_task',
 ] as const;
@@ -55,16 +52,6 @@ export const agentRecordSchema = z
     mode: z.enum(['provisioned', 'connected']),
     endpoint: httpsUrlSchema.optional(),
     signing_key: z.string().max(4096).optional(),
-    ens: z.string().max(255).optional(),
-    registry: z
-      .object({
-        chain_id: z.number().int().positive(),
-        standard: z.literal('ERC-8004'),
-        address: addressSchema,
-        agent_id: z.string().regex(/^\d+$/),
-      })
-      .strict()
-      .optional(),
     wallets: z
       .array(
         z
@@ -76,17 +63,6 @@ export const agentRecordSchema = z
           .strict(),
       )
       .max(8),
-    governed_account: z
-      .object({
-        chain_id: z.literal(11155111),
-        address: addressSchema,
-        operator: addressSchema,
-        executor: addressSchema,
-        broadcaster: addressSchema,
-        recovery: addressSchema,
-      })
-      .strict()
-      .optional(),
   })
   .strict();
 export type AgentRecord = z.infer<typeof agentRecordSchema>;

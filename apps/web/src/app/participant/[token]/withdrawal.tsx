@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useAccount, useConnect, useSignMessage } from 'wagmi';
 import { WalletProviders } from './wallet';
-import { withdrawConsent, withdrawalStatement } from './chain-actions';
+import { withdrawConsent, withdrawalStatement } from './actions';
 
 function Withdrawal({ token }: { token: string }) {
   const [statement, setStatement] = useState(''),

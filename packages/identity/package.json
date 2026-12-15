@@ -16,8 +16,6 @@
   },
   "dependencies": {
     "viem": "2.58.8",
-    "@bloxchain/sdk": "2.0.2",
-    "@bloxchain/contracts": "2.0.0",
     "@onleash/shared": "workspace:*"
   }
 }

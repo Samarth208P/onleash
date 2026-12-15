@@ -16,7 +16,6 @@ export async function createHostedApp() {
     signingKey: config.signingKey,
     setupSecret: config.LEASH_SETUP_SECRET,
     publicUrl: config.PUBLIC_API_URL,
-    chainConfig: config,
     workflows: platformWorkflowOptions(config),
     adapters: createAdapters(config, { sql }),
     logger: true,

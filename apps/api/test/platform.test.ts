@@ -56,9 +56,9 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
   }
   async function event() {
     const input = {
-      name: 'Agent hackathon',
+      name: 'Agent event',
       description: 'Research the approved repository',
-      kind: 'hackathon',
+      kind: 'event',
       resource: 'event:repo-research',
       expires_at: new Date(Date.now() + 86400000).toISOString(),
       redirect_uri: 'https://organizer.example/callback',
@@ -108,7 +108,7 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
   beforeEach(async () => {
     await app?.close();
     await sql`TRUNCATE organizations,platform_agents,platform_challenges,platform_sessions,rate_buckets CASCADE`;
-    org = await createOrganization(sql, 'Hackathon organizer');
+    org = await createOrganization(sql, 'Event organizer');
     other = await createOrganization(sql, 'Other organizer');
     app = buildApp({
       sql,

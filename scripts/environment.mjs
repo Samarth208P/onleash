@@ -4,15 +4,6 @@ import { parseEnv } from 'node:util';
 
 const database = ['DATABASE_URL', 'DATABASE_SCHEMA'];
 const runtime = ['LEASH_RUNTIME_URL', 'LEASH_RUNTIME_SECRET'];
-const chainReads = [
-  'LEASH_SEPOLIA_RPC_URL',
-  'LEASH_ENS_ISSUER_ADDRESS',
-  'LEASH_ENS_WRITER_ADDRESS',
-  'LEASH_RECEIPT_ADDRESS',
-  'LEASH_EXECUTOR_ADDRESS',
-  'LEASH_BROADCASTER_ADDRESS',
-  'LEASH_RECOVERY_ADDRESS',
-];
 const github = [
   'GITHUB_APP_ID',
   'GITHUB_APP_PRIVATE_KEY_FILE',
@@ -22,7 +13,6 @@ const github = [
 const api = [
   ...database,
   ...runtime,
-  ...chainReads,
   ...github,
   'PUBLIC_API_URL',
   'LEASH_SIGNING_KEY_FILE',
@@ -46,8 +36,6 @@ export const scopes = Object.freeze({
   ],
   portal: [
     'LEASH_API_URL',
-    'LEASH_SEPOLIA_RPC_URL',
-    'LEASH_RECEIPT_ADDRESS',
     'LEASH_WEB_URL',
     'LEASH_PORTAL_URL',
     'LEASH_ORGANIZATION_KEY',
@@ -60,27 +48,6 @@ export const scopes = Object.freeze({
     'PORTAL_DATABASE_SCHEMA',
   ],
   research: [...runtime, 'LEASH_AGENT_SEED', 'LEASH_RUNTIME_HOST', 'LEASH_RUNTIME_PORT'],
-  'receipt-runtime': [
-    ...runtime,
-    'LEASH_AGENT_SEED',
-    'LEASH_RUNTIME_HOST',
-    'LEASH_RUNTIME_PORT',
-    'LEASH_RUNTIME_EXECUTOR_SEED',
-    'LEASH_RECEIPT_ADDRESS',
-    'LEASH_MAX_FEE_WEI',
-  ],
-  chain: [
-    ...database,
-    ...runtime,
-    ...chainReads,
-    'PUBLIC_API_URL',
-    'LEASH_WALLET_RPC',
-    'LEASH_MAX_FEE_WEI',
-    'LEASH_RECEIPT_ORGANIZER',
-    'LEASH_RECEIPT_SIGNER',
-    'LEASH_PARENT_WALLET_FILE',
-    'LEASH_OPERATIONAL_WALLETS_FILE',
-  ],
   migration: ['LEASH_MIGRATION_DATABASE_URL', 'LEASH_MIGRATION_DATABASE_SCHEMA'],
   organization: database,
   keygen: [],
@@ -90,8 +57,6 @@ export const scopes = Object.freeze({
     'GITHUB_APP_PRIVATE_KEY_FILE',
     'GITHUB_DEMO_REPOSITORY',
   ],
-  'identity-read': [...chainReads, 'LEASH_RECEIPT_ORGANIZER', 'LEASH_MAX_FEE_WEI'],
-  'identity-bootstrap': ['LEASH_SEPOLIA_RPC_URL', 'LEASH_BOOTSTRAP_MAX_FEE_WEI'],
 });
 
 const directories = {
@@ -100,24 +65,15 @@ const directories = {
   web: 'apps/web',
   portal: 'apps/sample-portal',
   research: 'packages/agent',
-  'receipt-runtime': 'packages/agent',
-  chain: 'apps/api',
   migration: 'apps/api',
   organization: 'apps/api',
   keygen: 'apps/api',
   'github-check': 'packages/github',
-  'identity-read': 'packages/identity',
-  'identity-bootstrap': 'packages/identity',
 };
 
 const projectVariable =
   /^(?:LEASH_|GITHUB_|DATABASE_|PORTAL_|NEXT_PUBLIC_|SUPABASE_|GEMINI_|OPENAI_)|^(?:PUBLIC_API_URL|HOST|PORT)$/i;
-const fileVariables = new Set([
-  'LEASH_SIGNING_KEY_FILE',
-  'GITHUB_APP_PRIVATE_KEY_FILE',
-  'LEASH_PARENT_WALLET_FILE',
-  'LEASH_OPERATIONAL_WALLETS_FILE',
-]);
+const fileVariables = new Set(['LEASH_SIGNING_KEY_FILE', 'GITHUB_APP_PRIVATE_KEY_FILE']);
 
 /** Keep OS/tooling settings, remove inherited application credentials, then select the scope. */
 export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) {
@@ -151,7 +107,7 @@ export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) 
       delete selected[source];
     }
   }
-  if (scope === 'research' || scope === 'receipt-runtime') {
+  if (scope === 'research') {
     for (const suffix of ['HOST', 'PORT']) {
       const source = `LEASH_RUNTIME_${suffix}`;
       // Platform-provided listener settings apply only when explicitly inherited.
