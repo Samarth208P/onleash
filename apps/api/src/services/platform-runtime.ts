@@ -1,5 +1,5 @@
-import { agentEndpoint } from '@leash/agent';
-import type { CheckOutcome, CreateRequest } from '@leash/shared';
+import { agentEndpoint } from '@onleash/agent';
+import type { CheckOutcome, CreateRequest } from '@onleash/shared';
 import { performRuntimeCheck, readAgentCard, type RuntimeConfig } from './runtime.js';
 
 export interface ResearchJobContext {
@@ -43,7 +43,7 @@ export function createPlatformRuntime(config: RuntimeConfig): PlatformRuntime | 
           organizationId: id,
           operationId: `register:${id}`,
           signal,
-          input: input('Samarth208P/Leash', new Date(Date.now() + 60000)),
+          input: input('Samarth208P/onleash', new Date(Date.now() + 60000)),
         },
         'agent_control',
       );

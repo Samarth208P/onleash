@@ -11,7 +11,7 @@ import {
   type Address,
   type PublicClient,
 } from 'viem';
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 import { ONLEASH_SEPOLIA as deployment } from './deployment.js';
 
 export const ENS_TEXT_ROLE = 1n << 4n;

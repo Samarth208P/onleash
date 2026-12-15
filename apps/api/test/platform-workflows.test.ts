@@ -10,7 +10,7 @@ import {
 } from '../src/database.js';
 import { runPlatformJobOnce } from '../src/platform-worker.js';
 import type { PlatformRuntime } from '../src/services/platform-runtime.js';
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 
 const url = process.env.TEST_DATABASE_URL;
 function deferred<T>() {
@@ -57,7 +57,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
   async function connected(
     max = 5,
     permissions = ['research:run'],
-    resource = 'github:Samarth208P/Leash',
+    resource = 'github:Samarth208P/onleash',
   ) {
     const agent = (
       await post('/agents/managed', ownerToken, { name: 'Research agent' }, randomUUID())

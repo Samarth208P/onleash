@@ -3,8 +3,8 @@ import type { WorkflowOptions } from './platform-workflows.js';
 import { runtimeMetrics } from './metrics.js';
 import { acceptApproval, issueApproval, requireApproval } from './services/approvals.js';
 import { loadChainPlan, type ChainPlanConfig } from './services/chain-plan.js';
-import { approvalTypedData } from '@leash/identity';
-import { verifyConsentSignature } from '@leash/operator';
+import { approvalTypedData } from '@onleash/identity';
+import { verifyConsentSignature } from '@onleash/operator';
 import { createReadinessCheck } from './readiness.js';
 import { createHmac, randomUUID } from 'node:crypto';
 import Fastify, { LogController } from 'fastify';
@@ -18,7 +18,7 @@ import {
   type SignedEnvelope,
   type CheckName,
   type CheckOutcome,
-} from '@leash/shared';
+} from '@onleash/shared';
 import {
   assertAgentPublicKey,
   createChallenge,
@@ -26,7 +26,7 @@ import {
   verifyChallenge,
   verifyResult,
   type Challenge,
-} from '@leash/identity';
+} from '@onleash/identity';
 import { bounded, unavailable, type Adapters, type OperationContext } from './adapters.js';
 import {
   assertMigrationReady,
@@ -78,7 +78,7 @@ const participantNames: CheckName[] = [
 
 export function consentStatement(row: RequestRow) {
   return [
-    'Leash onboarding consent v1',
+    'onleash onboarding consent v1',
     `Organization: ${row.organization_id}`,
     `Request: ${row.id}`,
     `Scope digest (SHA-256): ${row.input_hash}`,
@@ -92,7 +92,7 @@ export function consentStatement(row: RequestRow) {
 }
 function revocationStatement(row: RequestRow, origin: string) {
   return [
-    'Leash consent withdrawal v1',
+    'onleash consent withdrawal v1',
     `Audience: ${origin}`,
     `Organization: ${row.organization_id}`,
     `Request: ${row.id}`,

@@ -16,7 +16,7 @@ The Google sign-in analogy describes the connection-window experience: choose an
 
 
 
-Reviewed 2026-12-05. [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) supports authorization-code protection with PKCE and exact registered redirect matching. Leash uses those protections for its connection handoff, but does not advertise a complete OAuth/OIDC authorization server. [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) makes the resource server responsible for checking audience and scopes. Leash decisions therefore bind organization, event, agent, action and resource; a recipient must enforce them before work. [A2A agent cards](https://a2a-protocol.org/latest/specification/agent-card/) describe discovery and authentication requirements; a card is not an authorization grant or competence certificate.
+Reviewed 2026-12-05. [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) supports authorization-code protection with PKCE and exact registered redirect matching. onleash uses those protections for its connection handoff, but does not advertise a complete OAuth/OIDC authorization server. [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) makes the resource server responsible for checking audience and scopes. onleash decisions therefore bind organization, event, agent, action and resource; a recipient must enforce them before work. [A2A agent cards](https://a2a-protocol.org/latest/specification/agent-card/) describe discovery and authentication requirements; a card is not an authorization grant or competence certificate.
 
 
 
@@ -32,7 +32,7 @@ The hosted connection page works from an event invitation. Integrations can addi
 
 
 
-Usage counts authorization reservations, not model tokens, monetary cost or completed executions. The organization calls the decision endpoint before each protected action and must stop on denial or API failure. Leash cannot constrain an independent agent's tools outside an integrated enforcement point. ENS discovery, GitHub qualification and Bloxchain execution continue through the existing onboarding routes.
+Usage counts authorization reservations, not model tokens, monetary cost or completed executions. The organization calls the decision endpoint before each protected action and must stop on denial or API failure. onleash cannot constrain an independent agent's tools outside an integrated enforcement point. ENS discovery, GitHub qualification and Bloxchain execution continue through the existing onboarding routes.
 
 ## API contract
 
@@ -74,10 +74,10 @@ One agent can have one connection per event, including after revocation, prevent
 
 1. Keep your organization key on your server. Publish an event with its exact callback.
 2. Generate separate random 32-byte verifier and state values, base64url-encoded. Bind them to the initiating browser in a short-lived HttpOnly cookie/server session.
-3. POST `/connect-sessions` with `{event_id,role,redirect_uri,state,code_challenge,code_challenge_method:"S256"}`. The challenge is base64url(SHA-256(verifier)). Open the returned `connect_path` at your trusted Leash web origin in a popup or full-page redirect.
+3. POST `/connect-sessions` with `{event_id,role,redirect_uri,state,code_challenge,code_challenge_method:"S256"}`. The challenge is base64url(SHA-256(verifier)). Open the returned `connect_path` at your trusted onleash web origin in a popup or full-page redirect.
 4. The owner chooses a registered agent and approves the exact policy. The callback carries only `code`, `state` and API issuer `iss`.
 5. Validate state, issuer and browser binding. Exchange the code from your server using the verifier, registered callback and organization key. Keep the token out of URLs and browser JavaScript. It is scoped to one connection/organization, expires within an hour, and has no refresh token. When the user disconnects, POST `/tokens/revoke` with it.
-6. Before each protected action POST `/authorize` with `{connection_id,access_token,action,resource}` and a unique `Idempotency-Key` (8–128 identifier characters). Enforce the actual operation only on a successful allow. Fail closed on errors or unavailable Leash. Never reuse the token as a GitHub/model credential.
+6. Before each protected action POST `/authorize` with `{connection_id,access_token,action,resource}` and a unique `Idempotency-Key` (8–128 identifier characters). Enforce the actual operation only on a successful allow. Fail closed on errors or unavailable onleash. Never reuse the token as a GitHub/model credential.
 7. Persist your action result against the returned decision/operation ID. The result is `{decision_id,allowed,reason,replay}`. Identical retries reuse the reservation; changed payloads conflict. A replay does not permit a second execution. Revocation/expiry overrides old allows. Already-started work needs a separate cancellation/recheck policy.
 
 The sample portal implements this flow in `apps/sample-portal/src/app/connect`. Its protected resource returns a labeled demonstration response, not a qualification result. Owners may also use direct invitations and issue an agent credential in their workspace. Declining returns to the owner workspace without granting access.
@@ -89,8 +89,8 @@ Use existing Node 22, pnpm and PostgreSQL; no new provider or paid service is ne
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-pnpm --filter @leash/api db:migrate
-pnpm --filter @leash/api organization:create "Event organizer"
+pnpm --filter @onleash/api db:migrate
+pnpm --filter @onleash/api organization:create "Event organizer"
 pnpm dev:api
 # Separate terminals:
 pnpm dev:web
@@ -105,4 +105,4 @@ With an expendable local `TEST_DATABASE_URL`, run `pnpm check`, `pnpm test`, `pn
 
 Migration 0003 adds tables without converting existing request-scoped agents. Existing ENS/Bloxchain approval remains independent. Old builds fail migration readiness after upgrade; roll back using a compatible build retaining the ledger, not by deleting grants or history.
 
-No hosted deployment, live wallet extension, new public identity, public-chain enforcement or sponsor acceptance is claimed. Smart-wallet signatures, organization self-service signup, automatic endpoint discovery, key recovery/rotation, token refresh, approval webhooks, full OAuth/MCP compliance and model-token/cost telemetry are not implemented. Lists are capped at 200; pagination and archival require an operational follow-up. The API and worker processes delete expired challenges, owner and organization sessions, connection tokens, codes, connect sessions and old rate windows about once a minute, an hour after expiry; connections, events and decisions are kept. The example portal supports one pending connection per browser. Its disconnect revokes that browser's token in Leash and clears the cookie. The connection stays, and owner-issued tokens keep working until they expire; revoke the connection in Leash to stop all access.
+No hosted deployment, live wallet extension, new public identity, public-chain enforcement or sponsor acceptance is claimed. Smart-wallet signatures, organization self-service signup, automatic endpoint discovery, key recovery/rotation, token refresh, approval webhooks, full OAuth/MCP compliance and model-token/cost telemetry are not implemented. Lists are capped at 200; pagination and archival require an operational follow-up. The API and worker processes delete expired challenges, owner and organization sessions, connection tokens, codes, connect sessions and old rate windows about once a minute, an hour after expiry; connections, events and decisions are kept. The example portal supports one pending connection per browser. Its disconnect revokes that browser's token in onleash and clears the cookie. The connection stays, and owner-issued tokens keep working until they expire; revoke the connection in onleash to stop all access.

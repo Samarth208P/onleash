@@ -1,5 +1,5 @@
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 import { GithubError, githubJson, type Fetch } from './http.js';
 
 export const accessMethod = 'github_app_installation';
@@ -16,7 +16,7 @@ export interface RepoToken {
   token: string;
   expires_at: string;
 }
-/** The App-authenticated calls Leash makes. Injectable for tests. */
+/** The App-authenticated calls onleash makes. Injectable for tests. */
 export interface GithubAppApi {
   getInstallation(installationId: number, signal?: AbortSignal): Promise<Installation>;
   createRepoToken(installationId: number, repo: string, signal?: AbortSignal): Promise<RepoToken>;
@@ -79,7 +79,7 @@ function classify(error: unknown): CheckOutcome {
   if (error instanceof GithubError && error.rateLimited)
     return outcome('unavailable', 'github_rate_limited');
   if (error instanceof GithubError && error.status && error.status < 500 && error.status !== 429)
-    // 401 here means Leash's own App credentials are wrong, not the participant's installation.
+    // 401 here means onleash's own App credentials are wrong, not the participant's installation.
     return error.status === 401
       ? outcome('unavailable', 'github_app_auth_failed')
       : outcome('failed', `github_http_${error.status}`);

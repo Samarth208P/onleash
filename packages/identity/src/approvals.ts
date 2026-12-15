@@ -72,7 +72,7 @@ export function approvalTypedData(c: ApprovalChallenge) {
     throw new Error('Invalid approval challenge');
   const primaryType = c.purpose === 'publication' ? 'PublicationApproval' : 'AccountPolicyApproval';
   return {
-    domain: { name: 'Leash Onboarding', version: '1', chainId: SEPOLIA_CHAIN_ID },
+    domain: { name: 'onleash Onboarding', version: '1', chainId: SEPOLIA_CHAIN_ID },
     primaryType,
     types: { [primaryType]: fields },
     message: {

@@ -6,8 +6,8 @@ import { receiveWebhook } from '../src/server/webhook.js';
 import { address, delivery, org, report, request, signer } from './fixtures.js';
 
 const chain = vi.hoisted(() => ({ discovery: vi.fn(), policy: vi.fn(), receipt: vi.fn() }));
-vi.mock('@leash/identity', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@leash/identity')>()),
+vi.mock('@onleash/identity', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@onleash/identity')>()),
   createIdentityClient: () => ({}),
   verifyOnleashDiscovery: chain.discovery,
   readAccountPolicy: chain.policy,
@@ -68,7 +68,7 @@ describe('receiver webhook', () => {
     expect(chain.policy).not.toHaveBeenCalled();
   });
 
-  it('asks Leash to retry only when a retry can help', async () => {
+  it('asks onleash to retry only when a retry can help', async () => {
     const d = delivery();
     expect((await receive(d.raw, null, null)).status).toBe(503);
     keysUp = false;
@@ -171,7 +171,7 @@ describe('receiver webhook', () => {
     ['a missing receipt address', 'LEASH_RECEIPT_ADDRESS', ''],
     ['an invalid receipt address', 'LEASH_RECEIPT_ADDRESS', '0x1234'],
   ])(
-    'asks Leash to retry instead of consuming a delivery with %s (#24)',
+    'asks onleash to retry instead of consuming a delivery with %s (#24)',
     async (_, name, value) => {
       vi.stubEnv(name, value);
       const d = delivery();

@@ -52,7 +52,7 @@ async function call(
     return {
       ok: false,
       error:
-        'The Leash API is unavailable. Your changes have not been confirmed. Retry when it reconnects.',
+        'The onleash API is unavailable. Your changes have not been confirmed. Retry when it reconnects.',
     };
   }
 }

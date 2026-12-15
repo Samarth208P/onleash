@@ -9,15 +9,15 @@ import {
   taskDigest,
   verifyProof,
   type Job,
-} from '@leash/agent';
-import { checkGithubAccess, type GithubAppApi } from '@leash/github';
+} from '@onleash/agent';
+import { checkGithubAccess, type GithubAppApi } from '@onleash/github';
 import {
   assertAgentPublicKey,
   createIdentityClient,
   predictGovernedAccount,
-} from '@leash/identity';
-import { recheckConsent } from '@leash/operator';
-import type { AgentRecord, CheckOutcome } from '@leash/shared';
+} from '@onleash/identity';
+import { recheckConsent } from '@onleash/operator';
+import type { AgentRecord, CheckOutcome } from '@onleash/shared';
 import { getAddress, zeroAddress } from 'viem';
 import { unavailable, type Adapters, type OperationContext } from '../adapters.js';
 import { consentStatement } from '../app.js';

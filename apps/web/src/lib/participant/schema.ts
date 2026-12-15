@@ -5,12 +5,12 @@ import {
   dateTimeSchema,
   requestStates,
   type CheckName,
-} from '@leash/shared';
+} from '@onleash/shared';
 
 /**
- * Parsers for the participant routes of the Leash API (apps/api/src/app.ts, docs/api-contract.md).
+ * Parsers for the participant routes of the onleash API (apps/api/src/app.ts, docs/api-contract.md).
  * They validate what the web server receives; they do not define the contract. The response shape
- * of GET /participant/{setupToken} is not in @leash/shared yet; moving it there is proposed in the
+ * of GET /participant/{setupToken} is not in @onleash/shared yet; moving it there is proposed in the
  * participant-flow handoff so the API and the web app share one schema.
  */
 export const setupTokenPattern = /^[A-Za-z0-9_-]{43}$/;

@@ -7,7 +7,7 @@ import {
   type RuntimeMetrics,
   type SignedEnvelope,
   requestStates,
-} from '@leash/shared';
+} from '@onleash/shared';
 import {
   connectOrg,
   disconnectOrg,
@@ -723,7 +723,7 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
     </main>
   );
 }
-/** M4: what Leash measured for this request. Unknown values are labeled, never estimated. */
+/** M4: what onleash measured for this request. Unknown values are labeled, never estimated. */
 function Metrics({ m }: { m: RuntimeMetrics | null }) {
   const rows: [string, string][] = m
     ? [
@@ -766,7 +766,7 @@ function Metrics({ m }: { m: RuntimeMetrics | null }) {
           ))}
           {m.cost && <p className="muted">{m.cost.note}</p>}
           <Info label="About these numbers">
-            Leash measures these from its own records. Participant setup runs from request creation
+            onleash measures these from its own records. Participant setup runs from request creation
             to the participant finishing; provisioning from then until the agent was ready. Latest
             run includes time waiting in the queue.
           </Info>

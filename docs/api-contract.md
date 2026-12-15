@@ -32,9 +32,9 @@ Creation returns 201 only for the call that inserts the request; replays, includ
 - `run_ms`: the latest completed run, queue wait included.
 - `sample_task_ms`: the research job's own duration.
 - `runs_completed`: completed runs so far.
-- `cost`: `0` and `measured` for the managed runtime, which calls no model. For a connected existing agent it is `null` and `unknown`: Leash can't see that agent's costs and never takes self-reported values.
+- `cost`: `0` and `measured` for the managed runtime, which calls no model. For a connected existing agent it is `null` and `unknown`: onleash can't see that agent's costs and never takes self-reported values.
 
-Metrics are computed from Leash's own records, are not signed, and are not evidence.
+Metrics are computed from onleash's own records, are not signed, and are not evidence.
 
 `POST /v1/agent-requests/{id}/refresh` requires a new `Idempotency-Key` and `{ "checks": ["runtime"] }`. Returns 202 with `request_id` and `run_id`. Repeating the key resumes that run; different content is 409. Only originally requested checks may be refreshed, one run may be active at a time, and expired requests cannot start new runs. Selected checks immediately become `pending`, hiding their earlier success until a new observation exists. Other observations retain their original timestamps. Resource creation remains keyed by request, never by refresh run.
 
@@ -93,7 +93,7 @@ The sample receiver allows a previously verified interactive agent-wallet challe
 
 Before admission, submit `request_id`, `run_id` and the envelope's `signature` to `POST /v1/result-status`. The response contains only `current`. The supplied signature must match the latest completed signed run, the report and request must still be valid, and the organization and consent must remain active. An old run, withdrawal or unknown signature yields `false`. The receiving portal also verifies the report locally against the configured issuer's public keys and checks live identity, account restrictions and the matching research receipt before returning its eligibility decision.
 
-Webhooks POST another signed envelope whose payload contains `delivery_id`, `request_id`, `organization_id`, `created_at` and the signed `result`. `Leash-Delivery-Id` repeats the signed delivery ID; trust the signed value. Verify both envelopes, compare audience/request and deduplicate delivery IDs in the receiver's database. A 2xx acknowledges delivery. Network failures, 408/425/429/5xx retry up to eight total attempts with exponential backoff and jitter; other statuses, including redirects, are terminal. Every retry sends identical bytes and the same delivery ID. A crash after send and before acknowledgement may deliver twice.
+Webhooks POST another signed envelope whose payload contains `delivery_id`, `request_id`, `organization_id`, `created_at` and the signed `result`. `onleash-Delivery-Id` repeats the signed delivery ID; trust the signed value. Verify both envelopes, compare audience/request and deduplicate delivery IDs in the receiver's database. A 2xx acknowledges delivery. Network failures, 408/425/429/5xx retry up to eight total attempts with exponential backoff and jitter; other statuses, including redirects, are terminal. Every retry sends identical bytes and the same delivery ID. A crash after send and before acknowledgement may deliver twice.
 
 Webhook delivery allows public HTTPS hostnames on port 443 only. Every DNS address must be globally routable; the selected address is pinned to the TLS connection with the original SNI/Host. Redirects, private/link-local/loopback/mapped addresses and response-body buffering are disabled. DNS and connection timeouts are bounded. Service deployments should additionally enforce an egress firewall.
 

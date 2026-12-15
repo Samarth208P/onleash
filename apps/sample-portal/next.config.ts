@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
-  transpilePackages: ['@leash/shared'],
+  transpilePackages: ['@onleash/shared'],
   agentRules: false,
   experimental: { agentUpgrade: false },
   async headers() {

@@ -61,7 +61,7 @@ export async function startLocalAgent(requestId) {
     const report = {
       test_id: 'repo-summary-v1',
       source: 'local checkout',
-      repository: 'Samarth208P/Leash',
+      repository: 'Samarth208P/onleash',
       name: manifest.name,
       title: readme.split('\n')[0].replace(/^# /, ''),
       description: readme.split('\n').find((line, i) => i > 0 && line.trim()),
@@ -72,7 +72,7 @@ export async function startLocalAgent(requestId) {
     let endpoint;
     const card = () => ({
       protocolVersion: '0.3.0',
-      name: 'Leash local research agent',
+      name: 'onleash local research agent',
       description: 'Summarizes two public files from the fixed checkout.',
       url: endpoint,
       preferredTransport: 'JSONRPC',
@@ -206,7 +206,7 @@ export async function startLocalAgent(requestId) {
           ),
         );
         assert.equal(signed.report.name, 'leash');
-        assert.equal(signed.report.title, 'Leash');
+        assert.equal(signed.report.title, 'onleash');
         assert.deepEqual(signed.report.commands, ['build', 'test']);
         return { report: signed.report, digest: keccak256(toHex(JSON.stringify(signed.report))) };
       },

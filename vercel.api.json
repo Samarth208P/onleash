@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "pnpm install --frozen-lockfile --filter @leash/api...",
-  "buildCommand": "pnpm --filter @leash/api... -r build",
+  "installCommand": "pnpm install --frozen-lockfile --filter @onleash/api...",
+  "buildCommand": "pnpm --filter @onleash/api... -r build",
   "outputDirectory": "apps/api/public",
   "regions": ["bom1"],
   "functions": {

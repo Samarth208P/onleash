@@ -1,4 +1,4 @@
-import type { CheckOutcome, RequestState } from '@leash/shared';
+import type { CheckOutcome, RequestState } from '@onleash/shared';
 
 /**
  * Initial setup and later chain approvals are separate stages. A completed run
@@ -16,29 +16,29 @@ export function closedMessage(
       return {
         tone: 'info',
         text: hasChainApprovals
-          ? 'Leash is setting up the agent. Once it is ready, review the separate identity and account approvals requested below with the wallet that signed consent. Reload this page to check progress.'
-          : 'Nothing left for you to do. Leash is setting up the agent, and the organizer will see the results. You can close this page.',
+          ? 'onleash is setting up the agent. Once it is ready, review the separate identity and account approvals requested below with the wallet that signed consent. Reload this page to check progress.'
+          : 'Nothing left for you to do. onleash is setting up the agent, and the organizer will see the results. You can close this page.',
       };
     case 'completed':
       return {
         tone: 'info',
         text: hasChainApprovals
-          ? 'Leash has finished the latest check run. Review any identity and account approvals requested below with the wallet that signed consent. The organizer applies approved changes and refreshes the checks; the receiving portal makes the admission decision.'
-          : 'Leash has finished setting up and checking the agent. The organizer has the results. You can close this page.',
+          ? 'onleash has finished the latest check run. Review any identity and account approvals requested below with the wallet that signed consent. The organizer applies approved changes and refreshes the checks; the receiving portal makes the admission decision.'
+          : 'onleash has finished setting up and checking the agent. The organizer has the results. You can close this page.',
       };
     case 'action_required':
       return {
         tone: 'attention',
         text: hasChainApprovals
           ? 'This request needs attention. Contact the organizer to review the failed checks. If an identity or account approval is needed, reconnect the wallet that signed consent and review the separate approvals below. Signing alone does not apply the changes.'
-          : "Leash couldn't finish setting up or checking the agent, so this request needs attention. Contact the organizer: they can see what failed and send you a new setup link if needed.",
+          : "onleash couldn't finish setting up or checking the agent, so this request needs attention. Contact the organizer: they can see what failed and send you a new setup link if needed.",
       };
   }
 }
 
 /**
  * The message for a check the API answered. `null` means it was verified.
- * `unavailable` (and any other non-failure) means Leash couldn't check it, not that the
+ * `unavailable` (and any other non-failure) means onleash couldn't check it, not that the
  * participant did something wrong, so it never reuses the step's failure text.
  */
 export function outcomeMessage(
@@ -49,7 +49,7 @@ export function outcomeMessage(
   if (outcome.result === 'failed') return { tone: 'error', text: failedText };
   return {
     tone: 'info',
-    text: "Leash couldn't check this step right now. Nothing is wrong with what you did and nothing was confirmed. Try again in a few minutes.",
+    text: "onleash couldn't check this step right now. Nothing is wrong with what you did and nothing was confirmed. Try again in a few minutes.",
   };
 }
 
@@ -65,7 +65,7 @@ export function githubReturnMessage(
     case 'failed':
       return {
         tone: 'error',
-        text: `The installation doesn't give read access to ${repo}. Install the Leash GitHub App again, select that repository and grant only the requested access.`,
+        text: `The installation doesn't give read access to ${repo}. Install the onleash GitHub App again, select that repository and grant only the requested access.`,
       };
     case 'requested':
       return {
@@ -80,7 +80,7 @@ export function githubReturnMessage(
     case 'not_installed':
       return {
         tone: 'error',
-        text: `Your GitHub account cannot access an active Leash App installation for ${repo}. Install the App for that repository or sign in with an account that has access, then authorize the existing installation.`,
+        text: `Your GitHub account cannot access an active onleash App installation for ${repo}. Install the App for that repository or sign in with an account that has access, then authorize the existing installation.`,
       };
     case 'incomplete':
       return {
@@ -91,12 +91,12 @@ export function githubReturnMessage(
     case 'unavailable':
       return {
         tone: 'info',
-        text: "Leash couldn't reach GitHub to check the installation. Nothing is wrong on your side. Try again in a few minutes.",
+        text: "onleash couldn't reach GitHub to check the installation. Nothing is wrong on your side. Try again in a few minutes.",
       };
     default:
       return {
         tone: 'info',
-        text: "Leash couldn't record the installation. Try again in a moment.",
+        text: "onleash couldn't record the installation. Try again in a moment.",
       };
   }
 }

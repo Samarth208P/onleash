@@ -1,10 +1,10 @@
-# @leash/agent
+# @onleash/agent
 
 The managed research agent reads one approved public GitHub repository. Each request has a reproducible HTTPS endpoint and a distinct Ed25519 identity. It supports the synchronous [A2A 0.3 JSON-RPC message/send method](https://a2a-protocol.org/v0.3.0/specification/). It does not execute repository code, use model APIs, hold personal wallet keys, or support private repositories.
 
 ## Run
 
-Set the following values in the single ignored root `.env`, using the [root example](../../.env.example), then run `pnpm dev:runtime` from the workspace root. It builds the runtime and its workspace dependencies before starting. After a build, `pnpm --filter @leash/agent start` launches only the research scope. Do not create a package `.env`; legacy service files are rejected.
+Set the following values in the single ignored root `.env`, using the [root example](../../.env.example), then run `pnpm dev:runtime` from the workspace root. It builds the runtime and its workspace dependencies before starting. After a build, `pnpm --filter @onleash/agent start` launches only the research scope. Do not create a package `.env`; legacy service files are rejected.
 
 | Setting | Purpose |
 | --- | --- |
@@ -35,11 +35,11 @@ For `repo-summary-v1` the worker rechecks the request's GitHub App access, obtai
 
 Reads are capped at 128 KiB of README data. The service limits incoming jobs to 8 KiB, eight concurrent requests and an eight-second upstream timeout. An in-memory nonce cache rejects duplicate short-lived authorizations within each running instance. Worker retries sign a fresh nonce. The only external effect of replay after restarting an instance is another public GitHub read. Exhausting the free quota stops the operation.
 
-Run `pnpm exec vitest run packages/agent/test apps/api/test/runtime.test.ts` for the signed transport, hosted configuration, bounds and qualification tests. Run `pnpm --filter @leash/agent build` and `pnpm --filter @leash/agent typecheck` before deployment.
+Run `pnpm exec vitest run packages/agent/test apps/api/test/runtime.test.ts` for the signed transport, hosted configuration, bounds and qualification tests. Run `pnpm --filter @onleash/agent build` and `pnpm --filter @onleash/agent typecheck` before deployment.
 
 ## Optional restricted receipt signer
 
-In a **separate isolated standalone runtime**, set `LEASH_RUNTIME_EXECUTOR_SEED` (independent random secret, at least 32 characters), `LEASH_RECEIPT_ADDRESS` and positive `LEASH_MAX_FEE_WEI` together, then use the explicit `pnpm --filter @leash/agent start:receipt` scope. Normal research/API/worker scopes do not receive this seed. Scoped environment filtering does not isolate processes that can read the same root `.env`; actual custody isolation requires separate access-controlled deployment and key storage. The API needs only the existing runtime job secret and origin. The shared API-hosted handler refuses this seed and cannot be used for receipt signing. Cards publish `leash_executor_address`, derived separately for each request. Seed compromise affects all derived executors; a per-request key compromise affects that request. Back up the seed privately to preserve addresses across restarts.
+In a **separate isolated standalone runtime**, set `LEASH_RUNTIME_EXECUTOR_SEED` (independent random secret, at least 32 characters), `LEASH_RECEIPT_ADDRESS` and positive `LEASH_MAX_FEE_WEI` together, then use the explicit `pnpm --filter @onleash/agent start:receipt` scope. Normal research/API/worker scopes do not receive this seed. Scoped environment filtering does not isolate processes that can read the same root `.env`; actual custody isolation requires separate access-controlled deployment and key storage. The API needs only the existing runtime job secret and origin. The shared API-hosted handler refuses this seed and cannot be used for receipt signing. Cards publish `leash_executor_address`, derived separately for each request. Seed compromise affects all derived executors; a per-request key compromise affects that request. Back up the seed privately to preserve addresses across restarts.
 
 The `sign-receipt` data operation uses a separate HMAC domain over the entire canonical request. It accepts the recent Ed25519 research proof and unsigned Bloxchain meta-transaction, never caller-defined EIP-712 types. It checks Sepolia, request/result hashes, configured receipt, zero value/payment, exact selector/calldata, derived executor, handler/account binding, fee cap, short deadline and SDK-generated message hash. It refuses other operations. The executor holds no gas; the existing journaled broadcaster relays. No automatic broadcast is added. CLI `chain receipt` requires an explicit `LEASH_RECEIPT_SIGNER=runtime` to use this operation and continues to require current stored participant approvals. The configured origin must match the request's recorded agent endpoint; the standalone runtime must retain that agent's research signing seed and the approved executor identity. Selecting another origin is not a migration of an existing agent.
 

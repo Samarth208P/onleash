@@ -34,7 +34,7 @@ export async function authorizeExistingGithub(token: string): Promise<{ error: s
 
 async function beginGithub(token: string, existing: boolean): Promise<{ error: string }> {
   const config = githubInstallConfig();
-  if (!config) return { error: "The GitHub App isn't set up on this Leash server yet." };
+  if (!config) return { error: "The GitHub App isn't set up on this onleash server yet." };
   const view = await getParticipant(token);
   if (!view.ok) return { error: view.message };
   if (

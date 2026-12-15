@@ -12,7 +12,7 @@ import {
   httpsUrlSchema,
   type AgentRecord,
   type CheckOutcome,
-} from '@leash/shared';
+} from '@onleash/shared';
 import {
   SEPOLIA_CHAIN_ID,
   ensRegistryAbi,
@@ -176,7 +176,7 @@ function sameAccount(
   return JSON.stringify(a)?.toLowerCase() === JSON.stringify(b)?.toLowerCase();
 }
 
-/** Leash publishes inline ERC-8004 documents. Never fetch a URI supplied by a token. */
+/** onleash publishes inline ERC-8004 documents. Never fetch a URI supplied by a token. */
 function metadataMatches(uri: string, identity: DiscoveredIdentity) {
   const prefix = 'data:application/json;base64,';
   if (!uri.startsWith(prefix) || uri.length > 32768) return false;
@@ -205,7 +205,7 @@ function metadataMatches(uri: string, identity: DiscoveredIdentity) {
   );
 }
 
-/** Resolve a Leash name independently at one block. No participant endpoint is contacted. */
+/** Resolve a onleash name independently at one block. No participant endpoint is contacted. */
 export async function resolveOnleashIdentity(
   client: PublicClient,
   input: string,

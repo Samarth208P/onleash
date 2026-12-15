@@ -1,5 +1,5 @@
 {
-  "name": "@leash/api",
+  "name": "@onleash/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,11 +17,11 @@
   "dependencies": {
     "@fastify/cors": "11.4.3",
     "@fastify/rate-limit": "11.3.0",
-    "@leash/agent": "workspace:*",
-    "@leash/github": "workspace:*",
-    "@leash/identity": "workspace:*",
-    "@leash/operator": "workspace:*",
-    "@leash/shared": "workspace:*",
+    "@onleash/agent": "workspace:*",
+    "@onleash/github": "workspace:*",
+    "@onleash/identity": "workspace:*",
+    "@onleash/operator": "workspace:*",
+    "@onleash/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "postgres": "4.2.0",

@@ -1,17 +1,17 @@
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 import type { Adapters } from './adapters.js';
 import { unavailable } from './adapters.js';
 import { createChainCheck, type ChainAdapterConfig } from './services/chain-check.js';
 import { createRuntimeAdapters, type RuntimeConfig } from './services/runtime.js';
 import { verifyAgentEndpoint } from './endpoint-proof.js';
-import { checkRoster, recheckConsent, recordConsent } from '@leash/operator';
+import { checkRoster, recheckConsent, recordConsent } from '@onleash/operator';
 import {
   accessMethod,
   checkGithubAccess,
   createGithubAppApi,
   verifyInstallState,
   type GithubAppApi,
-} from '@leash/github';
+} from '@onleash/github';
 import { consentStatement } from './app.js';
 import { sqlParticipantStore, type ParticipantStore } from './participant-store.js';
 import type { Database } from './database.js';

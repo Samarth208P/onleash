@@ -7,7 +7,7 @@ import { Buffer } from 'node:buffer';
 const appId = process.env.GITHUB_APP_ID;
 const slug = process.env.GITHUB_APP_SLUG;
 const keyFile = process.env.GITHUB_APP_PRIVATE_KEY_FILE;
-const repository = process.env.GITHUB_DEMO_REPOSITORY ?? 'Samarth208P/Leash';
+const repository = process.env.GITHUB_DEMO_REPOSITORY ?? 'Samarth208P/onleash';
 if (!appId || !/^\d+$/.test(appId) || !slug || !keyFile || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
   throw new Error(
     'Set GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_APP_PRIVATE_KEY_FILE and a valid GITHUB_DEMO_REPOSITORY',
@@ -27,7 +27,7 @@ async function request(path, token, body) {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${token}`,
       'X-GitHub-Api-Version': '2026-03-10',
-      'User-Agent': 'Leash-setup-check',
+      'User-Agent': 'onleash-setup-check',
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),

@@ -44,8 +44,8 @@ Funding reserves are not measured qualification costs or a promise that subseque
 The planner never opens wallet files, signs or broadcasts. It reads the public [role manifest](../../docs/deployments/onleash-operations-proposed.json), local receipt build artifacts and public RPC. It refuses to overwrite an existing output file. Use a new output filename on each run:
 
 ```powershell
-pnpm --filter @leash/contracts build
-pnpm --filter @leash/identity... build
+pnpm --filter @onleash/contracts build
+pnpm --filter @onleash/identity... build
 $requestUuid = '<actual-canonical-qualification-request-uuid>'
 node scripts/with-env.mjs identity-bootstrap node packages/identity/scripts/prepare-bootstrap.mjs $requestUuid packages/identity/bootstrap-actual-review.json
 ```

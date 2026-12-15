@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { qualifiedDigest, type CheckOutcome } from '@leash/shared';
+import { qualifiedDigest, type CheckOutcome } from '@onleash/shared';
 import { runChainCommand, signerRpc } from '../src/chain-command.js';
 import type { Database } from '../src/database.js';
 

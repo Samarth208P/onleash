@@ -17,13 +17,13 @@ import {
   verifyOnleashRequestResolver,
   type MetaTransaction,
   type TransactionExecutor,
-} from '@leash/identity';
+} from '@onleash/identity';
 import {
   qualifiedDigest,
   agentRecordSchema,
   checkOutcomeSchema,
   type CheckOutcome,
-} from '@leash/shared';
+} from '@onleash/shared';
 import { assertMigrationReady, jsonValue, type Database, type RequestRow } from './database.js';
 import { postgresTransactionJournal } from './transaction-journal.js';
 import { requireApproval } from './services/approvals.js';

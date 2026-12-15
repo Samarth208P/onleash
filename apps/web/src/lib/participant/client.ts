@@ -13,7 +13,7 @@ import {
 } from './schema';
 
 /**
- * Server-side client for the participant routes of the Leash API. The browser never calls the API
+ * Server-side client for the participant routes of the onleash API. The browser never calls the API
  * directly: the API has no CORS, and setup links are capabilities that must stay out of third-party
  * requests and referrers. Import this only from server components and server actions.
  */
@@ -54,7 +54,7 @@ export async function participantCall<T>(
       ok: false,
       status: 0,
       code: 'api_unreachable',
-      message: 'The Leash API could not be reached',
+      message: 'The onleash API could not be reached',
     };
   }
   const json: unknown = await response.json().catch(() => null);
@@ -76,7 +76,7 @@ export async function participantCall<T>(
         ok: false,
         status: 502,
         code: 'unexpected_response',
-        message: 'The Leash API returned an unexpected response',
+        message: 'The onleash API returned an unexpected response',
       };
 }
 

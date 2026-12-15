@@ -2,7 +2,7 @@
 
 For the current implementation and signer commands, see the [identity and governance operating guide](identity-governance-operations.md). Historical deployment evidence below remains scoped to the stated network and dates.
 
-Owner: sam. Base helpers landed in [PR #4](https://github.com/Samarth208P/Leash/pull/4). `onleash.eth` is registered on Sepolia for five ENS years, expiring 2031-12-03 at 14:38 UTC, with a controlled resolver/subregistry. [Public deployment evidence](deployments/onleash-sepolia.json) records the actual mined transactions. No registered agent identity/subname, governed account, mined research receipt or live policy rejection is claimed. G0 is partly evidenced; G0–G3 remain open.
+Owner: sam. Base helpers landed in [PR #4](https://github.com/Samarth208P/onleash/pull/4). `onleash.eth` is registered on Sepolia for five ENS years, expiring 2031-12-03 at 14:38 UTC, with a controlled resolver/subregistry. [Public deployment evidence](deployments/onleash-sepolia.json) records the actual mined transactions. No registered agent identity/subname, governed account, mined research receipt or live policy rejection is claimed. G0 is partly evidenced; G0–G3 remain open.
 
 ## Live parent integration
 
@@ -29,7 +29,7 @@ Research checked 2026-12-04 against primary documentation and installed source:
 | Local Solidity | `0.8.35`, Cancun, optimizer 200, via IR |
 | Foundry / OpenZeppelin | `v1.10.1` / `5.6.1` |
 
-These Bloxchain addresses are upstream addresses, not our account. The verified ENS parent/subregistry/resolver/Universal Resolver are configured in `ONLEASH_SEPOLIA`; the discovery check pins the upstream Sepolia ERC-8004 registry. No live Leash governed account is configured. Verify bytecode, permissions, ABIs, current parent lifetime and faucet balance before further deployment. Reconcile changed upstream manifests deliberately.
+These Bloxchain addresses are upstream addresses, not our account. The verified ENS parent/subregistry/resolver/Universal Resolver are configured in `ONLEASH_SEPOLIA`; the discovery check pins the upstream Sepolia ERC-8004 registry. No live onleash governed account is configured. Verify bytecode, permissions, ABIs, current parent lifetime and faucet balance before further deployment. Reconcile changed upstream manifests deliberately.
 
 ## Publication and readback
 
@@ -43,7 +43,7 @@ Registration records ERC-8004 event evidence, registers the ENSv2 subname and wr
 
 Four distinct addresses are bound into `accountPolicyDigest`:
 
-- **Operator:** administrator and owner of the identity/name; signs configuration through their wallet. Leash never accepts their personal private key.
+- **Operator:** administrator and owner of the identity/name; signs configuration through their wallet. onleash never accepts their personal private key.
 - **Executor:** signs the permitted `submitReceipt(bytes32,bytes32)` action only, with no administration rights. Distinct from HTTP signing and payment keys.
 - **Broadcaster:** broadcasts the executor's signed action, without permission to sign a new receipt. Uses a dedicated faucet-funded test key.
 - **Recovery:** separate operator-controlled recovery authority; policy readback checks its address and one-day timelock. The operator must maintain backups and understand the upstream recovery procedure before deployment/funding. No recovery UI or operational drill exists yet.

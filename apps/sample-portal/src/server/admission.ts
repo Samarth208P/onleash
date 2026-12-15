@@ -1,4 +1,4 @@
-import { qualifiedDigest, resultPayloadSchema, type CheckName } from '@leash/shared';
+import { qualifiedDigest, resultPayloadSchema, type CheckName } from '@onleash/shared';
 import {
   createIdentityClient,
   readAccountPolicy,
@@ -6,7 +6,7 @@ import {
   verifyEnvelope,
   verifyOnleashDiscovery,
   verifyResult,
-} from '@leash/identity';
+} from '@onleash/identity';
 import { z } from 'zod';
 import { apiUrl, type Envelope } from './trust';
 
@@ -25,7 +25,7 @@ export const requiredChecks: CheckName[] = [
 export type Verified = ReturnType<typeof verifyResult>;
 
 /**
- * Throws unless Leash signed the report, it names this organization and request, it is the
+ * Throws unless onleash signed the report, it names this organization and request, it is the
  * request's latest run, and it is inside its validity window. Unlike `verifyReport`, it says
  * nothing about whether the checks passed: an authentic failed run is still an authentic answer.
  */

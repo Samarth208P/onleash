@@ -1,4 +1,4 @@
-import type { JournalEntry, TransactionJournal } from '@leash/identity';
+import type { JournalEntry, TransactionJournal } from '@onleash/identity';
 import { jsonValue, type Database } from './database.js';
 
 export function postgresTransactionJournal(sql: Database): TransactionJournal {

@@ -1,4 +1,4 @@
-import type { PlatformJob } from '@leash/shared';
+import type { PlatformJob } from '@onleash/shared';
 import { z } from 'zod';
 
 const summarySchema = z.object({

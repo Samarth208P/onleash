@@ -3,7 +3,7 @@ import {
   readAccountPolicy,
   verifyIdentity,
   verifyOnleashDiscovery,
-} from '@leash/identity';
+} from '@onleash/identity';
 import type { Address } from 'viem';
 import { unavailable, type Adapters } from '../adapters.js';
 import type { Database } from '../database.js';

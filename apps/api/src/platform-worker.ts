@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { qualifiedDigest, type CheckOutcome } from '@leash/shared';
+import { qualifiedDigest, type CheckOutcome } from '@onleash/shared';
 import { bounded } from './adapters.js';
 import { jsonValue, type Database } from './database.js';
 import { researchGrant, researchGrantActive, researchTokenActive } from './platform-workflows.js';

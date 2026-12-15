@@ -15,7 +15,7 @@ concurrency:
 jobs:
   backend:
     # Keep compute on the requested public repository and standard free runners.
-    if: github.repository == 'Samarth208P/Leash' && github.event.repository.private == false
+    if: github.repository == 'Samarth208P/onleash' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -48,8 +48,8 @@ jobs:
         with:
           version: v1.10.1
           cache: false
-      - run: pnpm --filter @leash/contracts build
+      - run: pnpm --filter @onleash/contracts build
       - run: pnpm test
       - run: pnpm build
       - run: pnpm test:smoke
-      - run: pnpm --filter @leash/contracts test
+      - run: pnpm --filter @onleash/contracts test

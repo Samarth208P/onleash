@@ -10,8 +10,8 @@ import type {
   RequestState,
   RequestView,
   SignedEnvelope,
-} from '@leash/shared';
-import { checkNames, isSuccessfulCheck } from '@leash/shared';
+} from '@onleash/shared';
+import { checkNames, isSuccessfulCheck } from '@onleash/shared';
 import { ApiError } from './errors.js';
 
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -43,7 +43,7 @@ export function connectDatabase(url: string, schema = 'public') {
   const endpoint = new URL(url);
   const hosted = /\.(supabase\.co|pooler\.supabase\.com)$/.test(endpoint.hostname);
   if (hosted && endpoint.port === '6543')
-    throw new Error('Leash workers require Supabase session pooling on port 5432');
+    throw new Error('onleash workers require Supabase session pooling on port 5432');
   return postgres(url, {
     max: hosted ? 5 : 10,
     ...(hosted

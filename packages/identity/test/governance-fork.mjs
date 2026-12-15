@@ -159,7 +159,7 @@ try {
       runtimeSeed,
       {
         request_id: requestId,
-        repo: 'Samarth208P/Leash',
+        repo: 'Samarth208P/onleash',
         nonce: randomUUID(),
         expires_at: Date.now() + 30000,
         operation: 'repo-summary-v1',

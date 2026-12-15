@@ -13,7 +13,7 @@ import {
 
 const account = privateKeyToAccount(generatePrivateKey());
 const other = privateKeyToAccount(generatePrivateKey());
-const statement = 'Leash onboarding consent v1\nRequest: test';
+const statement = 'onleash onboarding consent v1\nRequest: test';
 const now = new Date('2026-12-01T00:00:00Z');
 const deadline = new Date('2026-12-02T00:00:00Z');
 

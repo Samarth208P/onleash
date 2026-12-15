@@ -76,7 +76,7 @@ export function publicKey(seed: string, requestId: string) {
 }
 function payload(job: Job, summary: Summary | null) {
   return Buffer.from(
-    'Leash research proof v1\n' +
+    'onleash research proof v1\n' +
       JSON.stringify({
         job: jobSchema.parse(job),
         summary: summary && summarySchema.parse(summary),
@@ -109,7 +109,7 @@ export function taskDigest(proof: Proof) {
     '0x' +
     createHash('sha256')
       .update(
-        'Leash repo-summary-v1 result\n' +
+        'onleash repo-summary-v1 result\n' +
           JSON.stringify({
             request_id: proof.job.request_id,
             repo: proof.job.repo,

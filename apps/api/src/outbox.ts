@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { SignedEnvelope } from '@leash/shared';
+import type { SignedEnvelope } from '@onleash/shared';
 import type { Database } from './database.js';
 import { postWebhook } from './egress.js';
 

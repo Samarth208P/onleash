@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlatformCapabilities, PlatformJob } from '@leash/shared';
+import type { PlatformCapabilities, PlatformJob } from '@onleash/shared';
 import { openOwnedOrganization, platformRead, platformWrite } from './actions';
 
 const message = (error: unknown) =>
@@ -76,7 +76,7 @@ export function ManagedAgent({
   return (
     <div>
       <p>
-        Leash manages this agent’s signing key and runtime. It can run bounded research against a
+        onleash manages this agent’s signing key and runtime. It can run bounded research against a
         public GitHub repository after you approve an event with research access.
       </p>
       <p className="platform-muted">

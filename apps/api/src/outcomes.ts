@@ -3,7 +3,7 @@ import {
   isSuccessfulCheck,
   type CheckName,
   type CheckOutcome,
-} from '@leash/shared';
+} from '@onleash/shared';
 
 export function validateOutcome(name: CheckName, value: unknown): CheckOutcome {
   const outcome = checkOutcomeSchema.parse(value);

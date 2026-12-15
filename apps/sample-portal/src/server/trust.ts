@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** The trusted Leash API. Verification keys come only from here, never from a submitted envelope. */
+/** The trusted onleash API. Verification keys come only from here, never from a submitted envelope. */
 export const apiUrl = () => process.env.LEASH_API_URL || 'http://127.0.0.1:3002';
 
 export const envelopeSchema = z.object({

@@ -137,7 +137,7 @@ try {
       reference: 'compiled-smoke',
       action: 'provision',
       checks: ['operator_consent', 'runtime'],
-      resource_scope: { repo: 'Samarth208P/Leash', permissions: ['contents:read'] },
+      resource_scope: { repo: 'Samarth208P/onleash', permissions: ['contents:read'] },
       deadline: new Date(Date.now() + 3600_000).toISOString(),
     }),
   });

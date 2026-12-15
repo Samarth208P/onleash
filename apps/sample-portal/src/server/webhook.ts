@@ -1,4 +1,4 @@
-import { verifyEnvelope } from '@leash/identity';
+import { verifyEnvelope } from '@onleash/identity';
 import { z } from 'zod';
 import {
   evaluateAdmission,
@@ -27,7 +27,7 @@ export type WebhookReply = { status: number; body: Record<string, unknown> };
 const reply = (status: number, body: Record<string, unknown>): WebhookReply => ({ status, body });
 
 /**
- * Leash retries 408/425/429/5xx and treats every other status as final. Reply 503 only when a
+ * onleash retries 408/425/429/5xx and treats every other status as final. Reply 503 only when a
  * retry could succeed (keys, store, receiver configuration or chain evidence unavailable): such a
  * delivery is not recorded, so its retry is evaluated again. A bad signature, a foreign
  * organization or an unauthentic report is final and changes nothing. An authentic run that does
@@ -71,7 +71,7 @@ export async function receiveWebhook(
   } catch {
     return reply(503, { error: 'store_unavailable' });
   }
-  // Authenticity first: only a report Leash signed for this request, as its latest run and still
+  // Authenticity first: only a report onleash signed for this request, as its latest run and still
   // inside its validity window, may change the decision. Retries carry identical bytes, so a
   // report that fails here will not improve and is acknowledged without being recorded.
   let v: Verified;

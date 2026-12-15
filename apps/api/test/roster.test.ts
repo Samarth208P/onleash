@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createRequestSchema } from '@leash/shared';
-import { checkRoster, recordConsent, type ConsentRecord } from '@leash/operator';
+import { createRequestSchema } from '@onleash/shared';
+import { checkRoster, recordConsent, type ConsentRecord } from '@onleash/operator';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { createAdapters } from '../src/integrations.js';
 import { consentStatement } from '../src/app.js';

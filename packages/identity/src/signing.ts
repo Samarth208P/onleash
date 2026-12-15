@@ -12,7 +12,7 @@ import {
   type CheckName,
   type CheckOutcome,
   type SignedEnvelope,
-} from '@leash/shared';
+} from '@onleash/shared';
 
 const prefix = 'leash.v1.Ed25519.';
 export function createResultSigner(privateKeyPem: string) {
@@ -42,7 +42,7 @@ export function createResultSigner(privateKeyPem: string) {
   };
 }
 
-/** Fetch trusted JWKS from a configured Leash origin. Never trust a key supplied with a result. */
+/** Fetch trusted JWKS from a configured onleash origin. Never trust a key supplied with a result. */
 export function verifyEnvelope<T>(
   envelope: SignedEnvelope,
   jwks: { keys: (JsonWebKey & { kid?: string })[] },

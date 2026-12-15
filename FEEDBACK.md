@@ -2,7 +2,7 @@
 
 Updated: 2026-12-06. **onleash** uses `@bloxchain/sdk` `2.0.2`, `@bloxchain/contracts` `2.0.0`, and `viem` `2.58.8` on Sepolia (chain ID `11155111`). This document records real engineering observations from our Foundry integration suite, disposable Sepolia fork tests, and our live end-to-end Sepolia qualification run.
 
-**Builder Feedback Form:** submitted on 2026-12-06 by `@SamPy4X` (X) with links to [this repository](https://github.com/Samarth208P/Leash) and `FEEDBACK.md`.
+**Builder Feedback Form:** submitted on 2026-12-06 by `@SamPy4X` (X) with links to [this repository](https://github.com/Samarth208P/onleash) and `FEEDBACK.md`.
 
 ## What we built
 

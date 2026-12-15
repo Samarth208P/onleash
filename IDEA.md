@@ -1,6 +1,6 @@
-# Leash — the shared product idea
+# onleash — the shared product idea
 
-**Leash gets an AI agent ready for a platform to accept and use: create or connect it, establish its identity and permissions, test that it works, and return signed evidence.**
+**onleash gets an AI agent ready for a platform to accept and use: create or connect it, establish its identity and permissions, test that it works, and return signed evidence.**
 
 Built and owned together by **djay and sam** for ETHGlobal Agentic Markets, targeting **ENS and ParticleCS / Bloxchain**. This document defines the shared product vision.
 
@@ -8,9 +8,9 @@ The identity and governance implementation on Sam’s review branch is documente
 
 ## Problem and customer
 
-Organizations accepting external agents repeatedly assemble setup, account authorization, identity registration, wallet checks and qualification tests. Participants repeat those steps for each destination. Leash turns that process into one request and a hosted participant flow.
+Organizations accepting external agents repeatedly assemble setup, account authorization, identity registration, wallet checks and qualification tests. Participants repeat those steps for each destination. onleash turns that process into one request and a hosted participant flow.
 
-The first customer is a hackathon organizer onboarding a GitHub research agent. The organizer specifies its requirements; Leash performs setup and checks; the organizer decides whether to admit the agent. The same model can later support bounty platforms, data providers and companies onboarding external agents.
+The first customer is a hackathon organizer onboarding a GitHub research agent. The organizer specifies its requirements; onleash performs setup and checks; the organizer decides whether to admit the agent. The same model can later support bounty platforms, data providers and companies onboarding external agents.
 
 The value is the managed workflow and independently inspectable evidence. Identity registration alone is not the product. Passing a task does not establish universal competence, and a verified operator does not make every agent action safe.
 
@@ -18,15 +18,15 @@ The value is the managed workflow and independently inspectable evidence. Identi
 
 The connected-workflow extension adds wallet-owned organizations, managed research agent creation and explicit research jobs after scoped connection. The worker rechecks permission, validates signed public-repository output and releases results through a protected receiver route. See [system flow and service boundaries](docs/connected-workflows.md). These features provide a usable off-chain journey; they preserve independent ENS publication, account-policy approval and sponsor qualification gates.
 
-Leash is a shared identity and governance service for agent owners and organizations running events, tasks and hackathons. Owners register an agent once and approve each organization connection separately. Organizations define immutable event rules and roles; owners choose an agent and consent to exact permissions, resource, expiry and usage limits. Both sides can revoke a connection and inspect authorization decisions. Organization services must enforce those decisions at their resource boundary. A registration proves key control, not competence or endpoint safety.
+onleash is a shared identity and governance service for agent owners and organizations running events, tasks and hackathons. Owners register an agent once and approve each organization connection separately. Organizations define immutable event rules and roles; owners choose an agent and consent to exact permissions, resource, expiry and usage limits. Both sides can revoke a connection and inspect authorization decisions. Organization services must enforce those decisions at their resource boundary. A registration proves key control, not competence or endpoint safety.
 
 The existing ENS/ParticleCS onboarding remains the qualification and on-chain evidence path. The reusable platform is additive and does not turn an off-chain connection into on-chain approval. See [platform design and research](docs/agent-platform.md) for implementation boundaries and the connection protocol.
 
-“Connect with Leash” takes inspiration from the familiar Google sign-in window: open a trusted connection screen, choose an agent, review permissions, approve and return to the organization. The analogy describes the interaction pattern. Google authentication is not a product requirement or a missing roadmap item.
+“Connect with onleash” takes inspiration from the familiar Google sign-in window: open a trusted connection screen, choose an agent, review permissions, approve and return to the organization. The analogy describes the interaction pattern. Google authentication is not a product requirement or a missing roadmap item.
 
 ## Hackathon product
 
-| Capability | What Leash does | Evidence returned |
+| Capability | What onleash does | Evidence returned |
 | --- | --- | --- |
 | Agent setup | Provision one bounded GitHub research template; connect existing agents after the core demo. | Agent ID, runtime/endpoint, creation mode and readiness. |
 | Operator and consent | Authenticate the participant, capture request-specific consent, and check organizer roster membership when requested. | Method, scope, timestamp and result; proof of personhood stays `not_requested` in the pilot. |
@@ -36,13 +36,13 @@ The existing ENS/ParticleCS onboarding remains the qualification and on-chain ev
 | Qualification | Run `repo-summary-v1` against an explicit rubric under resource limits. | Versioned outcome, runtime, latency and cost when measurable. |
 | Result delivery | Return a signed, organization-scoped result and webhook; support refresh. | Per-check timestamps, expiry, evidence references and delivery ID. |
 
-ENS makes the agent discoverable by other platforms. Bloxchain enforces what its account may execute. Leash coordinates these with consent, GitHub access and qualification. On-chain permissions do not constrain every off-chain tool action; runtime isolation and scoped tools remain necessary.
+ENS makes the agent discoverable by other platforms. Bloxchain enforces what its account may execute. onleash coordinates these with consent, GitHub access and qualification. On-chain permissions do not constrain every off-chain tool action; runtime isolation and scoped tools remain necessary.
 
 ## One complete demo
 
 1. **Request:** The organizer requests an agent for an approved repository and permits research-result receipt submission.
 2. **Consent:** The participant follows a short-lived link, approves the scope, connects GitHub and confirms the operator role. Declining consent shows the exact remaining action.
-3. **Provision:** Leash starts the bounded agent, gives it a separate signing key, and provisions/configures its governed account. Document ownership, recovery, revocation and custody before account setup.
+3. **Provision:** onleash starts the bounded agent, gives it a separate signing key, and provisions/configures its governed account. Document ownership, recovery, revocation and custody before account setup.
 4. **Identify:** Register its ERC-8004 identity and ENSv2 name. Publish only approved metadata and read the chain back before marking checks verified.
 5. **Discover and qualify:** The portal resolves the name, validates identity/account references and contacts the actual endpoint. The agent reads the approved repo and completes the sample task.
 6. **Execute within policy:** Submit the result hash through the governed account to the permitted receipt-contract function. Only the governed account is authorized as the receipt submitter.
@@ -87,7 +87,7 @@ Existing-agent support, a second requester and richer metrics follow the complet
 
 ## Product boundaries
 
-- Keep personal wallet keys out of Leash; separate operator, signing, execution and payment roles. Keep credentials out of prompts and logs.
+- Keep personal wallet keys out of onleash; separate operator, signing, execution and payment roles. Keep credentials out of prompts and logs.
 - Organizations see only their own requests and consented results. Private data stays off-chain.
 - Limit managed runtime resources, tools and provisioning rate; scope credentials to approved resources.
 - Distinguish verified evidence, self-reported claims and unknown values. Represent expiry and revocation separately from reachability.
@@ -100,4 +100,4 @@ The controlled ENS parent is `onleash.eth` on Sepolia, with real resolver/subreg
 
 Validate the onboarding checklist with actual organizers as time permits. Longer-term demand depends on reducing setup time and manual intervention, not only on minting an identity.
 
-**Demo sentence:** An organizer requests an agent; Leash onboards it, makes it discoverable through ENS, configures its Bloxchain permissions, proves permitted and rejected actions, and delivers the signed evidence used to admit it.
+**Demo sentence:** An organizer requests an agent; onleash onboards it, makes it discoverable through ENS, configures its Bloxchain permissions, proves permitted and rejected actions, and delivers the signed evidence used to admit it.

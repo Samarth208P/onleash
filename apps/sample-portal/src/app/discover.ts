@@ -4,7 +4,7 @@ import {
   resolveOnleashIdentity,
   readAccountPolicy,
   readResearchReceipt,
-} from '@leash/identity';
+} from '@onleash/identity';
 import { z } from 'zod';
 
 const address = z

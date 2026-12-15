@@ -16,7 +16,7 @@ export default function Guide() {
           ],
           [
             'How does an organization connect?',
-            'Publish an event with roles, exact resources, permissions, an expiry and a call limit. Invite owners to choose an agent and approve access. An integrated service checks Leash before each protected operation.',
+            'Publish an event with roles, exact resources, permissions, an expiry and a call limit. Invite owners to choose an agent and approve access. An integrated service checks onleash before each protected operation.',
           ],
           [
             'Can I stop access?',

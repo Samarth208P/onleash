@@ -1,4 +1,4 @@
-# @leash/identity
+# @onleash/identity
 
 Owner: sam. EIP-191 EOA and Ed25519 agent challenges, signed result verification, ENSv2/ERC-8004 publication/readback, deterministic Bloxchain provisioning, restricted policy configuration/readback and durable signed-transaction execution. The `onleash.eth` parent, resolver and subregistry are live on Sepolia; no agent identity or governed-account deployment is claimed.
 
@@ -30,13 +30,13 @@ Report `scope` is always `deployment_prerequisites`; `status` is `blocked`, `una
 
 Validate with `pnpm exec vitest run packages/identity/test/readiness.test.ts packages/identity/test/onleash.test.ts`.
 
-From root: `pnpm build:packages`, `pnpm --filter @leash/identity typecheck`, `pnpm test`, and `pnpm --filter @leash/contracts test` (Foundry required). Package exports compiled ESM with NodeNext `.js` imports; types come from `dist`. Rebuild after source changes. The explicit `development` condition exposes source for tools that support it. This package uses Node crypto and must not be imported into browser client bundles. `@leash/shared` remains browser-safe.
+From root: `pnpm build:packages`, `pnpm --filter @onleash/identity typecheck`, `pnpm test`, and `pnpm --filter @onleash/contracts test` (Foundry required). Package exports compiled ESM with NodeNext `.js` imports; types come from `dist`. Rebuild after source changes. The explicit `development` condition exposes source for tools that support it. This package uses Node crypto and must not be imported into browser client bundles. `@onleash/shared` remains browser-safe.
 
 Functions accept explicit config and viem clients, not global environment variables. Use `createIdentityClient(rpcUrl)` for bounded Sepolia RPC with CCIP-Read disabled. `identityPublication`/`accountPolicyDigest` produce the exact proposed publication/policy for approval. Persist the operator's approval before calling `registerIdentity`, `provisionGovernedAccount` or `configureReceiptPolicy`. Request-level repository consent is not approval to publish metadata or configure an account.
 
 `createJournaledExecutor` needs a persistent `TransactionJournal`; the API provides `postgresTransactionJournal`. It decodes each signed transaction, recovers the sender and checks the chain, nonce, fee quote, gas, destination, calldata and value before journaling. Only legacy and EIP-1559 transactions with no access list are supported. The journal reserves nonces under a sender lock. A caller-supplied authorization check runs immediately before each broadcast or retry. The identity owner, parent issuer and resolver writer are explicit. Their addresses and the chain ID are bound into the publication approval digest. Before a fresh mint, publication simulates minting, child issuance and all three resolver writes with their assigned senders. This checks the exact calls and grants at one block, without spending faucet funds. A predicted token ID can change before mining, so publication checks the actual registration key again if the mint assigns another ID. Simulations cannot guarantee future permissions. A resumed journaled mint skips the fresh preflight because its child may already exist. See the [ENS registry permissions](https://docs.ens.domains/ensv2/permissioned-registry/) and [resolver permissions](https://docs.ens.domains/ensv2/permissioned-resolver/) before assigning signer access. Use a distinct broadcaster for policy submissions; the operator supplies EIP-712 configuration signatures through `signConfiguration`. Never turn operator-wallet challenges into transaction approvals. See [chain integration](../../docs/chain-integration.md) for recovery, custody and remaining live gates.
 
-`createChallenge` creates request/audience/role/expiry-bound text. `verifyChallenge` only verifies cryptography; callers must atomically consume the stored challenge (the API does). EOA proof is not ERC-1271 smart-account control. Agent proof additionally requires a real endpoint verifier. `createResultSigner` signs exact encoded bytes. `verifyEnvelope` verifies authenticity only; `verifyResult` also enforces expected organization/request, current expiry, per-check freshness and the receiver's required checks. Fetch JWKS from a trusted configured Leash origin; never accept a key embedded by a sender. Receivers deduplicate webhook delivery IDs durably.
+`createChallenge` creates request/audience/role/expiry-bound text. `verifyChallenge` only verifies cryptography; callers must atomically consume the stored challenge (the API does). EOA proof is not ERC-1271 smart-account control. Agent proof additionally requires a real endpoint verifier. `createResultSigner` signs exact encoded bytes. `verifyEnvelope` verifies authenticity only; `verifyResult` also enforces expected organization/request, current expiry, per-check freshness and the receiver's required checks. Fetch JWKS from a trusted configured onleash origin; never accept a key embedded by a sender. Receivers deduplicate webhook delivery IDs durably.
 ## Governed research receipts
 
 `predictGovernedAccount(client, requestId, operator)` obtains the deterministic clone from the pinned Sepolia factory. Pass the canonical lower-case request UUID to `readAccountPolicy(client, account, policy, requestId)`. It checks the predicted address, ERC-1167 implementation, factory lineage, role membership, executor and relay grants, permitted target, hooks and timelock at one block. A policy observation expires after five minutes.
@@ -46,12 +46,12 @@ The receipt helpers accept separately scoped signers. `authorizeResearchReceipt`
 With Node 22, Foundry on PATH and workspace dependencies installed, run these from the repository root:
 
 ```sh
-pnpm --filter @leash/contracts build
-pnpm --filter @leash/identity... build
+pnpm --filter @onleash/contracts build
+pnpm --filter @onleash/identity... build
 node packages/identity/test/governance-fork.mjs
 # Also exercise the production chain command with disposable PostgreSQL state.
 pnpm db:up
-pnpm --filter @leash/api... build
+pnpm --filter @onleash/api... build
 node packages/identity/test/governance-fork.mjs --with-db
 ```
 

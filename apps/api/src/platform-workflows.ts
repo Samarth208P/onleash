@@ -8,7 +8,7 @@ import {
   organizationInput,
   type PlatformCapabilities,
   type PlatformJob,
-} from '@leash/shared';
+} from '@onleash/shared';
 import { bounded } from './adapters.js';
 import { rateLimit, sha256, type Database } from './database.js';
 import { ApiError } from './errors.js';

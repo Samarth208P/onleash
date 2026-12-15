@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * Runtime metrics for one qualification request, computed by Leash from its own records. Every
- * value says where it came from: `measured` by Leash, or `unknown` when Leash cannot observe it.
+ * Runtime metrics for one qualification request, computed by onleash from its own records. Every
+ * value says where it came from: `measured` by onleash, or `unknown` when onleash cannot observe it.
  * Nothing here is self-reported by an agent. Durations are milliseconds.
  */
 const duration = z.number().int().nonnegative().nullable();

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { getAddress, isAddress, recoverMessageAddress, type Address, type Hex } from 'viem';
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 
 export const consentMethod = 'eip191_operator_signature';
 export const rosterMethod = 'organization_roster';

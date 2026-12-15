@@ -13,7 +13,7 @@ export const previewSchema = z.object({
     .object({
       domain: z
         .object({
-          name: z.literal('Leash Onboarding'),
+          name: z.literal('onleash Onboarding'),
           version: z.literal('1'),
           chainId: z.literal(11155111),
         })

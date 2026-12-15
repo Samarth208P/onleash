@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import type { PlatformEvent } from '@leash/shared';
+import type { PlatformEvent } from '@onleash/shared';
 
 export function IntegrationKit({ event, api }: { event: PlatformEvent; api: string }) {
   const [selected, select] = useState(event.roles[0]?.name ?? '');
@@ -64,7 +64,7 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
       <p role="status">{status}</p>
       <ol className="integration-steps">
         <li>
-          <a href="https://github.com/Samarth208P/Leash/tree/main/apps/sample-portal">
+          <a href="https://github.com/Samarth208P/onleash/tree/main/apps/sample-portal">
             Use the Next.js receiving portal
           </a>{' '}
           and set these environment variables.
@@ -74,8 +74,8 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
         </li>
         <li>
           {role?.permissions[0] === 'research:run'
-            ? 'Choose Run repository research and review the completed result. Revoke in Leash, then confirm further runs and result reads are denied.'
-            : 'Try the protected resource. Revoke in Leash, then try again: access must be denied.'}
+            ? 'Choose Run repository research and review the completed result. Revoke in onleash, then confirm further runs and result reads are denied.'
+            : 'Try the protected resource. Revoke in onleash, then try again: access must be denied.'}
         </li>
       </ol>
       <p className="platform-muted">
@@ -83,7 +83,7 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
         Check every additional protected operation on your server. Tokens last at most an hour;
         reconnect when expired. Event access ends {new Date(event.expires_at).toLocaleString()}.
       </p>
-      <a href="https://github.com/Samarth208P/Leash/blob/sam/docs/organization-quickstart.md">
+      <a href="https://github.com/Samarth208P/onleash/blob/sam/docs/organization-quickstart.md">
         Integration guide and troubleshooting
       </a>
     </details>

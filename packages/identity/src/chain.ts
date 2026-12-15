@@ -23,7 +23,7 @@ import {
   httpsUrlSchema,
   type AgentRecord,
   type CheckOutcome,
-} from '@leash/shared';
+} from '@onleash/shared';
 
 export const SEPOLIA_CHAIN_ID = 11155111;
 export function createIdentityClient(rpcUrl: string): PublicClient {

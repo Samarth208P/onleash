@@ -37,7 +37,7 @@ For one organizer request and one public GitHub research agent, the participant 
 
 ### Read-only infrastructure verification
 
-At [Sepolia block 12270418](https://sepolia.etherscan.io/block/12270418), the upstream identity registry at 0x8004A818BFB912233c491871b3d84c89A494BD9e returned true for ERC-721. Its EIP-1967 implementation slot pointed to 0x7274e874ca62410a93bd8bf61c69d8045e399c02, which had bytecode. The factory at 0xd0b7fb73518a6f02a06213c909ecb9f410c48da8 and account template at 0xcd82b509a099b69e612ebc8c20bbe9f900b17402 both had bytecode. From the repository root, run `node docs/identity-and-accounts/check-sepolia.mjs` with Node 22. The [read-only diagnostic](check-sepolia.mjs) uses a public RPC and requires no key. It reads a safe block, checks all four addresses and fails if the registry implementation changes. A separate run passed at block 12270367. This check establishes infrastructure availability only. It neither exercises mint permissions nor deploys a Leash account.
+At [Sepolia block 12270418](https://sepolia.etherscan.io/block/12270418), the upstream identity registry at 0x8004A818BFB912233c491871b3d84c89A494BD9e returned true for ERC-721. Its EIP-1967 implementation slot pointed to 0x7274e874ca62410a93bd8bf61c69d8045e399c02, which had bytecode. The factory at 0xd0b7fb73518a6f02a06213c909ecb9f410c48da8 and account template at 0xcd82b509a099b69e612ebc8c20bbe9f900b17402 both had bytecode. From the repository root, run `node docs/identity-and-accounts/check-sepolia.mjs` with Node 22. The [read-only diagnostic](check-sepolia.mjs) uses a public RPC and requires no key. It reads a safe block, checks all four addresses and fails if the registry implementation changes. A separate run passed at block 12270367. This check establishes infrastructure availability only. It neither exercises mint permissions nor deploys a onleash account.
 
 ## Build in three reviewable changes
 
@@ -63,7 +63,7 @@ Record the chain ID, observed block/hash, registry and implementation, token ID,
 
 Sam owns the backend, identity package and contracts. Djay owns the participant flow, organizer dashboard, receiving portal, GitHub/operator adapters, bounded agent runtime, qualification and receipt tool. Both review shared schemas and the hosted flow.
 
-Djay contributed to the initial work split in [PR #1](https://github.com/Samarth208P/Leash/pull/1) and added the participant setup page, server-side API client, wallet connection, request-specific consent signing, wallet challenge, GitHub step and remaining-action messages in [PR #5](https://github.com/Samarth208P/Leash/pull/5).
+Djay contributed to the initial work split in [PR #1](https://github.com/Samarth208P/onleash/pull/1) and added the participant setup page, server-side API client, wallet connection, request-specific consent signing, wallet challenge, GitHub step and remaining-action messages in [PR #5](https://github.com/Samarth208P/onleash/pull/5).
 
 ## Rehearsal notes
 

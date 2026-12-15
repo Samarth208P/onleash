@@ -66,7 +66,7 @@ export async function currentAdmission(
     return {
       status: 'error',
       message:
-        'Current qualification could not be confirmed. Refresh the checks in Leash and try again.',
+        'Current qualification could not be confirmed. Refresh the checks in onleash and try again.',
     };
   }
 }

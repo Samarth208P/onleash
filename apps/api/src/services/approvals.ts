@@ -4,7 +4,7 @@ import {
   verifyApproval,
   type ApprovalChallenge,
   type ApprovalScope,
-} from '@leash/identity';
+} from '@onleash/identity';
 import { jsonValue, type Database } from '../database.js';
 import { ApiError } from '../errors.js';
 

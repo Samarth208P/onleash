@@ -9,7 +9,7 @@ import type {
   PlatformConnection,
   PlatformDecision,
   PlatformEvent,
-} from '@leash/shared';
+} from '@onleash/shared';
 import { WalletProviders } from '../participant/[token]/wallet';
 import { IntegrationKit } from './integration-kit';
 import { ManagedAgent, OwnedOrganizations, OwnerJobs, ServiceReadiness } from './managed-workspace';
@@ -330,7 +330,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           <div className="platform-empty">
             <h3>No agents yet</h3>
             <p>
-              Create a research agent that Leash runs for you, or register an agent you already run
+              Create a research agent that onleash runs for you, or register an agent you already run
               using its public key and a signature from its runtime.
             </p>
           </div>
@@ -343,7 +343,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                 <p className="platform-muted">{a.endpoint}</p>
                 <p>
                   {a.managed
-                    ? 'Managed runtime · Signing key held by Leash'
+                    ? 'Managed runtime · Signing key held by onleash'
                     : 'Agent key proven · Endpoint self-reported'}
                   {a.disabled_at ? ' · Disabled' : ''}
                 </p>
@@ -976,7 +976,7 @@ function Connections({
       <h2>Connections and usage</h2>
       <p className="platform-muted">
         Counts are authorized operation reservations, not completed tasks or model tokens. Services
-        must enforce Leash decisions before executing work.
+        must enforce onleash decisions before executing work.
       </p>
       <Notice text={error} error />
       {credential && (

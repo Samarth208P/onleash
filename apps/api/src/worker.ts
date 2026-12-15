@@ -7,8 +7,8 @@ import {
   type CheckName,
   type CheckOutcome,
   type ResultPayload,
-} from '@leash/shared';
-import { createResultSigner, currentWalletProof } from '@leash/identity';
+} from '@onleash/shared';
+import { createResultSigner, currentWalletProof } from '@onleash/identity';
 import { bounded, unavailable, type Adapters, type OperationContext } from './adapters.js';
 import { jsonValue, requestView, type Database, type RequestRow, type RunRow } from './database.js';
 import { LeaseLostError } from './errors.js';

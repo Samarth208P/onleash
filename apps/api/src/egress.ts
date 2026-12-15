@@ -74,8 +74,8 @@ export async function postWebhook(
           Host: url.host,
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(body),
-          'Leash-Delivery-Id': deliveryId,
-          'User-Agent': 'Leash/1',
+          'onleash-Delivery-Id': deliveryId,
+          'User-Agent': 'onleash/1',
         },
       },
       (response) => {

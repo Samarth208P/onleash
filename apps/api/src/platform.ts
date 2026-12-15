@@ -8,7 +8,7 @@ import {
   platformAgentInput,
   type PlatformEventInput,
   type PlatformAgentInput,
-} from '@leash/shared';
+} from '@onleash/shared';
 import { ApiError } from './errors.js';
 import { jsonValue, rateLimit, sha256, type Database } from './database.js';
 import { registerPlatformWorkflows, type WorkflowOptions } from './platform-workflows.js';
@@ -138,7 +138,7 @@ export function registerPlatform(
       id = randomUUID(),
       expires = new Date(Date.now() + 300000);
     await rateLimit(sql, `login:${subject}`, 10);
-    const message = `Leash owner sign-in v1\nAudience: ${origin}\nOwner: ${subject}\nNonce: ${id}\nExpires: ${expires.toISOString()}\nSign in to manage your agents and organization connections. This does not authorize wallet transactions.`;
+    const message = `onleash owner sign-in v1\nAudience: ${origin}\nOwner: ${subject}\nNonce: ${id}\nExpires: ${expires.toISOString()}\nSign in to manage your agents and organization connections. This does not authorize wallet transactions.`;
     await sql`INSERT INTO platform_challenges(id,subject,purpose,message,expires_at) VALUES (${id},${subject},'login',${message},${expires})`;
     return { challenge_id: id, message, expires_at: expires };
   });
@@ -208,7 +208,7 @@ export function registerPlatform(
     input.public_key = canonical;
     const id = randomUUID(),
       expires = new Date(Date.now() + 300000);
-    const message = `Leash agent registration v1\nAudience: ${origin}\nOwner: ${who}\nMetadata SHA-256: ${sha256(JSON.stringify(input))}\nNonce: ${id}\nExpires: ${expires.toISOString()}`;
+    const message = `onleash agent registration v1\nAudience: ${origin}\nOwner: ${who}\nMetadata SHA-256: ${sha256(JSON.stringify(input))}\nNonce: ${id}\nExpires: ${expires.toISOString()}`;
     await sql`INSERT INTO platform_challenges(id,subject,purpose,message,data,expires_at) VALUES (${id},${who},'agent',${message},${sql.json(input)},${expires})`;
     return { challenge_id: id, message, expires_at: expires };
   });

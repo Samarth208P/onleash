@@ -1,4 +1,4 @@
-import { platformUrl } from '@leash/shared';
+import { platformUrl } from '@onleash/shared';
 import { z } from 'zod';
 export function connectionConfig() {
   const result = z

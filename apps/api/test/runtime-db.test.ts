@@ -1,8 +1,8 @@
 import { randomUUID, generateKeyPairSync } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { attest, publicKey, summarize, type Job } from '@leash/agent';
-import type { GithubAppApi } from '@leash/github';
+import { attest, publicKey, summarize, type Job } from '@onleash/agent';
+import type { GithubAppApi } from '@onleash/github';
 import { createRuntimeAdapters } from '../src/services/runtime.js';
 import { buildApp } from '../src/app.js';
 import { createAdapters } from '../src/integrations.js';

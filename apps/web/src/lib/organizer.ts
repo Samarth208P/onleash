@@ -11,7 +11,7 @@ import {
   createRequestSchema,
   refreshSchema,
   runtimeMetricsSchema,
-} from '@leash/shared';
+} from '@onleash/shared';
 import { setupTokenPattern } from './participant/schema';
 const view = resultPayloadSchema.omit({
   version: true,

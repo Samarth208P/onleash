@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { attest, publicKey, summarize, type Job } from '@leash/agent';
+import { attest, publicKey, summarize, type Job } from '@onleash/agent';
 import { performRuntimeCheck } from '../src/services/runtime.js';
 import type { OperationContext } from '../src/adapters.js';
 
@@ -11,7 +11,7 @@ it.each(['valid', 'bad-signature', 'wrong-summary', 'wrong-commit'])(
     const sha = 'a'.repeat(40),
       seed = 'x'.repeat(32),
       requestId = randomUUID(),
-      text = '# Leash\n\nReads the approved public repository.';
+      text = '# onleash\n\nReads the approved public repository.';
     const endpoint = 'https://runtime.example/agents/' + requestId;
     vi.stubGlobal(
       'fetch',

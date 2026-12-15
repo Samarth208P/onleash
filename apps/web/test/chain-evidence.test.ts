@@ -38,7 +38,7 @@ describe('chain evidence', () => {
       'https://sepolia.etherscan.io/address/0xab666b18dBAE69184EAc3170EDfA1228837EDC53',
     );
     expect(evidenceLink('transaction', 'not-a-hash')).toBeUndefined();
-    expect(evidenceLink('github_repository', 'Samarth208P/Leash')).toBeUndefined();
+    expect(evidenceLink('github_repository', 'Samarth208P/onleash')).toBeUndefined();
   });
 
   it('formats small fees in gwei and larger ones as test ETH, without scientific notation', () => {

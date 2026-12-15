@@ -1,4 +1,4 @@
-"""Original 3D art for the Leash web app. Run: blender -b --factory-startup --python leash_art.py -- <out_dir> [only]"""
+"""Original 3D art for the onleash web app. Run: blender -b --factory-startup --python leash_art.py -- <out_dir> [only]"""
 import math
 import os
 import sys

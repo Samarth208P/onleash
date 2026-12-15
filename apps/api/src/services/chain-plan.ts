@@ -6,13 +6,13 @@ import {
   RECEIPT_SELECTOR,
   type AccountPolicy,
   type ApprovalPurpose,
-} from '@leash/identity';
+} from '@onleash/identity';
 import {
   addressSchema,
   agentRecordSchema,
   type AgentRecord,
   type CheckOutcome,
-} from '@leash/shared';
+} from '@onleash/shared';
 import type { Address } from 'viem';
 import { ApiError } from '../errors.js';
 import type { Database, RequestRow } from '../database.js';
@@ -90,7 +90,7 @@ export async function loadChainPlan(
       { operator, issuer, recordWriter },
       row.id,
     );
-    const description = 'Leash research agent';
+    const description = 'onleash research agent';
     const publication = identityPublication(row.id, agent, identityConfig, description);
     return {
       purpose,

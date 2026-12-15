@@ -1,5 +1,5 @@
 import { isAddress, recoverMessageAddress, verifyMessage } from 'viem';
-import type { CheckName, CheckOutcome } from '@leash/shared';
+import type { CheckName, CheckOutcome } from '@onleash/shared';
 import {
   participantSteps,
   setupTokenPattern,
@@ -10,7 +10,7 @@ import {
 } from '../src/lib/participant/schema';
 
 /**
- * In-memory participant API fixture for unit tests. It is not Leash and proves
+ * In-memory participant API fixture for unit tests. It is not onleash and proves
  * nothing to an organizer. It follows docs/api-contract.md so the UI can be exercised without the
  * real API's PostgreSQL. Signatures are checked for real; the GitHub step is simulated. Every
  * outcome carries detail.mock = true.
@@ -69,7 +69,7 @@ const locked = fail(409, 'request_locked', 'Participant actions are closed for t
 
 function consentStatement(r: MockRequest): string {
   return [
-    'Leash onboarding consent v1',
+    'onleash onboarding consent v1',
     `Organization: ${MOCK_ORGANIZATION_ID}`,
     `Request: ${r.view.request_id}`,
     'Scope digest (SHA-256): mock-digest-not-computed',
@@ -202,7 +202,7 @@ export async function postWalletChallenge(
   const id = crypto.randomUUID();
   const expiresAt = Date.now() + 5 * 60_000;
   const message = [
-    'Leash wallet challenge (MOCK)',
+    'onleash wallet challenge (MOCK)',
     `Request: ${r.view.request_id}`,
     `Role: ${body.role}`,
     `Address: ${body.address}`,

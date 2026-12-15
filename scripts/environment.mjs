@@ -121,7 +121,7 @@ const fileVariables = new Set([
 
 /** Keep OS/tooling settings, remove inherited application credentials, then select the scope. */
 export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) {
-  if (!Object.hasOwn(scopes, scope)) throw new Error('Unknown Leash environment scope');
+  if (!Object.hasOwn(scopes, scope)) throw new Error('Unknown onleash environment scope');
   const configured = {};
   for (const [name, value] of Object.entries(inherited)) {
     if (value === undefined || !projectVariable.test(name)) continue;
@@ -169,7 +169,7 @@ export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) 
 
 /** Reject legacy service files without opening them; Next would otherwise load them again. */
 export async function loadServiceEnvironment(scope, rootDirectory, inherited) {
-  if (!Object.hasOwn(scopes, scope)) throw new Error('Unknown Leash environment scope');
+  if (!Object.hasOwn(scopes, scope)) throw new Error('Unknown onleash environment scope');
   const directory = resolve(rootDirectory, directories[scope]);
   let names = [];
   try {

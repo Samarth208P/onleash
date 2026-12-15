@@ -113,7 +113,7 @@ export function createRuntimeService(options: RuntimeOptions) {
       url = agentEndpoint(options.origin, requestId);
     if (req.method === 'GET' && path[2])
       return reply(200, {
-        name: 'Leash repository researcher',
+        name: 'onleash repository researcher',
         description: 'Reads one public repository README at a pinned commit.',
         url,
         protocolVersion: '0.3.0',

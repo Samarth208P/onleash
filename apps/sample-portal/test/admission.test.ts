@@ -4,8 +4,8 @@ import { inspectResult } from '../src/app/verify.js';
 import { address, hash, org, report, request, run, signer } from './fixtures.js';
 
 const chain = vi.hoisted(() => ({ discovery: vi.fn(), policy: vi.fn(), receipt: vi.fn() }));
-vi.mock('@leash/identity', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@leash/identity')>()),
+vi.mock('@onleash/identity', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@onleash/identity')>()),
   createIdentityClient: () => ({}),
   verifyOnleashDiscovery: chain.discovery,
   readAccountPolicy: chain.policy,

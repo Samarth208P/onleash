@@ -1,4 +1,4 @@
-import { createResultSigner } from '@leash/identity';
+import { createResultSigner } from '@onleash/identity';
 import { bounded } from './adapters.js';
 import { startBackgroundWorkers } from './background.js';
 import { loadConfig } from './config.js';
@@ -33,7 +33,7 @@ try {
     (task) => console.error('Background operation failed:', task),
     5000,
   );
-  console.info('Leash durable worker ready');
+  console.info('onleash durable worker ready');
   let closing = false;
   const close = async () => {
     if (closing) return;

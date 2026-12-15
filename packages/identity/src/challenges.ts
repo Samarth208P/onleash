@@ -1,6 +1,6 @@
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
 import { verifyMessage, type Address, type Hex } from 'viem';
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 
 export interface Challenge {
   id: string;
@@ -24,7 +24,7 @@ export function createChallenge(
   const issued_at = now.toISOString();
   const expires_at = new Date(now.getTime() + ttlMs).toISOString();
   const message = [
-    'Leash control challenge v1',
+    'onleash control challenge v1',
     `Audience: ${input.audience}`,
     `Request: ${input.request_id}`,
     `Challenge: ${input.id}`,

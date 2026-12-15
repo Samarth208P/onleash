@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { publicKey, summarize } from '@leash/agent';
+import { publicKey, summarize } from '@onleash/agent';
 import { createRuntime } from '../../../packages/agent/src/server.js';
 import {
   createPlatformRuntime,

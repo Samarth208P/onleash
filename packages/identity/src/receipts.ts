@@ -8,7 +8,7 @@ import {
   type MetaTransaction,
 } from '@bloxchain/sdk';
 import { basicAccountAbi } from '@bloxchain/sdk/abi/BasicAccount';
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 import {
   encodeAbiParameters,
   encodeFunctionData,

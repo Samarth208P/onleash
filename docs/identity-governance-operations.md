@@ -18,14 +18,14 @@ Set `LEASH_RECEIPT_SIGNER=wallet` in the [root environment](../.env.example) for
 
 | Command from the repository root | Effect |
 | --- | --- |
-| `pnpm --filter @leash/api chain predict <request-uuid> <operator-address>` | Read the deterministic factory address for the account. No wallet required. |
-| `pnpm --filter @leash/api chain complete <request-uuid> --broadcast` | Run account, policy, publication, receipt authorization and receipt submission in order through the existing approval-checked, journaled commands. Stop at the first failure. |
-| `pnpm --filter @leash/api chain account <request-uuid> --broadcast` | Ask the operator to create the approved Sepolia account. |
-| `pnpm --filter @leash/api chain policy <request-uuid> --broadcast` | Ask the operator to approve the restricted policy and the broadcaster to relay it. Verify exact permissions, roles and the receipt target. |
-| `pnpm --filter @leash/api chain publish <request-uuid> --broadcast` | Register approved public metadata and ENS records with the assigned signers, read them back and attach the identity to the request. |
-| `pnpm --filter @leash/api chain authorize <request-uuid> --broadcast` | Ask the receipt organizer to authorize the request’s account until its deadline. |
-| `pnpm --filter @leash/api chain receipt <request-uuid> --broadcast` | Ask the restricted executor to sign the latest fresh, qualified result and the broadcaster to submit it. A caller cannot supply the result hash. |
-| `pnpm --filter @leash/api chain revoke <request-uuid> --broadcast` | Ask the receipt organizer to withdraw this permission. Existing hashes remain public. This withdrawal remains possible after participant consent expires. |
+| `pnpm --filter @onleash/api chain predict <request-uuid> <operator-address>` | Read the deterministic factory address for the account. No wallet required. |
+| `pnpm --filter @onleash/api chain complete <request-uuid> --broadcast` | Run account, policy, publication, receipt authorization and receipt submission in order through the existing approval-checked, journaled commands. Stop at the first failure. |
+| `pnpm --filter @onleash/api chain account <request-uuid> --broadcast` | Ask the operator to create the approved Sepolia account. |
+| `pnpm --filter @onleash/api chain policy <request-uuid> --broadcast` | Ask the operator to approve the restricted policy and the broadcaster to relay it. Verify exact permissions, roles and the receipt target. |
+| `pnpm --filter @onleash/api chain publish <request-uuid> --broadcast` | Register approved public metadata and ENS records with the assigned signers, read them back and attach the identity to the request. |
+| `pnpm --filter @onleash/api chain authorize <request-uuid> --broadcast` | Ask the receipt organizer to authorize the request’s account until its deadline. |
+| `pnpm --filter @onleash/api chain receipt <request-uuid> --broadcast` | Ask the restricted executor to sign the latest fresh, qualified result and the broadcaster to submit it. A caller cannot supply the result hash. |
+| `pnpm --filter @onleash/api chain revoke <request-uuid> --broadcast` | Ask the receipt organizer to withdraw this permission. Existing hashes remain public. This withdrawal remains possible after participant consent expires. |
 
 Before sending a receipt, refresh the sample task if its observation is stale. After publication and policy setup, refresh the requested checks from the dashboard to obtain a fresh signed report. The receiver independently verifies the name and token, the account, receipt and current report. A request marked completed alone is insufficient for admission.
 
@@ -42,5 +42,5 @@ A successful sequence reports `chain_steps_completed`, not qualified admission. 
 ## Recovery and withdrawal
 
 - A failed or interrupted operation retains its signed transaction in PostgreSQL. Retry the same command with the same request, configuration and fresh approval. Never remove journal rows to make a retry pass. Reconcile a mined revert with the reviewed intent before attempting a replacement.
-- If the participant withdraws consent, Leash stops new work and retires the current result. The original operator can use the withdrawal section on the invitation until the request deadline, including after setup access expires. A transaction already broadcast cannot be recalled. The organizer can separately revoke the on-chain receipt authorization.
+- If the participant withdraws consent, onleash stops new work and retires the current result. The original operator can use the withdrawal section on the invitation until the request deadline, including after setup access expires. A transaction already broadcast cannot be recalled. The organizer can separately revoke the on-chain receipt authorization.
 - The API and runtime can run without any chain signing capability. When prerequisites, test funds, or free hosting capacity are unavailable, leave the affected checks unavailable. No part of this runbook authorizes a mainnet transaction or a paid fallback.

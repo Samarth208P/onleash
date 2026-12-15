@@ -45,7 +45,7 @@ import {
   type PublicClient,
 } from 'viem';
 import { sepolia } from 'viem/chains';
-import type { CheckOutcome } from '@leash/shared';
+import type { CheckOutcome } from '@onleash/shared';
 import {
   confirmIntent,
   SEPOLIA_CHAIN_ID,

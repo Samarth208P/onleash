@@ -4,13 +4,13 @@ import {
   acceptApproval,
   requireApproval,
 } from '../src/services/approvals.js';
-import { approvalTypedData } from '@leash/identity';
+import { approvalTypedData } from '@onleash/identity';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts';
-import { createResultSigner, verifyEnvelope, verifyResult } from '@leash/identity';
-import type { DeliveryPayload, ResultPayload, CheckOutcome, CheckName } from '@leash/shared';
-import { runtimeMetricsSchema } from '@leash/shared';
+import { createResultSigner, verifyEnvelope, verifyResult } from '@onleash/identity';
+import type { DeliveryPayload, ResultPayload, CheckOutcome, CheckName } from '@onleash/shared';
+import { runtimeMetricsSchema } from '@onleash/shared';
 import { createRuntimeAdapters } from '../src/services/runtime.js';
 import { sqlParticipantStore } from '../src/participant-store.js';
 import { createAdapters } from '../src/integrations.js';
@@ -26,7 +26,7 @@ import { claimRun, processRun, runOnce } from '../src/worker.js';
 import { deliverOnce } from '../src/outbox.js';
 import type { Adapters } from '../src/adapters.js';
 import { postgresTransactionJournal } from '../src/transaction-journal.js';
-import type { JournalEntry } from '@leash/identity';
+import type { JournalEntry } from '@onleash/identity';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const schema = `test_${randomUUID().replaceAll('-', '')}`;

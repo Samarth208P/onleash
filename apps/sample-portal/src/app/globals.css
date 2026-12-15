@@ -27,7 +27,7 @@ body {
   color: var(--ink);
   font: 500 16px/1.5 var(--ui);
 }
-/* The page is one white sheet on black, like the Leash app. */
+/* The page is one white sheet on black, like the onleash app. */
 .portal {
   max-width: 980px;
   min-height: calc(100svh - 16px);

@@ -1,4 +1,4 @@
-import type { AgentRecord, CheckName, CheckOutcome, CreateRequest } from '@leash/shared';
+import type { AgentRecord, CheckName, CheckOutcome, CreateRequest } from '@onleash/shared';
 
 /** Adapters must honor abort, bound output, and reconcile resources by operationId before writes. */
 export interface OperationContext {

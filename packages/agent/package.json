@@ -1,5 +1,5 @@
 {
-  "name": "@leash/agent",
+  "name": "@onleash/agent",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@bloxchain/sdk": "2.0.2",
-    "@leash/identity": "workspace:*",
+    "@onleash/identity": "workspace:*",
     "viem": "2.58.8",
     "zod": "3.25.76"
   }

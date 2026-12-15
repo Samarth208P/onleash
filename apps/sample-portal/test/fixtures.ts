@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { createResultSigner } from '@leash/identity';
-import { checkNames } from '@leash/shared';
+import { createResultSigner } from '@onleash/identity';
+import { checkNames } from '@onleash/shared';
 
 export const signer = createResultSigner(
   generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
@@ -76,7 +76,7 @@ export function report(
   });
 }
 
-/** A webhook delivery as Leash's outbox signs it: an outer envelope around the signed result. */
+/** A webhook delivery as onleash's outbox signs it: an outer envelope around the signed result. */
 export function delivery(
   result = report(),
   fields: Partial<{ delivery_id: string; request_id: string; organization_id: string }> = {},

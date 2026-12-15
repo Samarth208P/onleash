@@ -1,5 +1,5 @@
 import { ApiError } from './errors.js';
-import type { ConsentRecord, ConsentStore } from '@leash/operator';
+import type { ConsentRecord, ConsentStore } from '@onleash/operator';
 import type { Database, RequestRow } from './database.js';
 
 export interface InstallationRecord {

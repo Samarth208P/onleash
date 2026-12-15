@@ -33,14 +33,14 @@ export default async function Challenge({ params }: { params: Promise<{ requestI
         <h1>{unlocked ? 'Unlocked.' : 'Locked.'}</h1>
       </section>
       {!valid ? (
-        <p role="status">This link does not name a Leash request.</p>
+        <p role="status">This link does not name a onleash request.</p>
       ) : !store ? (
         <p role="status">The receiver has no store configured, so it cannot record unlocks.</p>
       ) : failed ? (
         <p role="status">The receiver could not read its records. Try again shortly.</p>
       ) : !decision ? (
         <p role="status">
-          No verified Leash result has arrived for this request yet. The organizer’s webhook
+          No verified onleash result has arrived for this request yet. The organizer’s webhook
           delivers it when the checks finish; refresh this page then.
         </p>
       ) : unlocked ? (

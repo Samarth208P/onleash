@@ -24,7 +24,7 @@ if ([...input.matchAll(pattern)].length !== 1) throw new Error('Expected one adm
 const values = parseEnv(input);
 const url = new URL(values.LEASH_MIGRATION_DATABASE_URL);
 if (url.hostname !== 'aws-0-ap-south-1.pooler.supabase.com' || url.username !== 'postgres.shnmpodizdrwtgayfeds') {
-  throw new Error('Migration environment does not target the expected Leash administrator');
+  throw new Error('Migration environment does not target the expected onleash administrator');
 }
 url.password = encodeURIComponent(process.env.LEASH_NEW_ADMIN_PASSWORD);
 delete process.env.LEASH_NEW_ADMIN_PASSWORD;

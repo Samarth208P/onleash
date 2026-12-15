@@ -3,7 +3,7 @@ import { githubInstallConfig, handleGithubCallback } from '@/lib/participant/git
 
 export const dynamic = 'force-dynamic';
 
-/** GitHub redirects here after the participant installs and authorizes the Leash GitHub App. */
+/** GitHub redirects here after the participant installs and authorizes the onleash GitHub App. */
 export function GET(request: Request) {
   return handleGithubCallback(request, {
     config: githubInstallConfig(),

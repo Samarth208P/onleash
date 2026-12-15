@@ -6,7 +6,7 @@ Owner: sam. Project created and linked with pinned Supabase CLI **3.5.0** on 202
 
 ## Project and free-tier boundary
 
-- Organization: `Leash` (`trzvzglmwdyziisyonbn`); project: `leash` (`shnmpodizdrwtgayfeds`), Mumbai / `ap-south-1`.
+- Organization: `onleash` (`trzvzglmwdyziisyonbn`); project: `leash` (`shnmpodizdrwtgayfeds`), Mumbai / `ap-south-1`.
 - [Project dashboard](https://supabase.com/dashboard/project/shnmpodizdrwtgayfeds). Public project metadata is in `supabase/project.json`; credentials and CLI link/cache state are not committed.
 - Created in a new organization with default free provisioning, without selecting paid compute, HA, add-ons, paid IPv4 or an upgrade. Current [Free limits](https://supabase.com/pricing) are two active projects per eligible owner/admin, 500 MB database/project, 5 GB egress, and pausing after a week of inactivity. [Billing is organization-scoped](https://supabase.com/docs/guides/platform/billing-on-supabase). At limits/pause, resume within free limits or report unavailable; do not buy an upgrade or automate artificial keep-alive traffic.
 - The user's other organizations/projects were inspected read-only and remain untouched. The local Docker database/volume was retained; it is not the application's configured `DATABASE_URL` anymore.
@@ -21,7 +21,7 @@ The public Supabase CA is bundled at `apps/api/certs/prod-ca-2021.crt`; its sour
 
 The schema is not exposed to the Data API, and `anon`, `authenticated`, `service_role` and `PUBLIC` receive no access to its tables/functions. All 24 application/ledger tables have RLS after applying migrations 0002 and 0003 on 2026-12-05. A NOLOGIN group, `leash_app`, has only backend SELECT/INSERT/UPDATE/DELETE and needed sequence use; per-service login `leash_sam` inherits it, without superuser/createdb/createrole/replication/bypassrls rights. The migration ledger is SELECT-only for that runtime group. No CREATE privilege is granted on the schema.
 
-RLS allows the backend group to operate across application organizations; it is not Supabase-user/tenant authorization. Organization scoping remains enforced by the tested Leash API. The Data API roles cannot use this policy or reach the schema. See [Supabase API security](https://supabase.com/docs/guides/api/securing-your-api).
+RLS allows the backend group to operate across application organizations; it is not Supabase-user/tenant authorization. Organization scoping remains enforced by the tested onleash API. The Data API roles cannot use this policy or reach the schema. See [Supabase API security](https://supabase.com/docs/guides/api/securing-your-api).
 
 ## CLI and migration workflow
 
@@ -45,7 +45,7 @@ pnpm exec supabase db query --remote --file supabase/bootstrap.sql --yes
 An administrator separately provisions per-service login credentials and stores them privately. The committed SQL contains no passwords. Store administrator settings in root `.env` as `LEASH_MIGRATION_DATABASE_URL` and `LEASH_MIGRATION_DATABASE_SCHEMA`. Only the explicit migration scope maps these to the CLI database settings; there is no fallback from ordinary service credentials. Then apply the tracked idempotent permissions/RLS setup:
 
 ```powershell
-pnpm --filter @leash/api db:migrate
+pnpm --filter @onleash/api db:migrate
 pnpm exec supabase db query --remote --file supabase/harden.sql --yes
 pnpm exec supabase db advisors --remote --type security --level warn --fail-on error
 ```
@@ -54,7 +54,7 @@ The root file holds both roles under distinct names; keep service `DATABASE_URL`
 
 The user subsequently reset the project `postgres` password in the dashboard, ran the hidden-input sync helper, and the updated administrator DSN was verified with a read-only query. The independent `leash_sam` runtime readiness still passed. For future resets, update `LEASH_MIGRATION_DATABASE_URL` in the protected root `.env` through the reviewed hidden-input workflow; preserve the session-pooler host/admin username and percent-encode reserved password characters. Do not recreate a separate migration env file or change the service SQL credentials. Treat saved administrator credentials as stale after any reset until locally synchronized and verified. Do not send the password in chat.
 
-Start the API with `pnpm --filter @leash/api start`, which selects only its service settings from root `.env`. `GET /ready` checks the hosted migration ledger/database and continues to report missing product adapters. `organization` creates a new real organization/key; save that key privately if invoked and do not rerun it as a lookup.
+Start the API with `pnpm --filter @onleash/api start`, which selects only its service settings from root `.env`. `GET /ready` checks the hosted migration ledger/database and continues to report missing product adapters. `organization` creates a new real organization/key; save that key privately if invoked and do not rerun it as a lookup.
 
 ## Independent development and Vercel
 

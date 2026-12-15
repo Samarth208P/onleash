@@ -17,10 +17,10 @@ import {
   receiptRequestHash,
   RECEIPT_SELECTOR,
   type MetaTransaction,
-} from '@leash/identity';
-import { attest, summarize, taskDigest } from '@leash/agent';
-import { executorAccount } from '@leash/agent/receipt';
-import type { CheckOutcome } from '@leash/shared';
+} from '@onleash/identity';
+import { attest, summarize, taskDigest } from '@onleash/agent';
+import { executorAccount } from '@onleash/agent/receipt';
+import type { CheckOutcome } from '@onleash/shared';
 import { createRuntime } from '../../../packages/agent/src/server.js';
 import { createReceiptSigner, receiptSignerConfig } from '../src/services/receipt-signer.js';
 

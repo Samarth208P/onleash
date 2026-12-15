@@ -82,14 +82,14 @@ try {
   const popupPromise = context.waitForEvent('page');
   await receiver
     .getByRole('button', {
-      name: research ? 'Connect and run research' : 'Connect with Leash',
+      name: research ? 'Connect and run research' : 'Connect with onleash',
       exact: true,
     })
     .click();
   const popup = await popupPromise;
   await expect(popup.getByRole('heading', { name: 'Review access' })).toBeVisible();
   globalThis.console.log('Opened hosted consent popup');
-  await expect(popup.getByText('Leash hosted demo', { exact: true }).last()).toBeVisible();
+  await expect(popup.getByText('onleash hosted demo', { exact: true }).last()).toBeVisible();
   await expect(
     popup.getByText(research ? 'research:run' : 'tasks:read', { exact: true }),
   ).toBeVisible();
@@ -152,7 +152,7 @@ try {
   await expect(
     p.getByText(
       research
-        ? 'Managed runtime · Signing key held by Leash · Disabled'
+        ? 'Managed runtime · Signing key held by onleash · Disabled'
         : 'Agent key proven · Endpoint self-reported · Disabled',
     ),
   ).toBeVisible();

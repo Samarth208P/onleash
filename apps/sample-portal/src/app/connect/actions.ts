@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
-import { checkOutcomeSchema, type PlatformJob } from '@leash/shared';
+import { checkOutcomeSchema, type PlatformJob } from '@onleash/shared';
 import {
   connectionConfig,
   connectionCookie,
@@ -62,7 +62,7 @@ async function researchJob(path: string, operation?: string): Promise<JobReply> 
         ok: false,
         error:
           response.status === 403
-            ? 'Research access was denied. Check the connection, its expiry and remaining calls in Leash.'
+            ? 'Research access was denied. Check the connection, its expiry and remaining calls in onleash.'
             : response.status === 503
               ? 'The managed research service is not configured or is temporarily unavailable. Retry when it is ready.'
               : 'Research could not be confirmed. Reconnect your managed agent or contact the organizer.',
@@ -124,8 +124,8 @@ export async function useEventResource() {
 export async function disconnectEvent() {
   const jar = await cookies(),
     config = connectionConfig();
-  // Revoke the token in Leash too, so a copied cookie stops working. The connection itself stays;
-  // the owner or organizer revokes that in Leash. Clear the cookie even if this fails.
+  // Revoke the token in onleash too, so a copied cookie stops working. The connection itself stays;
+  // the owner or organizer revokes that in onleash. Clear the cookie even if this fails.
   try {
     const { access_token } = z
       .object({ access_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })

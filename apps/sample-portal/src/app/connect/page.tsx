@@ -29,7 +29,7 @@ export default async function Page({
       <p>
         {config?.action === 'research:run'
           ? 'Connect a managed research agent, approve this repository, then start its research job.'
-          : 'Connect an agent through Leash, then request access to this event’s protected resource.'}
+          : 'Connect an agent through onleash, then request access to this event’s protected resource.'}
       </p>
       {config ? (
         <ConnectDemo
@@ -44,7 +44,7 @@ export default async function Page({
         />
       ) : (
         <p role="status">
-          Set the Leash event, role, resource, organization key and callback configuration to enable
+          Set the onleash event, role, resource, organization key and callback configuration to enable
           this integration. See the receiving portal README.
         </p>
       )}

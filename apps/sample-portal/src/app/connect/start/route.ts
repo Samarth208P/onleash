@@ -6,7 +6,7 @@ import { connectionConfig, cookieOptions, pendingCookie, platformFetch } from '.
 export async function GET(request: Request) {
   const config = connectionConfig();
   if (!config)
-    return new Response('Configure the Leash event connection before starting.', { status: 503 });
+    return new Response('Configure the onleash event connection before starting.', { status: 503 });
   const verifier = randomBytes(32).toString('base64url'),
     state = randomBytes(32).toString('base64url');
   const auto_run =

@@ -5,7 +5,7 @@ import process from 'node:process';
 import { keccak256, toHex, getAddress } from 'viem';
 import { startLocalAgent } from './local-agent.mjs';
 import { runOnce } from '../dist/worker.js';
-import { verifyResult, createResultSigner } from '@leash/identity';
+import { verifyResult, createResultSigner } from '@onleash/identity';
 import { simulateFork } from '../../../contracts/script/run-local-fork.mjs';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
@@ -16,7 +16,7 @@ import {
   approvalTypedData,
   identityPublication,
   onleashIdentityConfig,
-} from '@leash/identity';
+} from '@onleash/identity';
 import { createAdapters } from '../dist/integrations.js';
 import { buildApp } from '../dist/app.js';
 import { connectDatabase, createOrganization, migrate } from '../dist/database.js';
@@ -73,7 +73,7 @@ try {
       reference: 'local-wallet-demo',
       action: 'provision',
       checks: requestedChecks,
-      resource_scope: { repo: 'Samarth208P/Leash', permissions: ['contents:read'] },
+      resource_scope: { repo: 'Samarth208P/onleash', permissions: ['contents:read'] },
       deadline: new Date(Date.now() + 3600000).toISOString(),
     },
   });

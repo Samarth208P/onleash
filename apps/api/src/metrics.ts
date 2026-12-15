@@ -1,4 +1,4 @@
-import type { AgentRecord, RuntimeMetrics } from '@leash/shared';
+import type { AgentRecord, RuntimeMetrics } from '@onleash/shared';
 import type { Database, RequestRow } from './database.js';
 
 const ms = (from: Date | null | undefined, to: Date | null | undefined) =>
@@ -55,7 +55,7 @@ export async function runtimeMetrics(sql: Database, row: RequestRow): Promise<Ru
           ? {
               amount_usd: null,
               source: 'unknown',
-              note: "Leash cannot see an existing agent's own costs.",
+              note: "onleash cannot see an existing agent's own costs.",
             }
           : null,
   };

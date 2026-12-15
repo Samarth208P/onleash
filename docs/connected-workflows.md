@@ -64,7 +64,7 @@ Job views contain IDs, repository, `queued/running/succeeded/failed/cancelled` s
 
 Submission atomically reserves one authorized call and stores the job/decision. Retries reuse that job without another charge. A connection can have three pending jobs. Queue lifetime is at most ten minutes, with three attempts and sixty-second leases. Execution is read-only and at-least-once: recovery may repeat a repository read. Failed/cancelled attempts retain their reservation in audit history.
 
-The research portal offers **Connect and run research**. This explicit choice is retained with the PKCE flow in an HttpOnly cookie and queues one job after successful code exchange. If submission is uncertain, a retry reuses the same operation key. Ordinary **Connect with Leash** grants access without starting work. Neither action authorizes a chain transaction.
+The research portal offers **Connect and run research**. This explicit choice is retained with the PKCE flow in an HttpOnly cookie and queues one job after successful code exchange. If submission is uncertain, a retry reuses the same operation key. Ordinary **Connect with onleash** grants access without starting work. Neither action authorizes a chain transaction.
 
 The worker validates observation freshness, rubric and one nonzero digest. Revocation, agent disablement, event closure, organization disablement, token expiry, cancellation or job expiry prevents dispatch or suppresses an in-flight result. Expired/replaced leases cannot publish. A public read already underway cannot be recalled; previously downloaded reports cannot be erased. Owners retain their own audit history.
 
@@ -77,7 +77,7 @@ Set `LEASH_RUNTIME_URL` and `LEASH_RUNTIME_SECRET` on API/worker. Supply the mat
 ```powershell
 $env:TEST_DATABASE_URL='postgres://leash:leash_local_only@127.0.0.1:5432/leash'
 pnpm build:packages
-pnpm --filter @leash/api build
+pnpm --filter @onleash/api build
 pnpm exec vitest run apps/api/test/platform-workflows.test.ts
 node apps/web/test/platform-browser.mjs
 ```
@@ -90,4 +90,4 @@ Existing free-tier stops and existing-hardware worker fallback remain. This rele
 
 Rollback requires a migration-0004-compatible API/worker; the readiness ledger rejects older builds. Disable runtime configuration to stop new managed operations and research dispatch. Retain authorization history and do not drop tables as rollback. Automatic public ENS/account provisioning remains gated by separate operator approvals and reviewed operational signers.
 
-For an approved qualification request, `pnpm --filter @leash/api chain complete <request-uuid> --broadcast` coordinates the existing account, policy, publication, receipt authorization and receipt commands. Each retains approval checks and journal recovery. It stops on unverified readback or expired approval and never claims admission; refresh and independent receiver verification follow. See the [signer runbook](identity-governance-operations.md).
+For an approved qualification request, `pnpm --filter @onleash/api chain complete <request-uuid> --broadcast` coordinates the existing account, policy, publication, receipt authorization and receipt commands. Each retains approval checks and journal recovery. It stops on unverified readback or expired approval and never claims admission; refresh and independent receiver verification follow. See the [signer runbook](identity-governance-operations.md).

@@ -248,12 +248,12 @@ try {
   await receiver.goto('http://127.0.0.1:3191/challenge/not-a-request');
   await expect(receiver.getByRole('heading', { name: 'Locked.', exact: true })).toBeVisible();
   await expect(receiver.locator('main').getByRole('status')).toContainText(
-    'does not name a Leash request',
+    'does not name a onleash request',
   );
   await receiver.goto('http://127.0.0.1:3191/challenge/' + view.request_id);
   await expect(receiver.getByRole('heading', { name: 'Locked.', exact: true })).toBeVisible();
   await expect(receiver.locator('main').getByRole('status')).toContainText(
-    'No verified Leash result',
+    'No verified onleash result',
   );
   // A historical fixture decision must not unlock after a newer run has superseded it.
   await sql`INSERT INTO portal.unlocks(request_id,run_id,unlocked,status,message,reference,issued_at)

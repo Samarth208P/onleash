@@ -1,4 +1,4 @@
-# Leash Supabase operations
+# onleash Supabase operations
 
 Owner: sam. CLI 3.5.0 is pinned in the root lockfile. The hosted project is recorded in `project.json`; secrets and `.temp` link state stay untracked. The application uses PostgreSQL directly in a private schema; no Supabase Data API/client key is required.
 

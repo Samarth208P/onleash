@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { agentEndpoint, readBounded } from '@leash/agent';
-import { receiptJson, receiptJobToken } from '@leash/agent/receipt';
-import type { MetaTransaction } from '@leash/identity';
-import { qualifiedDigest, checkOutcomeSchema } from '@leash/shared';
+import { agentEndpoint, readBounded } from '@onleash/agent';
+import { receiptJson, receiptJobToken } from '@onleash/agent/receipt';
+import type { MetaTransaction } from '@onleash/identity';
+import { qualifiedDigest, checkOutcomeSchema } from '@onleash/shared';
 import type { Address, Hex } from 'viem';
 
 type ReceiptSignerConfig = { mode: 'wallet' } | { mode: 'runtime'; origin: string; secret: string };

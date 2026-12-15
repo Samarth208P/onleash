@@ -16,7 +16,7 @@ import {
   receiptRequestHash,
   RECEIPT_SELECTOR,
   type MetaTransaction,
-} from '@leash/identity';
+} from '@onleash/identity';
 import { proofSchema, publicKey, taskDigest, verifyProof } from './index.js';
 
 const hex = z

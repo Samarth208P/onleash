@@ -4,7 +4,7 @@ import { setInterval, clearInterval } from 'node:timers';
 import { URL } from 'node:url';
 import process from 'node:process';
 import { keccak256, toHex } from 'viem';
-import { readResearchReceipt } from '@leash/identity';
+import { readResearchReceipt } from '@onleash/identity';
 import { connectDatabase, createOrganization, migrate } from '../dist/database.js';
 import { buildApp } from '../dist/app.js';
 import { createAdapters } from '../dist/integrations.js';
@@ -52,7 +52,7 @@ export async function verifyGovernanceCommand({ client, operator, policy, organi
         reference: 'fork-smoke',
         action: 'provision',
         checks: ['operator_consent', 'account_policy', 'sample_task'],
-        resource_scope: { repo: 'Samarth208P/Leash', permissions: ['contents:read'] },
+        resource_scope: { repo: 'Samarth208P/onleash', permissions: ['contents:read'] },
         deadline: new Date(Date.now() + 3600000).toISOString(),
       },
     });

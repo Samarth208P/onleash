@@ -56,19 +56,19 @@ importers:
       '@fastify/rate-limit':
         specifier: 11.3.0
         version: 11.3.0
-      '@leash/agent':
+      '@onleash/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@leash/github':
+      '@onleash/github':
         specifier: workspace:*
         version: link:../../packages/github
-      '@leash/identity':
+      '@onleash/identity':
         specifier: workspace:*
         version: link:../../packages/identity
-      '@leash/operator':
+      '@onleash/operator':
         specifier: workspace:*
         version: link:../../packages/operator
-      '@leash/shared':
+      '@onleash/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       drizzle-orm:
@@ -99,10 +99,10 @@ importers:
       '@fontsource/inter':
         specifier: 5.3.0
         version: 5.3.0
-      '@leash/identity':
+      '@onleash/identity':
         specifier: workspace:*
         version: link:../../packages/identity
-      '@leash/shared':
+      '@onleash/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       next:
@@ -142,10 +142,10 @@ importers:
       '@fontsource/inter':
         specifier: 5.3.0
         version: 5.3.0
-      '@leash/github':
+      '@onleash/github':
         specifier: workspace:*
         version: link:../../packages/github
-      '@leash/shared':
+      '@onleash/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@rainbow-me/rainbowkit':
@@ -209,7 +209,7 @@ importers:
       '@bloxchain/sdk':
         specifier: 2.0.2
         version: 2.0.2(@bloxchain/contracts@2.0.0)(viem@2.58.8(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))
-      '@leash/identity':
+      '@onleash/identity':
         specifier: workspace:*
         version: link:../identity
       viem:
@@ -221,7 +221,7 @@ importers:
 
   packages/github:
     dependencies:
-      '@leash/shared':
+      '@onleash/shared':
         specifier: workspace:*
         version: link:../shared
       octokit:
@@ -236,7 +236,7 @@ importers:
       '@bloxchain/sdk':
         specifier: 2.0.2
         version: 2.0.2(@bloxchain/contracts@2.0.0)(viem@2.58.8(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7))
-      '@leash/shared':
+      '@onleash/shared':
         specifier: workspace:*
         version: link:../shared
       viem:
@@ -245,7 +245,7 @@ importers:
 
   packages/operator:
     dependencies:
-      '@leash/shared':
+      '@onleash/shared':
         specifier: workspace:*
         version: link:../shared
       viem:

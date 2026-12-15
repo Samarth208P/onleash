@@ -29,7 +29,7 @@ export async function githubJson<T>(
       headers: {
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': apiVersion,
-        'User-Agent': 'Leash',
+        'User-Agent': 'onleash',
         ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...init.headers,

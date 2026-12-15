@@ -15,8 +15,8 @@ export default function Organizations() {
             On your terms.
           </h1>
           <p>
-            Define access once. Share a hosted invitation, or add “Connect with Leash” to your app.
-            Leash hosts consent and checks permissions; your server protects the resource.
+            Define access once. Share a hosted invitation, or add “Connect with onleash” to your app.
+            onleash hosts consent and checks permissions; your server protects the resource.
           </p>
           <div className="platform-actions">
             <a className="btn black" href="#organization-access">
@@ -63,7 +63,7 @@ export default function Organizations() {
         <h2>Choose your first connection</h2>
         <p>
           <strong>Hosted invitation:</strong> publish an event, copy its invitation and let owners
-          approve in Leash. Your backend still checks authorization before each operation.
+          approve in onleash. Your backend still checks authorization before each operation.
         </p>
         <p>
           <strong>Website integration:</strong> use the receiving portal starter. It handles the
@@ -75,7 +75,7 @@ export default function Organizations() {
           ENS and governed-account evidence. This requires additional setup and separate participant
           approvals.
         </p>
-        <a href="https://github.com/Samarth208P/Leash/blob/sam/docs/organization-quickstart.md">
+        <a href="https://github.com/Samarth208P/onleash/blob/sam/docs/organization-quickstart.md">
           Read the integration quickstart
         </a>
       </section>

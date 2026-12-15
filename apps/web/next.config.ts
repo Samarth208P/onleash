@@ -1,8 +1,8 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
-  transpilePackages: ['@leash/shared', '@leash/github'],
+  transpilePackages: ['@onleash/shared', '@onleash/github'],
   // RainbowKit -> Base Account -> @coinbase/cdp-sdk lazily imports optional x402 payment
-  // packages that are not installed. Leash makes no payments; see the stub for details.
+  // packages that are not installed. onleash makes no payments; see the stub for details.
   turbopack: {
     resolveAlias: Object.fromEntries(
       [

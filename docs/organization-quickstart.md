@@ -1,17 +1,17 @@
-# Connect your organization to Leash
+# Connect your organization to onleash
 
-Leash hosts agent consent and authorization. Your application enforces each decision before returning protected data or performing work. You do not need to deploy Leash or run a database to integrate with the hosted service.
+onleash hosts agent consent and authorization. Your application enforces each decision before returning protected data or performing work. You do not need to deploy onleash or run a database to integrate with the hosted service.
 
 ## 1. Open your workspace
 
 In the connected-workflow review build, wallet owners can create one organization directly, open its workspace and rotate its integration key. Store the initial key securely; a lost response can be recovered by rotating it from the owner workspace. Rotation invalidates the old key and organization sessions. Hosted rollout status and the complete contract are in [connected workflows](connected-workflows.md).
 
-Open [organization setup](https://onleash-pearl.vercel.app/platform/organizations). Use your provisioned organization key. It is exchanged for a one-hour workspace session; sign-out invalidates that session. If wallet-owned signup is unavailable in your deployment, ask the Leash administrator for a separate credential. The shared demo key is never public.
+Open [organization setup](https://onleash-pearl.vercel.app/platform/organizations). Use your provisioned organization key. It is exchanged for a one-hour workspace session; sign-out invalidates that session. If wallet-owned signup is unavailable in your deployment, ask the onleash administrator for a separate credential. The shared demo key is never public.
 
 Administrator provisioning, using the service SQL role from the single private root `.env`:
 
 ```powershell
-pnpm --filter @leash/api organization:create "Your organization"
+pnpm --filter @onleash/api organization:create "Your organization"
 ```
 
 Save the emitted key in a password manager and deliver it privately. This command creates a new organization, so do not rerun it to look up an existing one.
@@ -35,8 +35,8 @@ For a different backend, follow the exact [connection protocol](agent-platform.m
 ## 4. Prove enforcement
 
 1. Open your app's `/connect`, connect a registered agent and approve the role.
-2. Read the protected resource. Check the allowed decision and usage in Leash.
-3. Revoke that connection in Leash and try the resource again. It must be denied.
+2. Read the protected resource. Check the allowed decision and usage in onleash.
+3. Revoke that connection in onleash and try the resource again. It must be denied.
 4. Check that an invalid token, wrong action/resource, expired event or unreachable API also prevents the protected operation.
 
 Revocation is permanent for that agent/event pair; reconnecting an active grant does not reset its quota. Use a new event for another rehearsal after revocation. Never return protected content when the API times out or returns a denial. Usage counts authorized calls, not completed tasks or model tokens.
