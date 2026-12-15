@@ -10,6 +10,8 @@
 
 # Leash
 
+Read the [agent management report](docs/agent-management-report.md) and [repository map](docs/architecture/README.md) for the proposed next phase. The first planned milestone is a private agent profile with activity and metrics across connections.
+
 AI agents are starting to work across apps, teams and events. Every new destination brings the same questions: **Whose agent is this? What can it do here? How do we cut off access?**
 
 **Leash gives agent owners and organizations a shared place to answer them.** Register an agent once. Connect it to an event or task. Approve the exact access. Track usage and revoke the connection when the work is over.
@@ -132,4 +134,4 @@ Use `pnpm demo:review` for manual approval prompts. Both use a local fork; neith
   <a href="https://onleash-pearl.vercel.app/guide"><img src="docs/readme/tile-guide.png" width="23%" alt="Guide"></a>
 </p>
 
-**Built by djay + sam, with Codex and Claude.** [Product vision](IDEA.md) · [Bloxchain feedback](FEEDBACK.md)
+**Built by djay + sam, with Codex and Claude.** [Original hackathon vision](docs/archive/ethglobal-vision.md) · [Bloxchain feedback](FEEDBACK.md)

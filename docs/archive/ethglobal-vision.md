@@ -2,9 +2,9 @@
 
 **Leash gets an AI agent ready for a platform to accept and use: create or connect it, establish its identity and permissions, test that it works, and return signed evidence.**
 
-Built and owned together by **djay and sam** for ETHGlobal Agentic Markets, targeting **ENS and ParticleCS / Bloxchain**. This document defines the shared product vision.
+Built and owned together by **djay and sam** for ETHGlobal Agentic Markets, targeting **ENS and ParticleCS / Bloxchain**. This document records the original hackathon scope. See the [agent management report](../agent-management-report.md) for the proposed next phase.
 
-The identity and governance implementation on Sam’s review branch is documented in the [operations guide](docs/identity-governance-operations.md). Public hosting, an authorized live Sepolia run and sponsor evidence remain open. Check the PR and deployment records before treating the implementation as shipped.
+The identity and governance implementation on Sam’s review branch is documented in the [operations guide](../identity-governance-operations.md). Public hosting, an authorized live Sepolia run and sponsor evidence remain open. Check the PR and deployment records before treating the implementation as shipped.
 
 ## Problem and customer
 
@@ -16,11 +16,11 @@ The value is the managed workflow and independently inspectable evidence. Identi
 
 ## Reusable agent connections (2026-12-05 direction)
 
-The connected-workflow extension adds wallet-owned organizations, managed research agent creation and explicit research jobs after scoped connection. The worker rechecks permission, validates signed public-repository output and releases results through a protected receiver route. See [system flow and service boundaries](docs/connected-workflows.md). These features provide a usable off-chain journey; they preserve independent ENS publication, account-policy approval and sponsor qualification gates.
+The connected-workflow extension adds wallet-owned organizations, managed research agent creation and explicit research jobs after scoped connection. The worker rechecks permission, validates signed public-repository output and releases results through a protected receiver route. See [system flow and service boundaries](../connected-workflows.md). These features provide a usable off-chain journey; they preserve independent ENS publication, account-policy approval and sponsor qualification gates.
 
 Leash is a shared identity and governance service for agent owners and organizations running events, tasks and hackathons. Owners register an agent once and approve each organization connection separately. Organizations define immutable event rules and roles; owners choose an agent and consent to exact permissions, resource, expiry and usage limits. Both sides can revoke a connection and inspect authorization decisions. Organization services must enforce those decisions at their resource boundary. A registration proves key control, not competence or endpoint safety.
 
-The existing ENS/ParticleCS onboarding remains the qualification and on-chain evidence path. The reusable platform is additive and does not turn an off-chain connection into on-chain approval. See [platform design and research](docs/agent-platform.md) for implementation boundaries and the connection protocol.
+The existing ENS/ParticleCS onboarding remains the qualification and on-chain evidence path. The reusable platform is additive and does not turn an off-chain connection into on-chain approval. See [platform design and research](../agent-platform.md) for implementation boundaries and the connection protocol.
 
 “Connect with Leash” takes inspiration from the familiar Google sign-in window: open a trusted connection screen, choose an agent, review permissions, approve and return to the organization. The analogy describes the interaction pattern. Google authentication is not a product requirement or a missing roadmap item.
 
@@ -53,7 +53,7 @@ Use a public demo repository. The receipt contains a result hash, never private 
 
 ## API and shared behavior
 
-The API implements request creation, list/detail/refresh; participant details, consent, GitHub callback and wallet/agent challenges; and public signature-verification keys. Exact wire behavior and adapter requirements are in [API v1](docs/api-contract.md). Routes needing absent real adapters report unavailable, not simulated success.
+The API implements request creation, list/detail/refresh; participant details, consent, GitHub callback and wallet/agent challenges; and public signature-verification keys. Exact wire behavior and adapter requirements are in [API v1](../api-contract.md). Routes needing absent real adapters report unavailable, not simulated success.
 
 Shared schemas now include `ens_resolution`, `account_policy` and governed-account operator/executor/broadcaster/recovery roles. Agent challenge endpoints support the existing-agent API boundary. These changes require djay's review before integration; the existing-agent UI and real endpoint verifier remain pending.
 
@@ -65,7 +65,7 @@ Provisioning retries reuse the same agent, account and name. Persist completed s
 
 ## Architecture and responsibilities
 
-Starter stack: TypeScript, Node 22, pnpm workspaces, Next.js/React/Tailwind, Fastify, Postgres/Drizzle, viem, wagmi/RainbowKit, Octokit, Zod and Bloxchain packages. Vitest/Playwright and ESLint/Prettier provide tooling; Docker/Foundry are separate local prerequisites. See [local setup](docs/local-setup.md). Sepolia remains the preferred common network, subject to the partner integration spike.
+Starter stack: TypeScript, Node 22, pnpm workspaces, Next.js/React/Tailwind, Fastify, Postgres/Drizzle, viem, wagmi/RainbowKit, Octokit, Zod and Bloxchain packages. Vitest/Playwright and ESLint/Prettier provide tooling; Docker/Foundry are separate local prerequisites. See [local setup](../local-setup.md). Sepolia remains the preferred common network, subject to the partner integration spike.
 
 | Contributor | Responsibility |
 | --- | --- |
@@ -96,7 +96,7 @@ Existing-agent support, a second requester and richer metrics follow the complet
 
 ## Open decisions
 
-The controlled ENS parent is `onleash.eth` on Sepolia, with real resolver/subregistry evidence. Hosted Supabase Postgres and the reusable connection platform are deployed on Vercel Hobby, including a separate HTTP API and durable worker. Hosted popup consent, authorization and revocation have been verified. Worker free-tier quotas and the remaining qualification prerequisites are documented in [deployment operations](docs/vercel-deployment.md). ERC-8004 registry selection and the qualification rubric remain open. Gemini Flash-Lite's Free tier is proposed for the runtime; account quotas and the real adapter still need validation. Ed25519 envelopes and Bloxchain receipt restrictions are implemented; see [chain integration](docs/chain-integration.md) for actual deployments, pinned upstream contracts and remaining network gates. Example agent/account addresses are not deployment claims.
+The controlled ENS parent is `onleash.eth` on Sepolia, with real resolver/subregistry evidence. Hosted Supabase Postgres and the reusable connection platform are deployed on Vercel Hobby, including a separate HTTP API and durable worker. Hosted popup consent, authorization and revocation have been verified. Worker free-tier quotas and the remaining qualification prerequisites are documented in [deployment operations](../vercel-deployment.md). ERC-8004 registry selection and the qualification rubric remain open. Gemini Flash-Lite's Free tier is proposed for the runtime; account quotas and the real adapter still need validation. Ed25519 envelopes and Bloxchain receipt restrictions are implemented; see [chain integration](../chain-integration.md) for actual deployments, pinned upstream contracts and remaining network gates. Example agent/account addresses are not deployment claims.
 
 Validate the onboarding checklist with actual organizers as time permits. Longer-term demand depends on reducing setup time and manual intervention, not only on minting an identity.
 
