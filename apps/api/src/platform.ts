@@ -11,6 +11,7 @@ import {
 } from '@leash/shared';
 import { ApiError } from './errors.js';
 import { jsonValue, rateLimit, sha256, type Database } from './database.js';
+import { registerRotation } from './services/agents/rotation.js';
 import { registerPlatformWorkflows, type WorkflowOptions } from './platform-workflows.js';
 
 const uuid = z.string().uuid();
@@ -18,11 +19,13 @@ const secret = () => randomBytes(32).toString('base64url');
 const missing = () => new ApiError(404, 'not_found', 'Not found or no longer available');
 const denied = (message: string) => new ApiError(403, 'denied', message);
 const invalid = (message: string) => new ApiError(409, 'conflict', message);
-const bearer = (header?: string) => {
-  if (!header || !/^Bearer [A-Za-z0-9_-]{43}$/.test(header))
-    throw new ApiError(401, 'unauthorized', 'Sign in to your owner account');
-  return header.slice(7);
-};
+import {
+  authenticateIdentity,
+  bearer,
+  freshAccount,
+  registerAccounts,
+  type GithubLogin,
+} from './accounts.js';
 type EventRow = {
   id: string;
   organization_id: string;
@@ -31,7 +34,12 @@ type EventRow = {
   expires_at: Date;
   closed_at: Date | null;
 };
-type AgentRow = PlatformAgentInput & { id: string; owner: string; disabled_at: Date | null };
+type AgentRow = PlatformAgentInput & {
+  id: string;
+  owner: string;
+  disabled_at: Date | null;
+  paused_at: Date | null;
+};
 type SessionRow = {
   id: string;
   event_id: string;
@@ -78,6 +86,7 @@ export function registerPlatform(
     /** Checks the organization key without charging the organization's management bucket. */
     verifyOrganization: (header?: string) => Promise<string>;
     authorizeRateLimit: number;
+    githubLogin?: GithubLogin | undefined;
     workflows?: WorkflowOptions | undefined;
   },
 ) {
@@ -85,13 +94,13 @@ export function registerPlatform(
   const owner = async (header?: string) => {
     const [session] = await sql<
       { owner: string }[]
-    >`SELECT owner FROM platform_sessions WHERE token_hash=${sha256(bearer(header))} AND owner LIKE '0x%' AND expires_at>now()`;
+    >`SELECT owner FROM platform_sessions WHERE token_hash=${sha256(bearer(header))} AND role='owner' AND expires_at>now()`;
     if (!session) throw new ApiError(401, 'unauthorized', 'Your owner session has expired');
     await rateLimit(sql, `owner:${session.owner}`, 60);
     return session.owner;
   };
-  // Organization sessions share platform_sessions with an `org:` subject; owner sessions are
-  // wallet addresses, so neither can stand in for the other.
+  registerRotation(app, sql, owner, origin);
+  registerAccounts(app, sql, origin, owner, decisions.githubLogin);
   const organization = decisions.authenticateDashboard;
   registerPlatformWorkflows(
     app,
@@ -116,7 +125,7 @@ export function registerPlatform(
   });
   const connections = async (subject: string, organization: boolean) => {
     const rows =
-      await sql`SELECT c.*, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, a.disabled_at, e.closed_at,
+      await sql`SELECT c.*, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, COALESCE(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at,
       e.organization_id, e.input->>'name' AS event_name, o.name AS organization_name, o.disabled AS organization_disabled
       FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id
       JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
@@ -130,16 +139,20 @@ export function registerPlatform(
     });
   };
   app.post(prefix + '/auth/challenge', async (request) => {
-    const { address } = z
-      .object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/) })
+    const { address, link } = z
+      .object({ link: z.boolean().optional(), address: z.string().regex(/^0x[0-9a-fA-F]{40}$/) })
       .strict()
       .parse(request.body);
     const subject = address.toLowerCase(),
       id = randomUUID(),
       expires = new Date(Date.now() + 300000);
     await rateLimit(sql, `login:${subject}`, 10);
-    const message = `Leash owner sign-in v1\nAudience: ${origin}\nOwner: ${subject}\nNonce: ${id}\nExpires: ${expires.toISOString()}\nSign in to manage your agents and organization connections. This does not authorize wallet transactions.`;
-    await sql`INSERT INTO platform_challenges(id,subject,purpose,message,expires_at) VALUES (${id},${subject},'login',${message},${expires})`;
+    const hash = link ? sha256(bearer(request.headers.authorization)) : null;
+    const account = hash ? await sql.begin((tx) => freshAccount(tx, hash)) : null;
+    const message = account
+      ? `Leash link wallet v1\nAudience: ${origin}\nWallet: ${subject}\nAccount: ${account.id}\nNonce: ${id}\nExpires: ${expires.toISOString()}\nAllow this wallet to sign in to this account. This does not authorize wallet transactions.`
+      : `Leash owner sign-in v1\nAudience: ${origin}\nOwner: ${subject}\nNonce: ${id}\nExpires: ${expires.toISOString()}\nSign in to manage your agents and organization connections. This does not authorize wallet transactions.`;
+    await sql`INSERT INTO platform_challenges(id,subject,purpose,message,data,expires_at) VALUES (${id},${subject},${link ? 'wallet_link' : 'login'},${message},${sql.json({ hash })},${expires})`;
     return { challenge_id: id, message, expires_at: expires };
   });
   app.post(prefix + '/auth/verify', async (request) => {
@@ -149,9 +162,14 @@ export function registerPlatform(
       .parse(request.body);
     return sql.begin(async (tx) => {
       const [c] = await tx<
-        { subject: string; message: string }[]
-      >`SELECT * FROM platform_challenges WHERE id=${data.challenge_id} AND purpose='login' AND consumed_at IS NULL AND expires_at>now() FOR UPDATE`;
-      if (!c) throw denied('Challenge expired or already used');
+        { subject: string; message: string; purpose: string; data: { hash: string | null } }[]
+      >`SELECT * FROM platform_challenges WHERE id=${data.challenge_id} AND purpose IN ('login','wallet_link') AND consumed_at IS NULL AND expires_at>now() FOR UPDATE`;
+      if (
+        !c ||
+        (c.purpose === 'wallet_link' &&
+          c.data.hash !== sha256(bearer(request.headers.authorization)))
+      )
+        throw denied('Challenge expired or already used');
 
       if (
         !(await verifyMessage({
@@ -162,14 +180,11 @@ export function registerPlatform(
       )
         throw denied('Signature does not match this owner');
       await tx`UPDATE platform_challenges SET consumed_at=now() WHERE id=${data.challenge_id}`;
-      const token = secret(),
-        expires = new Date(Date.now() + 3600000);
-      await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${c.subject},${expires})`;
-      return { token, owner: c.subject, expires_at: expires };
+      return authenticateIdentity(tx, 'wallet', c.subject, c.data.hash ?? undefined);
     });
   });
   app.post(prefix + '/auth/logout', async (request) => {
-    await sql`DELETE FROM platform_sessions WHERE token_hash=${sha256(bearer(request.headers.authorization))}`;
+    await sql`DELETE FROM platform_sessions WHERE token_hash=${sha256(bearer(request.headers.authorization))} AND role='owner'`;
     return { ok: true };
   });
   app.post(prefix + '/organization/session', async (request) => {
@@ -183,14 +198,12 @@ export function registerPlatform(
     await sql`DELETE FROM platform_sessions WHERE token_hash=${sha256(bearer(request.headers.authorization))} AND owner LIKE 'org:%'`;
     return { ok: true };
   });
-  app.get(prefix + '/me', async (request) => ({
-    owner: await owner(request.headers.authorization),
-  }));
+
   app.get(prefix + '/agents', async (request) => {
     const who = await owner(request.headers.authorization);
     return {
       items:
-        await sql`SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at FROM platform_agents WHERE owner=${who} ORDER BY created_at DESC LIMIT 200`,
+        await sql`SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at,paused_at FROM platform_agents WHERE owner=${who} ORDER BY created_at DESC LIMIT 200`,
     };
   });
   app.post(prefix + '/agents/challenge', async (request) => {
@@ -347,6 +360,7 @@ export function registerPlatform(
         e.closed_at ||
         e.expires_at <= new Date() ||
         a.disabled_at ||
+        a.paused_at ||
         !role ||
         input.max_calls > role.max_calls
       )
@@ -402,7 +416,7 @@ export function registerPlatform(
     return sql.begin(async (tx) => {
       const [row] = await tx<
         { connection_id: string; redirect_uri: string; code_challenge: string; expires_at: Date }[]
-      >`SELECT c.connection_id,s.redirect_uri,s.code_challenge,g.expires_at FROM platform_codes c JOIN platform_connect_sessions s ON s.id=c.session_id JOIN platform_connections g ON g.id=c.connection_id JOIN platform_events e ON e.id=g.event_id JOIN platform_agents a ON a.id=g.agent_id WHERE c.code_hash=${sha256(input.code)} AND c.consumed_at IS NULL AND c.expires_at>now() AND e.organization_id=${org} AND e.closed_at IS NULL AND g.revoked_at IS NULL AND g.expires_at>now() AND a.disabled_at IS NULL FOR UPDATE OF c`;
+      >`SELECT c.connection_id,s.redirect_uri,s.code_challenge,g.expires_at FROM platform_codes c JOIN platform_connect_sessions s ON s.id=c.session_id JOIN platform_connections g ON g.id=c.connection_id JOIN platform_events e ON e.id=g.event_id JOIN platform_agents a ON a.id=g.agent_id WHERE c.code_hash=${sha256(input.code)} AND c.consumed_at IS NULL AND c.expires_at>now() AND e.organization_id=${org} AND e.closed_at IS NULL AND g.revoked_at IS NULL AND g.expires_at>now() AND a.disabled_at IS NULL AND a.paused_at IS NULL FOR UPDATE OF c`;
       if (
         !row ||
         row.redirect_uri !== input.redirect_uri ||
@@ -465,7 +479,7 @@ export function registerPlatform(
       id = uuid.parse(request.params.id);
     const [c] = await sql<
       { expires_at: Date }[]
-    >`SELECT c.expires_at FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL AND c.expires_at>now()`;
+    >`SELECT c.expires_at FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL AND c.expires_at>now()`;
     if (!c) throw missing();
     const token = secret(),
       expires = new Date(Math.min(c.expires_at.getTime(), Date.now() + 3600000));
@@ -505,7 +519,7 @@ export function registerPlatform(
     return sql.begin(async (tx) => {
       const [c] = await tx<
         ConnectionRow[]
-      >`SELECT c.*,a.owner,a.disabled_at,e.closed_at,e.organization_id,o.disabled AS organization_disabled FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${input.connection_id} AND e.organization_id=${org} FOR UPDATE OF c FOR SHARE OF a,e,o`;
+      >`SELECT c.*,a.owner,COALESCE(a.disabled_at,a.paused_at) AS disabled_at,e.closed_at,e.organization_id,o.disabled AS organization_disabled FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${input.connection_id} AND e.organization_id=${org} FOR UPDATE OF c FOR SHARE OF a,e,o`;
       if (!c) throw missing();
       const [token] =
         await tx`SELECT 1 FROM platform_tokens WHERE token_hash=${sha256(input.access_token)} AND connection_id=${c.id} AND expires_at>now()`;
@@ -513,13 +527,18 @@ export function registerPlatform(
       const [prior] = await tx<
         { id: string; allowed: boolean; reason: string; input_hash: string }[]
       >`SELECT * FROM platform_decisions WHERE connection_id=${c.id} AND idempotency_key=${key}`;
+      if (input.action === 'github:comment' && !prior) {
+        const id = randomUUID();
+        await tx`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason) VALUES (${id},${c.id},${key},${hash},${input.action},${input.resource},false,'approval_required')`;
+        return { decision_id: id, allowed: false, reason: 'approval_required', replay: false };
+      }
       if (prior && prior.input_hash !== hash)
         throw invalid('Idempotency key was used for a different action');
       // Never replay an old allow after revocation/expiry. Replays are the same operation, not a new permit.
       if (prior)
         return {
           decision_id: prior.id,
-          allowed: isActive(c) && prior.allowed,
+          allowed: input.action !== 'github:comment' && isActive(c) && prior.allowed,
           reason: isActive(c) ? prior.reason : 'inactive',
           replay: true,
         };

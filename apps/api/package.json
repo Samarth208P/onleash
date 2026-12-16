@@ -15,6 +15,7 @@
     "chain": "node ../../scripts/with-env.mjs chain tsx src/cli.ts chain"
   },
   "dependencies": {
+    "@simplewebauthn/server": "14.2.0",
     "@fastify/cors": "11.4.3",
     "@fastify/rate-limit": "11.3.0",
     "@leash/agent": "workspace:*",

@@ -10,13 +10,17 @@
 
 # Leash
 
-Read the [agent management report](docs/agent-management-report.md) and [repository map](docs/architecture/README.md) for the proposed next phase. The first planned milestone is a private agent profile with activity and metrics across connections.
+Start with the [Docker owner preview](docs/owner-preview.md) for the new demo, agent profiles, approvals and receipts. The hosted links above point to the earlier project. See the [architecture](docs/architecture/README.md) and the original [assessment](docs/agent-management-report.md).
 
 AI agents are starting to work across apps, teams and events. Every new destination brings the same questions: **Whose agent is this? What can it do here? How do we cut off access?**
 
 **Leash gives agent owners and organizations a shared place to answer them.** Register an agent once. Connect it to an event or task. Approve the exact access. Track usage and revoke the connection when the work is over.
 
 Built by **djay + sam** for **ETHGlobal Agentic Markets**, with **ENS** for discovery and **ParticleCS / Bloxchain** for governed on-chain execution.
+
+## Local owner preview
+
+Open the [Docker guide](docs/owner-preview.md) to run the guided demo, dashboard, API, managed runtime and database on your machine. The [MCP and SDK examples](examples/integrations/README.md) explain how to pair a compatible assistant.
 
 ## One identity. Permission for every connection.
 

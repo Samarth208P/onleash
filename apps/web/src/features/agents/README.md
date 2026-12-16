@@ -1,3 +1,5 @@
-# Owner agent profiles
+# Owner workspace
 
-Future home for the agent selector, profile and activity views used by the [platform workspace](../../app/platform/workspace.tsx). Keep route composition in the existing App Router. Start with read-only details and render missing observations distinctly from zero activity. Approval controls belong to a later milestone.
+[Dashboard](dashboard.tsx) displays agent profile data and activity. [Controls](controls.tsx) handles owner operations. [Review](review.tsx) presents the approval inbox and outcomes. The [workspace](../../app/platform/workspace.tsx) composes these views. Keep authorization in the API.
+
+The [Docker browser check](../../../test/docker-owner.mjs) exercises a disposable owner, passkey registration and sign-in, managed agent creation and passkey removal.

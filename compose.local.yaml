@@ -1,0 +1,156 @@
+# Use together with compose.yaml. This stack is for local development only.
+x-build: &build
+  context: .
+  dockerfile: Dockerfile.local
+x-probe: &probe
+  interval: 15s
+  timeout: 5s
+  retries: 3
+  start_period: 20s
+x-service: &service
+  restart: on-failure:3
+  stop_grace_period: 75s
+  init: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+x-common: &common
+  DATABASE_URL: postgres://leash:leash_local_only@postgres:5432/leash
+  PUBLIC_API_URL: http://localhost:3002
+  LEASH_SIGNING_KEY_FILE: /keys/local.pem
+  LEASH_RUNTIME_URL: http://127.0.0.1:3003
+  ONLEASH_ACTIONS_ENABLED: ${ONLEASH_ACTIONS_ENABLED:-false}
+  ONLEASH_GITHUB_APP_ID: ${ONLEASH_GITHUB_APP_ID:-}
+  ONLEASH_GITHUB_INSTALLATION_ID: ${ONLEASH_GITHUB_INSTALLATION_ID:-}
+  ONLEASH_GITHUB_ORGANIZATION_ID: ${ONLEASH_GITHUB_ORGANIZATION_ID:-}
+services:
+  init:
+    image: onleash-owner:local
+    pull_policy: never
+    user: '0:0'
+    volumes: ['api-keys:/keys', 'runtime-keys:/agent', 'shared-key:/shared']
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -f /keys/local.pem ]; then node apps/api/dist/cli.js keygen /keys/local.pem >/dev/null; fi
+        for secret in /keys/setup /agent/seed /shared/runtime; do
+          if [ ! -f "$$secret" ]; then node -p 'require("crypto").randomBytes(32).toString("hex")' > "$$secret"; fi
+        done
+        chown node:node /keys/* /agent/* /shared/*
+  api:
+    <<: *service
+    healthcheck:
+      <<: *probe
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3002/ready').then(r=>process.exit(r.ok?0:1))",
+        ]
+    build: *build
+    volumes: ['api-keys:/keys:ro', 'shared-key:/shared:ro']
+    image: onleash-owner:local
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    ports: ['127.0.0.1:3002:3002']
+    environment:
+      <<: *common
+      LEASH_EXTERNAL_WORKER: 'true'
+      HOST: 0.0.0.0
+      PORT: 3002
+      GITHUB_LOGIN_WEB_ORIGIN: http://localhost:3000
+      GITHUB_LOGIN_CLIENT_ID: ${GITHUB_LOGIN_CLIENT_ID:-}
+      GITHUB_LOGIN_CLIENT_SECRET: ${GITHUB_LOGIN_CLIENT_SECRET:-}
+    command:
+      - sh
+      - -ec
+      - |
+        node apps/api/dist/cli.js migrate
+        export LEASH_SETUP_SECRET="$$(cat /keys/setup)"
+        export LEASH_RUNTIME_SECRET="$$(cat /shared/runtime)"
+        exec node apps/api/dist/index.js
+  runtime:
+    <<: *service
+    healthcheck:
+      <<: *probe
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3003/runtime/health').then(r=>process.exit(r.ok?0:1))",
+        ]
+    image: onleash-owner:local
+    pull_policy: never
+    network_mode: service:api
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes: ['runtime-keys:/agent:ro', 'shared-key:/shared:ro']
+    environment:
+      LEASH_RUNTIME_URL: http://127.0.0.1:3003
+    command:
+      - sh
+      - -ec
+      - |
+        export LEASH_RUNTIME_SECRET="$$(cat /shared/runtime)"
+        export LEASH_AGENT_SEED="$$(cat /agent/seed)"
+        exec node packages/agent/dist/start.js
+  worker:
+    <<: *service
+    image: onleash-owner:local
+    pull_policy: never
+    network_mode: service:api
+    depends_on:
+      api:
+        condition: service_healthy
+      runtime:
+        condition: service_healthy
+    volumes: ['api-keys:/keys:ro', 'shared-key:/shared:ro']
+    environment:
+      <<: *common
+      LEASH_WORKER_HEARTBEAT: 'true'
+      ONLEASH_GITHUB_PRIVATE_KEY: ${ONLEASH_GITHUB_PRIVATE_KEY:-}
+    healthcheck:
+      <<: *probe
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "process.exit(Date.now()-require('fs').statSync('/tmp/leash-worker-ready').mtimeMs<25000?0:1)",
+        ]
+    command:
+      - sh
+      - -ec
+      - |
+        export LEASH_SETUP_SECRET="$$(cat /keys/setup)"
+        export LEASH_RUNTIME_SECRET="$$(cat /shared/runtime)"
+        exec node apps/api/dist/worker-main.js
+  web:
+    <<: *service
+    healthcheck:
+      <<: *probe
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/demo').then(r=>process.exit(r.ok?0:1))"]
+    pull_policy: never
+    image: onleash-owner:local
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      LEASH_API_URL: http://api:3002
+      LEASH_WEB_URL: http://localhost:3000
+    ports: ['127.0.0.1:3000:3000']
+    working_dir: /workspace/apps/web
+    command: ['node', 'node_modules/next/dist/bin/next', 'start', '-H', '0.0.0.0']
+
+volumes:
+  api-keys:
+  runtime-keys:
+  shared-key:

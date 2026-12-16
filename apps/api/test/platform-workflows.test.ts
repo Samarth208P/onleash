@@ -127,6 +127,60 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin?.end();
   });
+  it('aggregates before cursor pagination and separates decisions from verified executions', async () => {
+    const c = await connected();
+    await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason)
+ SELECT gen_random_uuid(),${c.id},i::text,'hash','research:run','example',false,'limit_reached' FROM generate_series(1,105) i`;
+    const root = '/agents/' + c.agent_id;
+    const first = (await get(root + '/activity', ownerToken)).json();
+    const second = (await get(root + '/activity?cursor=' + first.next_cursor, ownerToken)).json();
+    expect(new Set([...first.items, ...second.items].map((d) => d.id)).size).toBe(100);
+    expect((await get(root + '/metrics', ownerToken)).json()).toMatchObject({
+      denied: 105,
+      success_rate: null,
+      verified_research: 0,
+      verified_github: 0,
+      unresolved: 0,
+    });
+  });
+  it('requires a separate approval for a comment even on a granted connection', async () => {
+    const c = await connected(1, ['github:comment']);
+    const response = await post(
+      '/authorize',
+      org.api_key,
+      {
+        connection_id: c.id,
+        access_token: c.token,
+        resource: 'github:Samarth208P/Leash',
+        action: 'github:comment',
+      },
+      randomUUID(),
+    );
+    expect(response.json()).toMatchObject({ allowed: false, reason: 'approval_required' });
+  });
+  it('isolates agent history and pauses new research without resetting quota', async () => {
+    const c = await connected();
+    const path = '/agents/' + c.agent_id;
+    expect((await get(path, strangerToken)).statusCode).toBe(404);
+    expect((await get(path + '/metrics', ownerToken)).json()).toMatchObject({
+      success_rate: null,
+      allowed: 0,
+    });
+    expect((await enqueue(c)).statusCode).toBe(202);
+    await runPlatformJobOnce(sql, runtime);
+    expect((await get(path + '/metrics?days=7', ownerToken)).json()).toMatchObject({
+      allowed: 1,
+      succeeded: 1,
+      success_rate: 1,
+      verified_research: 1,
+    });
+    expect((await get(path + '/activity', ownerToken)).json().items).toHaveLength(1);
+    expect((await post(path + '/pause', strangerToken)).statusCode).toBe(404);
+    expect((await post(path + '/pause', ownerToken)).statusCode).toBe(200);
+    expect((await enqueue(c)).statusCode).toBe(403);
+    expect((await post(path + '/resume', ownerToken)).statusCode).toBe(200);
+    expect((await enqueue(c)).statusCode).toBe(202);
+  });
   it('creates one owned organization, isolates sessions and supports credential recovery', async () => {
     const responses = await Promise.all([
       post('/organizations', ownerToken, { name: 'New org' }),

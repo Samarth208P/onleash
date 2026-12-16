@@ -13,6 +13,14 @@ export async function createHostedApp() {
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
   const app = buildApp({
     sql,
+    githubLogin:
+      config.GITHUB_LOGIN_CLIENT_ID && config.GITHUB_LOGIN_CLIENT_SECRET
+        ? {
+            webOrigin: config.GITHUB_LOGIN_WEB_ORIGIN,
+            clientId: config.GITHUB_LOGIN_CLIENT_ID,
+            clientSecret: config.GITHUB_LOGIN_CLIENT_SECRET,
+          }
+        : undefined,
     signingKey: config.signingKey,
     setupSecret: config.LEASH_SETUP_SECRET,
     publicUrl: config.PUBLIC_API_URL,

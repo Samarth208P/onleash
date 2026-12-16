@@ -96,7 +96,7 @@ export async function platformRead(
 ): Promise<Reply> {
   const permitted =
     audience === 'owner'
-      ? /^\/(me|agents|organizations|owner\/(connections|activity|jobs))$/
+      ? /^\/(me|actions|agents|organizations|owner\/(connections|activity|jobs)|agents\/[0-9a-f-]{36}(\/activity(\?cursor=[0-9a-f-]{36})?|\/metrics\?(days=(7|30)|from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}))?)$/
       : audience === 'organization'
         ? /^\/(events|organization\/(connections|activity))$/
         : /^(\/capabilities|\/(events|connect-sessions)\/[0-9a-f-]{36})$/;
@@ -120,7 +120,7 @@ export async function platformWrite(
 ): Promise<Reply> {
   const permitted =
     audience === 'owner'
-      ? /^\/(organizations(\/[0-9a-f-]{36}\/key)?|agents(\/managed|\/challenge|\/[0-9a-f-]{36}\/disable)?|connections|owner\/jobs\/[0-9a-f-]{36}\/cancel|owner\/connections\/[0-9a-f-]{36}\/(revoke|limit|token))$/
+      ? /^\/(organizations(\/[0-9a-f-]{36}\/key)?|agents(\/managed|\/challenge|\/[0-9a-f-]{36}\/(disable|pause|resume|keys\/(challenge|rotate)))?|owner\/pause|actions\/[0-9a-f-]{36}\/decision|connections|owner\/jobs\/[0-9a-f-]{36}\/cancel|owner\/connections\/[0-9a-f-]{36}\/(revoke|limit|token|mcp-pair))$/
       : /^\/(events(\/[0-9a-f-]{36}\/close)?|organization\/connections\/[0-9a-f-]{36}\/revoke)$/;
   if (!permitted.test(path)) return { ok: false, error: 'Invalid platform action.' };
   if (idempotencyKey && !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey))

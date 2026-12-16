@@ -24,6 +24,11 @@ const api = [
   ...runtime,
   ...chainReads,
   ...github,
+  'ONLEASH_ACTIONS_ENABLED',
+  'ONLEASH_GITHUB_APP_ID',
+  'ONLEASH_GITHUB_INSTALLATION_ID',
+  'ONLEASH_GITHUB_PRIVATE_KEY',
+  'ONLEASH_GITHUB_ORGANIZATION_ID',
   'PUBLIC_API_URL',
   'LEASH_SIGNING_KEY_FILE',
   'LEASH_SIGNING_KEY',
@@ -32,7 +37,14 @@ const api = [
 
 /** Root-file configuration is opt-in per process, never merged wholesale into process.env. */
 export const scopes = Object.freeze({
-  api: [...api, 'HOST', 'PORT'],
+  api: [
+    ...api,
+    'GITHUB_LOGIN_WEB_ORIGIN',
+    'GITHUB_LOGIN_CLIENT_ID',
+    'GITHUB_LOGIN_CLIENT_SECRET',
+    'HOST',
+    'PORT',
+  ],
   worker: api,
   web: [
     'LEASH_API_URL',
@@ -111,7 +123,7 @@ const directories = {
 };
 
 const projectVariable =
-  /^(?:LEASH_|GITHUB_|DATABASE_|PORTAL_|NEXT_PUBLIC_|SUPABASE_|GEMINI_|OPENAI_)|^(?:PUBLIC_API_URL|HOST|PORT)$/i;
+  /^(?:ONLEASH_|LEASH_|GITHUB_|DATABASE_|PORTAL_|NEXT_PUBLIC_|SUPABASE_|GEMINI_|OPENAI_)|^(?:PUBLIC_API_URL|HOST|PORT)$/i;
 const fileVariables = new Set([
   'LEASH_SIGNING_KEY_FILE',
   'GITHUB_APP_PRIVATE_KEY_FILE',

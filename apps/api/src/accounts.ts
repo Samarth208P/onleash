@@ -1,0 +1,191 @@
+import { registerPasskeys } from './passkeys.js';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type { TransactionSql } from 'postgres';
+import { z } from 'zod';
+import { rateLimit, sha256, type Database } from './database.js';
+import { ApiError } from './errors.js';
+
+export type GithubLogin = {
+  clientId: string;
+  clientSecret: string;
+  webOrigin?: string | undefined;
+};
+const secret = () => randomBytes(32).toString('base64url');
+const challenge = (s: string) => createHash('sha256').update(s).digest('base64url');
+const invalid = () =>
+  new ApiError(403, 'denied', 'Sign-in expired or was not verified. Please try again.');
+const conflict = () =>
+  new ApiError(
+    409,
+    'conflict',
+    'This sign-in method is already linked. Accounts cannot be merged.',
+  );
+export const bearer = (header?: string) => {
+  if (!header || !/^Bearer [A-Za-z0-9_-]{43}$/.test(header))
+    throw new ApiError(401, 'unauthorized', 'Sign in to your owner account');
+  return header.slice(7);
+};
+
+export async function freshAccount(tx: TransactionSql, hash: string) {
+  const [account] = await tx<
+    { id: string; subject: string }[]
+  >`SELECT a.id,a.subject FROM platform_sessions s JOIN platform_accounts a ON a.subject=s.owner
+  WHERE s.token_hash=${hash} AND s.role='owner' AND s.expires_at>now() AND s.created_at>now()-interval '5 minutes' FOR UPDATE OF s`;
+  if (!account)
+    throw new ApiError(403, 'denied', 'Sign in again before linking a new sign-in method.');
+  return account;
+}
+
+export async function authenticateIdentity(
+  tx: TransactionSql,
+  provider: 'wallet' | 'github',
+  providerId: string,
+  linkHash?: string,
+) {
+  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${provider + ':' + providerId},0))`;
+  const [existing] = await tx<
+    { id: string; subject: string }[]
+  >`SELECT a.id,a.subject FROM platform_accounts a JOIN platform_identities i ON a.id=i.account_id WHERE i.provider=${provider} AND i.provider_id=${providerId}`;
+  let account = existing;
+  if (linkHash) {
+    account = await freshAccount(tx, linkHash);
+    if (existing && existing.id !== account.id) throw conflict();
+  }
+  if (!account) {
+    const id = randomUUID();
+    account = { id, subject: provider === 'wallet' ? providerId : id };
+    await tx`INSERT INTO platform_accounts(id,subject) VALUES (${id},${account.subject})`;
+  }
+  if (!existing) {
+    const linked =
+      await tx`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES (${account.id},${provider},${providerId}) ON CONFLICT DO NOTHING RETURNING account_id`;
+    if (!linked.length) throw conflict();
+  }
+  const token = secret(),
+    expires = new Date(Date.now() + 3600000);
+  if (linkHash) await tx`DELETE FROM platform_sessions WHERE token_hash=${linkHash}`;
+  await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${account.subject},${expires})`;
+  return { token, owner: account.subject, owner_id: account.id, expires_at: expires };
+}
+
+async function githubId(
+  config: GithubLogin,
+  redirect_uri: string,
+  code: string,
+  code_verifier: string,
+) {
+  try {
+    const signal = AbortSignal.timeout(10000);
+    const response = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      redirect: 'error',
+      signal,
+      headers: { accept: 'application/json' },
+      body: new URLSearchParams({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        redirect_uri,
+        code,
+        code_verifier,
+      }),
+    });
+    if (!response.ok) throw invalid();
+    const { access_token } = z
+      .object({ access_token: z.string().min(1) })
+      .parse(await response.json());
+    const profile = await fetch('https://api.github.com/user', {
+      redirect: 'error',
+      signal,
+      headers: {
+        authorization: 'Bearer ' + access_token,
+        accept: 'application/vnd.github+json',
+        'user-agent': 'Onleash-sign-in',
+      },
+    });
+    if (!profile.ok) throw invalid();
+    return String(
+      z.object({ id: z.number().int().positive().safe() }).parse(await profile.json()).id,
+    );
+  } catch {
+    throw invalid();
+  }
+}
+
+export function registerAccounts(
+  app: FastifyInstance,
+  sql: Database,
+  origin: string,
+  owner: (header?: string) => Promise<string>,
+  config?: GithubLogin,
+) {
+  const prefix = '/v1/platform';
+  registerPasskeys(
+    app,
+    sql,
+    config?.webOrigin ?? process.env.GITHUB_LOGIN_WEB_ORIGIN ?? origin,
+    bearer,
+    freshAccount,
+  );
+  const redirect_uri =
+    (config?.webOrigin ? new URL(config.webOrigin).origin : origin) + '/auth/github/callback';
+  app.post(prefix + '/auth/github/start', async (request) => {
+    if (!config) throw new ApiError(503, 'unavailable', 'GitHub sign-in is not configured.');
+    const { link } = z.object({ link: z.boolean() }).strict().parse(request.body);
+    await rateLimit(sql, 'github:' + request.ip, 60);
+    const hash = link ? sha256(bearer(request.headers.authorization)) : null;
+    if (hash) await sql.begin((tx) => freshAccount(tx, hash));
+    const state = randomUUID(),
+      verifier = secret(),
+      code_challenge = challenge(verifier);
+    await sql`INSERT INTO platform_challenges(id,subject,purpose,message,data,expires_at) VALUES (${state},'github','github',${code_challenge},${sql.json({ hash })},now()+interval '5 minutes')`;
+    const parameters = new URLSearchParams({
+      client_id: config.clientId,
+      redirect_uri,
+      state,
+      code_challenge,
+      code_challenge_method: 'S256',
+      scope: '',
+      prompt: 'select_account',
+    });
+    return { state, verifier, url: 'https://github.com/login/oauth/authorize?' + parameters };
+  });
+  app.post(prefix + '/auth/github/verify', async (request) => {
+    if (!config) throw invalid();
+    const { state, verifier, code } = z
+      .object({
+        state: z.string().uuid(),
+        verifier: z.string().regex(/^[\w-]{43}$/),
+        code: z.string().min(1).max(512),
+      })
+      .strict()
+      .parse(request.body);
+    const [flow] = await sql<
+      { hash: string | null }[]
+    >`UPDATE platform_challenges SET consumed_at=now() WHERE id=${state} AND purpose='github' AND message=${challenge(verifier)} AND expires_at>now() AND consumed_at IS NULL RETURNING data->>'hash' AS hash`;
+    if (!flow) throw invalid();
+    const id = await githubId(config, redirect_uri, code, verifier);
+    return sql.begin((tx) => authenticateIdentity(tx, 'github', id, flow.hash ?? undefined));
+  });
+  app.get(prefix + '/me', async (request) => {
+    const subject = await owner(request.headers.authorization);
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${subject}`;
+    const identities = account
+      ? await sql`SELECT provider,provider_id FROM platform_identities WHERE account_id=${account.id}`
+      : [];
+    return { owner: subject, owner_id: account?.id, identities };
+  });
+  app.get(prefix + '/auth/sessions', async (request) => {
+    const subject = await owner(request.headers.authorization);
+    return {
+      items:
+        await sql`SELECT id,created_at,expires_at,token_hash=${sha256(bearer(request.headers.authorization))} AS current_session FROM platform_sessions WHERE owner=${subject} AND role='owner' AND expires_at>now() ORDER BY created_at DESC LIMIT 100`,
+    };
+  });
+  app.post(prefix + '/auth/sessions/revoke', async (request) => {
+    const subject = await owner(request.headers.authorization);
+    const { id } = z.object({ id: z.string().uuid().optional() }).strict().parse(request.body);
+    await sql`DELETE FROM platform_sessions WHERE owner=${subject} AND role='owner' AND token_hash<>${sha256(bearer(request.headers.authorization))} AND ${id ? sql`id=${id}` : sql`true`}`;
+    return { ok: true };
+  });
+}

@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { createResultSigner } from '@leash/identity';
 import { bounded } from './adapters.js';
 import { startBackgroundWorkers } from './background.js';
@@ -8,10 +9,12 @@ import { deliverOnce } from './outbox.js';
 import { readinessTimeoutMs } from './readiness.js';
 import { runOnce } from './worker.js';
 import { createPlatformRuntime } from './services/platform-runtime.js';
+import { runAction } from './services/actions/index.js';
 import { runPlatformJobOnce } from './platform-worker.js';
 
 // No ingress, no migration, no HTTP server. Leases retain crash/retry semantics.
 try {
+  if (process.env.LEASH_EXTERNAL_WORKER === 'true') throw Error('HTTP-only configuration');
   const config = await loadConfig();
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
   try {
@@ -23,12 +26,28 @@ try {
   const adapters = createAdapters(config, { sql });
   const signer = createResultSigner(config.signingKey);
   const runtime = createPlatformRuntime(config);
+  async function heartbeat() {
+    if (process.env.LEASH_WORKER_HEARTBEAT !== 'true') return;
+    await bounded((signal) => assertMigrationReady(sql, signal), readinessTimeoutMs);
+    await writeFile('/tmp/leash-worker-ready', String(process.pid));
+  }
+  try {
+    await heartbeat();
+  } catch {
+    await sql.end({ timeout: 5 });
+    throw Error('Worker heartbeat unavailable');
+  }
+  const prune = throttled(60_000, () => pruneExpired(sql));
   const workers = startBackgroundWorkers(
     {
       checks: () => runOnce(sql, adapters, signer),
+      actions: () => runAction(sql),
       research: () => runPlatformJobOnce(sql, runtime),
       webhooks: () => deliverOnce(sql),
-      maintenance: throttled(60_000, () => pruneExpired(sql)),
+      maintenance: async () => {
+        await heartbeat();
+        await prune();
+      },
     },
     (task) => console.error('Background operation failed:', task),
     5000,

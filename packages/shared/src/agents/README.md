@@ -1,3 +1,3 @@
 # Agent data contracts
 
-Extend the [existing platform types](../platform.ts) with validated profile and activity responses when implementation starts. Reuse the agent ID across connections. Include the time window, sample size and evidence source for each aggregate. Keep [request metrics](../metrics.ts) scoped to their original request.
+The [platform types](../platform.ts) cover existing connections and decisions. The [agent service](../../../../apps/api/src/services/agents/) defines profile and metric responses. The [SDK](../../../sdk/src/index.ts) validates integration credentials and action outcomes. Shared runtime validation of owner profile responses remains open. Keep [request metrics](../metrics.ts) scoped to their original request.

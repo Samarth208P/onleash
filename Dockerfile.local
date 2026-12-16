@@ -1,0 +1,22 @@
+FROM node:22-bookworm-slim
+WORKDIR /workspace
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm install -g pnpm@11.9.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY patches ./patches
+COPY apps/web/package.json ./apps/web/
+COPY apps/api/package.json ./apps/api/
+COPY packages/agent/package.json ./packages/agent/
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/github/package.json ./packages/github/
+COPY packages/identity/package.json ./packages/identity/
+COPY packages/operator/package.json ./packages/operator/
+RUN --mount=type=cache,target=/pnpm/store pnpm install --store-dir=/pnpm/store --frozen-lockfile --filter @leash/api... --filter @leash/web... --filter leash
+COPY packages ./packages
+COPY apps ./apps
+COPY scripts ./scripts
+ENV NODE_OPTIONS=--max-old-space-size=4096 RAYON_NUM_THREADS=2
+RUN for pkg in packages/shared packages/github packages/identity packages/operator packages/agent apps/api; do node node_modules/typescript/bin/tsc -p "$pkg" || exit 1; done
+COPY docs/deployments ./docs/deployments
+RUN cd apps/web && node node_modules/next/dist/bin/next build
+USER node

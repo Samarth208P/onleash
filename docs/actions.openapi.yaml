@@ -1,0 +1,233 @@
+openapi: 3.1.0
+info:
+  title: Onleash connection and action API
+  version: 1.0.0-preview
+  description: >
+    Receiving servers keep organization keys private. Local MCP bridges use a
+    single scoped token. Never log request bodies, authorization headers or codes.
+    Before exchanging a callback code, verify the issuer, callback and state.
+servers:
+  - url: http://127.0.0.1:3002/v1/platform
+security:
+  - Organization: []
+paths:
+  /connect-sessions:
+    post:
+      operationId: beginConsent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [event_id, role, redirect_uri, state, code_challenge, code_challenge_method]
+              properties:
+                event_id: { type: string, format: uuid }
+                role: { type: string, maxLength: 120 }
+                redirect_uri: { type: string, maxLength: 2048 }
+                state: { type: string, pattern: '^[A-Za-z0-9_-]{32,128}$' }
+                code_challenge: { $ref: '#/components/schemas/Secret' }
+                code_challenge_method: { const: S256 }
+      responses:
+        '201':
+          description: Send the owner to connect_path on the trusted web origin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, connect_path, expires_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  connect_path: { type: string }
+                  expires_at: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Error' }
+  /exchange:
+    post:
+      operationId: exchangeConsent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, code_verifier, redirect_uri]
+              properties:
+                code: { $ref: '#/components/schemas/Secret' }
+                code_verifier: { type: string, pattern: '^[A-Za-z0-9._~-]{43,128}$' }
+                redirect_uri: { type: string, maxLength: 2048 }
+      responses:
+        '200': { $ref: '#/components/responses/Credential' }
+        default: { $ref: '#/components/responses/Error' }
+  /mcp/exchange:
+    post:
+      operationId: exchangePairingCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { $ref: '#/components/schemas/Secret' }
+      responses:
+        '200': { $ref: '#/components/responses/Credential' }
+        default: { $ref: '#/components/responses/Error' }
+  /actions:
+    post:
+      operationId: propose
+      parameters:
+        - { $ref: '#/components/parameters/Key' }
+      requestBody: { $ref: '#/components/requestBodies/Proposal' }
+      responses:
+        '202': { $ref: '#/components/responses/Action' }
+        default: { $ref: '#/components/responses/Error' }
+  /actions/{id}:
+    get:
+      operationId: status
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200': { $ref: '#/components/responses/Action' }
+        default: { $ref: '#/components/responses/Error' }
+  /mcp/actions:
+    post:
+      operationId: proposeLocal
+      description: The access_token must also be sent as the bearer token.
+      security: [{ Paired: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Key' }
+      requestBody: { $ref: '#/components/requestBodies/Proposal' }
+      responses:
+        '202': { $ref: '#/components/responses/Action' }
+        default: { $ref: '#/components/responses/Error' }
+  /mcp/actions/{id}:
+    get:
+      operationId: statusLocal
+      security: [{ Paired: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200': { $ref: '#/components/responses/Action' }
+        default: { $ref: '#/components/responses/Error' }
+  /tokens/revoke:
+    post:
+      operationId: revoke
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [access_token]
+              properties:
+                access_token: { $ref: '#/components/schemas/Secret' }
+      responses:
+        '200': { description: Revocation processed }
+        default: { $ref: '#/components/responses/Error' }
+  /mcp/revoke:
+    post:
+      operationId: revokeLocal
+      security: [{ Paired: [] }]
+      responses:
+        '200': { description: Revocation processed }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    Organization: { type: http, scheme: bearer, description: Receiving server key }
+    Paired: { type: http, scheme: bearer, description: Paired local access token }
+  parameters:
+    Key:
+      in: header
+      name: Idempotency-Key
+      description: Reuse for identical retries on the same connection.
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_.:-]{8,128}$' }
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  requestBodies:
+    Proposal:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [connection_id, access_token, action, repo]
+            properties:
+              connection_id: { type: string, format: uuid }
+              access_token: { $ref: '#/components/schemas/Secret' }
+              action: { type: string }
+              repo:
+                type: string
+                description: Exact granted owner/repository, excluding dot and double-dot segments.
+                pattern: '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$'
+              issue: { type: integer, minimum: 1, maximum: 2147483647 }
+              body:
+                { type: string, maxLength: 10000, pattern: '\S', description: NUL is forbidden. }
+            oneOf:
+              - properties: { action: { const: 'github:repo' }, issue: false, body: false }
+              - properties: { action: { const: 'github:issue' }, body: false }
+                required: [issue]
+              - properties: { action: { const: 'github:comment' } }
+                required: [issue, body]
+  schemas:
+    Secret:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+  responses:
+    Error:
+      description: Check credentials and scope on denial, resolve conflicts before retrying and back off on rate limits.
+    Credential:
+      description: Store privately and discard after expiry.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [connection_id, access_token, expires_at]
+            properties:
+              connection_id: { type: string, format: uuid }
+              access_token: { $ref: '#/components/schemas/Secret' }
+              expires_at: { type: string, format: date-time }
+    Action:
+      description: Only verified confirms success. Do not resubmit unknown writes.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, connection_id, state, digest, expires_at, receipt]
+            properties:
+              id: { type: string, format: uuid }
+              connection_id: { type: string, format: uuid }
+              state:
+                enum:
+                  [
+                    pending,
+                    approved,
+                    rejected,
+                    cancelled,
+                    running,
+                    unknown,
+                    manual_review,
+                    verified,
+                    expired,
+                    failed,
+                  ]
+              digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+              expires_at: { type: string, format: date-time }
+              receipt:
+                type: [object, 'null']
+                required: [id, url]
+                properties:
+                  id: { type: integer }
+                  url: { type: string, format: uri }
+                  title: { type: string }
+                  description: { type: [string, 'null'] }

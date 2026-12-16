@@ -1,3 +1,5 @@
+import { registerAgents } from './services/agents/index.js';
+import { registerActions } from './services/actions/index.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { TransactionSql } from 'postgres';
@@ -46,7 +48,7 @@ export interface ResearchGrant {
 export async function researchGrant(sql: Query, id: string, org: string) {
   const [grant] = await sql<
     ResearchGrant[]
-  >`SELECT c.*, e.organization_id, a.managed, a.endpoint, a.public_key, a.disabled_at, e.closed_at, o.disabled AS organization_disabled
+  >`SELECT c.*, e.organization_id, a.managed, a.endpoint, a.public_key, coalesce(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at, o.disabled AS organization_disabled
     FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id
     JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
     WHERE c.id=${id} AND e.organization_id=${org} FOR UPDATE OF c FOR SHARE OF a,e,o`;
@@ -95,6 +97,8 @@ export function registerPlatformWorkflows(
   },
   options: WorkflowOptions,
 ) {
+  registerAgents(app, sql, auth.owner);
+  registerActions(app, sql, auth);
   const base = '/v1/platform';
   app.get(base + '/capabilities', async (): Promise<PlatformCapabilities> => ({
     organization_signup: true,

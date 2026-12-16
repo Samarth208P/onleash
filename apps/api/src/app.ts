@@ -47,6 +47,8 @@ export interface AppOptions {
   publicUrl: string;
   chainConfig?: Omit<ChainPlanConfig, 'PUBLIC_API_URL'>;
   adapters?: Adapters;
+  githubLogin?:
+    { clientId: string; clientSecret: string; webOrigin?: string | undefined } | undefined;
   workflows?: WorkflowOptions;
   organizationRateLimit?: number;
   /** Decisions per connection per minute; separate from the organization's management bucket. */
@@ -204,6 +206,7 @@ export function buildApp(options: AppOptions) {
     authenticateDashboard,
     verifyOrganization,
     authorizeRateLimit: options.authorizeRateLimit ?? 60,
+    githubLogin: options.githubLogin,
     workflows: options.workflows,
   });
   const owned = async (orgId: string, id: string) => {
