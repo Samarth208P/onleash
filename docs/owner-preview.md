@@ -1,9 +1,11 @@
 # Owner platform preview
 
-Use Docker Desktop with Linux containers. Run these commands from the checkout containing this file. Ports 3000, 3002 and 5432 bind to loopback. The Compose project has its own PostgreSQL 17 volume. The API applies migrations to this database only. A separate worker starts after the API and managed runtime are healthy. See [worker operations](worker-operations.md) for checks and recovery.
+Use Docker Desktop with Linux containers. Run these commands from the checkout containing this file. Ports 3000, 3002 and 5432 bind to loopback. The Compose project has its own PostgreSQL 17 volume. The one-shot init service applies migrations to this database only. The API and worker use a restricted database login. A separate worker starts after the API and managed runtime are healthy. See [worker operations](worker-operations.md) for checks and recovery.
 
 ```sh
 docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml build api
+# On upgrades, stop the previous worker before replacing its shared network.
+docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop worker
 docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build --wait --wait-timeout 150
 ```
 
@@ -12,6 +14,8 @@ docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no
 3. Register an external Ed25519 public key with a runtime signature or create a managed research agent. Its private signing material is derived from a seed in a dedicated Docker volume. Never reuse these development keys for a hosted deployment.
 4. Check activity and metrics in the agent profile. A pause affects future access. Resume restores eligibility under current grants. External key rotation requires both signatures, revokes all connections for the agent and requires new consent. Keep the old key until the change succeeds.
 5. To stop the stack while retaining volumes, run `docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop`.
+
+See the [local operations guide](local-operations.md) for backup verification, agent key rotation, audit history, health checks and private GitHub fixture setup.
 
 ## Optional integrations
 

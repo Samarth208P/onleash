@@ -14,7 +14,6 @@ x-service: &service
   security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
 x-common: &common
-  DATABASE_URL: postgres://leash:leash_local_only@postgres:5432/leash
   PUBLIC_API_URL: http://localhost:3002
   LEASH_SIGNING_KEY_FILE: /keys/local.pem
   LEASH_RUNTIME_URL: http://127.0.0.1:3003
@@ -27,6 +26,11 @@ services:
     image: onleash-owner:local
     pull_policy: never
     user: '0:0'
+    environment:
+      DATABASE_URL: postgres://leash:leash_local_only@postgres:5432/leash
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes: ['api-keys:/keys', 'runtime-keys:/agent', 'shared-key:/shared']
     command:
       - sh
@@ -34,10 +38,11 @@ services:
       - |
         umask 077
         if [ ! -f /keys/local.pem ]; then node apps/api/dist/cli.js keygen /keys/local.pem >/dev/null; fi
-        for secret in /keys/setup /agent/seed /shared/runtime; do
+        for secret in /keys/db /keys/setup /agent/seed /shared/runtime; do
           if [ ! -f "$$secret" ]; then node -p 'require("crypto").randomBytes(32).toString("hex")' > "$$secret"; fi
         done
         chown node:node /keys/* /agent/* /shared/*
+        node apps/api/local-bootstrap.mjs
   api:
     <<: *service
     healthcheck:
@@ -70,7 +75,7 @@ services:
       - sh
       - -ec
       - |
-        node apps/api/dist/cli.js migrate
+        export DATABASE_URL="postgres://onleash_runtime:$$(cat /keys/db)@postgres:5432/leash"
         export LEASH_SETUP_SECRET="$$(cat /keys/setup)"
         export LEASH_RUNTIME_SECRET="$$(cat /shared/runtime)"
         exec node apps/api/dist/index.js
@@ -129,6 +134,7 @@ services:
       - sh
       - -ec
       - |
+        export DATABASE_URL="postgres://onleash_runtime:$$(cat /keys/db)@postgres:5432/leash"
         export LEASH_SETUP_SECRET="$$(cat /keys/setup)"
         export LEASH_RUNTIME_SECRET="$$(cat /shared/runtime)"
         exec node apps/api/dist/worker-main.js

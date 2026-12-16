@@ -5,7 +5,11 @@ import { Role, SendMessageRequest } from '@a2a-js/sdk';
 export async function discover(origin: string) {
   const endpoint = new URL(origin);
   if (
-    endpoint.protocol !== 'https:' ||
+    !(
+      endpoint.protocol === 'https:' ||
+      (endpoint.protocol === 'http:' &&
+        ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname))
+    ) ||
     endpoint.username ||
     endpoint.password ||
     endpoint.origin !== origin
@@ -14,7 +18,10 @@ export async function discover(origin: string) {
   const card = await AgentCardResolver.default.resolve(origin);
   if (
     !card.supportedInterfaces.length ||
-    card.supportedInterfaces.some((i) => new URL(i.url).origin !== origin)
+    card.supportedInterfaces.some((i) => {
+      const target = new URL(i.url);
+      return target.origin !== origin || !!target.username || !!target.password;
+    })
   )
     throw Error('Unexpected agent interface');
   return {

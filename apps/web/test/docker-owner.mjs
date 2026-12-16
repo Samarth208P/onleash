@@ -59,6 +59,29 @@ try {
   await page.getByLabel('Research agent name').fill(name);
   await button('Create managed agent').click();
   await expect(page.getByRole('heading', { name })).toBeVisible({ timeout: 15000 });
+  const session = (await ctx.cookies(origin + '/platform')).find(
+    (c) => c.name === 'leash-platform-owner',
+  );
+  const base = 'http://127.0.0.1:3002/v1/platform/agents';
+  const headers = { authorization: 'Bearer ' + session.value, 'content-type': 'application/json' };
+  const { items } = await (await fetch(base, { headers })).json();
+  const agent = items.find((item) => item.name === name);
+  const path = base + '/' + agent.id;
+  const profile = async () => (await fetch(path, { headers })).json();
+  const before = await profile();
+  const rotate = await fetch(path + '/keys/managed', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ fingerprint: before.fingerprint }),
+  });
+  expect(rotate.status).toBe(200);
+  const after = await profile();
+  expect(after.fingerprint).not.toBe(before.fingerprint);
+  expect(after.keys).toHaveLength(2);
+  expect((await (await fetch(path + '/audit', { headers })).json()).items[0].event).toBe(
+    'key_rotated',
+  );
+  await page.reload();
   page.on('dialog', (dialog) => dialog.accept());
   await button('Pause agent').click();
   await expect(page.getByText('Paused across onleash connections.')).toBeVisible();

@@ -4,7 +4,7 @@ Use the [Docker preview](owner-preview.md) commands from the owner checkout. The
 
 ## Start and check
 
-The API runs migrations before listening. The runtime shares its network namespace to keep the runtime port private. The worker waits for both services, shares that namespace and polls every five seconds. Stop the worker before replacing the API. Recreate both the worker and runtime when replacing the API.
+The init service runs migrations with administrator access and configures the restricted login before API startup. The runtime shares its network namespace to keep the runtime port private. The worker waits for both services, shares that namespace and polls every five seconds. Stop the worker before replacing the API. Recreate both the worker and runtime when replacing the API.
 
 ```powershell
 docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml ps

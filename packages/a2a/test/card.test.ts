@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { expect, it, vi } from 'vitest';
 import { AgentCardResolver, ClientFactory } from '@a2a-js/sdk/client';
 import { discover } from '../src/index.js';
@@ -21,5 +23,56 @@ it('separates declared skills from tasks and rejects cross-origin interfaces', a
     await expect(discover('https://other.example')).rejects.toThrow();
   } finally {
     vi.restoreAllMocks();
+  }
+});
+
+it('discovers a loopback fixture and sends an actual A2A v1 message', async () => {
+  await expect(discover('http://remote.example')).rejects.toThrow();
+  let origin = '',
+    received = '';
+  const server = createServer(async (req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.method === 'GET') {
+      res.end(
+        JSON.stringify({
+          name: 'Local docs',
+          description: 'Fixture',
+          version: '1.0',
+          supportedInterfaces: [
+            { url: origin + '/rpc', protocolBinding: 'JSONRPC', protocolVersion: '1.0' },
+          ],
+          capabilities: {},
+          defaultInputModes: ['text/plain'],
+          defaultOutputModes: ['text/plain'],
+          skills: [{ id: 'read', name: 'Read', description: 'Read docs', tags: ['docs'] }],
+        }),
+      );
+      return;
+    }
+    for await (const chunk of req) received += chunk;
+    const rpc = JSON.parse(received);
+    res.end(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: rpc.id,
+        result: {
+          message: { messageId: 'fixture', role: 'ROLE_AGENT', parts: [{ text: 'Read complete' }] },
+        },
+      }),
+    );
+  });
+  server.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw Error('No local fixture');
+    origin = 'http://127.0.0.1:' + address.port;
+    const agent = await discover(origin);
+    expect(agent.declaredSkills).toEqual(['Read']);
+    const response = await agent.send('Read the docs');
+    expect(JSON.parse(received).method).toBe('SendMessage');
+    expect(JSON.stringify(response)).toContain('Read complete');
+  } finally {
+    server.close();
   }
 });

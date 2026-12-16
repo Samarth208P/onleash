@@ -5,6 +5,7 @@ import { performRuntimeCheck, readAgentCard, type RuntimeConfig } from './runtim
 export interface ResearchJobContext {
   id: string;
   agent_id: string;
+  runtime_id?: string;
   organization_id: string;
   repo: string;
   endpoint: string;
@@ -51,14 +52,15 @@ export function createPlatformRuntime(config: RuntimeConfig): PlatformRuntime | 
       return { endpoint, public_key: card.leash_signing_key };
     },
     async execute(job, signal) {
-      if (job.endpoint !== agentEndpoint(origin, job.agent_id))
+      const slot = job.runtime_id ?? job.agent_id;
+      if (job.endpoint !== agentEndpoint(origin, slot))
         throw new Error('Managed endpoint mismatch');
       return performRuntimeCheck(
         job.endpoint,
         secret,
         job.public_key,
         {
-          requestId: job.agent_id,
+          requestId: slot,
           organizationId: job.organization_id,
           operationId: job.id,
           input: input(job.repo, job.expires_at),

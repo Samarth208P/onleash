@@ -1,0 +1,41 @@
+# Local operations
+
+Start the [Docker stack](owner-preview.md) before running these commands from the repository root. Local scripts are test or administration clients. All application services and PostgreSQL run in Docker. No public deployment is required.
+
+## Health and alerts
+
+Run `node scripts/local-check.mjs` to check all five containers, API readiness, selected database privileges and queue counts. A nonzero exit indicates a failure, expired lease, an item needing review or a queue due for at least 60 seconds. Run `node scripts/local-check.mjs --load` for 60 readiness probes at concurrency four. This measures HTTP and database readiness only. It does not establish capacity for agent work. See [worker operations](worker-operations.md) before retrying uncertain actions.
+
+## Database and recovery
+
+The one-shot initializer migrates with the local administrator and generates a runtime password in the API key volume. Normal services use `onleash_runtime`. That role can read the migration ledger and append evidence. It cannot update or delete audit entries, decision rows, action transitions or receipts. Both services still share a login, and tenant authorization remains application-enforced. The loopback administrator password is for local development only.
+
+Run during an idle window.
+
+```sh
+node scripts/docker-restore-check.mjs backup
+node scripts/docker-restore-check.mjs verify BACKUP_ID
+```
+
+The first command records an encrypted PostgreSQL custom archive only after a successful test restore. The second authenticates the stored bytes and restores into a fresh scratch database, compares checksums and selected row counts, then drops that scratch database. Neither command replaces the active database. The default mode without arguments is ephemeral.
+
+The archive lives in `~/.onleash/backups`. Its matching AES-256-GCM key is in `~/.onleash/recovery-keys`. Both directories are initially on this device. Keep separate protected off-device copies for recovery after a disk loss. The tool operates in memory with a 128 MiB archive limit. It does not include Docker signing, seed or shared-secret volumes, OAuth credentials, grants or roles. Preserve these separately. A database copy alone cannot recover signing authority. Reapply role permissions after a restore and review outstanding actions before enabling workers. Do not replay uncertain provider operations.
+
+## Managed agent lifecycle
+
+Use an owner bearer token issued within the past five minutes. Read `GET /v1/platform/agents/{id}` and send its current fingerprint as JSON to `POST /v1/platform/agents/{id}/keys/managed`. The runtime proves control of the current key and a newly derived key. The agent ID stays stable, its endpoint changes, active connections are revoked and pending or approved actions are cancelled. Reconnect with fresh consent. A stale fingerprint receives 409. This rotates a derived key under the existing seed. A compromised seed requires separate recovery.
+
+Read `GET /v1/platform/agents/{id}/audit` with an optional `before` cursor from `next_cursor`. Pages contain up to 50 lifecycle events. History starts with migration 0010. Provider outcomes remain in action receipts. The trail is append-only to the application for updates and deletes, but does not protect against a malicious database administrator.
+
+## Private GitHub fixture
+
+Use only a dedicated private repository named `onleash-local-fixture` with issue number 1 in the personal account. Start the local registration helper with `node scripts/github-local.mjs YOUR_LOGIN` and open http://127.0.0.1:3199. It listens for 30 minutes. Register the private app and install it on **Only select repositories**, choosing the fixture alone. It requests issue access for the approved-comment flow. Verification uses a read token and does not post comments.
+
+On successful verification, the helper creates a Docker fixture organization and writes ignored files `.leash/github-local.json`, `.leash/fixture-org.json` and `.env.github-local`. Treat them as secrets. To activate the configured app, stop the worker first and run the following from this checkout.
+
+```sh
+docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop worker
+docker compose --env-file .env.github-local -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build --wait --wait-timeout 150
+```
+
+Sign in at http://localhost:3000/platform. Keep the same hostname throughout login. Test only with synthetic data. To return to disabled actions, recreate using the original Compose commands without the fixture environment file. Remove the installation from GitHub when retiring the fixture.
