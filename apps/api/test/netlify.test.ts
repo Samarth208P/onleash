@@ -1,6 +1,8 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { it, expect, vi } from 'vitest';
 import { connectDatabase, migrate } from '../src/database.js';
+import * as actions from '../src/services/actions/index.js';
+import * as checks from '../src/worker.js';
 import * as hosted from '../src/hosted.js';
 import { drainQueues, handleRequest, wakeWorker } from '../src/netlify.js';
 
@@ -69,6 +71,28 @@ it.skipIf(!url)(
           headers: { authorization: 'Bearer ' + secret },
         }),
       );
+      const request = new Request('https://api.example', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + secret },
+      });
+      const run = vi
+        .spyOn(actions, 'runAction')
+        .mockImplementationOnce(async (_db, defer) => {
+          defer?.(20);
+          return true;
+        })
+        .mockResolvedValue(false);
+      const check = vi.spyOn(checks, 'runOnce').mockRejectedValueOnce(Error('isolated failure'));
+      await expect(drainQueues(request)).rejects.toThrow('Queue processing failed');
+      // The first failure is surfaced after other work and the deferred wake are handled.
+      expect(run).toHaveBeenCalledTimes(3);
+      expect(check).toHaveBeenCalledTimes(3);
+      run.mockClear().mockImplementationOnce(async (_db, defer) => {
+        defer?.(300000);
+        return true;
+      });
+      await drainQueues(request);
+      expect(run).toHaveBeenCalledTimes(2);
     } finally {
       vi.restoreAllMocks();
       vi.unstubAllEnvs();

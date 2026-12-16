@@ -1,10 +1,10 @@
 # Owner platform preview
 
-Use Docker Desktop with Linux containers. Run these commands from the checkout containing this file. Ports 3000, 3002 and 5432 bind to loopback. The Compose project has its own PostgreSQL 17 volume. The API starts its local worker and applies additive migrations to this database only.
+Use Docker Desktop with Linux containers. Run these commands from the checkout containing this file. Ports 3000, 3002 and 5432 bind to loopback. The Compose project has its own PostgreSQL 17 volume. The API applies migrations to this database only. A separate worker starts after the API and managed runtime are healthy. See [worker operations](worker-operations.md) for checks and recovery.
 
 ```sh
 docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml build api
-docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build
+docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build --wait --wait-timeout 150
 ```
 
 1. Visit [the guided demo](http://localhost:3000/demo). Try editing the comment, reviewing it and revoking access. Reloading restarts the sample. No GitHub writes occur.

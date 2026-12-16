@@ -14,6 +14,26 @@ describe('deployment secret sources', () => {
     const config = await loadConfig({ ...base, LEASH_SIGNING_KEY: key });
     expect(config.signingKey).toBe(key);
   });
+  it('rejects incomplete login and action settings before claiming work', async () => {
+    const env = { ...base, LEASH_SIGNING_KEY: key };
+    await expect(loadConfig({ ...env, GITHUB_LOGIN_CLIENT_ID: 'test' })).rejects.toThrow(
+      'both GitHub',
+    );
+    await expect(loadConfig({ ...env, ONLEASH_ACTIONS_ENABLED: 'true' })).rejects.toThrow(
+      'binding',
+    );
+    const bound = {
+      ...env,
+      ONLEASH_ACTIONS_ENABLED: 'true',
+      ONLEASH_GITHUB_APP_ID: '1',
+      ONLEASH_GITHUB_INSTALLATION_ID: '2',
+      ONLEASH_GITHUB_ORGANIZATION_ID: '77c38a7c-fa62-40b1-9928-012972b407bd',
+    };
+    await expect(loadConfig({ ...bound, ONLEASH_GITHUB_PRIVATE_KEY: key })).rejects.toThrow(
+      'RSA private key',
+    );
+    await expect(loadConfig({ ...bound, LEASH_EXTERNAL_WORKER: 'true' })).resolves.toBeDefined();
+  });
   it('preserves local key-file loading', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'leash-config-'));
     try {

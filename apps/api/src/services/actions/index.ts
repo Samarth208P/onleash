@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { isResearchResource } from '@leash/shared';
 import { sha256, rateLimit, jsonValue, type Database } from '../../database.js';
 import { ApiError } from '../../errors.js';
-import { configuration, executeGithub, type Target } from './github.js';
+import { configuration, executeGithub, TransientGithubError, type Target } from './github.js';
 
 const uuid = z.string().uuid();
 const common = {
@@ -202,8 +202,19 @@ export function registerActions(
         };
         if (!active(action, g, !prior)) throw denied();
         if (prior && prior.digest !== action.digest) throw conflict();
-        if (!prior)
+        // grant() holds the connection lock, so concurrent proposals share one limit.
+        if (!prior) {
+          const [full] =
+            await tx`SELECT 1 FROM platform_actions WHERE connection_id=${input.connection_id}
+            AND state IN ('pending','approved','running','unknown') AND expires_at>now() OFFSET 19 LIMIT 1`;
+          if (full)
+            throw new ApiError(
+              429,
+              'rate_limited',
+              'Too many outstanding actions for this connection',
+            );
           await tx`INSERT INTO platform_actions ${tx({ ...action, idempotency_key: key })}`;
+        }
         return (await tx`${view} WHERE p.id=${data.id}`)[0];
       });
       return reply.code(202).send(row);
@@ -268,36 +279,51 @@ export function registerActions(
   });
 }
 
-export async function runAction(sql: Database): Promise<boolean> {
+export async function runAction(
+  sql: Database,
+  onDeferred?: (delayMs: number) => void,
+): Promise<boolean> {
   const cfg = configuration();
-  if (!cfg) return false;
+  if (!cfg?.key) return false;
   const lease = randomUUID();
   const claim = await sql.begin(async (tx) => {
     const [p] = await tx<
-      Action[]
+      (Action & { lease_token: string | null })[]
     >`SELECT * FROM platform_actions WHERE organization_id=${cfg.org} AND
  (state IN ('approved','unknown') OR (state='pending' AND expires_at<=now()) OR (state='running' AND lease_until<=now()))
  ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`;
     if (!p) return null;
-    const reconcile = p.state === 'running' || p.state === 'unknown';
+    // An expired worker lease alone never authorizes a second dispatch.
+    const retry = p.state === 'running' && p.lease_token === null;
+    const reconcile = !retry && (p.state === 'running' || p.state === 'unknown');
+    let ordinal = 1;
+    if (retry) {
+      const [prior] =
+        await tx`SELECT ordinal,retry_at FROM platform_action_attempts WHERE action_id=${p.id} AND kind='dispatch' ORDER BY ordinal DESC LIMIT 1`;
+      if (!prior?.retry_at || prior.ordinal >= 3) {
+        await tx`UPDATE platform_actions SET state='manual_review',lease_token=NULL,lease_until=NULL WHERE id=${p.id}`;
+        return false;
+      }
+      ordinal = prior.ordinal + 1;
+    }
     const g = await grant(tx, p.connection_id, p.organization_id, p.token_hash);
-    if (!active(p, g, !reconcile) || (!reconcile && p.expires_at <= new Date())) {
-      await tx`UPDATE platform_actions SET state=${reconcile ? 'manual_review' : p.expires_at <= new Date() ? 'expired' : 'cancelled'} WHERE id=${p.id}`;
+    if (!active(p, g, p.state === 'approved') || (!reconcile && p.expires_at <= new Date())) {
+      await tx`UPDATE platform_actions SET lease_token=NULL,lease_until=NULL,state=${reconcile ? 'manual_review' : p.expires_at <= new Date() ? 'expired' : 'cancelled'} WHERE id=${p.id}`;
       return false;
     }
     const attempts =
-      await tx`INSERT INTO platform_action_attempts(id,action_id,kind) VALUES(${lease},${p.id},${reconcile ? 'reconcile' : 'dispatch'}) ON CONFLICT DO NOTHING RETURNING id`;
+      await tx`INSERT INTO platform_action_attempts(id,action_id,ordinal,kind) VALUES(${lease},${p.id},${ordinal},${reconcile ? 'reconcile' : 'dispatch'}) ON CONFLICT DO NOTHING RETURNING id`;
     if (!attempts.length) {
-      await tx`UPDATE platform_actions SET state='manual_review' WHERE id=${p.id}`;
+      await tx`UPDATE platform_actions SET state='manual_review',lease_token=NULL,lease_until=NULL WHERE id=${p.id}`;
       return false;
     }
-    if (!reconcile)
+    if (p.state === 'approved')
       await tx`UPDATE platform_connections SET used_calls=used_calls+1 WHERE id=${p.connection_id}`;
     await tx`UPDATE platform_actions SET state='running',lease_token=${lease},lease_until=now()+interval '60 seconds' WHERE id=${p.id}`;
-    return { p, reconcile };
+    return { p, reconcile, ordinal };
   });
   if (!claim) return claim === false;
-  const { p, reconcile } = claim;
+  const { p, reconcile, ordinal } = claim;
   let state = 'verified',
     receipt: Awaited<ReturnType<typeof executeGithub>> | undefined,
     posting = false;
@@ -320,8 +346,39 @@ export async function runAction(sql: Database): Promise<boolean> {
       return posting;
     });
     if (!receipt) state = 'cancelled';
-  } catch {
-    state = reconcile ? 'manual_review' : posting ? 'unknown' : 'failed';
+  } catch (error) {
+    if (!posting && !reconcile && ordinal < 3 && error instanceof TransientGithubError) {
+      const delay =
+        Math.max(error.minimumDelayMs, 2000 * 2 ** (ordinal - 1)) +
+        Math.floor(Math.random() * 1000);
+      if (delay < 300000) {
+        const scheduled = await sql.begin(async (tx) => {
+          const [row] =
+            await tx`UPDATE platform_actions SET lease_token=NULL,lease_until=now()+${delay} * interval '1 millisecond'
+          WHERE id=${p.id} AND lease_token=${lease} AND expires_at>now()+${delay} * interval '1 millisecond' RETURNING lease_until`;
+          if (!row) return false;
+          await tx`UPDATE platform_action_attempts SET retry_at=${row.lease_until} WHERE id=${lease}`;
+          return true;
+        });
+        if (scheduled) {
+          onDeferred?.(delay);
+          return true;
+        }
+      }
+    }
+    // Rate-limited publication may have taken effect. Only a read-back can follow.
+    if (posting && error instanceof TransientGithubError && error.minimumDelayMs > 0) {
+      if (error.minimumDelayMs < 300000) {
+        const rows =
+          await sql`UPDATE platform_actions SET lease_until=now()+${error.minimumDelayMs} * interval '1 millisecond'
+          WHERE id=${p.id} AND lease_token=${lease} AND expires_at>now()+${error.minimumDelayMs} * interval '1 millisecond' RETURNING id`;
+        if (rows.length) {
+          onDeferred?.(error.minimumDelayMs);
+          return true;
+        }
+      }
+      state = 'manual_review';
+    } else state = reconcile ? 'manual_review' : posting ? 'unknown' : 'failed';
   }
   await sql.begin(async (tx) => {
     const rows =

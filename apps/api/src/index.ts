@@ -56,7 +56,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
 try {
   await bounded((signal) => assertMigrationReady(sql, signal), readinessTimeoutMs);
   await app.listen({ host: config.HOST, port: config.PORT });
-  if (!closing)
+  if (!closing && process.env.LEASH_EXTERNAL_WORKER !== 'true')
     workers = startBackgroundWorkers(
       {
         checks: () => runOnce(sql, adapters, signer),

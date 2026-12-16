@@ -77,6 +77,7 @@ const migrationFiles = [
   '0006_agents.sql',
   '0007_actions.sql',
   '0008_passkeys.sql',
+  '0009_action_retries.sql',
 ] as const;
 interface BundledMigration {
   version: number;

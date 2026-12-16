@@ -209,8 +209,110 @@ describe.skipIf(!url)('Action review and recovery', () => {
     await sql`UPDATE platform_tokens SET expires_at=now()+interval '1 hour' WHERE token_hash=${sha256(access_token)}`;
     await sql`UPDATE platform_connections SET permissions='["github:comment"]'`;
   });
+  it('persists safe retries, honors provider backoff and charges once across concurrent workers', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:repo"]'`;
+    const read = { action: 'github:repo', repo: comment.repo, connection_id, access_token };
+    const used = async () =>
+      (await sql`SELECT used_calls FROM platform_connections`)[0]!.used_calls;
+    const before = await used();
+    const { id } = (await post('', read)).json();
+    let count = 0;
+    const provider = vi.fn(async (url: string) => {
+      if (url.endsWith('/access_tokens')) return Response.json({ token: 'read' });
+      if (++count === 1)
+        return new Response(null, { status: 429, headers: { 'retry-after': '31' } });
+      return Response.json({ id: 1, full_name: comment.repo, description: null });
+    });
+    vi.stubGlobal('fetch', provider);
+    await runAction(sql);
+    const [waiting] =
+      await sql`SELECT state, lease_token,lease_until>now()+interval '25 seconds' AS deferred FROM platform_actions WHERE id=${id}`;
+    expect(waiting).toMatchObject({ state: 'running', lease_token: null, deferred: true });
+    expect(await runAction(sql)).toBe(false);
+    await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id}`;
+    await Promise.all([runAction(sql), runAction(sql)]);
+    expect(count).toBe(2);
+    expect((await sql`SELECT state FROM platform_actions WHERE id=${id}`)[0]?.state).toBe(
+      'verified',
+    );
+    expect(await used()).toBe(before + 1);
+    expect(await sql`SELECT id FROM platform_action_attempts WHERE action_id=${id}`).toHaveLength(
+      2,
+    );
+  });
+  it('bounds transient failures, rejects permanent errors and rechecks pause before retry', async () => {
+    const read = { action: 'github:repo', repo: comment.repo, connection_id, access_token };
+    await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:repo"]'`;
+    for (const status of [503, 404, 429, 502]) {
+      const { id } = (await post('', read)).json();
+      const provider = vi.fn(
+        async () =>
+          new Response(null, { status, headers: { 'retry-after': status === 429 ? '3600' : '1' } }),
+      );
+      vi.stubGlobal('fetch', provider);
+      for (let i = 0; i < 4; i++) {
+        await runAction(sql);
+        if (status === 502) await sql`UPDATE platform_agents SET paused_at=now()`;
+        await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id} AND state='running'`;
+      }
+      expect(provider).toHaveBeenCalledTimes(status === 503 ? 3 : 1);
+      expect((await sql`SELECT state FROM platform_actions WHERE id=${id}`)[0]?.state).toBe(
+        status === 502 ? 'cancelled' : 'failed',
+      );
+      await sql`UPDATE platform_agents SET paused_at=NULL`;
+    }
+    await sql`UPDATE platform_connections SET permissions='["github:comment"]'`;
+  });
+  it('never republishes after a rate-limited write or a lost worker lease', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
+    for (const crash of [false, true]) {
+      const { id, digest } = (await post('', comment)).json();
+      await post('/' + id + '/decision', { decision: 'approve', digest });
+      let writes = 0;
+      const deferred = vi.fn();
+      vi.stubGlobal('fetch', async (url: string) => {
+        if (url.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
+        if (url.endsWith('/docs'))
+          return Response.json({ id: 1, full_name: comment.repo, description: null });
+        if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'Docs' });
+        if (url.endsWith('/comments')) {
+          writes++;
+          if (crash) {
+            // Another worker takes over while the original provider call is in flight.
+            await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id}`;
+            await runAction(sql);
+          }
+          return new Response(null, { status: 429, headers: { 'retry-after': '30' } });
+        }
+        return Response.json([]);
+      });
+      await runAction(sql, deferred);
+      if (!crash) {
+        expect(deferred).toHaveBeenCalledWith(30000);
+        expect(await runAction(sql)).toBe(false);
+        await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id}`;
+        await runAction(sql);
+      }
+      expect(writes).toBe(1);
+      expect((await sql`SELECT state FROM platform_actions WHERE id=${id}`)[0]?.state).toBe(
+        'manual_review',
+      );
+      expect(await sql`SELECT id FROM platform_action_attempts WHERE action_id=${id}`).toHaveLength(
+        2,
+      );
+    }
+  });
+  it('limits open proposals per connection while allowing identical retries', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
+    const key = randomUUID();
+    const first = (await post('', comment, key)).json();
+    const burst = await Promise.all(Array.from({ length: 21 }, () => post('', comment)));
+    expect(burst.filter((r) => r.statusCode === 429)).toHaveLength(2);
+    expect((await post('', comment, key)).json().id).toBe(first.id);
+    await sql`UPDATE platform_actions SET state='cancelled' WHERE state='pending'`;
+  });
   it('stops approved work on pause and revocation', async () => {
-    await sql`UPDATE platform_connections SET max_calls=4`;
+    await sql`UPDATE platform_connections SET max_calls=30`;
     for (const pause of [true, false]) {
       const { id, digest } = (await post('', comment)).json();
       await post('/' + id + '/decision', { decision: 'approve', digest });

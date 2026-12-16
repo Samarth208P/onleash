@@ -15,9 +15,9 @@ describe('migration ledger compatibility', () => {
     { version: 2, checksum: 'b' },
   ];
 
-  it('ships 0001 through 0008 in order with stable checksums', () => {
+  it('ships 0001 through 0009 in order with stable checksums', () => {
     const migrations = bundledMigrations();
-    expect(migrations.map((item) => item.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(migrations.map((item) => item.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(migrations.every((item) => /^[0-9a-f]{64}$/.test(item.checksum))).toBe(true);
     expect(bundledMigrations()).toBe(migrations);
   });

@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 
@@ -7,6 +8,27 @@ const optional = <T extends z.ZodTypeAny>(schema: T) =>
 
 const address = z.string().regex(/^0x[0-9A-Fa-f]{40}$/);
 export async function loadConfig(env = process.env) {
+  if (env.ONLEASH_ACTIONS_ENABLED === 'true') {
+    const validId = /^[1-9]\d*$/;
+    if (
+      !validId.test(env.ONLEASH_GITHUB_APP_ID ?? '') ||
+      !validId.test(env.ONLEASH_GITHUB_INSTALLATION_ID ?? '') ||
+      !z.string().uuid().safeParse(env.ONLEASH_GITHUB_ORGANIZATION_ID).success
+    )
+      throw Error('Incomplete GitHub action binding');
+    if (env.LEASH_EXTERNAL_WORKER !== 'true') {
+      try {
+        const key = createPrivateKey((env.ONLEASH_GITHUB_PRIVATE_KEY ?? '').replace(/\\n/g, '\n'));
+        if (
+          key.asymmetricKeyType !== 'rsa' ||
+          (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048
+        )
+          throw Error();
+      } catch {
+        throw Error('GitHub actions require a valid RSA private key on the worker');
+      }
+    }
+  }
   const config = z
     .object({
       DATABASE_URL: z.string().url(),
@@ -30,6 +52,8 @@ export async function loadConfig(env = process.env) {
       LEASH_RECEIPT_ADDRESS: optional(address),
       LEASH_SEPOLIA_RPC_URL: optional(z.string().url()),
       // GitHub verification is enabled only when all three are set.
+      LEASH_EXTERNAL_WORKER: optional(z.enum(['true', 'false'])),
+      ONLEASH_ACTIONS_ENABLED: optional(z.enum(['true', 'false'])),
       GITHUB_LOGIN_WEB_ORIGIN: optional(z.string().url()),
       GITHUB_LOGIN_CLIENT_ID: optional(z.string().min(1)),
       GITHUB_LOGIN_CLIENT_SECRET: optional(z.string().min(1)),
@@ -38,6 +62,11 @@ export async function loadConfig(env = process.env) {
       GITHUB_APP_PRIVATE_KEY: optional(z.string().min(1)),
       LEASH_GITHUB_STATE_SECRET: optional(z.string().min(32)),
     })
+    .refine(
+      (value) =>
+        Boolean(value.GITHUB_LOGIN_CLIENT_ID) === Boolean(value.GITHUB_LOGIN_CLIENT_SECRET),
+      'Set both GitHub login credentials together',
+    )
     .refine(
       (value) =>
         [

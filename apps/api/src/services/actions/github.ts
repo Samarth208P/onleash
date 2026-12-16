@@ -23,16 +23,42 @@ export function configuration() {
     installation &&
     /^\d+$/.test(app) &&
     /^\d+$/.test(installation) &&
-    key &&
-    org
+    (key || process.env.LEASH_EXTERNAL_WORKER === 'true') &&
+    org &&
+    z.string().uuid().safeParse(org).success
   )
     return {
       app,
       installation,
-      key: key.replace(/\\n/g, '\n'),
+      key: key?.replace(/\\n/g, '\n'),
       org,
       binding: app + ':' + installation,
     };
+}
+// Carry only scheduling information across the adapter boundary.
+export class TransientGithubError extends Error {
+  constructor(readonly minimumDelayMs = 0) {
+    super('Temporary GitHub failure');
+  }
+}
+
+function checkResponse(res: Response) {
+  if (res.ok) return;
+  const after = res.headers.get('retry-after');
+  const exhausted = res.headers.get('x-ratelimit-remaining') === '0';
+  const limited = res.status === 429 || (res.status === 403 && (after !== null || exhausted));
+  if (!limited && ![408, 500, 502, 503, 504].includes(res.status))
+    throw Error('GitHub request failed');
+  const reset = exhausted ? Number(res.headers.get('x-ratelimit-reset')) * 1000 - Date.now() : 0;
+  const delay =
+    after === null
+      ? 0
+      : /^\d+$/.test(after)
+        ? Number(after) * 1000
+        : Date.parse(after) - Date.now();
+  const minimum = Math.max(0, reset, delay);
+  if (!Number.isFinite(minimum)) throw Error('Invalid provider backoff');
+  throw new TransientGithubError(minimum || (limited ? 60000 : 0));
 }
 const numeric = z.number().int().positive().safe();
 const api = 'https://api.github.com';
@@ -42,7 +68,8 @@ export async function executeGithub(
   beforePost: () => Promise<boolean>,
 ) {
   const cfg = configuration();
-  if (!cfg || !isResearchResource('github:' + target.repo)) throw Error('Invalid installation');
+  if (!cfg?.key || !isResearchResource('github:' + target.repo))
+    throw Error('Invalid installation');
   const { app, installation, key } = cfg;
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
@@ -62,8 +89,11 @@ export async function executeGithub(
         'Content-Type': 'application/json',
       },
       ...(payload ? { method: 'POST', body: JSON.stringify(payload) } : {}),
+    }).catch(() => {
+      throw new TransientGithubError();
     });
-    if (!res.ok) throw Error('GitHub request failed');
+    if (!res.ok) await res.body?.cancel().catch(() => {});
+    checkResponse(res);
     return res.json();
   }
   const write = target.action === 'github:comment' && !reconcile;

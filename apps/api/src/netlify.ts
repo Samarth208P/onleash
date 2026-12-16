@@ -100,18 +100,25 @@ export async function drainQueues(request: Request) {
     const adapters = createAdapters(config, { sql });
     const signer = createResultSigner(config.signingKey);
     const runtime = createPlatformRuntime(config);
+    const deferred: number[] = [];
+    let failed = false;
     for (let round = 0; round < 5 && Date.now() < deadline; round++) {
       const results = await Promise.allSettled([
-        runAction(sql),
+        runAction(sql, (delay) => deferred.push(Date.now() + delay)),
         runPlatformJobOnce(sql, runtime),
         runOnce(sql, adapters, signer),
         deliverOnce(sql),
       ]);
-      if (results.some((result) => result.status === 'rejected'))
-        throw Error('Queue processing failed');
-      if (!results.some((result) => result.status === 'fulfilled' && result.value)) break;
+      if (results.some((result) => result.status === 'rejected')) failed = true;
+      if (!results.some((result) => result.status === 'fulfilled' && result.value)) {
+        // Only wait for retries scheduled by this drain. The database owns the lease.
+        const next = deferred.sort((a, b) => a - b).shift();
+        if (next === undefined || next >= deadline || round === 4) break;
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, next - Date.now())));
+      }
     }
     await pruneExpired(sql);
+    if (failed) throw Error('Queue processing failed');
   } finally {
     await sql.end({ timeout: 5 });
   }
