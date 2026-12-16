@@ -131,46 +131,6 @@
   color: #ffb3bc;
 }
 
-.desk-shell main.platform.platform-consent.desk {
-  max-width: 780px;
-  padding: 0;
-  margin: 0 auto;
-  background: transparent;
-}
-.desk.platform-consent .desk-body {
-  min-height: 0;
-  padding: clamp(14px, 3vw, 32px);
-}
-.desk.platform-consent .desk-body > h1 {
-  font: 400 clamp(34px, 5vw, 56px)/1.1 var(--display);
-  margin: 0 0 10px;
-  text-transform: uppercase;
-}
-.desk.platform-consent .platform-form {
-  gap: 12px;
-}
-.desk.platform-consent dl {
-  grid-template-columns: minmax(108px, 26%) minmax(0, 1fr);
-  gap: 9px;
-}
-.desk.platform-consent .platform-permissions {
-  margin: 0;
-}
-.desk.platform-consent .scope-effect {
-  margin: 0;
-}
-.desk.platform-consent .platform-form > details {
-  margin: 0;
-}
-.desk.platform-consent .platform-form > details > summary {
-  padding-block: 8px;
-}
-.desk.platform-consent .platform-panel h2 {
-  margin: 0 0 12px;
-}
-.desk.platform-consent .platform-panel p {
-  margin-block: 4px;
-}
 .desk .scope-card .owner-tools > .scope-controls {
   margin: 0;
 }
@@ -197,13 +157,4 @@
 .platform.desk[data-dark='true'] select option {
   color: #080808;
   color-scheme: light;
-}
-@media (max-width: 360px) {
-  .desk.platform-consent dl {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 5px;
-  }
-  .desk.platform-consent dd {
-    margin-bottom: 6px;
-  }
 }

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { HomeMotion } from './home-motion';
 import { Logo } from './chrome';
+import './invitation-base.css';
 import './home.css';
 
 /** A word in the hero headline, masked so it can rise into place. */

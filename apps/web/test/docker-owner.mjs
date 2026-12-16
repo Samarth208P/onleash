@@ -159,20 +159,59 @@ try {
       description: 'Local permission review and revocation.',
       kind: 'hackathon',
       resource: 'hackathon:review',
+      redirect_uri: 'http://localhost:3291/connect/callback',
       expires_at: new Date(Date.now() + 86400000).toISOString(),
-      roles: [{ name: 'Researcher', permissions: ['tasks:read'], max_calls: 10 }],
+      roles: [
+        { name: 'Researcher', permissions: ['tasks:read'], max_calls: 10 },
+        { name: 'Reviewer', permissions: ['tasks:read'], max_calls: 8 },
+      ],
     },
     org.api_key,
   );
+  const invite = await setup(
+    'connect-sessions',
+    {
+      event_id: event.id,
+      role: 'Researcher',
+      redirect_uri: 'http://localhost:3291/connect/callback',
+      state: randomUUID(),
+      code_challenge: 'a'.repeat(43),
+      code_challenge_method: 'S256',
+    },
+    org.api_key,
+  );
+  await page.goto(origin + invite.connect_path);
+  await expect(page.getByText('Private link', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Role' })).toBeDisabled();
+  await expect(
+    page.getByRole('checkbox', { name: 'I approve exactly this access' }),
+  ).not.toBeChecked();
   await page.goto(origin + '/platform/connect?event=' + event.id);
+  const approval = page.getByRole('checkbox', { name: 'I approve exactly this access' });
+  const approve = button('Approve and connect');
+  await expect(approve).toBeDisabled();
+  await expect(page.getByText('Event link', { exact: true })).toBeVisible();
+  await expect(page.getByText('tasks:read', { exact: true })).toBeVisible();
+  await approval.check();
+  await expect(approve).toBeEnabled();
+  await page.getByRole('combobox', { name: 'Role' }).selectOption('Reviewer');
+  await expect(approval).not.toBeChecked();
+  await expect(page.getByLabel('Call limit')).toHaveValue('8');
+  await approval.check();
+  await page.getByLabel('Call limit').fill('7');
+  await expect(approval).not.toBeChecked();
+  await expect(approve).toBeDisabled();
+  await expect(page.getByText('Unsaved scope changes')).toBeVisible();
   await button('Dark theme').click();
   await expect(button('Light theme')).toBeVisible();
   const agentField = page.getByRole('combobox', { name: 'Agent', exact: true });
-  await expect(agentField).toHaveCSS('color', 'rgb(8, 8, 8)');
-  await expect(agentField).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await page.getByLabel('Call limit').fill('7');
-  await expect(page.getByText('Unsaved scope changes')).toBeVisible();
-  await button('Grant access').click();
+  await expect(agentField).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(agentField).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await approval.check();
+  await approve.click();
   await page.getByRole('link', { name: 'Manage connection' }).click();
   await page.getByText('Manage access', { exact: true }).click();
   await page.getByText('Call limit', { exact: true }).click();

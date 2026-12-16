@@ -95,7 +95,8 @@ try {
   await expect(
     popup.getByText(research ? 'research:run' : 'tasks:read', { exact: true }),
   ).toBeVisible();
-  await popup.getByRole('button', { name: 'Grant access' }).click();
+  await popup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+  await popup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(popup.getByRole('heading', { name: 'Your agent is connected.' })).toBeVisible();
   globalThis.console.log('Approved scoped connection');
   await popup.getByRole('button', { name: 'Return to the event' }).click();

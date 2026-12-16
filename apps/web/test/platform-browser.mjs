@@ -186,7 +186,8 @@ try {
   await expect(popup.getByRole('heading', { name: 'Review access' })).toBeVisible();
   await expect(popup.getByText('Open research hackathon', { exact: true }).last()).toBeVisible();
   await expect(popup.getByText('tasks:read', { exact: true })).toBeVisible();
-  await popup.getByRole('button', { name: 'Grant access' }).click();
+  await popup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+  await popup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(popup.getByRole('heading', { name: 'Your agent is connected.' })).toBeVisible();
   await popup.getByRole('button', { name: 'Return to the event' }).click();
   await expect(
@@ -365,11 +366,17 @@ try {
   await researchPopup
     .getByRole('combobox')
     .first()
-    .selectOption({ label: 'Managed browser researcher' })
+    .selectOption(
+      await researchPopup
+        .locator('option')
+        .filter({ hasText: /^Managed browser researcher ·/ })
+        .getAttribute('value'),
+    )
     .catch(async () => {
       throw Error('Research consent: ' + (await researchPopup.locator('main').innerText()));
     });
-  await researchPopup.getByRole('button', { name: 'Grant access' }).click();
+  await researchPopup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+  await researchPopup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(
     researchPopup.getByRole('heading', { name: 'Your agent is connected.' }),
   ).toBeVisible();
@@ -412,8 +419,14 @@ try {
   await secondPopup
     .getByRole('combobox')
     .first()
-    .selectOption({ label: 'Second managed researcher' });
-  await secondPopup.getByRole('button', { name: 'Grant access' }).click();
+    .selectOption(
+      await secondPopup
+        .locator('option')
+        .filter({ hasText: /^Second managed researcher ·/ })
+        .getAttribute('value'),
+    );
+  await secondPopup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+  await secondPopup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(
     secondPopup.getByRole('heading', { name: 'Your agent is connected.' }),
   ).toBeVisible();

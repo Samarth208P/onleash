@@ -1,4 +1,7 @@
 'use client';
+import { Logo } from '../chrome';
+import '../invitation-base.css';
+import './invitation.css';
 import { Passkey } from '../auth/passkey';
 import Link from 'next/link';
 import { AccountSecurity, SignInStatus } from '../auth/account-security';
@@ -1108,7 +1111,7 @@ function Activity({ items }: { items: PlatformDecision[] }) {
 export function ConnectionPage({ eventId, sessionId }: { eventId: string; sessionId: string }) {
   return (
     <WalletProviders>
-      <Connect eventId={eventId} sessionId={sessionId} />
+      <Connect key={sessionId || eventId} eventId={eventId} sessionId={sessionId} />
     </WalletProviders>
   );
 }
@@ -1148,23 +1151,26 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
   }, [eventId, sessionId]);
   return (
     <>
-      <DeskBar {...theme}>
-        <Link href="/platform">Workspace ↗</Link>
-      </DeskBar>
-      <main className="platform platform-consent desk" data-dark={theme.dark}>
-        <div className="desk-body">
-          <h1>Connect agent</h1>
+      <main className="platform desk invitation" data-dark={theme.dark}>
+        <div className="mock invite-card">
+          <div className="mock-bar">
+            <Link href="/" className="invite-brand">
+              <span className="mock-logo">
+                <Logo />
+              </span>
+              onleash
+            </Link>
+            <span className="mock-chip">{sessionId ? 'Private link' : 'Event link'}</span>
+          </div>
+          {event && (
+            <p className="mock-eyebrow">
+              <strong>{event.organization_name}</strong> invites your agent
+            </p>
+          )}
+          <h1 className="mock-title">Connect your agent.</h1>
           <Notice text={error} error />
           {event ? (
             <>
-              <p>
-                <strong>{event.organization_name}</strong> invites your agent to{' '}
-                <strong>{event.name}</strong>.
-              </p>
-              <details>
-                <summary>Event details</summary>
-                <p>{event.description}</p>
-              </details>
               {event.closed_at || new Date(event.expires_at) <= new Date() ? (
                 <Notice text="This event has closed. No new connection can be approved." error />
               ) : (
@@ -1183,6 +1189,12 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
           ) : (
             !error && <p role="status">Loading the organization’s request…</p>
           )}
+        </div>
+        <div className="invite-footer">
+          <Link href="/platform">Back to workspace</Link>
+          <button type="button" onClick={theme.toggle}>
+            {theme.dark ? 'Light theme' : 'Dark theme'}
+          </button>
         </div>
       </main>
     </>
@@ -1207,6 +1219,7 @@ function Consent({
     [error, setError] = useState(''),
     [loadingAgents, setLoadingAgents] = useState(true),
     [complete, setComplete] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const policy = event.roles.find((r) => r.name === role);
   const changed = role !== initialRole || limit !== policy?.max_calls;
   const selected = agents.find((a) => a.id === agent);
@@ -1248,9 +1261,8 @@ function Consent({
       </div>
     );
   return (
-    <section className="platform-panel">
-      <h2>Review access</h2>
-      {changed && <State tone="wait">Unsaved scope changes</State>}
+    <section className="invite-review">
+      <h2 className="sr-only">Review access</h2>
       <Notice text={error} error />
       {loadingAgents ? (
         <p role="status">Loading your agents…</p>
@@ -1262,10 +1274,10 @@ function Consent({
         </p>
       ) : (
         <form
-          className="platform-form"
+          className="invite-form"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (busy || blocked) return;
+            if (busy || blocked || !agreed) return;
             setBusy(true);
             setError('');
             try {
@@ -1295,23 +1307,33 @@ function Consent({
             }
           }}
         >
-          <label>
-            Agent
-            <select disabled={busy} value={agent} onChange={(e) => setAgent(e.target.value)}>
+          <label className="mock-row invite-field">
+            <span>Agent</span>
+            <select
+              aria-label="Agent"
+              disabled={busy}
+              value={agent}
+              onChange={(e) => {
+                setAgreed(false);
+                setAgent(e.target.value);
+              }}
+            >
               {agents.map((a) => (
-                <option value={a.id} key={a.id}>
-                  {a.name}
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.id.slice(0, 6)}…{a.id.slice(-4)}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            Role
+          <label className="mock-row invite-field">
+            <span>Role</span>
             <select
+              aria-label="Role"
               value={role}
-              disabled={busy || Boolean(sessionId)}
+              disabled={busy || !!sessionId}
               title={sessionId ? 'Role fixed by invitation' : undefined}
               onChange={(e) => {
+                setAgreed(false);
                 setRole(e.target.value);
                 setLimit(event.roles.find((r) => r.name === e.target.value)?.max_calls ?? 1);
               }}
@@ -1321,66 +1343,82 @@ function Consent({
               ))}
             </select>
           </label>
-          <dl>
-            <dt>Organization</dt>
-            <dd>{event.organization_name}</dd>
-            <dt>Resource</dt>
-            <dd>{event.resource}</dd>
-            <dt>Access ends</dt>
-            <dd>{date(event.expires_at)}</dd>
-            <dt>Permissions</dt>
-            <dd>
-              <ul className="platform-permissions">
-                {policy?.permissions.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </dd>
-            {callback && (
-              <>
-                <dt>Return to</dt>
-                <dd>{callback}</dd>
-              </>
-            )}
-          </dl>
-          <label>
-            Call limit
+          <label className="mock-row invite-field">
+            <span>Call limit</span>
             <input
+              aria-label="Call limit"
               type="number"
               min={1}
               max={policy?.max_calls ?? 1}
               required
               disabled={busy}
               value={limit || ''}
-              onChange={(e) => setLimit(Number(e.target.value))}
+              onChange={(e) => {
+                setAgreed(false);
+                setLimit(Number(e.target.value));
+              }}
             />
+            <b aria-hidden="true">{limit === 1 ? 'call' : 'calls'}</b>
           </label>
-          <details>
-            <summary>Shared with organization</summary>
-            <p>Agent name, endpoint, public key, connection ID, role and decision history.</p>
-          </details>
-          {policy?.permissions.some((p) => p === 'github:repo' || p === 'github:issue') && (
-            <p>Granted GitHub reads run automatically.</p>
-          )}
-          {policy?.permissions.includes('github:comment') && (
-            <p>Each comment needs separate approval.</p>
-          )}
-          <Effect target={selected?.name ?? 'Select agent'}>
-            Grants {role} access for up to {limit} calls. No wallet access.
-          </Effect>
-          {blocked && <small>{blocked}</small>}
-          <div className="platform-actions">
-            <Button type="submit" disabled={busy || !!blocked} title={blocked || undefined}>
-              {busy ? (
-                <State tone="busy">Granting access…</State>
-              ) : error ? (
-                'Retry'
-              ) : (
-                'Grant access'
-              )}
-            </Button>
-            {!busy && <Link href="/platform">Decline</Link>}
+          {changed && <State tone="wait">Unsaved scope changes</State>}
+          <div className="invite-scope">
+            <strong>{event.name}</strong> · {event.resource}
+            <div className="invite-permissions">
+              {policy?.permissions.map((p) => (
+                <span key={p}>{p}</span>
+              ))}
+            </div>
+            <div>Until {date(event.expires_at)} · No wallet access</div>
+            {callback && <div>Return to {callback}</div>}
+            {policy?.permissions.some((p) => p === 'github:repo' || p === 'github:issue') && (
+              <p>Granted GitHub reads run automatically.</p>
+            )}
+            {policy?.permissions.includes('github:comment') && (
+              <p>Each comment needs separate approval.</p>
+            )}
+            <details>
+              <summary>Access details</summary>
+              <p>{event.description}</p>
+              <p>
+                {selected?.name} · {selected?.id}
+              </p>
+              <p>Role limit · {policy?.max_calls} calls</p>
+              <p>
+                Shared with {event.organization_name} · Agent name, endpoint, public key, connection
+                ID, role and decision history.
+              </p>
+            </details>
           </div>
+          {blocked && <small role="alert">{blocked}</small>}
+          <label className="mock-row mock-agree">
+            <input
+              type="checkbox"
+              required
+              disabled={busy || !!blocked}
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+            />
+            <b>I approve exactly this access</b>
+          </label>
+          <button
+            className="mock-btn"
+            type="submit"
+            disabled={busy || !!blocked || !agreed}
+            title={blocked || (!agreed ? 'Check the approval box first' : undefined)}
+          >
+            {busy ? (
+              <State tone="busy">Connecting…</State>
+            ) : error ? (
+              'Retry connection'
+            ) : (
+              'Approve and connect'
+            )}
+          </button>
+          {!busy && (
+            <Link className="invite-decline" href="/platform">
+              Decline
+            </Link>
+          )}
         </form>
       )}
     </section>
