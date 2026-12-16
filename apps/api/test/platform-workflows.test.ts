@@ -127,6 +127,44 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin?.end();
   });
+  it('requires fresh owner proof, rotates once, cuts existing access and records only lifecycle facts', async () => {
+    const c = await connected();
+    const path = '/agents/' + c.agent_id;
+    const profile = (await get(path, ownerToken)).json();
+    await sql`INSERT INTO platform_accounts(subject) VALUES(${owner}) ON CONFLICT DO NOTHING`;
+    const rotate = (token: string) =>
+      post(path + '/keys/managed', token, { fingerprint: profile.fingerprint });
+    expect((await rotate(strangerToken)).statusCode).toBe(404);
+    await sql`UPDATE platform_sessions SET created_at=now()-interval '10 minutes'`;
+    expect((await rotate(ownerToken)).statusCode).toBe(403);
+    await sql`UPDATE platform_sessions SET created_at=now()`;
+    const provision = vi.mocked(runtime.provision);
+    const original = provision.getMockImplementation()!;
+    provision.mockImplementation(async (id, signal) =>
+      id === c.agent_id ? profile : original(id, signal),
+    );
+    try {
+      const answers = await Promise.all([rotate(ownerToken), rotate(ownerToken)]);
+      expect(answers.map((x) => x.statusCode).sort()).toEqual([200, 409]);
+      const next = (await get(path, ownerToken)).json();
+      expect(next.id).toBe(c.agent_id);
+      expect(next.fingerprint).not.toBe(profile.fingerprint);
+      expect(next.keys).toHaveLength(2);
+      expect(next.endpoint).not.toBe(profile.endpoint);
+      expect((await enqueue(c)).statusCode).toBe(403);
+      expect((await get(path + '/audit', strangerToken)).statusCode).toBe(404);
+      const events = (await get(path + '/audit', ownerToken)).json().items;
+      expect(events.map((e: { event: string }) => e.event)).toEqual([
+        'connection_revoked',
+        'key_rotated',
+        'connection_granted',
+        'registered',
+      ]);
+      expect(JSON.stringify(events)).not.toContain(c.token);
+    } finally {
+      provision.mockImplementation(original);
+    }
+  });
   it('aggregates before cursor pagination and separates decisions from verified executions', async () => {
     const c = await connected();
     await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason)

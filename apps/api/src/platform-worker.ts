@@ -32,6 +32,7 @@ export async function runPlatformJobOnce(sql: Database, runtime?: PlatformRuntim
     await tx`UPDATE platform_jobs SET state='running',attempts=attempts+1,lease_token=${lease},lease_until=now()+interval '60 seconds',updated_at=now() WHERE id=${row.id}`;
     return {
       ...row,
+      runtime_id: grant!.runtime_id,
       endpoint: grant!.endpoint,
       public_key: grant!.public_key,
       lease_token: lease,

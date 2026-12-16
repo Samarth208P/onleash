@@ -33,7 +33,7 @@ export async function freshAccount(tx: TransactionSql, hash: string) {
   >`SELECT a.id,a.subject FROM platform_sessions s JOIN platform_accounts a ON a.subject=s.owner
   WHERE s.token_hash=${hash} AND s.role='owner' AND s.expires_at>now() AND s.created_at>now()-interval '5 minutes' FOR UPDATE OF s`;
   if (!account)
-    throw new ApiError(403, 'denied', 'Sign in again before linking a new sign-in method.');
+    throw new ApiError(403, 'denied', 'Sign in again before changing account or agent keys.');
   return account;
 }
 

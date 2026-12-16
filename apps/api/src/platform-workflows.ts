@@ -42,13 +42,14 @@ export interface ResearchGrant {
   closed_at: Date | null;
   organization_disabled: boolean;
   managed: boolean;
+  runtime_id: string;
   endpoint: string;
   public_key: string;
 }
 export async function researchGrant(sql: Query, id: string, org: string) {
   const [grant] = await sql<
     ResearchGrant[]
-  >`SELECT c.*, e.organization_id, a.managed, a.endpoint, a.public_key, coalesce(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at, o.disabled AS organization_disabled
+  >`SELECT c.*, e.organization_id, a.managed, coalesce(a.runtime_id,a.id) AS runtime_id, a.endpoint, a.public_key, coalesce(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at, o.disabled AS organization_disabled
     FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id
     JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
     WHERE c.id=${id} AND e.organization_id=${org} FOR UPDATE OF c FOR SHARE OF a,e,o`;
@@ -97,7 +98,7 @@ export function registerPlatformWorkflows(
   },
   options: WorkflowOptions,
 ) {
-  registerAgents(app, sql, auth.owner);
+  registerAgents(app, sql, auth.owner, options.runtime);
   registerActions(app, sql, auth);
   const base = '/v1/platform';
   app.get(base + '/capabilities', async (): Promise<PlatformCapabilities> => ({

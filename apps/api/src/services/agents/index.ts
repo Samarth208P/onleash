@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { bearer, freshAccount } from '../../accounts.js';
+import { bounded } from '../../adapters.js';
+import type { PlatformRuntime } from '../platform-runtime.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sha256, type Database } from '../../database.js';
@@ -16,6 +20,7 @@ export function registerAgents(
   app: FastifyInstance,
   sql: Database,
   owner: (header?: string) => Promise<string>,
+  runtime?: PlatformRuntime,
 ) {
   const base = '/v1/platform/agents/:id';
   async function owned(input: unknown, header?: string) {
@@ -31,6 +36,61 @@ export function registerAgents(
     const keys =
       await sql`SELECT id,public_key,valid_from,retired_at FROM platform_agent_keys WHERE agent_id=${id} ORDER BY valid_from DESC`;
     return { ...agent, fingerprint: sha256(agent.public_key), keys };
+  });
+  app.get(base + '/audit', async (req) => {
+    const { id } = await owned(req.params, req.headers.authorization);
+    const { before } = z
+      .object({
+        before: z
+          .string()
+          .regex(/^[1-9][0-9]{0,18}$/)
+          .optional(),
+      })
+      .strict()
+      .parse(req.query);
+    const rows =
+      await sql`SELECT id::text AS cursor,event,connection_id,occurred_at FROM platform_agent_audit WHERE agent_id=${id}
+       ${before ? sql`AND id < ${before}::numeric` : sql``} ORDER BY id DESC LIMIT 51`;
+    return { items: rows.slice(0, 50), next_cursor: rows.length > 50 ? rows[49]!.cursor : null };
+  });
+  app.post(base + '/keys/managed', async (req) => {
+    const { agent, id, who } = await owned(req.params, req.headers.authorization);
+    if (!agent.managed || agent.disabled_at) throw missing();
+    const { fingerprint } = z
+      .object({ fingerprint: z.string().regex(/^[0-9a-f]{64}$/) })
+      .strict()
+      .parse(req.body);
+    if (!runtime) throw new ApiError(503, 'unavailable', 'Managed runtime unavailable');
+    const hash = sha256(bearer(req.headers.authorization));
+    const changed = () =>
+      new ApiError(409, 'conflict', 'Reload the agent before rotating the key.');
+    const current = await sql.begin(async (tx) => {
+      await freshAccount(tx, hash);
+      const [row] =
+        await tx`SELECT public_key,coalesce(runtime_id,id) AS slot FROM platform_agents WHERE id=${id} AND owner=${who} AND managed AND disabled_at IS NULL`;
+      if (!row || sha256(row.public_key) !== fingerprint) throw changed();
+      return row;
+    });
+    const slot = randomUUID();
+    // Prove both derivation slots outside the database transaction.
+    const replacement = await bounded(async (signal) => {
+      const previous = await runtime.provision(current.slot, signal);
+      if (previous.public_key !== current.public_key) throw Error('Key mismatch');
+      return runtime.provision(slot, signal);
+    }, 20000).catch(() => {
+      throw new ApiError(503, 'unavailable', 'Managed key control could not be verified');
+    });
+    if (replacement.public_key === current.public_key) throw changed();
+    return sql.begin(async (tx) => {
+      await freshAccount(tx, hash);
+      const [updated] =
+        await tx`UPDATE platform_agents SET runtime_id=${slot},public_key=${replacement.public_key},endpoint=${replacement.endpoint}
+        WHERE id=${id} AND owner=${who} AND public_key=${current.public_key} AND managed AND disabled_at IS NULL RETURNING id`;
+      if (!updated) throw changed();
+      await tx`UPDATE platform_connections SET revoked_at=now() WHERE agent_id=${id} AND revoked_at IS NULL`;
+      await tx`UPDATE platform_actions SET state='cancelled' WHERE agent_id=${id} AND state IN ('pending','approved')`;
+      return { id, fingerprint: sha256(replacement.public_key) };
+    });
   });
   for (const op of ['pause', 'resume']) {
     app.post(base + '/' + op, async (req) => {

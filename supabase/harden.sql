@@ -6,6 +6,10 @@ REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA leash FROM PUBLIC, anon, authenticated
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA leash TO leash_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA leash TO leash_app;
 REVOKE INSERT, UPDATE, DELETE ON leash.leash_migrations FROM leash_app;
+REVOKE UPDATE, DELETE ON leash.platform_agent_audit, leash.platform_decisions,
+  leash.platform_action_transitions, leash.platform_action_receipts FROM leash_app;
+REVOKE DELETE ON leash.platform_actions, leash.platform_action_attempts,
+  leash.platform_agent_keys, leash.platform_connections FROM leash_app;
 DO $$
 DECLARE
   relation record;
