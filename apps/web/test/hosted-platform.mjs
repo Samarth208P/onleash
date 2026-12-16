@@ -47,19 +47,19 @@ try {
   globalThis.console.log('Loaded hosted platform');
   await expect(p.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await p.getByText('Already use a wallet?', { exact: true }).click();
-  if (!(await p.getByRole('button', { name: 'Sign in with wallet', exact: true }).isVisible())) {
+  if (!(await p.getByRole('button', { name: 'Sign in', exact: true }).isVisible())) {
     await p.getByRole('button', { name: 'Connect wallet', exact: true }).click();
     await p.getByRole('button', { name: 'Browser Wallet', exact: false }).click();
   }
-  await p.getByRole('button', { name: 'Sign in with wallet', exact: true }).click();
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
   globalThis.console.log('Signed in through hosted API');
   if (research) {
-    await p.getByRole('button', { name: 'Create a research agent' }).click();
+    await p.getByRole('button', { name: 'Create research agent' }).click();
     await p.getByLabel('Research agent name').fill(agentName);
     await p.getByRole('button', { name: 'Create managed agent' }).click();
   } else {
-    await p.getByText('Register an existing agent', { exact: true }).click();
+    await p.getByText('Register agent', { exact: true }).click();
     const keys = generateKeyPairSync('ed25519');
     await p.getByLabel('Agent name', { exact: true }).fill(agentName);
     await p
@@ -70,6 +70,7 @@ try {
       .getByLabel('Ed25519 public key')
       .fill(keys.publicKey.export({ format: 'pem', type: 'spki' }).toString());
     await p.getByRole('button', { name: 'Create ownership challenge' }).click();
+    await p.getByText('Signing challenge', { exact: true }).click();
     const challenge = await p.locator('pre.platform-code').innerText();
     await p
       .getByLabel('Agent signature')
@@ -94,7 +95,7 @@ try {
   await expect(
     popup.getByText(research ? 'research:run' : 'tasks:read', { exact: true }),
   ).toBeVisible();
-  await popup.getByRole('button', { name: 'Approve and connect agent' }).click();
+  await popup.getByRole('button', { name: 'Grant access' }).click();
   await expect(popup.getByRole('heading', { name: 'Your agent is connected.' })).toBeVisible();
   globalThis.console.log('Approved scoped connection');
   await popup.getByRole('button', { name: 'Return to the event' }).click();
@@ -127,9 +128,10 @@ try {
   await p.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(p.getByText('1 of 20 authorized calls', { exact: false })).toBeVisible();
   // Revoking asks for confirmation first.
-  p.once('dialog', (dialog) => dialog.accept());
-  await p.getByRole('button', { name: 'Revoke connection', exact: true }).click();
-  await expect(p.getByText('Researcher · Inactive', { exact: false })).toBeVisible();
+  await p.getByText('Manage access', { exact: true }).click();
+  await p.getByRole('button', { name: 'Revoke connection' }).click();
+  await p.getByRole('button', { name: 'Confirm revocation' }).click();
+  await expect(p.getByText('Revoked', { exact: true })).toBeVisible();
   if (research) {
     await receiver.reload();
     await expect(receiver.locator('main').getByRole('alert')).toContainText(
@@ -148,16 +150,14 @@ try {
   if (!research) await p.locator('.desk-nav a[href="#activity"]').click();
   if (!research) await expect(p.getByText('Denied: tasks:read', { exact: true })).toBeVisible();
 
-  // Disabling asks for confirmation first.
-  p.once('dialog', (dialog) => dialog.accept());
-  await p.getByRole('button', { name: 'Disable agent and its connections' }).click();
-  await expect(
-    p.getByText(
-      research
-        ? 'Managed runtime · Signing key held by Leash · Disabled'
-        : 'Agent key proven · Endpoint self-reported · Disabled',
-    ),
-  ).toBeVisible();
+  await p.locator('.desk-nav a[href="#agents"]').click();
+  const card = p
+    .locator('article')
+    .filter({ has: p.getByRole('heading', { name: agentName, exact: true }) });
+  await card.locator('summary[aria-label]').click();
+  await card.getByRole('button', { name: 'Disable agent' }).click();
+  await card.getByRole('button', { name: 'Confirm disable' }).click();
+  await expect(card.getByText('Disabled', { exact: true })).toBeVisible();
   await p.setViewportSize({ width: 390, height: 844 });
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mkdir('artifacts/platform', { recursive: true });

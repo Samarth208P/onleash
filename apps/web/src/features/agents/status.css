@@ -1,0 +1,209 @@
+.scope-effect,
+.scope-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.scope-effect > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.scope-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  font-size: 0.9em;
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.scope-state:not([data-tone='neutral'])::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px currentColor;
+}
+.scope-state[data-tone='ok']::before {
+  background: var(--sticker-mint);
+}
+.scope-state[data-tone='wait']::before {
+  background: var(--sticker-sun);
+}
+.scope-state[data-tone='blocked']::before {
+  background: var(--color-rose-600, #a31624);
+}
+.scope-state[data-tone='busy']::before {
+  background: var(--sticker-blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scope-state[data-tone='busy']::before {
+    animation: scope-pulse 1s ease-in-out infinite alternate;
+  }
+  @keyframes scope-pulse {
+    to {
+      opacity: 0.4;
+    }
+  }
+}
+:is(.platform, .owner-area) :is(button, summary, select, input, textarea) {
+  transition:
+    background-color 150ms,
+    color 150ms,
+    opacity 150ms;
+}
+:is(.platform, .owner-area) :is(button, summary, select, input, textarea):focus-visible {
+  outline: 3px solid var(--sticker-blue);
+  outline-offset: 3px;
+}
+:is(.platform, .owner-area) :is(button, select, input, textarea):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+:is(.platform, .owner-area) summary {
+  cursor: pointer;
+}
+:is(.platform, .owner-area) summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:is(.scope-controls, .owner-review, .platform-form, .desk-wallet, .scope-card):has([role='alert']) {
+  outline: 2px solid var(--color-rose-600, #a31624);
+  outline-offset: 3px;
+}
+.scope-controls {
+  margin-block: 10px;
+  overflow-wrap: anywhere;
+}
+.scope-controls > summary {
+  padding-block: 10px;
+  min-height: 42px;
+}
+.scope-controls .platform-limit {
+  margin: 12px 0;
+}
+.scope-card .platform-permissions {
+  margin-block: 8px;
+}
+.scope-card .scope-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.scope-card .scope-tools > h3 {
+  margin: 0;
+}
+.scope-confirm {
+  padding-block: 14px;
+}
+.platform button.btn.scope-final,
+.owner-area button.scope-final {
+  background: #a31624;
+  color: white;
+  border-color: #a31624;
+}
+.platform button.btn.scope-final:hover,
+.owner-area button.scope-final:hover {
+  background: #80121d;
+  color: white;
+}
+.scope-card progress {
+  max-width: 100%;
+}
+.scope-card details[open] > summary {
+  margin-bottom: 8px;
+}
+.scope-card .scope-feedback button {
+  margin: 0;
+}
+.scope-warning {
+  color: #a31624;
+}
+[data-dark='true'] .scope-warning {
+  color: #ffb3bc;
+}
+
+.desk-shell main.platform.platform-consent.desk {
+  max-width: 780px;
+  padding: 0;
+  margin: 0 auto;
+  background: transparent;
+}
+.desk.platform-consent .desk-body {
+  min-height: 0;
+  padding: clamp(14px, 3vw, 32px);
+}
+.desk.platform-consent .desk-body > h1 {
+  font: 400 clamp(34px, 5vw, 56px)/1.1 var(--display);
+  margin: 0 0 10px;
+  text-transform: uppercase;
+}
+.desk.platform-consent .platform-form {
+  gap: 12px;
+}
+.desk.platform-consent dl {
+  grid-template-columns: minmax(108px, 26%) minmax(0, 1fr);
+  gap: 9px;
+}
+.desk.platform-consent .platform-permissions {
+  margin: 0;
+}
+.desk.platform-consent .scope-effect {
+  margin: 0;
+}
+.desk.platform-consent .platform-form > details {
+  margin: 0;
+}
+.desk.platform-consent .platform-form > details > summary {
+  padding-block: 8px;
+}
+.desk.platform-consent .platform-panel h2 {
+  margin: 0 0 12px;
+}
+.desk.platform-consent .platform-panel p {
+  margin-block: 4px;
+}
+.desk .scope-card .owner-tools > .scope-controls {
+  margin: 0;
+}
+.desk .scope-card .owner-tools > .scope-controls[open] {
+  flex-basis: 100%;
+}
+.desk .scope-card .owner-tools > .scope-controls > summary {
+  padding-inline: 10px;
+}
+.desk[data-dark='true'] button.btn.scope-final {
+  background: #a31624;
+  color: white;
+  border-color: #ffb3bc;
+}
+.owner-area .scope-controls button.scope-warning {
+  color: #a31624;
+}
+[data-dark='true'] .owner-area .scope-controls button.scope-warning {
+  color: #ffb3bc;
+}
+
+/* The shared select skin and arrow always use a white surface. */
+.platform.desk[data-dark='true'] .platform-form select,
+.platform.desk[data-dark='true'] select option {
+  color: #080808;
+  color-scheme: light;
+}
+@media (max-width: 360px) {
+  .desk.platform-consent dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .desk.platform-consent dd {
+    margin-bottom: 6px;
+  }
+}

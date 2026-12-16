@@ -1,4 +1,5 @@
 'use client';
+import { Effect, State } from '../../features/agents/status';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlatformCapabilities, PlatformJob } from '@leash/shared';
 import { openOwnedOrganization, platformRead, platformWrite } from './actions';
@@ -75,24 +76,13 @@ export function ManagedAgent({
   }, []);
   return (
     <div>
-      <p>
-        Leash manages this agent’s signing key and runtime. It can run bounded research against a
-        public GitHub repository after you approve an event with research access.
-      </p>
-      <p className="platform-muted">
-        No private key to copy. ENS publication, private repository access and wallet transactions
-        require their own qualification workflow.
-      </p>
-      {enabled === false ? (
-        <p role="status">
-          Managed agents need runtime configuration. Until your administrator completes setup, you
-          can register an existing agent instead.
-        </p>
-      ) : null}
+      <p>onleash manages signing. Approve public repository research separately.</p>
+      <p className="platform-muted">No wallet, ENS publication or private repository access.</p>
+      {enabled === false && <p role="status">Managed runtime unavailable.</p>}
       {enabled === false && onRegister ? (
         <div className="platform-actions">
           <button type="button" className="btn black" onClick={onRegister}>
-            Register an existing agent
+            Register agent
           </button>
         </div>
       ) : enabled === false ? null : (
@@ -134,8 +124,18 @@ export function ManagedAgent({
             Description
             <textarea name="description" maxLength={1000} />
           </label>
-          <button className="btn black" disabled={busy || enabled !== true}>
-            {busy ? 'Creating agent…' : 'Create managed agent'}
+          <button
+            className="btn black"
+            disabled={busy || enabled !== true}
+            title={
+              enabled !== true
+                ? 'Checking runtime availability'
+                : busy
+                  ? 'Creating agent'
+                  : undefined
+            }
+          >
+            {busy ? 'Creating agent…' : error ? 'Retry' : 'Create managed agent'}
           </button>
         </form>
       )}
@@ -146,6 +146,7 @@ export function ManagedAgent({
 
 type Organization = { organization_id: string; name: string };
 export function OwnedOrganizations() {
+  const [rotate, setRotate] = useState('');
   const [items, setItems] = useState<Organization[]>([]),
     [created, setCreated] = useState<
       (Organization & { api_key: string; rotated?: boolean }) | null
@@ -176,7 +177,7 @@ export function OwnedOrganizations() {
   return (
     <section className="platform-section">
       <h2>Your organizations</h2>
-      <p>Create a workspace with your signed-in wallet. You remain its administrator.</p>
+
       {created && (
         <div className="platform-note">
           <h3>
@@ -184,13 +185,13 @@ export function OwnedOrganizations() {
               ? `New integration key for ${created.name}`
               : `${created.name} is ready`}
           </h3>
-          <p>
-            Save this organization API key in your server’s secret store. It is shown once and
-            authorizes backend integrations. Never put it in browser code or an agent prompt.
-          </p>
-          <pre className="platform-code">{created.api_key}</pre>
+          <p>Shown once. Store server-side. Never share.</p>
+          <details>
+            <summary>Reveal integration key</summary>
+            <pre className="platform-code">{created.api_key}</pre>
+          </details>
           <button className="btn black" onClick={() => setCreated(null)}>
-            I saved the key. Hide it.
+            Saved securely
           </button>
         </div>
       )}
@@ -205,34 +206,48 @@ export function OwnedOrganizations() {
             >
               Open {org.name}
             </button>
-            <button
-              className="btn"
-              disabled={busy || Boolean(created)}
-              onClick={async () => {
-                if (
-                  !window.confirm(
-                    `Replace ${org.name}'s integration key? Existing server integrations and organization sessions will stop working until you configure the new key.`,
-                  )
-                )
-                  return;
-                setBusy(true);
-                setError('');
-                try {
-                  const r = await platformWrite(
-                    `/organizations/${org.organization_id}/key`,
-                    'owner',
-                  );
-                  if (!r.ok) throw Error(r.error);
-                  setCreated({ ...org, ...(r.data as { api_key: string }), rotated: true });
-                } catch (e) {
-                  setError(message(e));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Rotate integration key
-            </button>
+            {rotate === org.organization_id ? (
+              <div className="scope-confirm">
+                <Effect target={org.name}>
+                  Invalidates existing integrations and ends organization sessions.
+                </Effect>
+                <button className="btn" disabled={busy} onClick={() => setRotate('')}>
+                  Cancel
+                </button>
+                <button
+                  className="btn scope-final"
+                  disabled={busy || !!created}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError('');
+                    try {
+                      const r = await platformWrite(
+                        `/organizations/${org.organization_id}/key`,
+                        'owner',
+                      );
+                      if (!r.ok) throw Error(r.error);
+                      setRotate('');
+                      setCreated({ ...org, ...(r.data as { api_key: string }), rotated: true });
+                    } catch (e) {
+                      setError(message(e));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {busy ? 'Rotating…' : 'Confirm rotation'}
+                </button>
+              </div>
+            ) : (
+              <button
+                className="btn danger"
+                disabled={busy || !!created}
+                title={created ? 'Save the displayed key first' : undefined}
+                onClick={() => setRotate(org.organization_id)}
+              >
+                Rotate integration key
+              </button>
+            )}
           </div>
         </div>
       ))}
@@ -272,14 +287,22 @@ export function OwnedOrganizations() {
 }
 
 export function OwnerJobs() {
+  const [cancelling, setCancelling] = useState('');
+  const [loading, setLoading] = useState(false);
   const [jobs, setJobs] = useState<PlatformJob[]>([]),
     [error, setError] = useState('');
   const load = useCallback(async () => {
-    const r = await platformRead('/owner/jobs', 'owner');
-    if (r.ok) {
+    setLoading(true);
+    try {
+      const r = await platformRead('/owner/jobs', 'owner');
+      if (!r.ok) throw Error(r.error);
       setJobs((r.data as { items: PlatformJob[] }).items);
       setError('');
-    } else setError(r.error);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useEffect(() => {
     void load();
@@ -293,40 +316,62 @@ export function OwnerJobs() {
     <section className="platform-section">
       <div className="platform-section-head">
         <h2>Research jobs</h2>
-        <button type="button" className="btn small" onClick={() => void load()}>
-          Refresh jobs
+        <button
+          type="button"
+          className="btn small"
+          disabled={loading || !!cancelling}
+          onClick={() => void load()}
+        >
+          {loading ? 'Refreshing…' : error ? 'Retry' : 'Refresh jobs'}
         </button>
       </div>
-      <p>
-        Start a job in the receiving app after approving research access. Connecting an agent alone
-        does not run a task.
-      </p>
       {error && <p role="alert">{error}</p>}
       {!jobs.length ? (
-        <p>
-          No jobs yet. Approve a research event, then choose “Run repository research” in the app.
-        </p>
+        <p>Start research in the receiving app.</p>
       ) : (
         jobs.map((job) => (
           <article className="platform-row" key={job.id}>
             <h3>{job.repo}</h3>
             <p>
-              {job.state.replaceAll('_', ' ')} · {new Date(job.created_at).toLocaleString()}
+              <State
+                tone={
+                  job.state === 'queued' || job.state === 'running'
+                    ? 'busy'
+                    : job.error || job.state === 'cancelled'
+                      ? 'blocked'
+                      : 'ok'
+                }
+              >
+                {job.state.replaceAll('_', ' ')}
+              </State>{' '}
+              · {new Date(job.created_at).toLocaleString()}
             </p>
             {job.error && <p>{job.error.replaceAll('_', ' ')}</p>}
             {['queued', 'running'].includes(job.state) && (
               <button
-                className="btn"
+                className="btn danger"
+                disabled={!!cancelling}
+                title={cancelling ? 'Cancellation in progress' : undefined}
                 onClick={async () => {
-                  const r = await platformWrite(`/owner/jobs/${job.id}/cancel`, 'owner');
-                  if (!r.ok) setError(r.error);
-                  else await load();
+                  setCancelling(job.id);
+                  try {
+                    const r = await platformWrite('/owner/jobs/' + job.id + '/cancel', 'owner');
+                    if (!r.ok) throw Error(r.error);
+                    await load();
+                  } catch (e) {
+                    setError(message(e));
+                  } finally {
+                    setCancelling('');
+                  }
                 }}
               >
-                Cancel job
+                {cancelling === job.id ? 'Cancelling…' : 'Cancel job'}
               </button>
             )}
-            <code>{job.id}</code>
+            <details>
+              <summary>Job ID</summary>
+              <code>{job.id}</code>
+            </details>
           </article>
         ))
       )}

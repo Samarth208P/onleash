@@ -34,10 +34,7 @@ export default function Demo() {
         </div>
         <div className="owner-intro">
           <h1>Meet Scout.</h1>
-          <p>
-            Scout spotted an outdated setup guide. Check the proposed comment, then decide whether
-            Scout can post it. Everything stays in this tab. No accounts are connected.
-          </p>
+          <p>Review Scout’s suggested fix. No GitHub account is connected.</p>
         </div>
         <div className="owner-split">
           <div>
@@ -69,6 +66,7 @@ export default function Demo() {
                 request={request}
                 now={now}
                 busy={false}
+                sample
                 onDecision={(choice) =>
                   setRequest((previous) => decide(previous, choice, Date.now()))
                 }
@@ -103,13 +101,8 @@ export default function Demo() {
             <img width="86" height="104" src="/art/agent.webp" alt="" />
             <h2>Scout’s access</h2>
             <p>Docs assistant · Paired installation</p>
-            <p>
-              Read acme/docs and request one comment on issue #42. Each write needs your approval.
-            </p>
-            <p>
-              Revoking blocks future work through onleash. Completed comments and independent access
-              remain.
-            </p>
+            <p>Read acme/docs. Request one comment on #42.</p>
+            <p>Revocation blocks future requests. Past comments remain.</p>
             <button
               disabled={request.revoked}
               onClick={() => setRequest((previous) => decide(previous, 'revoke', Date.now()))}

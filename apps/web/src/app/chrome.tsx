@@ -208,7 +208,7 @@ export function Chrome({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('onleash-notice', hear);
   }, []);
   useEffect(() => {
-    if (home || path === '/platform' || path === '/demo') return;
+    if (home || path === '/platform' || path === '/platform/connect' || path === '/demo') return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const main = document.getElementById('main');
@@ -224,7 +224,7 @@ export function Chrome({ children }: { children: ReactNode }) {
     });
     return () => mm.revert();
   }, [path, home]);
-  if (path === '/platform' || path === '/demo')
+  if (path === '/platform' || path === '/platform/connect' || path === '/demo')
     return (
       <div className="desk-shell">
         <a className="skip" href="#main">
