@@ -1,4 +1,5 @@
-/* global fetch */
+/* global fetch, document, window */
+import { checkDemo } from './check-demo.mjs';
 import { chromium, expect } from '@playwright/test';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { randomUUID } from 'node:crypto';
@@ -23,6 +24,7 @@ const { token } = await post('verify', {
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext();
+  await checkDemo(ctx, origin);
   await ctx.addCookies([
     {
       name: 'leash-platform-owner',
@@ -49,11 +51,19 @@ try {
   });
   await page.goto(origin + '/platform');
   const button = (name) => page.getByRole('button', { name, exact: true });
+  const section = (name) =>
+    page
+      .getByRole('navigation', { name: 'Owner workspace' })
+      .getByRole('link', { name, exact: true })
+      .click();
+  await section('Settings');
   await button('Add passkey').click();
   await expect(page.getByText('Passkey registered.')).toBeVisible({ timeout: 10000 });
   await button('Sign out').click();
   await button('Sign in with passkey').click();
+  await section('Settings');
   await expect(page.getByText(account.address, { exact: false })).toBeVisible({ timeout: 10000 });
+  await section('Home');
   await page.getByRole('button', { name: /Create a research agent/ }).click();
   const name = 'Local test ' + randomUUID().slice(0, 8);
   await page.getByLabel('Research agent name').fill(name);
@@ -69,12 +79,15 @@ try {
   const path = base + '/' + agent.id;
   const profile = async () => (await fetch(path, { headers })).json();
   const before = await profile();
-  const rotate = await fetch(path + '/keys/managed', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ fingerprint: before.fingerprint }),
+  await button('View profile and results').click();
+  await page.getByText('Rotate signing key', { exact: true }).click();
+  await button('Review key change').click();
+  await button('Rotate and revoke connections').click();
+  await expect(page.getByText('Key rotated. Reconnect apps to restore access.')).toBeVisible({
+    timeout: 25000,
   });
-  expect(rotate.status).toBe(200);
+  await page.getByText('Access history', { exact: true }).click();
+  await expect(page.getByText('key rotated', { exact: true })).toBeVisible();
   const after = await profile();
   expect(after.fingerprint).not.toBe(before.fingerprint);
   expect(after.keys).toHaveLength(2);
@@ -90,6 +103,14 @@ try {
   await expect(button('Pause agent')).toBeVisible();
   await button('Pause all agents').click();
   await expect(button('Resume agent')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const view of ['Agents', 'Approvals', 'Activity', 'Settings']) {
+    await section(view);
+    await expect(page.getByRole('heading', { name: view, exact: true, level: 1 })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
   await button('Manage passkeys').click();
   await button('Remove passkey').click();
   await expect(page.getByText('No saved passkeys.')).toBeVisible();

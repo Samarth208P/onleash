@@ -1,4 +1,5 @@
 /* global document, innerWidth */
+import { checkDemo } from './check-demo.mjs';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
@@ -125,37 +126,7 @@ try {
   const context = await browser.newContext({ reducedMotion: 'reduce' }),
     p = await context.newPage(),
     operator = privateKeyToAccount(generatePrivateKey());
-  const demo = await context.newPage();
-  const unexpected = [];
-  demo.on('request', (request) => {
-    if (
-      request.method() !== 'GET' ||
-      new URL(request.url()).origin !== webOrigin ||
-      request.url().includes('/v1/')
-    )
-      unexpected.push(request.url());
-  });
-  await demo.setViewportSize({ width: 390, height: 844 });
-  await demo.goto(webOrigin + '/demo');
-  const demoButton = (name) => demo.getByRole('button', { name, exact: true });
-  await expect(demo.getByText(/Expires in /)).toBeVisible();
-  await demoButton('Approve once').press('Enter');
-  await demoButton('Open sample receipt').click();
-  await expect(demo.getByText('GitHub · acme/docs #42 · Sample comment 1')).toBeVisible();
-  await demoButton('Revoke access').click();
-  await expect(demo.getByText('Access revoked. Future requests are blocked.')).toBeVisible();
-  await demoButton('Restart demo').click();
-  await demoButton('Reject').click();
-  await expect(demo.getByText('You rejected this request.')).toBeVisible();
-  await demoButton('Restart demo').click();
-  await demoButton('Revoke access').click();
-  await expect(demoButton('Approve once')).toHaveCount(0);
-  assert.ok(
-    await demo.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    'Mobile demo overflows',
-  );
-  assert.deepEqual(unexpected, []);
-  await demo.close();
+  await checkDemo(context, webOrigin);
   await context.exposeFunction('signOwnerMessage', async (raw) =>
     operator.signMessage({ message: { raw } }),
   );
@@ -174,7 +145,8 @@ try {
     };
   }, operator.address);
   await p.goto(webOrigin + '/platform');
-  await expect(p.getByRole('heading', { name: 'Your agents, your authority.' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await p.getByText('Already use a wallet?', { exact: true }).click();
   if (!(await p.getByRole('button', { name: 'Sign in with wallet', exact: true }).isVisible())) {
     await p.getByRole('button', { name: 'Connect wallet', exact: true }).click();
     await p.getByRole('button', { name: 'Browser Wallet', exact: false }).click();
@@ -223,6 +195,7 @@ try {
   await receiver.getByRole('button', { name: 'Read protected event resource' }).click();
   await expect(receiver.getByRole('status')).toContainText('Access denied: inactive');
   await p.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await p.locator('.desk-nav a[href="#activity"]').click();
   await expect(p.getByText('Denied: tasks:read', { exact: true })).toBeVisible();
   await p.getByRole('button', { name: 'For organizations' }).click();
   await p.getByLabel('Organization API key').fill(org.api_key);
@@ -316,8 +289,8 @@ try {
     )
     .toBe(401);
   await p.goto(webOrigin + '/platform');
-  await p.getByRole('button', { name: 'For agent owners' }).click();
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
+  await p.locator('.desk-nav a[href="#developers"]').click();
   await p.getByLabel('New organization name').fill('Research organization browser test');
   await p.getByRole('button', { name: 'Create organization', exact: true }).click();
   await expect(

@@ -5,6 +5,7 @@ import { AccountSecurity, SignInStatus } from '../auth/account-security';
 import { canPair } from '../../features/agents/owner';
 import { EmergencyPause, PairingGuide, PairCode } from '../../features/agents/controls';
 import { Inbox, AgentProfile } from '../../features/agents/dashboard';
+import { DeskBar, Scene, useAppearance } from '../../features/agents/desk';
 import { github } from '../auth/actions';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -145,60 +146,62 @@ function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   return (
-    <div className="platform-panel">
-      <h2>Your agents, your authority.</h2>
-      <p>
-        Sign in to manage agents and approve connections. GitHub sign-in requests no repository
-        access.
-      </p>
+    <div className="platform-panel desk-login">
+      <h2>Sign in</h2>
+      <p>GitHub verifies your identity. You choose which repositories to connect later.</p>
       <form action={github.bind(null, false)}>
         <input type="hidden" name="invite" value={invite} />
         <button className="btn black">Continue with GitHub</button>
       </form>
       <Passkey login={done} />
-      <p>Already use a wallet? Sign in with it first, then link GitHub in your account settings.</p>
-      <WalletStatus />
-      <div className="platform-actions">
-        <button
-          type="button"
-          className={'btn' + (address ? '' : ' black')}
-          disabled={!openConnectModal || busy}
-          onClick={() => openConnectModal?.()}
-        >
-          {address ? 'Change wallet' : 'Connect wallet'}
-        </button>
-        {address && (
-          <Button
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError('');
-              try {
-                const challenge = value<{ challenge_id: string; message: string }>(
-                  await ownerChallenge(address),
-                );
-                const signature = await signMessageAsync({ message: challenge.message });
-                value(await ownerSignIn(challenge.challenge_id, signature));
-                done();
-              } catch {
-                setError('Sign-in was not completed. Check your wallet, then try again.');
-              } finally {
-                setBusy(false);
-              }
-            }}
+      <details className="desk-wallet">
+        <summary>Already use a wallet?</summary>
+        <p>Sign in with it first, then link GitHub in Settings.</p>
+        <WalletStatus />
+        <div className="platform-actions">
+          <button
+            type="button"
+            className={'btn' + (address ? '' : ' black')}
+            disabled={!openConnectModal || busy}
+            onClick={() => openConnectModal?.()}
           >
-            {busy ? 'Waiting for signature…' : 'Sign in with wallet'}
-          </Button>
-        )}
-      </div>
-      <Notice text={error} error />
+            {address ? 'Change wallet' : 'Connect wallet'}
+          </button>
+          {address && (
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  const challenge = value<{ challenge_id: string; message: string }>(
+                    await ownerChallenge(address),
+                  );
+                  const signature = await signMessageAsync({ message: challenge.message });
+                  value(await ownerSignIn(challenge.challenge_id, signature));
+                  done();
+                } catch {
+                  setError('Sign-in was not completed. Check your wallet, then try again.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? 'Waiting for signature…' : 'Sign in with wallet'}
+            </Button>
+          )}
+        </div>
+        <Notice text={error} error />
+      </details>
     </div>
   );
 }
 function OwnerBoundary({
   children,
+  landing = false,
   invite = '',
 }: {
+  landing?: boolean;
   invite?: string;
   children: (owner: string, signOut: () => Promise<void>) => ReactNode;
 }) {
@@ -224,8 +227,30 @@ function OwnerBoundary({
       ) : owner ? (
         children(owner, async () => {
           await platformSignOut('owner');
+          if (landing) window.history.replaceState(null, '', window.location.pathname);
           setOwner('');
         })
+      ) : landing ? (
+        <div className="desk-welcome">
+          <section className="desk-poster">
+            <h1>
+              Your agents,
+              <br />
+              <em>your authority.</em>
+            </h1>
+            <p>See what your agents can access. Review requests and stop access at any time.</p>
+            <Scene />
+          </section>
+          <div className="desk-entry">
+            <WalletLogin invite={invite} done={() => void load()} />
+            <Link className="desk-demo" href="/demo">
+              <span>
+                Try the guided demo<small>Sample data · No sign-in required</small>
+              </span>
+              <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </div>
       ) : (
         <WalletLogin invite={invite} done={() => void load()} />
       )}
@@ -241,52 +266,29 @@ export function PlatformWorkspace({ apiOrigin }: { apiOrigin: string }) {
 }
 function Workspace({ apiOrigin }: { apiOrigin: string }) {
   const [tab, setTab] = useState<'owner' | 'organization'>('owner');
+  const theme = useAppearance();
   return (
-    <main className="platform">
-      <h1>Agents with a place to belong.</h1>
-      <p>
-        Bring an agent once. Connect it to events, tasks and organizations with permissions you can
-        inspect and revoke.
-      </p>
-      <div className="platform-actions">
-        <a className="btn black" href="/demo">
-          Try the guided demo
-        </a>
-        <span>Sample data · No sign-in required</span>
-      </div>
-      <ol className="workspace-journey" aria-label="Agent workflow">
-        <li>
-          <strong>Create an agent</strong>
-          <span>Managed research or your own runtime</span>
-        </li>
-        <li>
-          <strong>Approve access</strong>
-          <span>A specific organization, resource and limit</span>
-        </li>
-        <li>
-          <strong>Run and review</strong>
-          <span>Start work in the receiving app</span>
-        </li>
-      </ol>
-      <ServiceReadiness />
-      <div className="platform-tabs" aria-label="Workspace audience">
-        <button aria-pressed={tab === 'owner'} onClick={() => setTab('owner')}>
-          For agent owners
+    <main className="platform desk" data-dark={theme.dark}>
+      <DeskBar {...theme}>
+        <button onClick={() => setTab(tab === 'owner' ? 'organization' : 'owner')}>
+          {tab === 'owner' ? 'For organizations' : 'For agent owners'}
         </button>
-        <button aria-pressed={tab === 'organization'} onClick={() => setTab('organization')}>
-          For organizations
-        </button>
-      </div>
+      </DeskBar>
       {tab === 'owner' ? (
-        <OwnerBoundary>
+        <OwnerBoundary landing>
           {(owner, signOut) => <OwnerWorkspace owner={owner} signOut={signOut} />}
         </OwnerBoundary>
       ) : (
-        <OrganizationWorkspace apiOrigin={apiOrigin} />
+        <div className="desk-body">
+          <h1>Organizations</h1>
+          <OrganizationWorkspace apiOrigin={apiOrigin} />
+        </div>
       )}
     </main>
   );
 }
+const sections = ['Home', 'Agents', 'Approvals', 'Activity', 'Settings', 'Developer tools'];
+const routes = ['owner-home', 'agents', 'approvals', 'activity', 'settings', 'developers'];
 function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Promise<void> }) {
   const [agents, setAgents] = useState<PlatformAgent[]>([]),
     [connections, setConnections] = useState<PlatformConnection[]>([]),
@@ -315,9 +317,40 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
   useEffect(() => {
     void load();
   }, [load]);
+  const [view, setView] = useState(0);
+  useEffect(() => {
+    function navigate() {
+      const index = routes.indexOf(window.location.hash.slice(1));
+      setView(Math.max(0, index));
+      window.scrollTo(0, 0);
+    }
+    navigate();
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+  const home = view === 0;
   return (
-    <>
-      <div className="platform-account" id="owner-home">
+    <div className="desk-body">
+      <nav className="desk-nav" aria-label="Owner workspace">
+        {sections.map((name, i) => (
+          <a key={name} href={'#' + routes[i]} aria-current={i === view ? 'page' : undefined}>
+            {name}
+          </a>
+        ))}
+      </nav>
+      <div className="desk-heading">
+        <div>
+          <h1>{home ? 'Your workspace' : sections[view]}</h1>
+          {home && (
+            <p>
+              {agents.length} {agents.length === 1 ? 'agent' : 'agents'} ·{' '}
+              {connections.filter((c) => c.active).length} active connections
+            </p>
+          )}
+        </div>
+        {home && <Scene />}
+      </div>
+      <div className="platform-account">
         <div className="platform-account-who">
           <span className="platform-account-label">Signed in as</span>
           <code title={owner}>{short(owner)}</code>
@@ -332,127 +365,161 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           >
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
-          <EmergencyPause refresh={load} />
+          {!!agents.length && <EmergencyPause refresh={load} />}
           <button type="button" className="btn small black" onClick={() => void signOut()}>
             Sign out
           </button>
         </div>
       </div>
       <Notice text={error} error />
-      {!loading && <Inbox refresh={load} />}
-      <section className="platform-section" id="agents">
-        <div className="platform-section-head">
-          <h2>Your agents</h2>
-          <div className="platform-account-actions">
-            <button type="button" className="btn small black" onClick={() => setDialog('managed')}>
-              ＋ Create a research agent
-            </button>
-            <button type="button" className="btn small" onClick={() => setDialog('register')}>
-              Register an existing agent
-            </button>
-          </div>
-        </div>
-        <PairingGuide />
-        {loading && !agents.length ? (
-          <p role="status">Loading agents…</p>
-        ) : !agents.length ? (
-          <div className="platform-empty">
-            <h3>No agents yet</h3>
-            <p>
-              Create a research agent that Leash runs for you, or register an agent you already run
-              using its public key and a signature from its runtime.
-            </p>
-          </div>
-        ) : (
-          <div className="agent-cards">
-            {agents.map((a) => (
-              <article className="platform-row agent-card" key={a.id}>
-                <h3>{a.name}</h3>
-                <p>{a.description}</p>
-                <p className="platform-muted">{a.endpoint}</p>
-                <p>
-                  {a.managed
-                    ? 'Managed runtime · Signing key held by Leash'
-                    : 'Agent key proven · Endpoint self-reported'}
-                  {a.disabled_at ? ' · Disabled' : ''}
-                </p>
-                <code>{a.id}</code>
-                <AgentProfile agent={a} connections={connections} refresh={load} />
-                {!a.disabled_at && (
-                  <div className="platform-actions">
-                    <button
-                      type="button"
-                      className="btn small danger"
-                      onClick={async () => {
-                        if (
-                          !window.confirm(
-                            `Disable ${a.name} permanently? Its connections stop working, and it can't be re-enabled or registered again.`,
-                          )
-                        )
-                          return;
-                        try {
-                          value(await platformWrite(`/agents/${a.id}/disable`, 'owner'));
-                          await load();
-                        } catch (e) {
-                          setError(errorText(e));
-                        }
-                      }}
-                    >
-                      Disable agent and its connections
-                    </button>
-                    <p className="platform-muted">
-                      Permanent: a disabled agent can&apos;t be re-enabled, and its key can&apos;t
-                      be registered again.
-                    </p>
-                  </div>
-                )}
-              </article>
-            ))}
-          </div>
+      <div className={home ? 'desk-overview' : ''}>
+        {!loading && (home || view === 2 || view === 3) && (
+          <Inbox key={view} outcomes={view === 3} />
         )}
-        <Dialog
-          title="New research agent"
-          open={dialog === 'managed'}
-          onClose={() => setDialog(null)}
-        >
-          <ManagedAgent
-            onRegister={() => setDialog('register')}
-            done={async () => {
-              setDialog(null);
-              await load();
-            }}
-          />
-        </Dialog>
-        <Dialog
-          title="Register an agent you run"
-          open={dialog === 'register'}
-          onClose={() => setDialog(null)}
-        >
-          <RegisterAgent
-            done={async () => {
-              setDialog(null);
-              await load();
-            }}
-          />
-        </Dialog>
-      </section>
-      <Connections items={connections} audience="owner" refresh={load} />
-      <div id="activity">
-        <OwnerJobs key={activity.length} />
-        <Activity items={activity} />
-        <p>
-          Find comment receipts under <a href="#approvals">Approvals → All outcomes</a>. Open an
-          agent profile for metrics and redacted exports.
-        </p>
+        {(home || view === 1) && (
+          <>
+            <section className="platform-section desk-agents">
+              <div className="platform-section-head">
+                <h2>Your agents</h2>
+                <div className="platform-account-actions">
+                  <button
+                    type="button"
+                    className="btn small black"
+                    onClick={() => setDialog('managed')}
+                  >
+                    ＋ Create a research agent
+                  </button>
+                  <button type="button" className="btn small" onClick={() => setDialog('register')}>
+                    Register an existing agent
+                  </button>
+                </div>
+              </div>
+              {view === 1 && <PairingGuide />}
+              {loading && !agents.length ? (
+                <p role="status">Loading agents…</p>
+              ) : !agents.length ? (
+                <div className="platform-empty">
+                  <img src="/art/pass.webp" alt="" width="76" height="92" />
+                  <h3>No agents yet</h3>
+                  <p>Register an existing assistant or create a research agent to get started.</p>
+                  <a className="desk-inline" href={home ? '#agents' : '/demo'}>
+                    {home ? 'See pairing instructions' : 'Try the guided demo'} ↗
+                  </a>
+                </div>
+              ) : (
+                <div className="agent-cards">
+                  {agents.map((a) => (
+                    <article className="platform-row agent-card" key={a.id}>
+                      <h3>{a.name}</h3>
+                      <p>
+                        {a.disabled_at
+                          ? 'Disabled · '
+                          : 'paused_at' in a && a.paused_at
+                            ? 'Paused · '
+                            : ''}
+                        {a.managed ? 'Managed' : 'External'} ·{' '}
+                        {connections.filter((c) => c.agent_id === a.id && c.active).length} active
+                        connections
+                      </p>
+                      <details>
+                        <summary>Identity details</summary>
+                        <p>{a.description}</p>
+                        <p className="platform-muted">{a.endpoint}</p>
+                        <p>
+                          {a.managed
+                            ? 'Managed runtime · Signing key held by Leash'
+                            : 'Agent key proven · Endpoint self-reported'}
+                          {a.disabled_at ? ' · Disabled' : ''}
+                        </p>
+                        <code>{a.id}</code>
+                      </details>
+                      <AgentProfile agent={a} connections={connections} refresh={load} />
+                      {!a.disabled_at && (
+                        <details>
+                          <summary>Permanent disablement</summary>
+                          <div className="platform-actions">
+                            <button
+                              type="button"
+                              className="btn small danger"
+                              onClick={async () => {
+                                if (
+                                  !window.confirm(
+                                    `Disable ${a.name} permanently? Its connections stop working, and it can't be re-enabled or registered again.`,
+                                  )
+                                )
+                                  return;
+                                try {
+                                  value(await platformWrite(`/agents/${a.id}/disable`, 'owner'));
+                                  await load();
+                                } catch (e) {
+                                  setError(errorText(e));
+                                }
+                              }}
+                            >
+                              Disable agent and its connections
+                            </button>
+                            <p className="platform-muted">
+                              Permanent: a disabled agent can&apos;t be re-enabled, and its key
+                              can&apos;t be registered again.
+                            </p>
+                          </div>
+                        </details>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+              {home && agents.length > 0 && (
+                <a className="desk-inline" href="#agents">
+                  Manage connections →
+                </a>
+              )}
+              <Dialog
+                title="New research agent"
+                open={dialog === 'managed'}
+                onClose={() => setDialog(null)}
+              >
+                <ManagedAgent
+                  onRegister={() => setDialog('register')}
+                  done={async () => {
+                    setDialog(null);
+                    await load();
+                    window.location.hash = 'agents';
+                  }}
+                />
+              </Dialog>
+              <Dialog
+                title="Register an agent you run"
+                open={dialog === 'register'}
+                onClose={() => setDialog(null)}
+              >
+                <RegisterAgent
+                  done={async () => {
+                    setDialog(null);
+                    await load();
+                    window.location.hash = 'agents';
+                  }}
+                />
+              </Dialog>
+            </section>
+          </>
+        )}
       </div>
-      <section id="settings" className="platform-section">
-        <h2>Settings</h2>
-        <AccountSecurity />
-      </section>
-      <div id="developers">
-        <OwnedOrganizations />
-      </div>
-    </>
+      {view === 1 && <Connections items={connections} audience="owner" refresh={load} />}
+      {view === 3 && (
+        <>
+          <OwnerJobs key={activity.length} />
+          <Activity items={activity} />
+        </>
+      )}
+      {view === 4 && <AccountSecurity />}
+      {view === 5 && (
+        <>
+          <ServiceReadiness />
+          <OwnedOrganizations />
+        </>
+      )}
+    </div>
   );
 }
 function RegisterAgent({ done }: { done: () => Promise<void> }) {

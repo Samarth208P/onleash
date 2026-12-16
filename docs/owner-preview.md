@@ -10,10 +10,11 @@ docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no
 ```
 
 1. Visit [the guided demo](http://localhost:3000/demo). Try editing the comment, reviewing it and revoking access. Reloading restarts the sample. No GitHub writes occur.
-2. Open [the platform](http://localhost:3000/platform) using localhost consistently. Sign in with an existing wallet or configure GitHub. Add a passkey under Settings within five minutes of sign-in. Removing a passkey leaves the original provider available.
+2. Open [the platform](http://localhost:3000/platform) using localhost consistently. Use GitHub when configured, or expand **Already use a wallet?** for an existing wallet. Add a passkey under Settings within five minutes of sign-in. Removing a passkey leaves the original provider available.
 3. Register an external Ed25519 public key with a runtime signature or create a managed research agent. Its private signing material is derived from a seed in a dedicated Docker volume. Never reuse these development keys for a hosted deployment.
-4. Check activity and metrics in the agent profile. A pause affects future access. Resume restores eligibility under current grants. External key rotation requires both signatures, revokes all connections for the agent and requires new consent. Keep the old key until the change succeeds.
-5. To stop the stack while retaining volumes, run `docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop`.
+4. Open **Agents** and choose **View profile and results** to see metrics, signing keys and access history. Managed key rotation changes the endpoint and revokes existing connections. Review the impact before confirming and reconnect only the apps you still use. A pause affects future access. Resume restores eligibility under current grants. External key rotation requires both signatures, revokes all connections for the agent and requires new consent. Keep the old key until the change succeeds.
+5. Use **Approvals** to review the exact proposed comment. **Activity** lists outcomes and available receipts. While viewing outcomes, the inbox checks unfinished writes every five seconds for up to twelve visible checks. Use **Refresh inbox** for later results. An unknown outcome needs investigation before retrying.
+6. To stop the stack while retaining volumes, run `docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop`.
 
 See the [local operations guide](local-operations.md) for backup verification, agent key rotation, audit history, health checks and private GitHub fixture setup.
 
@@ -26,6 +27,24 @@ GitHub actions default to disabled. Follow [installation binding](../apps/api/sr
 ## Local verification
 
 After installing the workspace dependencies and Playwright Chromium, run `node apps/web/test/docker-owner.mjs` against the running stack. This creates a disposable local owner and managed agent, verifies the passkey with a virtual authenticator, tests pause and resume across a reload and emergency pause, removes the credential and signs out. Run `node scripts/docker-restore-check.mjs` with no concurrent writes. It encrypts a temporary in-memory dump, restores into a newly named local database, compares migration checksums and core counts, then drops only the drill database. This does not create a retained backup or include key volumes.
+
+## Progress against the execution plan
+
+The following checks remain before calling each part complete. A passing local browser check only covers the local installation.
+
+| Phase | Available locally | Remaining acceptance work |
+| --- | --- | --- |
+| 0 · Baseline | Docker stack, migrations, restricted database role and health checks | Keep hosted callbacks, database and worker rehearsal on hold until deployment is requested. |
+| 1 · Experience | Guided demo, mobile navigation, light and dark themes, focused owner views | Observe five owners connecting an agent, reviewing a proposal and finding its receipt without coaching. Record where they hesitate. |
+| 2 · Accounts | GitHub, passkeys and optional wallet access | Rehearse recovery and migration with existing grants, history and agent identities. Verify that losing one factor cannot bypass proof of ownership. |
+| 3 · Agents | Pairing instructions, profiles, rotation, pause controls and access history | Verify an old receipt after external key rotation in a separate client. Test reconnecting after rotation with a fresh grant. |
+| 4 · Approvals | Pending requests, one-time decisions and outcome updates | Verify concurrent decisions, expiry and pause before dispatch across separate browsers. Editing a sample creates a new request only in the demo. |
+| 5 · GitHub | Local fixture for scoped repository access, rejection and revocation | With explicit permission, approve a comment in the fixture, match its returned ID and body, then simulate response loss and confirm reconciliation without a duplicate. |
+| 6 · Evidence | Time ranges, paged history and CSV or JSON downloads of loaded rows | Reconcile multiple pages and connections against database fixtures. Complete full-range exports and versioned evaluation tasks. |
+| 7 · Integrations | Local adapters and example receiver | Have an independent developer verify a receipt and denial after revocation. Validate signed webhook delivery and document SDK distribution. |
+| 8 · Beta | Local restore drill and operational checks | Review accessibility, retention, deletion, support and isolation. Rehearse hosted recovery and rollback before opening registration. |
+
+The later testnet and financial releases remain separate and outside this local preview.
 
 ## Release status
 

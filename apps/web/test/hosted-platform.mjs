@@ -45,7 +45,8 @@ try {
   }, operator.address);
   await p.goto(webOrigin + '/platform');
   globalThis.console.log('Loaded hosted platform');
-  await expect(p.getByRole('heading', { name: 'Your agents, your authority.' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await p.getByText('Already use a wallet?', { exact: true }).click();
   if (!(await p.getByRole('button', { name: 'Sign in with wallet', exact: true }).isVisible())) {
     await p.getByRole('button', { name: 'Connect wallet', exact: true }).click();
     await p.getByRole('button', { name: 'Browser Wallet', exact: false }).click();
@@ -144,6 +145,7 @@ try {
     await expect(receiver.getByRole('status')).toContainText('Access denied: inactive');
   }
   await p.getByRole('button', { name: 'Refresh', exact: true }).click();
+  if (!research) await p.locator('.desk-nav a[href="#activity"]').click();
   if (!research) await expect(p.getByText('Denied: tasks:read', { exact: true })).toBeVisible();
 
   // Disabling asks for confirmation first.

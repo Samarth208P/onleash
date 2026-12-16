@@ -1,0 +1,663 @@
+.desk-shell {
+  background: #050505;
+  min-height: 100svh;
+  padding: 0 10px 10px;
+}
+.desk-shell #main {
+  max-width: 1550px;
+  margin: auto;
+}
+.platform.desk {
+  max-width: none;
+  padding: 0;
+  background: transparent;
+  color: #fff;
+}
+.desk-bar,
+.desk-bar > div,
+.desk-brand,
+.desk-nav,
+.desk-demo,
+.desk-heading {
+  display: flex;
+  align-items: center;
+}
+.desk-bar {
+  height: 76px;
+  padding: 0 clamp(14px, 3.2vw, 52px);
+  justify-content: space-between;
+  color: white;
+}
+.desk-brand {
+  font: 400 30px/1 var(--display);
+  letter-spacing: -0.02em;
+  gap: 10px;
+}
+.desk-brand svg {
+  width: 45px;
+  color: var(--sticker-sun);
+}
+.desk-bar > div {
+  gap: clamp(10px, 2vw, 32px);
+}
+.desk-bar button,
+.desk-bar > div a {
+  border: none;
+  background: none;
+  color: white;
+  font: 600 14px/1.2 var(--ui);
+  padding: 10px 0;
+}
+.desk-bar .desk-tone {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #686868;
+}
+.desk-bar :is(a, button):hover {
+  color: var(--sticker-sun);
+}
+.desk-shell :is(button, a, summary, input, textarea, select):focus-visible {
+  outline: 3px solid #8665ff;
+  outline-offset: 3px;
+}
+.desk,
+.owner-demo {
+  --panel: #fff;
+  --wash: var(--sky);
+  --text: #080808;
+  --sub: #474f58;
+  --rule: #c4cfda;
+  --fill: #f0f4f8;
+}
+.desk[data-dark='true'],
+.owner-demo[data-dark='true'] {
+  --panel: #191b21;
+  --wash: #243247;
+  --text: #fff;
+  --sub: #c7d4e5;
+  --rule: #535e6c;
+  --fill: #303944;
+  color-scheme: dark;
+}
+.desk-welcome {
+  display: grid;
+  grid-template-columns: 1.32fr 1fr;
+  min-height: calc(100svh - 86px);
+  gap: 10px;
+  color: var(--text);
+}
+.desk-poster,
+.desk-entry,
+.desk-body {
+  border-radius: clamp(24px, 3vw, 46px);
+  overflow: clip;
+  background: var(--wash);
+  color: var(--text);
+}
+.desk-poster {
+  padding: clamp(30px, 4.5vw, 74px);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.desk-poster h1,
+.desk-body h1 {
+  max-width: none;
+  line-height: 1.02;
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+.desk-poster h1 {
+  font-size: min(7.1vw, 110px);
+}
+.desk-poster em {
+  display: inline-block;
+  font-style: normal;
+  transform: skew(-9deg);
+  transform-origin: bottom left;
+}
+.desk-poster p {
+  max-width: 39ch;
+  font-size: clamp(16px, 1.45vw, 23px);
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+  margin-top: 24px;
+}
+.desk-art {
+  position: relative;
+  pointer-events: none;
+}
+.desk-poster .desk-art {
+  flex: 1;
+  min-height: 240px;
+  margin: 10px -10% -7%;
+}
+.desk-art img {
+  position: absolute;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.desk-art .desk-bot {
+  right: 3%;
+  width: 46%;
+  transform: rotate(11deg);
+}
+.desk-art .desk-lead {
+  left: -5%;
+  width: 66%;
+  transform: rotate(-12deg);
+}
+.desk-entry {
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(28px, 5vw, 92px);
+}
+.desk-entry > * {
+  width: 100%;
+  max-width: 410px;
+}
+.desk .desk-login {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.desk-login h2 {
+  font-size: clamp(46px, 4.6vw, 76px);
+  line-height: 1;
+}
+.desk-login p {
+  color: var(--sub);
+  line-height: 1.5;
+  margin: 12px 0 24px;
+}
+.desk-login .btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 13px;
+}
+.desk-login .platform-actions {
+  margin: 10px 0;
+}
+.desk-wallet {
+  margin: 16px 0 24px;
+}
+.desk summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 0;
+}
+.desk-demo {
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+  padding-top: 24px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.desk-demo small {
+  display: block;
+  color: var(--sub);
+  font-size: 14px;
+  letter-spacing: 0;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.desk-demo > span:last-child {
+  display: grid;
+  place-items: center;
+  color: black;
+  background: var(--sticker-sun);
+  border-radius: 50%;
+  height: 46px;
+  width: 46px;
+  font-size: 24px;
+}
+.desk-demo:hover > span:last-child {
+  background: var(--sticker-mint);
+}
+.desk-body {
+  padding: clamp(18px, 3vw, 48px);
+  min-height: calc(100svh - 86px);
+}
+.desk-nav {
+  gap: 4px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 18px;
+}
+.desk-nav a {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 19px;
+  border-radius: 32px;
+}
+.desk-nav a:last-child {
+  margin-left: auto;
+}
+.desk-nav a:hover {
+  background: var(--panel);
+}
+.desk-nav a[aria-current] {
+  background: var(--text);
+  color: var(--panel);
+}
+.desk-heading {
+  justify-content: space-between;
+  margin: 26px 0;
+}
+.desk-heading h1,
+.desk-body > h1 {
+  font-size: clamp(42px, 5.6vw, 88px);
+}
+.desk-heading p {
+  margin-top: 12px;
+}
+.desk-heading .desk-art {
+  width: 31%;
+  height: clamp(105px, 11vw, 170px);
+  margin: -16px 0;
+}
+.desk .platform-account {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--rule);
+  margin: 0;
+  padding: 14px 0;
+}
+.desk .platform-account-label,
+.desk .platform-muted,
+.desk .wallet-status {
+  color: var(--sub);
+}
+.desk-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 12px;
+  align-items: start;
+}
+.desk-body :is(.platform-section, .platform-panel, .desk-inbox) {
+  min-width: 0;
+  background: var(--panel);
+  margin: 12px 0 0;
+  border: 0;
+  border-radius: 26px;
+  padding: clamp(18px, 2vw, 32px);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.desk-body .owner-area {
+  --ink: var(--text);
+  --surface: var(--panel);
+  --line: var(--rule);
+  --soft: var(--fill);
+  color: var(--text);
+  background: var(--panel);
+}
+.desk-body h2,
+.desk-inbox h2 {
+  font: 400 clamp(26px, 2.3vw, 36px)/1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0;
+  margin: 0 0 16px;
+}
+.desk-body .desk-inbox h2,
+.desk-body .platform-section-head h2 {
+  margin: 0;
+}
+.desk-count {
+  display: inline-block;
+  vertical-align: middle;
+  background: var(--sticker-sun);
+  color: black;
+  padding: 6px 10px;
+  font: 700 14px/1 var(--ui);
+  border-radius: 30px;
+  margin-left: 10px;
+}
+.desk-inbox > .owner-meta > .owner-tools {
+  margin: 0;
+}
+.desk-inbox > .owner-meta > .owner-tools button {
+  min-height: 38px;
+  padding: 8px 14px;
+}
+.desk-body .platform-empty,
+.desk-clear {
+  text-align: center;
+  background: var(--fill);
+  border: 0;
+  border-radius: 18px;
+  padding: 26px 15px;
+  margin: 18px 0 12px;
+}
+.desk-empty img,
+.desk-clear img,
+.platform-empty img {
+  object-fit: contain;
+  transform: rotate(-9deg);
+  display: block;
+  margin: 0 auto 12px;
+}
+.desk-clear h3,
+.desk-body .platform-empty h3 {
+  font: 700 21px/1.3 var(--ui);
+  letter-spacing: -0.04em;
+  margin: 6px 0;
+}
+.desk-clear p,
+.desk .platform-empty p {
+  max-width: 36ch;
+  margin: 6px auto;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.desk-inline,
+.desk .desk-refresh {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  margin-top: 10px;
+}
+.desk .desk-refresh {
+  border: none;
+  background: transparent;
+  min-height: 28px;
+  padding: 0;
+  margin: 0;
+}
+.desk .desk-refresh:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+.desk-agents .platform-account-actions {
+  gap: 8px;
+}
+.desk-body .platform-row.agent-card,
+.desk-body .platform-panel.owner-pairing {
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  padding: 18px;
+  margin: 0 0 12px;
+  border-radius: 18px;
+}
+.desk-body .platform-panel.owner-pairing {
+  padding: 4px 18px;
+}
+.desk-body .agent-card h3 {
+  line-height: 1.3;
+  font-weight: 700;
+}
+.desk-body .agent-card p {
+  font-size: 14px;
+}
+.desk-body .agent-card .owner-area {
+  padding: 0;
+}
+.desk-body .platform-account-actions button,
+.desk-body button.btn.small {
+  min-height: 40px;
+  padding: 10px 14px;
+}
+.desk-body .agent-cards {
+  gap: 8px;
+}
+.desk-body .platform-section-head {
+  margin-bottom: 15px;
+}
+.desk-event {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+  display: grid;
+  gap: 3px;
+}
+.desk-event strong:first-letter {
+  text-transform: uppercase;
+}
+.desk-event time {
+  color: var(--sub);
+}
+.desk-shell .owner-demo {
+  background: var(--wash);
+  color: var(--text);
+  border-radius: 34px;
+  max-width: none;
+  border: none;
+  padding: clamp(20px, 4vw, 60px);
+}
+.owner-demo .owner-intro h1 {
+  font-size: clamp(54px, 7.8vw, 110px);
+  transform: skew(-8deg);
+  padding-left: 8px;
+}
+.owner-demo .owner-review,
+.owner-demo .owner-record {
+  background: var(--panel);
+  border: none;
+  border-radius: 24px;
+}
+.owner-demo .owner-access {
+  background: var(--sticker-lavender);
+  color: black;
+  border-radius: 24px;
+}
+.owner-demo .owner-access img {
+  display: block;
+  margin: auto;
+  width: 120px;
+  height: 148px;
+}
+.owner-demo .owner-review .owner-meta span {
+  background: var(--sticker-sun);
+  color: black;
+  font-weight: 700;
+}
+.owner-demo .owner-review h3 {
+  font: 400 38px/1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+.owner-review a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.desk[data-dark='true'] .btn:not(.danger) {
+  color: var(--text);
+  background: var(--panel);
+  border-color: var(--text);
+}
+.desk[data-dark='true'] .btn.black,
+.desk[data-dark='true'] .btn:hover {
+  color: #111;
+  background: white;
+}
+.desk[data-dark='true']
+  :is(.platform-code, .platform-note, .platform-dialog, .platform-dialog-body) {
+  background: var(--fill);
+  color: white;
+}
+.desk[data-dark='true'] .btn.danger {
+  color: #ffb3bc;
+  border-color: #ffb3bc;
+}
+.desk[data-dark='true'] .platform-permissions li {
+  border-color: var(--rule);
+}
+@media (max-width: 1020px) {
+  .desk-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk-nav a {
+    padding: 10px 13px;
+  }
+  .desk-heading .desk-art {
+    width: 36%;
+  }
+}
+@media (max-width: 760px) {
+  .desk-shell {
+    padding: 0 6px 6px;
+  }
+  .desk-bar {
+    height: 62px;
+    padding: 0 10px;
+  }
+  .desk-brand {
+    font-size: 23px;
+    gap: 6px;
+  }
+  .desk-brand svg {
+    width: 32px;
+  }
+  .desk-bar button,
+  .desk-bar > div a {
+    font-size: 12px;
+  }
+  .desk-bar > div a[href='/guide'] {
+    display: none;
+  }
+  .desk-bar .desk-tone {
+    width: 36px;
+    height: 36px;
+  }
+  .desk-welcome {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    gap: 6px;
+  }
+  .desk-poster {
+    padding: 24px 22px;
+  }
+  .desk-poster h1 {
+    font-size: clamp(31px, 8.6vw, 62px);
+  }
+  .desk-poster .desk-art {
+    position: absolute;
+    right: 1%;
+    width: 28%;
+    height: 70%;
+    top: 4%;
+    margin: 0;
+    min-height: 0;
+  }
+  .desk-art .desk-lead {
+    display: none;
+  }
+  .desk-art .desk-bot {
+    width: 92%;
+  }
+  .desk-poster p {
+    font-size: 14px;
+    max-width: 33ch;
+    margin-top: 16px;
+  }
+  .desk-entry {
+    padding: 26px 22px;
+  }
+  .desk-login h2 {
+    font-size: 38px;
+  }
+  .desk-login p {
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+  .desk-wallet {
+    margin: 10px 0 16px;
+  }
+  .desk-body {
+    min-height: calc(100svh - 68px);
+    padding: 16px 12px;
+  }
+  .desk-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding-bottom: 12px;
+  }
+  .desk-nav a,
+  .desk-nav a:last-child {
+    font-size: 12px;
+    padding: 10px 1px;
+    text-align: center;
+    margin: 0;
+  }
+  .desk-heading {
+    margin: 22px 4px;
+  }
+  .desk-heading h1 {
+    font-size: clamp(32px, 8.6vw, 55px);
+  }
+  .desk-heading p {
+    font-size: 13px;
+  }
+  .desk-heading .desk-art {
+    height: 88px;
+    width: 22%;
+    margin: 0;
+  }
+  .desk .platform-account {
+    gap: 10px;
+  }
+  .desk-body .platform-account-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .desk-body .platform-account-actions button,
+  .desk-body button.btn.small {
+    font-size: 10px;
+    padding: 9px 10px;
+  }
+  .desk-shell .owner-demo {
+    border-radius: 24px;
+    padding: 17px;
+  }
+  .owner-demo .owner-intro {
+    margin: 15px 0;
+  }
+  .owner-demo .owner-intro p {
+    font-size: 14px;
+  }
+  .owner-demo .owner-access img {
+    width: 64px;
+    height: 80px;
+  }
+  .desk .desk-inbox > .owner-meta > .owner-tools {
+    margin: 6px 0 0;
+  }
+  .desk-body .platform-row.agent-card {
+    padding: 14px;
+  }
+}
+.desk-shell main.platform::after {
+  content: none;
+  display: none;
+}
+
+.desk[data-dark='true']
+  :is(
+    .platform-account code,
+    .wallet-status,
+    .platform input,
+    .platform textarea,
+    .platform select
+  ) {
+  background: var(--fill);
+  color: var(--text);
+  border-color: var(--rule);
+}
+.desk[data-dark='true'] .wallet-warning {
+  color: #ffb3bc;
+}

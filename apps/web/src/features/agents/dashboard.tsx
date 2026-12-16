@@ -18,11 +18,12 @@ function message(reason: unknown) {
     : 'Connection interrupted. Refresh to check the result.';
 }
 
-export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
+export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
+  const [revision, reload] = useState(0);
   const [items, setItems] = useState<Proposal[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
-  const [history, setHistory] = useState(false);
+  const [history, setHistory] = useState(outcomes);
   const now = useClock();
   useEffect(() => {
     let active = true;
@@ -39,7 +40,45 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [revision]);
+  // Only follow unfinished writes already on screen. Never reorder a review under the pointer.
+  const watching =
+    history &&
+    !busy &&
+    !error &&
+    items.some((item) => item.state === 'approved' || item.state === 'running');
+  useEffect(() => {
+    if (!watching) return;
+    let active = true;
+    let remaining = 12;
+    let timer = window.setTimeout(check, 5000);
+    async function check() {
+      if (!active) return;
+      if (!document.hidden) {
+        try {
+          const result = await read<{ items: Proposal[] }>('/actions');
+          if (!active) return;
+          const updates = new Map(result.items.map((item) => [item.id, item]));
+          setItems((previous) =>
+            previous.map((item) =>
+              item.state === 'approved' || item.state === 'running'
+                ? (updates.get(item.id) ?? item)
+                : item,
+            ),
+          );
+          remaining--;
+        } catch (e) {
+          if (active) setError(message(e) + ' Refresh the inbox to check the result.');
+          return;
+        }
+      }
+      if (active && remaining > 0) timer = window.setTimeout(check, 5000);
+    }
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [watching]);
   const pending = items.filter((item) => status(item, now) === 'pending');
   const visible = history ? items : pending;
   async function submit(request: Proposal, decision: 'approve' | 'reject') {
@@ -63,17 +102,12 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
   }
   return (
     <>
-      <nav className="owner-nav" aria-label="Owner workspace">
-        <a href="#owner-home">Home</a>
-        <a href="#agents">Agents</a>
-        <a href="#approvals">Approvals {pending.length || ''}</a>
-        <a href="#activity">Activity</a>
-        <a href="#settings">Settings</a>
-        <a href="#developers">Developer tools</a>
-      </nav>
-      <section className="owner-area" id="approvals">
+      <section className="owner-area desk-inbox">
         <div className="owner-meta">
-          <h2>Approvals</h2>
+          <h2>
+            {outcomes ? 'Requests and receipts' : 'Approvals'}
+            {!history && <span className="desk-count">{pending.length}</span>}
+          </h2>
           <div className="owner-tools">
             <button aria-pressed={!history} onClick={() => setHistory(false)}>
               Pending
@@ -88,7 +122,22 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
           <p role="status">Updating requests…</p>
         ) : (
           !visible.length &&
-          !error && <p>{history ? 'No requests yet.' : 'No requests waiting for review.'}</p>
+          !error && (
+            <div className="desk-clear">
+              <img alt="" src="/art/shield.webp" width="84" height="88" />
+              <h3>{history ? 'No requests yet.' : 'All caught up'}</h3>
+              <p>
+                {history
+                  ? 'Your requests and verified receipts will appear here.'
+                  : 'No requests waiting for review.'}
+              </p>
+              {!history && (
+                <a href="/demo" className="desk-inline">
+                  Practice a review ↗
+                </a>
+              )}
+            </div>
+          )
         )}
         {visible.map((request) => (
           <Review
@@ -99,7 +148,15 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
             onDecision={(choice) => void submit(request, choice)}
           />
         ))}
-        <button disabled={busy} onClick={() => void refresh()}>
+        <button
+          className="desk-refresh"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError('');
+            reload((n) => n + 1);
+          }}
+        >
           Refresh inbox
         </button>
       </section>
@@ -340,6 +397,101 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
   );
 }
 
+type AuditEntry = {
+  cursor: string;
+  event: string;
+  occurred_at: string;
+  connection_id: string | null;
+};
+type AuditPage = { items: AuditEntry[]; next_cursor: string | null };
+function Lifecycle({ agent, refresh }: { agent: PlatformAgent; refresh: () => Promise<void> }) {
+  const root = '/agents/' + agent.id;
+  const [audit, setAudit] = useState<AuditPage>();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  async function history(cursor?: string) {
+    setBusy(true);
+    try {
+      const page = await read<AuditPage>(root + '/audit' + (cursor ? '?before=' + cursor : ''));
+      setAudit((old) => (cursor && old ? { ...page, items: [...old.items, ...page.items] } : page));
+    } catch (e) {
+      setNotice(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function rotate() {
+    setBusy(true);
+    setNotice('');
+    try {
+      const current = await read<Profile>(root);
+      if (!current.keys.some((k) => !k.retired_at && k.public_key === agent.public_key))
+        throw Error('The key changed. Refresh before continuing.');
+      const reply = await platformWrite(root + '/keys/managed', 'owner', {
+        fingerprint: current.fingerprint,
+      });
+      if (!reply.ok) throw Error(reply.error);
+      setConfirm(false);
+      setNotice('Key rotated. Reconnect apps to restore access.');
+      await refresh();
+      await history();
+    } catch (e) {
+      setNotice(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="desk-life">
+      {agent.managed && !agent.disabled_at && (
+        <details>
+          <summary>Rotate signing key</summary>
+          <p>
+            Sign in again if more than five minutes have passed. Rotation changes this agent’s
+            endpoint and revokes all connections. Pending requests are cancelled.
+          </p>
+          <div className="owner-tools">
+            {confirm ? (
+              <>
+                <button disabled={busy} onClick={() => void rotate()}>
+                  Rotate and revoke connections
+                </button>
+                <button disabled={busy} onClick={() => setConfirm(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button onClick={() => setConfirm(true)}>Review key change</button>
+            )}
+          </div>
+        </details>
+      )}
+      <details
+        onToggle={(e) => {
+          if (e.currentTarget.open && !audit && !busy) void history();
+        }}
+      >
+        <summary>Access history</summary>
+        {audit?.items.map((item) => (
+          <div className="desk-event" key={item.cursor}>
+            <strong>{item.event.replaceAll('_', ' ')}</strong>
+            <time dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleString()}</time>
+            {item.connection_id && <small>Connection {item.connection_id.slice(0, 8)}</small>}
+          </div>
+        ))}
+        {audit && !audit.items.length && <p>No recorded changes yet.</p>}
+        {audit?.next_cursor && (
+          <button disabled={busy} onClick={() => void history(audit.next_cursor!)}>
+            Older changes
+          </button>
+        )}
+        {busy && <p role="status">Updating…</p>}
+      </details>
+      {notice && <p role="status">{notice}</p>}
+    </div>
+  );
+}
 export function AgentProfile({
   agent,
   connections,
@@ -385,6 +537,7 @@ export function AgentProfile({
       {open && (
         <>
           {!agent.managed && !agent.disabled_at && <Rotation id={agent.id} refresh={refresh} />}
+          <Lifecycle agent={agent} refresh={refresh} />
           <Evidence
             key={agent.public_key + agent.paused_at}
             id={agent.id}
