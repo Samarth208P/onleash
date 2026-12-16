@@ -1,6 +1,6 @@
 # Local operations
 
-Start the [Docker stack](owner-preview.md) before running these commands from the repository root. Local scripts are test or administration clients. All application services and PostgreSQL run in Docker. No public deployment is required.
+Start Docker Desktop and run `node scripts/local-up.mjs --build` from the repository root after changing application code. On subsequent starts use `node scripts/local-up.mjs` to reuse the built image. Include `--github` to load the private test configuration. Startup briefly stops the worker and runtime, waits for service health, then runs the local checks. See the [Docker guide](owner-preview.md) for individual commands. Local scripts are test or administration clients. All application services and PostgreSQL run in Docker. No public deployment is required.
 
 ## Health and alerts
 
@@ -39,3 +39,6 @@ docker compose --env-file .env.github-local -p onleash-owner -f compose.yaml -f 
 ```
 
 Sign in at http://localhost:3000/platform. Keep the same hostname throughout login. Test only with synthetic data. To return to disabled actions, recreate using the original Compose commands without the fixture environment file. Remove the installation from GitHub when retiring the fixture.
+
+
+After fixture registration, run `node scripts/github-local.mjs YOUR_LOGIN --check` to verify the selected installation and private issue. Run `node scripts/local-up.mjs --github` and then `node apps/web/test/github-fixture.mjs` with workspace dependencies and SDK built. The latter creates a disposable local owner and managed agent, pairs a scoped client, verifies a live issue receipt, rejects a synthetic comment and checks revocation. It leaves local records for audit and does not approve any GitHub write.

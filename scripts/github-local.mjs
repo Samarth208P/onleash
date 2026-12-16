@@ -23,7 +23,6 @@ const manifest = {
   callback_urls: ['http://localhost:3000/auth/github/callback'],
   setup_url: base + '/installed',
   public: false,
-  hook_attributes: { active: false },
   default_permissions: { issues: 'write' },
   default_events: [],
 };
@@ -116,6 +115,19 @@ function configure(app, installation) {
   );
 }
 let registering = false;
+if (process.argv[3] === '--check') {
+  const app = JSON.parse(readFileSync(file, 'utf8'));
+  if (app.owner !== owner) throw Error('Wrong owner');
+  const installation = await verify(app);
+  if (
+    !readFileSync(env, 'utf8')
+      .split(/\r?\n/)
+      .includes('ONLEASH_GITHUB_INSTALLATION_ID=' + installation)
+  )
+    throw Error('Unexpected installation');
+  process.stdout.write('Verified one private repository and issue #1.\n');
+  process.exit(0);
+}
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
