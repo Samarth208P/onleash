@@ -48,14 +48,6 @@
   font: 600 14px/1.2 var(--ui);
   padding: 10px 0;
 }
-.desk-bar .desk-tone {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: 42px;
-  height: 42px;
-  border: 1px solid #686868;
-}
 .desk-bar :is(a, button):hover {
   color: var(--sticker-sun);
 }
@@ -71,16 +63,6 @@
   --sub: #474f58;
   --rule: #c4cfda;
   --fill: #f0f4f8;
-}
-.desk[data-dark='true'],
-.owner-demo[data-dark='true'] {
-  --panel: #191b21;
-  --wash: #243247;
-  --text: #fff;
-  --sub: #c7d4e5;
-  --rule: #535e6c;
-  --fill: #303944;
-  color-scheme: dark;
 }
 .desk-welcome {
   display: grid;
@@ -474,28 +456,6 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.desk[data-dark='true'] .btn:not(.danger) {
-  color: var(--text);
-  background: var(--panel);
-  border-color: var(--text);
-}
-.desk[data-dark='true'] .btn.black,
-.desk[data-dark='true'] .btn:hover {
-  color: #111;
-  background: white;
-}
-.desk[data-dark='true']
-  :is(.platform-code, .platform-note, .platform-dialog, .platform-dialog-body) {
-  background: var(--fill);
-  color: white;
-}
-.desk[data-dark='true'] .btn.danger {
-  color: #ffb3bc;
-  border-color: #ffb3bc;
-}
-.desk[data-dark='true'] .platform-permissions li {
-  border-color: var(--rule);
-}
 @media (max-width: 1020px) {
   .desk-overview {
     grid-template-columns: minmax(0, 1fr);
@@ -528,10 +488,6 @@
   }
   .desk-bar > div a[href='/guide'] {
     display: none;
-  }
-  .desk-bar .desk-tone {
-    width: 36px;
-    height: 36px;
   }
   .desk-welcome {
     grid-template-columns: 1fr;
@@ -644,20 +600,4 @@
 .desk-shell main.platform::after {
   content: none;
   display: none;
-}
-
-.desk[data-dark='true']
-  :is(
-    .platform-account code,
-    .wallet-status,
-    .platform input,
-    .platform textarea,
-    .platform select
-  ) {
-  background: var(--fill);
-  color: var(--text);
-  border-color: var(--rule);
-}
-.desk[data-dark='true'] .wallet-warning {
-  color: #ffb3bc;
 }

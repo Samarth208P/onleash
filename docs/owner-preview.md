@@ -35,7 +35,7 @@ The following checks remain before calling each part complete. A passing local b
 | Phase | Available locally | Remaining acceptance work |
 | --- | --- | --- |
 | 0 · Baseline | Docker stack, migrations, restricted database role and health checks | Keep hosted callbacks, database and worker rehearsal on hold until deployment is requested. |
-| 1 · Experience | Guided demo, mobile navigation, light and dark themes, focused owner views | Observe five owners connecting an agent, reviewing a proposal and finding its receipt without coaching. Record where they hesitate. |
+| 1 · Experience | Guided demo, mobile navigation, light-only interface, focused owner views | Observe five owners connecting an agent, reviewing a proposal and finding its receipt without coaching. Record where they hesitate. |
 | 2 · Accounts | GitHub, passkeys and optional wallet access | Rehearse recovery and migration with existing grants, history and agent identities. Verify that losing one factor cannot bypass proof of ownership. |
 | 3 · Agents | Pairing instructions, profiles, rotation, pause controls and access history | Verify an old receipt after external key rotation in a separate client. Test reconnecting after rotation with a fresh grant. |
 | 4 · Approvals | Pending requests, one-time decisions and outcome updates | Verify concurrent decisions, expiry and pause before dispatch across separate browsers. Editing a sample creates a new request only in the demo. |

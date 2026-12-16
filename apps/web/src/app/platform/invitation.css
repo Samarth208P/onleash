@@ -2,9 +2,6 @@
   padding: 0;
   background: radial-gradient(ellipse 60% 83% at 50% 50%, #e6d1fb 82%, #f0e3ff 82.2%);
 }
-.desk-shell:has(.invitation[data-dark='true']) {
-  background: #101116;
-}
 .desk-shell main.platform.invitation {
   display: grid;
   align-content: center;
@@ -213,17 +210,11 @@
 }
 .invite-footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   width: min(100%, 460px);
   padding: 14px 8px 0;
 }
-.invite-footer button {
-  background: transparent;
-  border: none;
-  color: inherit;
-  font: inherit;
-}
-.invite-footer :is(button, a):hover,
+.invite-footer a:hover,
 .invite-decline:hover {
   text-decoration: underline;
 }

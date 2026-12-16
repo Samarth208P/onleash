@@ -23,7 +23,7 @@ const { token } = await post('verify', {
 });
 const browser = await chromium.launch();
 try {
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext({ colorScheme: 'dark' });
   await checkDemo(ctx, origin);
   await ctx.addCookies([
     {
@@ -57,6 +57,8 @@ try {
       .getByRole('link', { name, exact: true })
       .click();
   await section('Settings');
+  await expect(page.getByRole('button', { name: /^(dark|light) theme$/i })).toHaveCount(0);
+  await expect(page.locator('.desk-body')).toHaveCSS('background-color', 'rgb(220, 238, 255)');
   await button('Add passkey').click();
   await expect(page.getByText('Passkey registered.')).toBeVisible({ timeout: 10000 });
   await button('Sign out').click();
@@ -202,10 +204,10 @@ try {
   await expect(approval).not.toBeChecked();
   await expect(approve).toBeDisabled();
   await expect(page.getByText('Unsaved scope changes')).toBeVisible();
-  await button('Dark theme').click();
-  await expect(button('Light theme')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(dark|light) theme$/i })).toHaveCount(0);
+  await expect(page.locator('.invite-card')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   const agentField = page.getByRole('combobox', { name: 'Agent', exact: true });
-  await expect(agentField).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(agentField).toHaveCSS('color', 'rgb(8, 8, 8)');
   await expect(agentField).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

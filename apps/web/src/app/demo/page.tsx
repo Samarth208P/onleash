@@ -4,13 +4,12 @@ import { sample, status, decide } from '../../features/agents/owner';
 import { Review, useClock } from '../../features/agents/review';
 import '../../features/agents/owner.css';
 
-import { DeskBar, useAppearance } from '../../features/agents/desk';
+import { DeskBar } from '../../features/agents/desk';
 export default function Demo() {
   const now = useClock();
   const [request, setRequest] = useState(() => sample(0));
   const [editing, setEditing] = useState(false);
   const [show, setShow] = useState(false);
-  const theme = useAppearance();
   useEffect(() => {
     setRequest(sample(Date.now()));
   }, []);
@@ -22,10 +21,10 @@ export default function Demo() {
   }
   return (
     <>
-      <DeskBar {...theme}>
+      <DeskBar>
         <a href="/platform">Open platform ↗</a>
       </DeskBar>
-      <main className="owner-area owner-demo" data-dark={theme.dark}>
+      <main className="owner-area owner-demo">
         <div className="owner-meta">
           <strong>Guided demo · Sample data</strong>
           <div className="owner-tools">

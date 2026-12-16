@@ -127,9 +127,6 @@
 .scope-warning {
   color: #a31624;
 }
-[data-dark='true'] .scope-warning {
-  color: #ffb3bc;
-}
 
 .desk .scope-card .owner-tools > .scope-controls {
   margin: 0;
@@ -140,21 +137,6 @@
 .desk .scope-card .owner-tools > .scope-controls > summary {
   padding-inline: 10px;
 }
-.desk[data-dark='true'] button.btn.scope-final {
-  background: #a31624;
-  color: white;
-  border-color: #ffb3bc;
-}
 .owner-area .scope-controls button.scope-warning {
   color: #a31624;
-}
-[data-dark='true'] .owner-area .scope-controls button.scope-warning {
-  color: #ffb3bc;
-}
-
-/* The shared select skin and arrow always use a white surface. */
-.platform.desk[data-dark='true'] .platform-form select,
-.platform.desk[data-dark='true'] select option {
-  color: #080808;
-  color-scheme: light;
 }

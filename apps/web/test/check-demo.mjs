@@ -16,10 +16,8 @@ export async function checkDemo(context, webOrigin) {
   await demo.goto(webOrigin + '/demo');
   const demoButton = (name) => demo.getByRole('button', { name, exact: true });
   await expect(demo.getByText(/Expires in /)).toBeVisible();
-  await demoButton('Dark theme').click();
-  await demo.reload();
-  await expect(demoButton('Light theme')).toBeVisible();
-  await demoButton('Light theme').click();
+  await expect(demo.getByRole('button', { name: /^(dark|light) theme$/i })).toHaveCount(0);
+  await expect(demo.locator('main')).toHaveCSS('background-color', 'rgb(220, 238, 255)');
   await demoButton('Edit sample').click();
   await demo.getByLabel('New comment').fill('Use the current runtime.');
   await demoButton('Create new request').click();

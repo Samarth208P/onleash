@@ -31,14 +31,6 @@
   line-height: 1.5;
   min-width: 0;
 }
-.owner-area[data-dark='true'] {
-  color-scheme: dark;
-  --surface: #171a20;
-  --ink: #f6f8fa;
-  --soft: #272c35;
-  --line: #686f78;
-  --accent: #194533;
-}
 .owner-nav,
 .owner-tools,
 .owner-meta {
@@ -185,19 +177,6 @@
 }
 .owner-tools label {
   min-width: 0;
-}
-@media (prefers-color-scheme: dark) {
-  #approvals,
-  .agent-card .owner-area {
-    --surface: #171a20;
-    --ink: #f6f8fa;
-    --soft: #272c35;
-    --line: #686f78;
-    --accent: #194533;
-  }
-  .agent-card .owner-area {
-    padding: 14px;
-  }
 }
 @media (max-width: 760px) {
   .owner-intro,

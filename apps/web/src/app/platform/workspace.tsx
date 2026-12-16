@@ -9,7 +9,7 @@ import { Effect, State, walletError } from '../../features/agents/status';
 import { EmergencyPause, PairingGuide } from '../../features/agents/controls';
 import { ConnectionCard } from '../../features/agents/connection-card';
 import { Inbox, AgentProfile } from '../../features/agents/dashboard';
-import { DeskBar, Scene, useAppearance } from '../../features/agents/desk';
+import { DeskBar, Scene } from '../../features/agents/desk';
 import { github } from '../auth/actions';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -283,10 +283,9 @@ export function PlatformWorkspace({ apiOrigin }: { apiOrigin: string }) {
 }
 function Workspace({ apiOrigin }: { apiOrigin: string }) {
   const [tab, setTab] = useState<'owner' | 'organization'>('owner');
-  const theme = useAppearance();
   return (
-    <main className="platform desk" data-dark={theme.dark}>
-      <DeskBar {...theme}>
+    <main className="platform desk">
+      <DeskBar>
         <button onClick={() => setTab(tab === 'owner' ? 'organization' : 'owner')}>
           {tab === 'owner' ? 'For organizations' : 'For agent owners'}
         </button>
@@ -1116,7 +1115,6 @@ export function ConnectionPage({ eventId, sessionId }: { eventId: string; sessio
   );
 }
 function Connect({ eventId, sessionId }: { eventId: string; sessionId: string }) {
-  const theme = useAppearance();
   const [event, setEvent] = useState<PlatformEvent | null>(null),
     [role, setRole] = useState(''),
     [error, setError] = useState(''),
@@ -1151,7 +1149,7 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
   }, [eventId, sessionId]);
   return (
     <>
-      <main className="platform desk invitation" data-dark={theme.dark}>
+      <main className="platform desk invitation">
         <div className="mock invite-card">
           <div className="mock-bar">
             <Link href="/" className="invite-brand">
@@ -1192,9 +1190,6 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
         </div>
         <div className="invite-footer">
           <Link href="/platform">Back to workspace</Link>
-          <button type="button" onClick={theme.toggle}>
-            {theme.dark ? 'Light theme' : 'Dark theme'}
-          </button>
         </div>
       </main>
     </>
