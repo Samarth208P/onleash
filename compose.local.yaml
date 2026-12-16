@@ -1,0 +1,83 @@
+# Use together with compose.yaml. This stack is for local development only.
+x-build: &build
+  context: .
+  dockerfile: Dockerfile.local
+services:
+  init:
+    image: onleash-owner:local
+    pull_policy: never
+    user: '0:0'
+    volumes: ['api-keys:/keys', 'runtime-keys:/agent', 'shared-key:/shared']
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -f /keys/local.pem ]; then node apps/api/dist/cli.js keygen /keys/local.pem >/dev/null; fi
+        for secret in /keys/setup /agent/seed /shared/runtime; do
+          if [ ! -f "$$secret" ]; then node -p 'require("crypto").randomBytes(32).toString("hex")' > "$$secret"; fi
+        done
+        chown node:node /keys/* /agent/* /shared/*
+  api:
+    build: *build
+    volumes: ['api-keys:/keys:ro', 'shared-key:/shared:ro']
+    image: onleash-owner:local
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    ports: ['127.0.0.1:3002:3002']
+    environment:
+      DATABASE_URL: postgres://leash:leash_local_only@postgres:5432/leash
+      HOST: 0.0.0.0
+      PORT: 3002
+      PUBLIC_API_URL: http://localhost:3002
+      GITHUB_LOGIN_WEB_ORIGIN: http://localhost:3000
+      GITHUB_LOGIN_CLIENT_ID: ${GITHUB_LOGIN_CLIENT_ID:-}
+      GITHUB_LOGIN_CLIENT_SECRET: ${GITHUB_LOGIN_CLIENT_SECRET:-}
+      LEASH_SIGNING_KEY_FILE: /keys/local.pem
+      LEASH_RUNTIME_URL: http://127.0.0.1:3003
+      ONLEASH_ACTIONS_ENABLED: ${ONLEASH_ACTIONS_ENABLED:-false}
+      ONLEASH_GITHUB_APP_ID: ${ONLEASH_GITHUB_APP_ID:-}
+      ONLEASH_GITHUB_INSTALLATION_ID: ${ONLEASH_GITHUB_INSTALLATION_ID:-}
+      ONLEASH_GITHUB_ORGANIZATION_ID: ${ONLEASH_GITHUB_ORGANIZATION_ID:-}
+      ONLEASH_GITHUB_PRIVATE_KEY: ${ONLEASH_GITHUB_PRIVATE_KEY:-}
+    command:
+      - sh
+      - -ec
+      - |
+        node apps/api/dist/cli.js migrate
+        export LEASH_SETUP_SECRET="$$(cat /keys/setup)"
+        export LEASH_RUNTIME_SECRET="$$(cat /shared/runtime)"
+        exec node apps/api/dist/index.js
+  runtime:
+    image: onleash-owner:local
+    pull_policy: never
+    network_mode: service:api
+    depends_on: [api]
+    volumes: ['runtime-keys:/agent:ro', 'shared-key:/shared:ro']
+    environment:
+      LEASH_RUNTIME_URL: http://127.0.0.1:3003
+    command:
+      - sh
+      - -ec
+      - |
+        export LEASH_RUNTIME_SECRET="$$(cat /shared/runtime)"
+        export LEASH_AGENT_SEED="$$(cat /agent/seed)"
+        exec node packages/agent/dist/start.js
+  web:
+    pull_policy: never
+    image: onleash-owner:local
+    depends_on: [api]
+    environment:
+      LEASH_API_URL: http://api:3002
+      LEASH_WEB_URL: http://localhost:3000
+    ports: ['127.0.0.1:3000:3000']
+    working_dir: /workspace/apps/web
+    command: ['node', 'node_modules/next/dist/bin/next', 'start', '-H', '0.0.0.0']
+
+volumes:
+  api-keys:
+  runtime-keys:
+  shared-key:

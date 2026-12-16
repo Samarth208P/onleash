@@ -1,0 +1,11 @@
+# Netlify package directory apps/web, base directory repository root.
+[build]
+  command = "pnpm --filter @leash/web... -r build"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22.16.0"
+
+# Keep the API site's functions out of this dashboard deployment.
+[functions]
+  directory = "apps/web/netlify/functions"

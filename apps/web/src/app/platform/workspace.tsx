@@ -1,5 +1,12 @@
 'use client';
+import { Passkey } from '../auth/passkey';
 import Link from 'next/link';
+import { AccountSecurity, SignInStatus } from '../auth/account-security';
+import { canPair } from '../../features/agents/owner';
+import { EmergencyPause, PairingGuide, PairCode } from '../../features/agents/controls';
+import { Inbox, AgentProfile } from '../../features/agents/dashboard';
+import { github } from '../auth/actions';
+
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getAddress, isAddress } from 'viem';
 import { useAccount, useSignMessage } from 'wagmi';
@@ -131,7 +138,7 @@ function Notice({ text, error = false }: { text: string; error?: boolean }) {
     </p>
   ) : null;
 }
-function WalletLogin({ done }: { done: () => void }) {
+function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
   const { address } = useAccount(),
     { openConnectModal } = useConnectModal(),
     { signMessageAsync } = useSignMessage();
@@ -141,9 +148,15 @@ function WalletLogin({ done }: { done: () => void }) {
     <div className="platform-panel">
       <h2>Your agents, your authority.</h2>
       <p>
-        Sign in with your wallet to register agents, approve connections and manage access. Signing
-        in does not send a transaction.
+        Sign in to manage agents and approve connections. GitHub sign-in requests no repository
+        access.
       </p>
+      <form action={github.bind(null, false)}>
+        <input type="hidden" name="invite" value={invite} />
+        <button className="btn black">Continue with GitHub</button>
+      </form>
+      <Passkey login={done} />
+      <p>Already use a wallet? Sign in with it first, then link GitHub in your account settings.</p>
       <WalletStatus />
       <div className="platform-actions">
         <button
@@ -184,7 +197,9 @@ function WalletLogin({ done }: { done: () => void }) {
 }
 function OwnerBoundary({
   children,
+  invite = '',
 }: {
+  invite?: string;
   children: (owner: string, signOut: () => Promise<void>) => ReactNode;
 }) {
   const [owner, setOwner] = useState(''),
@@ -201,15 +216,20 @@ function OwnerBoundary({
   useEffect(() => {
     void load();
   }, [load]);
-  return loading ? (
-    <p role="status">Checking your session…</p>
-  ) : owner ? (
-    children(owner, async () => {
-      await platformSignOut('owner');
-      setOwner('');
-    })
-  ) : (
-    <WalletLogin done={() => void load()} />
+  return (
+    <>
+      <SignInStatus />
+      {loading ? (
+        <p role="status">Checking your session…</p>
+      ) : owner ? (
+        children(owner, async () => {
+          await platformSignOut('owner');
+          setOwner('');
+        })
+      ) : (
+        <WalletLogin invite={invite} done={() => void load()} />
+      )}
+    </>
   );
 }
 export function PlatformWorkspace({ apiOrigin }: { apiOrigin: string }) {
@@ -228,6 +248,12 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
         Bring an agent once. Connect it to events, tasks and organizations with permissions you can
         inspect and revoke.
       </p>
+      <div className="platform-actions">
+        <a className="btn black" href="/demo">
+          Try the guided demo
+        </a>
+        <span>Sample data · No sign-in required</span>
+      </div>
       <ol className="workspace-journey" aria-label="Agent workflow">
         <li>
           <strong>Create an agent</strong>
@@ -291,11 +317,11 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
   }, [load]);
   return (
     <>
-      <div className="platform-account">
+      <div className="platform-account" id="owner-home">
         <div className="platform-account-who">
           <span className="platform-account-label">Signed in as</span>
           <code title={owner}>{short(owner)}</code>
-          <WalletStatus owner={owner} />
+          {isAddress(owner) && <WalletStatus owner={owner} />}
         </div>
         <div className="platform-account-actions">
           <button
@@ -306,13 +332,15 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           >
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
+          <EmergencyPause refresh={load} />
           <button type="button" className="btn small black" onClick={() => void signOut()}>
             Sign out
           </button>
         </div>
       </div>
       <Notice text={error} error />
-      <section className="platform-section">
+      {!loading && <Inbox refresh={load} />}
+      <section className="platform-section" id="agents">
         <div className="platform-section-head">
           <h2>Your agents</h2>
           <div className="platform-account-actions">
@@ -324,6 +352,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
             </button>
           </div>
         </div>
+        <PairingGuide />
         {loading && !agents.length ? (
           <p role="status">Loading agents…</p>
         ) : !agents.length ? (
@@ -348,6 +377,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                   {a.disabled_at ? ' · Disabled' : ''}
                 </p>
                 <code>{a.id}</code>
+                <AgentProfile agent={a} connections={connections} refresh={load} />
                 {!a.disabled_at && (
                   <div className="platform-actions">
                     <button
@@ -407,9 +437,21 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
         </Dialog>
       </section>
       <Connections items={connections} audience="owner" refresh={load} />
-      <OwnerJobs key={activity.length} />
-      <Activity items={activity} />
-      <OwnedOrganizations />
+      <div id="activity">
+        <OwnerJobs key={activity.length} />
+        <Activity items={activity} />
+        <p>
+          Find comment receipts under <a href="#approvals">Approvals → All outcomes</a>. Open an
+          agent profile for metrics and redacted exports.
+        </p>
+      </div>
+      <section id="settings" className="platform-section">
+        <h2>Settings</h2>
+        <AccountSecurity />
+      </section>
+      <div id="developers">
+        <OwnedOrganizations />
+      </div>
     </>
   );
 }
@@ -422,6 +464,10 @@ function RegisterAgent({ done }: { done: () => Promise<void> }) {
     [busy, setBusy] = useState(false);
   return (
     <div>
+      <p>
+        Only actions routed through participating apps are governed here. Independent access remains
+        separate.
+      </p>
       <p>Use the agent’s Ed25519 public key. Keep its private key in the agent runtime.</p>
       {!challenge ? (
         <form
@@ -974,6 +1020,10 @@ function Connections({
   return (
     <section className="platform-section">
       <h2>Connections and usage</h2>
+      <p>
+        Revoking stops future access through this connection. It cannot recall completed work or
+        remove independent access.
+      </p>
       <p className="platform-muted">
         Counts are authorized operation reservations, not completed tasks or model tokens. Services
         must enforce Leash decisions before executing work.
@@ -1018,10 +1068,11 @@ function Connections({
               aria-label={`${c.agent_name} usage`}
             />
             <p className="platform-muted">Connection {c.id}</p>
-            {c.active && (
+            {audience === 'owner' && canPair(c) && <PairCode id={c.id} />}
+            {!c.revoked_at && (
               <>
                 <div className="platform-actions">
-                  {audience === 'owner' && (
+                  {c.active && audience === 'owner' && (
                     <Button
                       onClick={async () => {
                         try {
@@ -1050,7 +1101,7 @@ function Connections({
                     Revoke connection
                   </Button>
                 </div>
-                {audience === 'owner' && (
+                {c.active && audience === 'owner' && (
                   <form
                     className="platform-limit"
                     onSubmit={(e) => {
@@ -1166,7 +1217,7 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
           {event.closed_at || new Date(event.expires_at) <= new Date() ? (
             <Notice text="This event has closed. No new connection can be approved." error />
           ) : (
-            <OwnerBoundary>
+            <OwnerBoundary invite={sessionId ? 'session=' + sessionId : 'event=' + eventId}>
               {() => (
                 <Consent
                   event={event}
@@ -1241,6 +1292,10 @@ function Consent({
   return (
     <section className="platform-panel">
       <h2>Review access</h2>
+      <p>
+        onleash controls actions through this integration. The assistant may have separate access
+        elsewhere.
+      </p>
       <Notice text={error} error />
       {loadingAgents ? (
         <p role="status">Loading your agents…</p>
@@ -1346,9 +1401,10 @@ function Consent({
           </label>
           <p>
             The organization receives your agent’s name, endpoint, public key, connection ID,
-            approved role and decision history for this event. Approval does not share private keys,
-            grant GitHub access or authorize wallet transactions. You can revoke future access at
-            any time.
+            approved role and decision history for this event. Granted GitHub reads can run
+            automatically through the app’s installation. Publishing a comment requires your
+            separate approval. You can revoke future access at any time. This does not authorize
+            wallet transactions.
           </p>
           <div className="platform-actions">
             <Button type="submit" disabled={busy || !agent}>

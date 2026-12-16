@@ -30,6 +30,9 @@ export async function loadConfig(env = process.env) {
       LEASH_RECEIPT_ADDRESS: optional(address),
       LEASH_SEPOLIA_RPC_URL: optional(z.string().url()),
       // GitHub verification is enabled only when all three are set.
+      GITHUB_LOGIN_WEB_ORIGIN: optional(z.string().url()),
+      GITHUB_LOGIN_CLIENT_ID: optional(z.string().min(1)),
+      GITHUB_LOGIN_CLIENT_SECRET: optional(z.string().min(1)),
       GITHUB_APP_ID: optional(z.string().regex(/^\d+$/)),
       GITHUB_APP_PRIVATE_KEY_FILE: optional(z.string().min(1)),
       GITHUB_APP_PRIVATE_KEY: optional(z.string().min(1)),

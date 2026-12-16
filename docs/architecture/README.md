@@ -1,19 +1,17 @@
-# Agent management foundation
+# Owner platform architecture
 
-The [assessment](../agent-management-report.md) describes the proposed product. The directories below reserve places for future work. They contain design notes only and introduce no routes, dependencies or database changes.
+Start the [Docker preview](../owner-preview.md) to run the web app, API, local worker, managed runtime and PostgreSQL. The [demo](../../apps/web/src/app/demo/) keeps its sample state in the browser.
 
-| Work area | Existing starting point | Reserved directory |
-| --- | --- | --- |
-| Owner experience | [Platform workspace](../../apps/web/src/app/platform/workspace.tsx) | [Agent profiles](../../apps/web/src/features/agents/) |
-| Data contracts | [Platform types](../../packages/shared/src/platform.ts) | [Agent schemas](../../packages/shared/src/agents/) |
-| Agent history and metrics | [Platform routes](../../apps/api/src/platform.ts) | [Agent services](../../apps/api/src/services/agents/) |
-| Action review | [Workflow routes](../../apps/api/src/platform-workflows.ts) | [Action services](../../apps/api/src/services/actions/) |
-| Receiving apps | [Sample portal](../../apps/sample-portal/) | [Integration examples](../../examples/integrations/) |
+## From sign-in to receipt
 
-## First milestone
+1. [Accounts](../../apps/api/src/accounts.ts) associate provider identities with owners. [Passkeys](../../apps/api/src/passkeys.ts) provide another sign-in method. Signing in does not authorize repository access.
+2. The [workspace](../../apps/web/src/app/platform/workspace.tsx) loads [agent views](../../apps/web/src/features/agents/). The [agent service](../../apps/api/src/services/agents/) checks ownership before returning profile data. A connection grants access to one resource under a policy.
+3. A receiving server exchanges consent using PKCE. A local assistant can exchange a short-lived pairing code for a connection token. Follow the [examples](../../examples/integrations/) and [OpenAPI contract](../actions.openapi.yaml). Keep organization keys on the server.
+4. The [action service](../../apps/api/src/services/actions/) binds the intended operation, installation, policy, credential and expiry to a digest. Reads can proceed under a grant. A comment waits for approval of that exact digest. The worker checks access again before execution.
+5. PostgreSQL records attempts and receipts. A timeout can leave an unknown outcome. Check the original request before retrying. Revoking future access cannot undo an external write.
 
-1. Trace one managed and one external agent through the [existing workflow](../connected-workflows.md). Record which observations each supports.
-2. Define a shared profile response and metric definitions before adding an owner read endpoint. Keep the existing agent UUID.
-3. Render one agent across two connections. Verify pagination, empty history and organization isolation using existing test suites.
+## Boundaries and release checks
 
-Keep signing code in [identity](../../packages/identity/), runtime proofs in [agent](../../packages/agent/) and repository access in [github](../../packages/github/). Keep the existing [chain integration](../chain-integration.md) separate from everyday connections. Revisit extraction of a standalone SDK after a second application uses the same contracts.
+- Migrations [0005 through 0008](../../apps/api/migrations/) cover accounts, profiles, actions and passkeys. The [restore drill](../../scripts/docker-restore-check.mjs) checks a disposable copy of the local database. It excludes key volumes.
+- The GitHub adapter supports one configured organization and installation. The [SDK](../../packages/sdk/) and [stdio bridge](../../packages/mcp/) are workspace packages. [A2A discovery](../../packages/a2a/) reports declared capabilities. It gives no proof of control.
+- The [hosting rehearsal](../netlify-deployment.md) requires live credentials and measured usage before launch. The [chain integration](../chain-integration.md) is separate. No payment authority is granted by this workflow.

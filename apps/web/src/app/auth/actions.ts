@@ -1,0 +1,71 @@
+'use server';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { api, flowCookie, flowOptions, saveSession } from './client';
+export async function github(link: boolean, form?: FormData) {
+  let target = '/platform?signin=unavailable';
+  try {
+    const flow = z
+      .object({
+        state: z.string().uuid(),
+        verifier: z.string().length(43),
+        url: z.string().startsWith('https://github.com/login/oauth/authorize?'),
+      })
+      .parse(await api('github/start', { link }, link));
+    const invite = String(form?.get('invite') ?? '');
+    const destination = /^(session|event)=[a-f0-9-]{36}$/i.test(invite) ? invite : '';
+    (await cookies()).set(
+      flowCookie,
+      [flow.state, flow.verifier, destination].join('.'),
+      flowOptions,
+    );
+    target = flow.url;
+  } catch {
+    /* Keep provider errors out of the redirect. */
+  }
+  redirect(target);
+}
+export async function sessions() {
+  return z
+    .object({
+      items: z.array(
+        z.object({
+          id: z.string().uuid(),
+          created_at: z.string(),
+          expires_at: z.string(),
+          current_session: z.boolean(),
+        }),
+      ),
+    })
+    .parse(await api('sessions')).items;
+}
+export async function revokeOthers() {
+  await api('sessions/revoke', {});
+}
+export async function walletLink(address: string) {
+  return z
+    .object({ challenge_id: z.string().uuid(), message: z.string() })
+    .parse(await api('challenge', { address, link: true }));
+}
+export async function verifyLink(challenge_id: string, signature: string) {
+  await saveSession(await api('verify', { challenge_id, signature }));
+}
+
+export async function beginPasskey(mode: 'enroll' | 'login') {
+  const op = z.enum(['enroll', 'login']).parse(mode);
+  return z
+    .object({ id: z.string().uuid(), options: z.unknown() })
+    .parse(await api('passkeys/' + op + '/start', {}, op === 'enroll'));
+}
+export async function finishPasskey(mode: 'enroll' | 'login', id: string, response: unknown) {
+  const op = z.enum(['enroll', 'login']).parse(mode);
+  const result = await api('passkeys/' + op + '/finish', { id, response }, op === 'enroll');
+  if (op === 'login') await saveSession(result);
+}
+export async function managePasskeys(remove?: string) {
+  if (remove) await api('passkeys/remove', { credential_id: remove });
+  return z
+    .object({ items: z.array(z.object({ credential_id: z.string(), created_at: z.string() })) })
+    .parse(await api('passkeys/list', {}));
+}

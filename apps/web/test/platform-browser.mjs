@@ -125,6 +125,37 @@ try {
   const context = await browser.newContext({ reducedMotion: 'reduce' }),
     p = await context.newPage(),
     operator = privateKeyToAccount(generatePrivateKey());
+  const demo = await context.newPage();
+  const unexpected = [];
+  demo.on('request', (request) => {
+    if (
+      request.method() !== 'GET' ||
+      new URL(request.url()).origin !== webOrigin ||
+      request.url().includes('/v1/')
+    )
+      unexpected.push(request.url());
+  });
+  await demo.setViewportSize({ width: 390, height: 844 });
+  await demo.goto(webOrigin + '/demo');
+  const demoButton = (name) => demo.getByRole('button', { name, exact: true });
+  await expect(demo.getByText(/Expires in /)).toBeVisible();
+  await demoButton('Approve once').press('Enter');
+  await demoButton('Open sample receipt').click();
+  await expect(demo.getByText('GitHub · acme/docs #42 · Sample comment 1')).toBeVisible();
+  await demoButton('Revoke access').click();
+  await expect(demo.getByText('Access revoked. Future requests are blocked.')).toBeVisible();
+  await demoButton('Restart demo').click();
+  await demoButton('Reject').click();
+  await expect(demo.getByText('You rejected this request.')).toBeVisible();
+  await demoButton('Restart demo').click();
+  await demoButton('Revoke access').click();
+  await expect(demoButton('Approve once')).toHaveCount(0);
+  assert.ok(
+    await demo.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    'Mobile demo overflows',
+  );
+  assert.deepEqual(unexpected, []);
+  await demo.close();
   await context.exposeFunction('signOwnerMessage', async (raw) =>
     operator.signMessage({ message: { raw } }),
   );

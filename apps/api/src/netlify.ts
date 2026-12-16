@@ -1,0 +1,118 @@
+import { timingSafeEqual } from 'node:crypto';
+import { createResultSigner } from '@leash/identity';
+import { bounded } from './adapters.js';
+import { loadConfig } from './config.js';
+import { assertMigrationReady, connectDatabase, pruneExpired, sha256 } from './database.js';
+import { createHostedApp } from './hosted.js';
+import { createAdapters } from './integrations.js';
+import { deliverOnce } from './outbox.js';
+import { runPlatformJobOnce } from './platform-worker.js';
+import { readinessTimeoutMs } from './readiness.js';
+import { runAction } from './services/actions/index.js';
+import { createPlatformRuntime } from './services/platform-runtime.js';
+import { runOnce } from './worker.js';
+
+let instance: ReturnType<typeof createHostedApp> | undefined;
+export async function handleRequest(request: Request, ip: string): Promise<Response> {
+  const url = new URL(request.url);
+  const method = request.method;
+  if (method !== 'GET' && method !== 'POST' && method !== 'OPTIONS' && method !== 'HEAD')
+    return new Response(null, { status: 405 });
+  const payload = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
+  if (payload && payload.length > 32768) return new Response(null, { status: 413 });
+  instance ??= createHostedApp().catch((error: unknown) => {
+    instance = undefined;
+    throw error;
+  });
+  try {
+    const app = await instance;
+    const headers = Object.fromEntries(request.headers.entries());
+    delete headers['content-length'];
+    delete headers['transfer-encoding'];
+    const result = await app.inject({
+      method,
+      url: url.pathname + url.search,
+      headers,
+      remoteAddress: ip,
+      ...(payload ? { payload } : {}),
+    });
+    const outgoing = new Headers();
+    for (const [key, value] of Object.entries(result.headers)) {
+      if (
+        value === undefined ||
+        ['connection', 'content-length', 'transfer-encoding', 'keep-alive'].includes(key)
+      )
+        continue;
+      for (const item of Array.isArray(value) ? value : [value]) outgoing.append(key, String(item));
+    }
+    outgoing.set('cache-control', 'no-store');
+    if (
+      method === 'POST' &&
+      result.statusCode < 300 &&
+      (result.statusCode === 202 || /\/(jobs|approve|decision|consent|refresh)$/.test(url.pathname))
+    ) {
+      // The transaction is committed already. Scheduled recovery handles an unavailable queue.
+      await wakeWorker().catch(() => console.warn('Worker wake failed'));
+    }
+    return new Response(
+      method === 'HEAD' || [204, 205, 304].includes(result.statusCode) ? null : result.body,
+      { status: result.statusCode, headers: outgoing },
+    );
+  } catch {
+    return Response.json(
+      { error: { code: 'unavailable', message: 'API unavailable' } },
+      { status: 503, headers: { 'cache-control': 'no-store' } },
+    );
+  }
+}
+
+export async function wakeWorker() {
+  const secret = process.env.LEASH_WORKER_SECRET;
+  const origin = process.env.PUBLIC_API_URL;
+  if (!secret || secret.length < 32 || !origin || new URL(origin).protocol !== 'https:')
+    throw Error('Worker configuration incomplete');
+  const response = await fetch(new URL('/.netlify/functions/drain-background', origin), {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(2500),
+    headers: { authorization: 'Bearer ' + secret },
+  });
+  if (response.status !== 202) throw Error('Worker wake failed');
+}
+
+export async function drainQueues(request: Request) {
+  const secret = process.env.LEASH_WORKER_SECRET;
+  if (
+    request.method !== 'POST' ||
+    !secret ||
+    secret.length < 32 ||
+    !timingSafeEqual(
+      Buffer.from(sha256(request.headers.get('authorization') ?? '')),
+      Buffer.from(sha256('Bearer ' + secret)),
+    )
+  )
+    return;
+  const deadline = Date.now() + 120000;
+  const config = await loadConfig();
+  const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
+  try {
+    await bounded((signal) => assertMigrationReady(sql, signal), readinessTimeoutMs);
+    const adapters = createAdapters(config, { sql });
+    const signer = createResultSigner(config.signingKey);
+    const runtime = createPlatformRuntime(config);
+    for (let round = 0; round < 5 && Date.now() < deadline; round++) {
+      const results = await Promise.allSettled([
+        runAction(sql),
+        runPlatformJobOnce(sql, runtime),
+        runOnce(sql, adapters, signer),
+        deliverOnce(sql),
+      ]);
+      if (results.some((result) => result.status === 'rejected'))
+        throw Error('Queue processing failed');
+      if (!results.some((result) => result.status === 'fulfilled' && result.value)) break;
+    }
+    await pruneExpired(sql);
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}

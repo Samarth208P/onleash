@@ -1,0 +1,176 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { z } from 'zod';
+
+const repo = z
+  .string()
+  .regex(/^[\w.-]{1,100}\/[\w.-]{1,100}$/)
+  .refine((v) => v.split('/').every((p) => p !== '.' && p !== '..'));
+const issue = z.number().int().positive().max(2147483647);
+export const proposal = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('github:repo'), repo }).strict(),
+  z.object({ action: z.literal('github:issue'), repo, issue }).strict(),
+  z
+    .object({
+      action: z.literal('github:comment'),
+      repo,
+      issue,
+      body: z
+        .string()
+        .max(10000)
+        .refine((v) => !!v.trim() && !v.includes('\0')),
+    })
+    .strict(),
+]);
+export type Proposal = z.infer<typeof proposal>;
+const uuid = z.string().uuid();
+const credential = z.object({
+  connection_id: uuid,
+  access_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+const outcome = z.object({
+  id: uuid,
+  connection_id: uuid,
+  state: z.enum([
+    'pending',
+    'approved',
+    'rejected',
+    'cancelled',
+    'running',
+    'unknown',
+    'manual_review',
+    'verified',
+    'expired',
+    'failed',
+  ]),
+  digest: z.string().length(64),
+  expires_at: z.string().datetime(),
+  receipt: z
+    .object({
+      id: z.number(),
+      url: z.string().url(),
+      description: z.string().nullable().optional(),
+      title: z.string().optional(),
+    })
+    .nullable(),
+});
+export type Outcome = z.infer<typeof outcome>;
+export class OnleashError extends Error {
+  constructor(readonly status: number) {
+    super('Onleash request failed (' + status + ')');
+  }
+}
+export function origin(value: string) {
+  const u = new URL(value);
+  if (
+    u.username ||
+    u.password ||
+    u.pathname !== '/' ||
+    u.hash ||
+    u.search ||
+    !(
+      u.protocol === 'https:' ||
+      (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))
+    )
+  )
+    throw new Error('Expected HTTPS origin or loopback HTTP');
+  return u.origin;
+}
+export function integration(api: string, key?: string) {
+  const base = origin(api) + '/v1/platform';
+
+  async function request(
+    path: string,
+    body?: object,
+    idempotency?: string,
+    credential = key,
+  ): Promise<unknown> {
+    const res = await fetch(base + path, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        ...(credential ? { authorization: 'Bearer ' + credential } : {}),
+        ...(body ? { 'content-type': 'application/json' } : {}),
+        ...(idempotency ? { 'idempotency-key': idempotency } : {}),
+      },
+      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+    });
+    if (!res.ok) throw new OnleashError(res.status);
+    return res.json();
+  }
+  return {
+    async exchangeLocal(code: string) {
+      return credential
+        .extend({ expires_at: z.string().datetime() })
+        .parse(await request('/mcp/exchange', { code }));
+    },
+    async pair(web: string, event_id: string, role: string, redirect_uri: string) {
+      if (!key) throw Error('Organization key required');
+      const domain = origin(web);
+      const state = randomBytes(32).toString('base64url'),
+        code_verifier = randomBytes(32).toString('base64url');
+      const session = z.object({ id: uuid, expires_at: z.string().datetime() }).parse(
+        await request('/connect-sessions', {
+          event_id: uuid.parse(event_id),
+          role,
+          redirect_uri,
+          state,
+          code_challenge_method: 'S256',
+          code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
+        }),
+      );
+      return {
+        url: domain + '/platform/connect?session=' + session.id,
+        expires_at: session.expires_at,
+        async finish(callback: string) {
+          const url = new URL(callback);
+          const code = url.searchParams.get('code');
+          if (
+            url.searchParams.get('iss') !== origin(api) ||
+            url.searchParams.get('state') !== state ||
+            !code ||
+            url.origin + url.pathname !== redirect_uri ||
+            url.hash
+          )
+            throw Error('Invalid pairing callback');
+          return credential
+            .extend({ expires_at: z.string().datetime() })
+            .parse(await request('/exchange', { code, code_verifier, redirect_uri }));
+        },
+      };
+    },
+    connect(input: z.infer<typeof credential>) {
+      const token = credential.parse(input);
+      const actions = key ? '/actions' : '/mcp/actions';
+      const authorization = key ?? token.access_token;
+      function scoped(raw: unknown) {
+        const result = outcome.parse(raw);
+        if (result.connection_id !== token.connection_id) throw new Error('Action unavailable');
+        return result;
+      }
+      return {
+        async propose(input: Proposal, idempotency: string) {
+          return scoped(
+            await request(
+              actions,
+              { ...proposal.parse(input), ...token },
+              z
+                .string()
+                .regex(/^[A-Za-z0-9_.:-]{8,128}$/)
+                .parse(idempotency),
+              authorization,
+            ),
+          );
+        },
+        async status(id: string) {
+          return scoped(
+            await request(actions + '/' + uuid.parse(id), undefined, undefined, authorization),
+          );
+        },
+        async revoke() {
+          if (key) await request('/tokens/revoke', { access_token: token.access_token });
+          else await request('/mcp/revoke', {}, undefined, authorization);
+        },
+      };
+    },
+  };
+}

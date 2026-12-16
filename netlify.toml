@@ -1,0 +1,11 @@
+[build]
+  command = "pnpm --filter @leash/api... -r build"
+  publish = "apps/api/public"
+
+[build.environment]
+  NODE_VERSION = "22.16.0"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["apps/api/certs/*.crt", "apps/api/migrations/*.sql"]

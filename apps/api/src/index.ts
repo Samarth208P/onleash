@@ -9,6 +9,7 @@ import { deliverOnce } from './outbox.js';
 import { createAdapters } from './integrations.js';
 import { startBackgroundWorkers } from './background.js';
 import { platformWorkflowOptions } from './services/platform-runtime.js';
+import { runAction } from './services/actions/index.js';
 import { runPlatformJobOnce } from './platform-worker.js';
 
 const config = await loadConfig();
@@ -17,6 +18,14 @@ const adapters = createAdapters(config, { sql });
 const workflows = platformWorkflowOptions(config);
 const app = buildApp({
   sql,
+  githubLogin:
+    config.GITHUB_LOGIN_CLIENT_ID && config.GITHUB_LOGIN_CLIENT_SECRET
+      ? {
+          webOrigin: config.GITHUB_LOGIN_WEB_ORIGIN,
+          clientId: config.GITHUB_LOGIN_CLIENT_ID,
+          clientSecret: config.GITHUB_LOGIN_CLIENT_SECRET,
+        }
+      : undefined,
   signingKey: config.signingKey,
   setupSecret: config.LEASH_SETUP_SECRET,
   publicUrl: config.PUBLIC_API_URL,
@@ -51,6 +60,7 @@ try {
     workers = startBackgroundWorkers(
       {
         checks: () => runOnce(sql, adapters, signer),
+        actions: () => runAction(sql),
         research: () => runPlatformJobOnce(sql, workflows.runtime),
         webhooks: () => deliverOnce(sql),
         maintenance: throttled(60_000, () => pruneExpired(sql)),

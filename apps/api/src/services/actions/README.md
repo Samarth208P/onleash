@@ -1,3 +1,7 @@
-# Action review
+# GitHub action review
 
-Reserved for proposal validation, owner review and outcome reconciliation after the profile milestone. Compare the existing [approval logic](../approvals.ts) with the proposed workflow before extracting common code. Preserve the distinction between granting access, approving one action and observing its outcome.
+Enable on both the API and worker with ONLEASH_ACTIONS_ENABLED=true. Configure ONLEASH_GITHUB_APP_ID, ONLEASH_GITHUB_INSTALLATION_ID, ONLEASH_GITHUB_ORGANIZATION_ID and ONLEASH_GITHUB_PRIVATE_KEY. Use a separate GitHub App with only selected repositories and Issues access. The organization ID must match the installation's trusted Onleash organization. This deployment supports one such binding.
+
+The API checks exact repository and operation permissions. Comment approval expires within five minutes. The worker reserves quota and a lease together and rechecks the grant before publication. A hidden operation marker follows the approved Markdown. After a lost response or abandoned lease, a worker looks for the exact marked body, issue and app among the first hundred comments, then reads the comment back. Inconclusive results require manual review. Never submit a replacement until an owner checks GitHub.
+
+The [integration guide](../../../../../examples/integrations/README.md) covers the local MCP pairing code, organization PKCE flow and a read and revoke example.

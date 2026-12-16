@@ -224,6 +224,9 @@ export default function Home() {
             <Link href="/platform" className="btn black go">
               Open platform
             </Link>
+            <a href="/demo" className="btn">
+              Try the demo
+            </a>
             <Link href="/setup" className="btn">
               Set up an agent
             </Link>

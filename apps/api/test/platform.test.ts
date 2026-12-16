@@ -52,7 +52,7 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     };
     const response = await post('/agents', ownerToken, proof);
     expect(response.statusCode, response.body).toBe(201);
-    return { id: response.json().id as string, proof, input };
+    return { id: response.json().id as string, proof, input, keys };
   }
   async function event() {
     const input = {
@@ -162,6 +162,38 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     ).toBe(403);
     await post('/auth/logout', ownerToken, {});
     expect((await get('/agents', ownerToken)).statusCode).toBe(401);
+  });
+  it('pauses every owned agent and rotates an external key only with both proofs', async () => {
+    const c = await connected();
+    expect((await post('/owner/pause', ownerToken, {})).statusCode).toBe(200);
+    expect((await authorize(c, randomUUID())).json().allowed).toBe(false);
+    const path = '/agents/' + c.a.id;
+    await post(path + '/resume', ownerToken, {});
+    const next = generateKeyPairSync('ed25519');
+    const challenge = (
+      await post(path + '/keys/challenge', ownerToken, {
+        public_key: next.publicKey.export({ format: 'pem', type: 'spki' }).toString(),
+      })
+    ).json();
+    const proof = {
+      challenge_id: challenge.challenge_id,
+      signature: sign(null, Buffer.from(challenge.message), next.privateKey).toString('base64url'),
+      previous_signature: sign(null, Buffer.from(challenge.message), c.a.keys.privateKey).toString(
+        'base64url',
+      ),
+    };
+    expect(
+      (
+        await post(path + '/keys/rotate', ownerToken, {
+          ...proof,
+          previous_signature: proof.signature,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await post(path + '/keys/rotate', ownerToken, proof)).statusCode).toBe(200);
+    expect((await post(path + '/keys/rotate', ownerToken, proof)).statusCode).toBe(403);
+    expect((await get(path, ownerToken)).json().keys).toHaveLength(2);
+    expect((await authorize(c, randomUUID())).json().allowed).toBe(false);
   });
   it('requires agent key proof, prevents reuse and keeps the registry owner-private', async () => {
     const a = await agent();

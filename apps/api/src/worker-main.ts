@@ -8,6 +8,7 @@ import { deliverOnce } from './outbox.js';
 import { readinessTimeoutMs } from './readiness.js';
 import { runOnce } from './worker.js';
 import { createPlatformRuntime } from './services/platform-runtime.js';
+import { runAction } from './services/actions/index.js';
 import { runPlatformJobOnce } from './platform-worker.js';
 
 // No ingress, no migration, no HTTP server. Leases retain crash/retry semantics.
@@ -26,6 +27,7 @@ try {
   const workers = startBackgroundWorkers(
     {
       checks: () => runOnce(sql, adapters, signer),
+      actions: () => runAction(sql),
       research: () => runPlatformJobOnce(sql, runtime),
       webhooks: () => deliverOnce(sql),
       maintenance: throttled(60_000, () => pruneExpired(sql)),

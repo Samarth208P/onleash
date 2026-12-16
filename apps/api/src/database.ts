@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import postgres, { type TransactionSql } from 'postgres';
 import type {
   AgentRecord,
@@ -38,6 +38,12 @@ export interface RunRow {
   result: SignedEnvelope | null;
 }
 
+// Netlify bundles code into the function but preserves included files at the project root.
+function asset(path: string) {
+  const local = new URL('../' + path, import.meta.url);
+  return existsSync(local) ? local : 'apps/api/' + path;
+}
+
 export function connectDatabase(url: string, schema = 'public') {
   if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error('Invalid database schema');
   const endpoint = new URL(url);
@@ -50,7 +56,7 @@ export function connectDatabase(url: string, schema = 'public') {
       ? {
           ssl: {
             rejectUnauthorized: true,
-            ca: readFileSync(new URL('../certs/prod-ca-2021.crt', import.meta.url), 'utf8'),
+            ca: readFileSync(asset('certs/prod-ca-2021.crt'), 'utf8'),
           },
         }
       : {}),
@@ -67,6 +73,10 @@ const migrationFiles = [
   '0002_participant_services.sql',
   '0003_agent_platform.sql',
   '0004_connected_workflows.sql',
+  '0005_accounts.sql',
+  '0006_agents.sql',
+  '0007_actions.sql',
+  '0008_passkeys.sql',
 ] as const;
 interface BundledMigration {
   version: number;
@@ -77,7 +87,7 @@ interface BundledMigration {
 let bundled: BundledMigration[] | undefined;
 export function bundledMigrations(): BundledMigration[] {
   bundled ??= migrationFiles.map((file, index) => {
-    const migration = readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
+    const migration = readFileSync(asset(`migrations/${file}`), 'utf8');
     return {
       version: index + 1,
       migration,
