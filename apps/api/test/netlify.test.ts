@@ -65,6 +65,19 @@ it.skipIf(!url)(
         expect(result.status).toBe(status);
         expect(result.headers.get('cache-control')).toBe('no-store');
       }
+      const path = 'https://api.example/v1/platform/auth/passkeys/login/start';
+      const oversized = await handleRequest(
+        new Request(path, { method: 'POST', body: 'x'.repeat(32769) }),
+        '127.0.0.1',
+      );
+      expect(oversized.status).toBe(413);
+      const response = await handleRequest(
+        new Request(path, { method: 'POST', headers: { 'x-forwarded-for': '192.0.2.17' } }),
+        '192.0.2.5',
+      );
+      expect(response.status).toBe(200);
+      const buckets = await sql`SELECT subject FROM rate_buckets WHERE subject LIKE 'passkey:%'`;
+      expect(buckets.map((b) => b.subject)).toEqual(['passkey:192.0.2.5']);
       await drainQueues(
         new Request('https://api.example', {
           method: 'POST',

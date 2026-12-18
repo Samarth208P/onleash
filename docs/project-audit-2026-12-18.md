@@ -4,6 +4,23 @@
 
 **FAIL for a public release · HIGH overall risk.** Keep the owner preview local while the high advisories are resolved or formally dispositioned and owners can reach all pending decisions. No confirmed critical issue or live credential was identified in the reviewed material. This is a read-only engineering review, not a security certification. No deployed environment was tested.
 
+## Remediation log
+
+The rating above is the original baseline. The findings below retain their original line numbers. The changes address the code risks separately from hosted release qualification.
+
+| Audit IDs | Change and verification |
+|---|---|
+| H01–H03, M19–M23, L19–L21, L23, L25 | [PR 50](https://github.com/Samarth208P/onleash/pull/50) updated validation, connector dependencies, CI and pinned image manifests. Both pnpm audits returned zero advisories again after the follow-up WalletConnect upgrade. Keep supply-chain reviews separate from browser and wallet compatibility testing. |
+| M08–M13, M24, L16–L18, L26 | PR 50 limits GitHub response bytes, checks recovery pages, validates action IDs and receipts, enforces framing policy and aligns upload exclusions. Follow-up tests cover SDK and API fixtures, ambiguous matches, failed response streams and oversize bodies. |
+| H04, M04–M07, M14–M18, L08, L10–L15, L24, L27 | [PR 51](https://github.com/Samarth208P/onleash/pull/51) adds owner paging, bounded polling, retries, measured sample counts, expiry handling and browser CI. Tests include a changed approval between pages and isolated sessions. Queue failures include safe aggregate diagnostics. |
+| M01–M03, L01–L07, L09 | PR 51 uses an export-specific budget and 500-row redacted pages. Browser memory is bounded by a 20,000-row file limit. Larger date ranges need splitting. A single day over that limit requires additional work. Cancellation takes effect after the current page. Exports verify counts, range and uniqueness across requests without a transactional snapshot. The browser test downloads JSON and CSV after cancellation and an interrupted second page. |
+| L22, Q02 | Removed unused CORS, Drizzle, Octokit and operator validation dependencies. Upgraded WalletConnect to 2.26.2. Seven deprecation notices remain in the Wagmi 2 connector chain, down from 16. These are the MetaMask SDK family, its QR dependency, Safe gateway SDK and axios-retry. RainbowKit 2.2.11 declares Wagmi 2 as a peer. Replacing the connector stack requires testing injected wallets, mobile pairing and signatures together. Do not replace connector APIs through an incompatible major override. |
+| Q01 | In a disposable PostgreSQL 17 fixture with 50,000 decisions and four connections, the one-hour query used a sequential scan at 8.276 ms and an indexed plan at 0.242 ms. The seven-day query retained a sequential scan. These are individual local runs. Migration 0011 adds the connection/time/ID index. Measure creation time and write blocking before a hosted rollout. |
+| Q03–Q05 | Recovery, client address selection and local and hosted grant statements have local fixtures. Live GitHub publication, effective hosted proxy routing, actual deployed roles and hosted policy checks remain unverified. No live provider write or hosted migration was performed. |
+| Q06 | A2A discovery and message fetches now support cancellation, a 15-second timeout, same-origin checks, redirect refusal and a 1 MiB response budget. Tested against a loopback agent. |
+
+For the updated checks run `pnpm install --frozen-lockfile`, `pnpm audit`, `pnpm audit --prod`, `pnpm check`, `pnpm test`, `pnpm build` and `pnpm test:e2e`. Use disposable local PostgreSQL with the permissions needed for the schema and transaction-scoped test role. The browser suite uses Chromium and ports 3290 and 3292. Deploying the API requires matching database migrations and runtime grants. Review the [operations guide](local-operations.md) first.
+
 ## Scope and evidence
 
 - Inventoried 415 tracked files, 397 text candidates, 13 package manifests, one pnpm lockfile, one CI workflow, Docker and hosting configurations, 41 tracked Markdown files and the untracked planning directory. Reviewed selected source paths in depth. No tracked SKILL.md, AGENTS.md or repository hook directory surfaced. The audit instructions came from the conversation.

@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { it, expect } from 'vitest';
+import { connectDatabase, migrate } from '../src/database.js';
+
+const url = process.env.TEST_DATABASE_URL;
+const local = url && ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+// Only replay the grant statements in an isolated schema with a transaction-local test role.
+it.skipIf(!local)(
+  'grants runtime use of application tables without unrelated data or mutable history',
+  async () => {
+    const suffix = randomUUID().replaceAll('-', '');
+    const schema = 'test_' + suffix;
+    const role = 'runtime_' + suffix;
+    const admin = connectDatabase(url!);
+    const sql = connectDatabase(url!, schema);
+    const rollback = new Error('roll back disposable role');
+    try {
+      await admin`CREATE SCHEMA ${admin(schema)}`;
+      await migrate(sql);
+      await sql`CREATE TABLE unrelated (id int)`;
+      const bootstrap = readFileSync(new URL('../local-bootstrap.mjs', import.meta.url), 'utf8');
+      const hosted = readFileSync(new URL('../../../supabase/harden.sql', import.meta.url), 'utf8');
+      for (const [text, name, original] of [
+        [bootstrap, 'public', 'onleash_runtime'],
+        [hosted, 'leash', 'leash_app'],
+      ] as const) {
+        const grants =
+          text.match(
+            /(?:GRANT|REVOKE) [^;\n\x60]*? (?:TO|FROM) (?:onleash_runtime|leash_app)(?=[;\x60])/g,
+          ) ?? [];
+        expect(grants.length).toBeGreaterThanOrEqual(7);
+        try {
+          await sql.begin(async (tx) => {
+            await tx`CREATE ROLE ${tx(role)} NOLOGIN`;
+            for (const statement of grants) {
+              if (statement.includes(' ON SCHEMA ')) continue;
+              await tx.unsafe(
+                statement
+                  .replaceAll('SCHEMA ' + name, 'SCHEMA ' + schema)
+                  .replaceAll(name + '.', schema + '.')
+                  .replaceAll(original, role),
+              );
+            }
+            const rows = await tx`SELECT tablename,
+           has_table_privilege(${role},format('%I.%I',schemaname,tablename),'SELECT') AS readable,
+           has_table_privilege(${role},format('%I.%I',schemaname,tablename),'UPDATE') AS editable,
+           has_table_privilege(${role},format('%I.%I',schemaname,tablename),'DELETE') AS removable
+           FROM pg_tables WHERE schemaname=${schema}`;
+            expect(rows.length).toBeGreaterThan(30);
+            for (const row of rows) {
+              expect(row.readable, row.tablename).toBe(row.tablename !== 'unrelated');
+              if (
+                [
+                  'unrelated',
+                  'leash_migrations',
+                  'platform_decisions',
+                  'platform_action_receipts',
+                  'platform_action_transitions',
+                  'platform_agent_audit',
+                ].includes(row.tablename)
+              ) {
+                expect(row.editable).toBe(false);
+                expect(row.removable).toBe(false);
+              }
+            }
+            throw rollback;
+          });
+        } catch (error) {
+          if (error !== rollback) throw error;
+        }
+      }
+    } finally {
+      await sql.end();
+      await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+      await admin.end();
+    }
+  },
+);

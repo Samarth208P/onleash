@@ -239,6 +239,17 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(count).toBe(3107);
     expect((await get(root + '/metrics' + range, ownerToken)).json().allowed).toBe(3054);
   });
+  it('paginates tied owner lists and preserves scoped boundaries', async () => {
+    await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
+      SELECT gen_random_uuid(),${owner},'Agent','','','key-'||i FROM generate_series(1,201) i`;
+    const first = (await get('/agents', ownerToken)).json();
+    expect(first.items).toHaveLength(200);
+    const path = '/agents?cursor=' + first.next_cursor;
+    const last = (await get(path, ownerToken)).json();
+    expect(last.next_cursor).toBeNull();
+    expect(last.items).toHaveLength(1);
+    expect((await get(path, strangerToken)).json().items).toHaveLength(0);
+  });
   it('aggregates before cursor pagination and separates decisions from verified executions', async () => {
     const c = await connected();
     await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason)
