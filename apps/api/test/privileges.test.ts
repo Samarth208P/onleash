@@ -42,6 +42,20 @@ it.skipIf(!local)(
                   .replaceAll(original, role),
               );
             }
+            if (name === 'leash') {
+              const policies = hosted.slice(hosted.indexOf('DO $$'), hosted.indexOf('COMMIT;'));
+              await tx.unsafe(
+                policies
+                  .replaceAll("'leash'::regnamespace", "'" + schema + "'::regnamespace")
+                  .replaceAll('leash.', schema + '.')
+                  .replaceAll(original, role),
+              );
+              const coverage =
+                await tx`SELECT relname,relrowsecurity FROM pg_class WHERE relnamespace=${schema}::regnamespace AND relkind='r'`;
+              expect(coverage.length).toBeGreaterThan(30);
+              for (const table of coverage)
+                expect(table.relrowsecurity, table.relname).toBe(table.relname !== 'unrelated');
+            }
             const rows = await tx`SELECT tablename,
            has_table_privilege(${role},format('%I.%I',schemaname,tablename),'SELECT') AS readable,
            has_table_privilege(${role},format('%I.%I',schemaname,tablename),'UPDATE') AS editable,

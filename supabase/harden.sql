@@ -14,7 +14,12 @@ DO $$
 DECLARE
   relation record;
 BEGIN
-  FOR relation IN SELECT tablename FROM pg_tables WHERE schemaname = 'leash' AND has_table_privilege('leash_app',format('leash.%I',tablename),'SELECT') LOOP
+  -- Check the actual relation OID even if PostgreSQL evaluates privileges before schema filtering.
+  FOR relation IN
+    SELECT c.relname AS tablename FROM pg_catalog.pg_class AS c
+    WHERE c.relnamespace = 'leash'::regnamespace AND c.relkind IN ('r','p')
+      AND has_table_privilege('leash_app', c.oid, 'SELECT')
+  LOOP
     EXECUTE format('ALTER TABLE leash.%I ENABLE ROW LEVEL SECURITY', relation.tablename);
     EXECUTE format('DROP POLICY IF EXISTS leash_backend_access ON leash.%I', relation.tablename);
     EXECUTE format('CREATE POLICY leash_backend_access ON leash.%I FOR ALL TO leash_app USING (true) WITH CHECK (true)', relation.tablename);
