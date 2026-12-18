@@ -58,10 +58,13 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     max = 5,
     permissions = ['research:run'],
     resource = 'github:Samarth208P/Leash',
+    existingAgent?: string,
   ) {
-    const agent = (
-      await post('/agents/managed', ownerToken, { name: 'Research agent' }, randomUUID())
-    ).json();
+    const agent = existingAgent
+      ? { id: existingAgent }
+      : (
+          await post('/agents/managed', ownerToken, { name: 'Research agent' }, randomUUID())
+        ).json();
     expect(agent.id).toBeDefined();
     const event = (
       await post('/events', org.api_key, {
@@ -164,6 +167,39 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     } finally {
       provision.mockImplementation(original);
     }
+  });
+  it('reconciles a UTC period across connections, tied timestamps and three pages', async () => {
+    const first = await connected();
+    const second = await connected(5, undefined, undefined, first.agent_id);
+    for (const c of [first, second]) {
+      await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason,created_at)
+        SELECT gen_random_uuid(),${c.id},i::text,'hash','research:run','example',${c === first},'fixture',
+        CASE WHEN i=0 THEN '2026-11-30T23:59:59Z'::timestamptz WHEN i=54 THEN '2026-12-02T00:00:00Z'::timestamptz
+        ELSE '2026-12-01T00:00:00Z'::timestamptz END FROM generate_series(0,54) i`;
+    }
+    const root = '/agents/' + first.agent_id;
+    const range = '?from=2026-12-01T00:00:00.000Z&to=2026-12-02T00:00:00.000Z';
+    expect((await get(root + '/metrics' + range, ownerToken)).json()).toMatchObject({
+      allowed: 53,
+      denied: 53,
+    });
+    const path = root + '/activity' + range;
+    expect((await get(path, strangerToken)).statusCode).toBe(404);
+    expect((await get(root + '/activity?from=2026-12-01T00:00:00Z', ownerToken)).statusCode).toBe(
+      400,
+    );
+    const rows: { id: string; allowed: boolean; created_at: string }[] = [];
+    let cursor = '';
+    for (const size of [50, 50, 6]) {
+      const page = (await get(path + cursor, ownerToken)).json();
+      expect(page.items).toHaveLength(size);
+      rows.push(...page.items);
+      cursor = page.next_cursor ? '&cursor=' + page.next_cursor : '';
+    }
+    expect(cursor).toBe('');
+    expect(new Set(rows.map((row) => row.id)).size).toBe(106);
+    expect(rows.filter((row) => row.allowed)).toHaveLength(53);
+    expect(rows.every((row) => row.created_at === '2026-12-01T00:00:00.000Z')).toBe(true);
   });
   it('aggregates before cursor pagination and separates decisions from verified executions', async () => {
     const c = await connected();

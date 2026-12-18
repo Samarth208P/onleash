@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { PlatformAgent, PlatformDecision, PlatformConnection } from '@leash/shared';
 import { platformRead, platformWrite } from '../../app/platform/actions';
-import { status, metricsPath, exportActivity, type Proposal } from './owner';
+import { status, metricsPath, exportActivity, exportPeriod, type Proposal } from './owner';
 import { Effect, State } from './status';
 import { Rotation } from './controls';
 import { Review, useClock } from './review';
@@ -179,6 +179,8 @@ type Profile = {
   keys: { id: string; valid_from: string; retired_at: string | null; public_key: string }[];
 };
 type Metrics = {
+  from: string;
+  to: string;
   verified_research: number;
   verified_github: number;
   unresolved: number;
@@ -193,6 +195,80 @@ type Metrics = {
   p95_ms: number | null;
 };
 type Page = { items: PlatformDecision[]; next_cursor: string | null };
+
+function download(parts: string[], format: 'csv' | 'json', name: string) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(
+    new Blob(parts, {
+      type: format === 'csv' ? 'text/csv' : 'application/json',
+    }),
+  );
+  link.href = url;
+  link.download = name + '.' + format;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
+  const [format, setFormat] = useState<'csv' | 'json'>();
+  const [count, setCount] = useState(0);
+  const [error, setError] = useState('');
+  const total = metrics.allowed + metrics.denied;
+  useEffect(() => {
+    if (!format) return;
+    let active = true;
+    setError('');
+    setCount(0);
+    exportPeriod(
+      root,
+      metrics,
+      format,
+      async (path) => {
+        const page = await read<Page>(path);
+        if (!active) throw Error('Cancelled');
+        return page;
+      },
+      setCount,
+    )
+      .then((parts) => {
+        if (active) download(parts, format, 'authorization-period');
+      })
+      .catch((e) => {
+        if (active) setError(message(e));
+      })
+      .finally(() => {
+        if (active) setFormat(undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [format, metrics, root]);
+  if (!total) return null;
+  return (
+    <>
+      <p>
+        Export all {total} decisions in this period. Files omit resource names, reasons and
+        connection IDs.
+      </p>
+      <div className="owner-tools">
+        {format ? (
+          <>
+            <span role="status">
+              Preparing {count} of {total} decisions…
+            </span>
+            <button onClick={() => setFormat(undefined)}>Cancel export</button>
+          </>
+        ) : (
+          <>
+            <button onClick={() => setFormat('csv')}>Export period as CSV</button>
+            <button onClick={() => setFormat('json')}>Export period as JSON</button>
+          </>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
 
 function Evidence({ id, connections }: { id: string; connections: PlatformConnection[] }) {
   const root = '/agents/' + id;
@@ -249,17 +325,7 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
     }
   }
   function save(format: 'json' | 'csv') {
-    if (!page) return;
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(
-      new Blob([exportActivity(page.items, format)], {
-        type: format === 'csv' ? 'text/csv' : 'application/json',
-      }),
-    );
-    link.href = url;
-    link.download = 'authorization-history.' + format;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (page) download([exportActivity(page.items, format)], format, 'authorization-history');
   }
   return (
     <div className="owner-record">
@@ -374,6 +440,7 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
             Source · onleash authorization decisions, actions and research jobs. Permission alone
             does not prove completion.
           </small>
+          <PeriodDownload root={root} metrics={metrics} />
         </>
       )}
       <h3>Authorization history · All dates</h3>

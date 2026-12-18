@@ -96,7 +96,7 @@ export async function platformRead(
 ): Promise<Reply> {
   const permitted =
     audience === 'owner'
-      ? /^\/(me|actions|agents|organizations|owner\/(connections|activity|jobs)|agents\/[0-9a-f-]{36}(\/audit(\?before=[1-9][0-9]{0,18})?|\/activity(\?cursor=[0-9a-f-]{36})?|\/metrics\?(days=(7|30)|from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}))?)$/
+      ? /^\/(me|actions|agents|organizations|owner\/(connections|activity|jobs)|agents\/[0-9a-f-]{36}(\/audit(\?before=[1-9][0-9]{0,18})?|\/activity(\?from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}(&cursor=[0-9a-f-]{36})?|\?cursor=[0-9a-f-]{36})?|\/metrics\?(days=(7|30)|from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}))?)$/
       : audience === 'organization'
         ? /^\/(events|organization\/(connections|activity))$/
         : /^(\/capabilities|\/(events|connect-sessions)\/[0-9a-f-]{36})$/;
