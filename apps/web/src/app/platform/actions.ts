@@ -96,21 +96,42 @@ export async function platformRead(
 ): Promise<Reply> {
   const permitted =
     audience === 'owner'
-      ? /^\/(me|actions|agents|organizations|owner\/(connections|activity|jobs)|agents\/[0-9a-f-]{36}(\/audit(\?before=[1-9][0-9]{0,18})?|\/activity(\?from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}(&cursor=[0-9a-f-]{36})?|\?cursor=[0-9a-f-]{36})?|\/metrics\?(days=(7|30)|from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}))?)$/
+      ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations|owner\/(connections|activity|jobs)|agents\/[0-9a-f-]{36}(\?cursor=[a-f0-9-]{36}|\/audit(\?before=[1-9][0-9]{0,18})?|\/(activity|export)(\?from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}(&cursor=[0-9a-f-]{36})?|\?cursor=[0-9a-f-]{36})?|\/metrics\?(days=(7|30)|from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}))?)$/
       : audience === 'organization'
         ? /^\/(events|organization\/(connections|activity))$/
         : /^(\/capabilities|\/(events|connect-sessions)\/[0-9a-f-]{36})$/;
   if (!permitted.test(path)) return { ok: false, error: 'Invalid platform request.' };
-  return call(
-    path,
-    'GET',
-    undefined,
+  const token =
     audience === 'public'
       ? undefined
       : audience === 'owner'
         ? (await cookies()).get(ownerCookie)?.value
-        : await organizationCredential(),
-  );
+        : await organizationCredential();
+  const first = await call(path, 'GET', undefined, token);
+  if (
+    !first.ok ||
+    !/^\/(agents|events|(owner|organization)\/(connections|activity|jobs))$/.test(path)
+  )
+    return first;
+  const list = z.object({
+    items: z.array(z.unknown()),
+    next_cursor: z.string().uuid().nullable().optional(),
+  });
+  const seen = new Set<string>();
+  const items: unknown[] = [];
+  let data = first.data;
+  for (;;) {
+    const page = list.safeParse(data);
+    if (!page.success) return { ok: false, error: 'Unable to read the complete list.' };
+    items.push(...page.data.items);
+    const cursor = page.data.next_cursor;
+    if (!cursor) return { ok: true, data: { items } };
+    if (seen.has(cursor)) return { ok: false, error: 'List changed. Refresh to try again.' };
+    seen.add(cursor);
+    const result = await call(path + '?cursor=' + cursor, 'GET', undefined, token);
+    if (!result.ok) return result;
+    data = result.data;
+  }
 }
 export async function platformWrite(
   path: string,

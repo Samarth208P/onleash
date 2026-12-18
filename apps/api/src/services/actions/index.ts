@@ -125,7 +125,7 @@ export function registerActions(
     const [row] = await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
  SELECT ${'pair:' + sha256(code)},c.id,least(c.expires_at,e.expires_at,now()+interval '60 seconds')
  FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
- WHERE c.id=${id} AND a.owner=${owner} AND e.organization_id=${cfg.org} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now()
+ WHERE c.id=${id} AND a.owner=${owner} AND e.organization_id=${cfg.org} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
  RETURNING connection_id,expires_at`;
     if (!row) throw missing();
     return { ...row, code };
@@ -140,7 +140,7 @@ export function registerActions(
  INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
  SELECT ${'mcp:' + sha256(access_token)},c.id,least(c.expires_at,e.expires_at,now()+interval '1 hour')
  FROM consumed JOIN platform_connections c ON c.id=consumed.connection_id JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
- WHERE e.organization_id=${cfg.org} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now()
+ WHERE e.organization_id=${cfg.org} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
  RETURNING connection_id,expires_at`;
     if (!row) throw denied();
     return { ...row, access_token };
@@ -222,10 +222,56 @@ export function registerActions(
   for (const path of ['/actions', '/owner/actions'])
     app.get(base + path, async (req) => {
       const owner = await auth.owner(req.headers.authorization);
-      const { status } = z.object({ status: z.string().optional() }).parse(req.query);
+      const { status, cursor, history, ids } = z
+        .object({
+          status: z
+            .enum([
+              'pending',
+              'approved',
+              'running',
+              'unknown',
+              'manual_review',
+              'rejected',
+              'expired',
+              'cancelled',
+              'verified',
+              'failed',
+            ])
+            .optional(),
+          cursor: z
+            .string()
+            .regex(/^[01]_[a-f0-9-]{36}$/)
+            .optional(),
+          history: z.literal('all').optional(),
+          ids: z
+            .string()
+            .max(36 * 20 + 19)
+            .transform((value) => value.split(','))
+            .pipe(z.array(uuid).min(1).max(20))
+            .optional(),
+        })
+        .strict()
+        .parse(req.query);
+      const priority = history || status || ids ? sql`false` : sql`(state='pending')`;
+      const anchor = cursor ? uuid.parse(cursor.slice(2)) : null;
+      const rows =
+        await sql`WITH inbox AS (${view} WHERE a.owner=${owner} ${ids ? sql`AND p.id IN ${sql(ids)}` : sql``})
+        SELECT *, ${priority} AS priority FROM inbox WHERE true
+        ${status ? sql`AND state=${status}` : sql``}
+        ${anchor ? sql`AND (${priority},created_at,id)<(SELECT ${cursor?.startsWith('1_') ?? false}::boolean,created_at,id FROM inbox WHERE id=${anchor})` : sql``}
+        ORDER BY priority DESC,created_at DESC,id DESC LIMIT 101`;
+      const last = rows[99];
+      const [counts] = ids
+        ? []
+        : await sql`SELECT count(*)::int pending FROM platform_actions p JOIN platform_agents a ON a.id=p.agent_id WHERE a.owner=${owner} AND p.state='pending' AND p.expires_at>now()`;
       return {
-        items:
-          await sql`SELECT * FROM (${view} WHERE a.owner=${owner}) inbox ${status ? sql`WHERE state=${status}` : sql``} ORDER BY (state='pending') DESC,created_at DESC LIMIT 100`,
+        items: rows.slice(0, 100).map((item) => {
+          const row = { ...item };
+          delete row.priority;
+          return row;
+        }),
+        pending_count: counts?.pending,
+        next_cursor: rows.length > 100 && last ? (last.priority ? '1_' : '0_') + last.id : null,
       };
     });
   for (const decision of ['approve', 'reject', null] as const) {

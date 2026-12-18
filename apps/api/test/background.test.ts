@@ -43,7 +43,11 @@ describe('background workers', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(checks).toHaveBeenCalledTimes(2);
     expect(webhooks).toHaveBeenCalledTimes(2);
-    expect(onError.mock.calls).toEqual([['checks'], ['webhooks']]);
+    const details = { category: 'operation', durationMs: 0, failures: 1 };
+    expect(onError.mock.calls).toEqual([
+      ['checks', details],
+      ['webhooks', details],
+    ]);
     await workers.stop();
   });
 

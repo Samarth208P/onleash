@@ -61,7 +61,8 @@ export function sample(
   };
 }
 export function status(request: Proposal, now: number) {
-  return request.state === 'pending' && !(Date.parse(request.expires_at) > now)
+  return (request.state === 'pending' || request.state === 'approved') &&
+    !(Date.parse(request.expires_at) > now)
     ? 'expired'
     : request.state;
 }
@@ -84,6 +85,8 @@ export function decide(
             : 'rejected',
   };
 }
+type ExportRow = Pick<PlatformDecision, 'id' | 'action' | 'allowed' | 'created_at'>;
+export const exportLimit = 20000;
 function activityFile(format: 'csv' | 'json') {
   const parts = [format === 'csv' ? 'id,action,allowed,created_at' : '['];
   const cell = (value: unknown) =>
@@ -93,7 +96,7 @@ function activityFile(format: 'csv' | 'json') {
       .replaceAll('"', '""') +
     '"';
   return {
-    append(rows: PlatformDecision[]) {
+    append(rows: ExportRow[]) {
       if (!rows.length) return;
       const entries = rows.map(({ id, action, allowed, created_at }) => ({
         id,
@@ -118,14 +121,14 @@ function activityFile(format: 'csv' | 'json') {
   };
 }
 
-export function exportActivity(rows: PlatformDecision[], format: 'csv' | 'json') {
+export function exportActivity(rows: ExportRow[], format: 'csv' | 'json') {
   const file = activityFile(format);
   file.append(rows);
   return file.finish().join('');
 }
 
 type DecisionWindow = { from: string; to: string; allowed: number; denied: number };
-type DecisionPage = { items: PlatformDecision[]; next_cursor: string | null };
+type DecisionPage = { items: ExportRow[]; next_cursor: string | null };
 
 export async function exportPeriod(
   root: string,
@@ -134,17 +137,22 @@ export async function exportPeriod(
   fetchPage: (path: string) => Promise<DecisionPage>,
   progress: (count: number) => void,
 ) {
-  const path = root + '/activity?from=' + period.from + '&to=' + period.to;
+  if (period.allowed + period.denied > exportLimit)
+    throw Error('Choose a smaller period to export up to 20,000 decisions.');
+  const path = root + '/export?from=' + period.from + '&to=' + period.to;
   const seen = new Set<string>();
   const file = activityFile(format);
   const changed = () => Error('History changed. Refresh results before downloading again.');
+  const start = Date.parse(period.from),
+    end = Date.parse(period.to);
   let allowed = 0;
   let cursor: string | null = null;
   do {
     const page: DecisionPage = await fetchPage(path + (cursor ? '&cursor=' + cursor : ''));
     if (!page.items.length && page.next_cursor) throw changed();
     for (const row of page.items) {
-      if (seen.has(row.id)) throw changed();
+      const time = Date.parse(row.created_at);
+      if (seen.has(row.id) || !(time >= start && time < end)) throw changed();
       seen.add(row.id);
       if (row.allowed) allowed++;
     }

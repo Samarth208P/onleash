@@ -83,8 +83,11 @@ test('period downloads follow fixed bounds and reject partial or duplicate resul
     connection_id: 'private',
   };
   const last = { ...row, id: '2', allowed: false };
-  const path = '/agents/id/activity?from=' + period.from + '&to=' + period.to;
-  const progress = () => {};
+  const path = '/agents/id/export?from=' + period.from + '&to=' + period.to;
+  const counts: number[] = [];
+  const progress = (n: number) => {
+    counts.push(n);
+  };
   for (const format of ['csv', 'json'] as const) {
     const paths: string[] = [];
     const parts = await exportPeriod(
@@ -107,7 +110,13 @@ test('period downloads follow fixed bounds and reject partial or duplicate resul
       expect(data).toContain("'\tvalue");
     } else expect(JSON.parse(data)).toEqual(JSON.parse(exportActivity([row, last], format)));
   }
-  for (const items of [[row], [row, row], [last, { ...last, id: '3' }]]) {
+  expect(counts).toEqual([1, 2, 1, 2]);
+  for (const items of [
+    [{ ...row, created_at: period.to }, last],
+    [row],
+    [row, row],
+    [last, { ...last, id: '3' }],
+  ]) {
     await expect(
       exportPeriod(
         '/agents/id',

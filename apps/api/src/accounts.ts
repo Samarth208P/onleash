@@ -1,3 +1,4 @@
+import { pageOrder, pageOf } from './paging.js';
 import { registerPasskeys } from './passkeys.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -177,10 +178,10 @@ export function registerAccounts(
   });
   app.get(prefix + '/auth/sessions', async (request) => {
     const subject = await owner(request.headers.authorization);
-    return {
-      items:
-        await sql`SELECT id,created_at,expires_at,token_hash=${sha256(bearer(request.headers.authorization))} AS current_session FROM platform_sessions WHERE owner=${subject} AND role='owner' AND expires_at>now() ORDER BY created_at DESC LIMIT 100`,
-    };
+    return pageOf(
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT id,created_at,expires_at,token_hash=${sha256(bearer(request.headers.authorization))} AS current_session FROM platform_sessions WHERE owner=${subject} AND role='owner' AND expires_at>now()) ${pageOrder(sql, request.query, 100)}`,
+      100,
+    );
   });
   app.post(prefix + '/auth/sessions/revoke', async (request) => {
     const subject = await owner(request.headers.authorization);

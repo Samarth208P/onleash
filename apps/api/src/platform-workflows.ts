@@ -1,3 +1,4 @@
+import { pageOrder, pageOf } from './paging.js';
 import { registerAgents } from './services/agents/index.js';
 import { registerActions } from './services/actions/index.js';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -92,7 +93,7 @@ export function registerPlatformWorkflows(
   app: FastifyInstance,
   sql: Database,
   auth: {
-    owner: (header?: string) => Promise<string>;
+    owner: (header?: string, bucket?: 'owner' | 'export') => Promise<string>;
     organization: (header?: string) => Promise<string>;
     integration: (header?: string) => Promise<string>;
   },
@@ -251,14 +252,16 @@ export function registerPlatformWorkflows(
   app.get(base + '/jobs', async (request) => {
     const org = await auth.organization(request.headers.authorization);
     const rows =
-      await sql`SELECT * FROM platform_jobs WHERE organization_id=${org} ORDER BY created_at DESC LIMIT 100`;
-    return { items: rows.map((row) => jobView(row)) };
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT * FROM platform_jobs WHERE organization_id=${org}) ${pageOrder(sql, request.query, 100)}`;
+    const page = pageOf(rows, 100);
+    return { ...page, items: page.items.map((row) => jobView(row)) };
   });
   app.get(base + '/owner/jobs', async (request) => {
     const owner = await auth.owner(request.headers.authorization);
     const rows =
-      await sql`SELECT j.* FROM platform_jobs j JOIN platform_agents a ON a.id=j.agent_id WHERE a.owner=${owner} ORDER BY j.created_at DESC LIMIT 100`;
-    return { items: rows.map((row) => jobView(row, true)) };
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT j.* FROM platform_jobs j JOIN platform_agents a ON a.id=j.agent_id WHERE a.owner=${owner}) ${pageOrder(sql, request.query, 100)}`;
+    const page = pageOf(rows, 100);
+    return { ...page, items: page.items.map((row) => jobView(row, true)) };
   });
   app.get<{ Params: { id: string } }>(base + '/jobs/:id', async (request) => {
     const org = await auth.organization(request.headers.authorization),
