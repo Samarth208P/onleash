@@ -1,0 +1,366 @@
+/* Match the landing page's word masks, rendered stickers and rounded sheets.
+   Keep each effect on its own layer so dragging never fights the entrance. */
+.rise-mask {
+  display: inline-block;
+  vertical-align: bottom;
+  max-width: 100%;
+  overflow: clip;
+  overflow-clip-margin: 0.085em;
+}
+.rise-mask > span {
+  display: block;
+}
+.desk-shell .desk-heading h1 {
+  overflow-wrap: anywhere;
+}
+.desk-heading > div:first-child {
+  min-width: 0;
+}
+.desk-heading .desk-art {
+  flex-shrink: 0;
+}
+.desk-art img,
+.owner-access img,
+.organization-intro img {
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.site .organization-intro em {
+  font-style: normal;
+}
+.site .organization-setup::after {
+  display: none;
+}
+.desk-shell .owner-demo,
+.desk-shell .desk-body,
+.desk-shell .desk-entry,
+.desk-shell .desk-poster {
+  border-radius: var(--panel-r);
+}
+.desk-shell .desk-demo > span:last-child {
+  flex-shrink: 0;
+}
+.site:not(.is-home) .band h1 {
+  overflow-wrap: anywhere;
+}
+.desk-shell .desk-nav a[aria-current] {
+  background: var(--page);
+  color: white;
+}
+.desk-shell .desk-nav a:focus-visible {
+  outline-offset: 2px;
+}
+.desk-shell .owner-access {
+  overflow: clip;
+}
+.desk-shell .desk-art.single {
+  width: clamp(58px, 14vw, 200px);
+}
+.desk-shell .desk-art.single img {
+  rotate: -9deg;
+}
+.desk-shell .desk-wallet[open] summary {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Keep the art in its own column. Center without a translate so the scroll
+   track can move independently of the sticker's rotation. */
+@media (min-width: 901px) {
+  .site:not(.is-home) .band::after {
+    top: 8%;
+    height: 84%;
+    translate: none;
+    width: 27%;
+    right: 3%;
+  }
+  .site:not(.is-home) [data-area='guide'] .band::after {
+    width: 32%;
+    right: 1%;
+  }
+  .site:not(.is-home) .band.between {
+    display: grid;
+  }
+}
+.site [data-area='guide'] .band {
+  background: var(--sticker-lavender);
+}
+.site [data-area='evidence'] .band {
+  background: var(--sticker-mint);
+}
+.site [data-area='setup'] .band {
+  background: var(--sticker-sun);
+}
+.site:not(.is-home) .band h1 {
+  line-height: 1;
+}
+.site .organization-setup .organization-intro img {
+  transform: none;
+  rotate: 10deg;
+}
+@media (max-width: 700px) {
+  .site main.platform.organization-setup {
+    padding-top: 24px;
+  }
+  .site .organization-setup .organization-intro img {
+    display: block;
+    grid-row: 1;
+    width: 75px;
+    height: 118px;
+    justify-self: end;
+    margin-right: 12px;
+  }
+  .site .organization-setup .organization-intro {
+    gap: 4px;
+  }
+}
+@media (min-width: 960px) {
+  .desk-shell .invitation .invite-card {
+    position: relative;
+  }
+  .invite-card::before,
+  .invite-card::after {
+    content: '';
+    position: absolute;
+    width: clamp(135px, 15vw, 245px);
+    aspect-ratio: 0.8;
+    pointer-events: none;
+    background: center/contain no-repeat;
+  }
+  .invite-card::before {
+    right: 106%;
+    top: 8%;
+    rotate: -13deg;
+    background-image: url('/art/agent.webp');
+  }
+  .invite-card::after {
+    left: 106%;
+    bottom: 8%;
+    rotate: 14deg;
+    background-image: url('/art/pass.webp');
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.desk-shell, .site:not(.is-home)) {
+    --rise-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --pop-ease: cubic-bezier(0.22, 1.46, 0.32, 1);
+  }
+  .rise-mask > span {
+    animation: word-rise 850ms var(--rise-ease) backwards;
+  }
+  .desk-heading .rise-mask > span {
+    animation-duration: 360ms;
+  }
+  .desk-body .desk-heading,
+  .site .band h1:not(:has(.rise-mask)),
+  .desk-entry,
+  .desk-poster,
+  .owner-demo,
+  .invite-card,
+  .desk-body,
+  .site:not(.is-home) :is(.band, .organization-intro) {
+    animation: sheet-in 480ms var(--rise-ease) backwards;
+  }
+  .desk-entry {
+    animation-delay: 75ms;
+  }
+  .desk-poster p,
+  .desk-login > p,
+  .owner-intro p,
+  .band .intro,
+  .organization-intro p {
+    animation: sheet-in 600ms 150ms var(--rise-ease) backwards;
+  }
+  .desk-login > :is(form, .platform-actions, .desk-wallet),
+  .desk-demo,
+  .owner-demo .owner-split > *,
+  .organization-route > li,
+  .desk-body :is(.platform-section, .desk-inbox, .agent-card, .platform-panel),
+  .desk-shell .owner-record,
+  .desk-shell .owner-review,
+  .invite-review,
+  .desk-shell .platform-row,
+  .site:not(.is-home) :is(.stat, .card, .platform-panel, .connection),
+  .desk-shell .desk-nav a,
+  .desk-shell .desk-bar {
+    animation: sheet-in 300ms var(--rise-ease) backwards;
+  }
+  .desk-login > form {
+    animation-delay: 120ms;
+  }
+  .desk-login > .platform-actions {
+    animation-delay: 170ms;
+  }
+  .desk-login > .desk-wallet,
+  .desk-demo {
+    animation-delay: 220ms;
+  }
+  :is(.stats, .organization-route, .desk-overview, .owner-split, .agent-cards) > :nth-child(2) {
+    animation-delay: 65ms;
+  }
+  :is(.stats, .organization-route, .agent-cards) > :nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .desk-shell .desk-count,
+  .site:not(.is-home) .band .chip,
+  .invite-card .mock-chip {
+    animation: sticker-pop 570ms var(--pop-ease) backwards;
+  }
+  .invite-card::before,
+  .invite-card::after,
+  .desk-art .desk-piece img,
+  .owner-demo .owner-access img,
+  .organization-intro img,
+  .site:not(.is-home) .band::after {
+    animation:
+      sticker-pop 830ms 120ms var(--pop-ease) backwards,
+      sticker-float 3.2s 920ms ease-in-out infinite alternate;
+  }
+  .invite-card::after,
+  .desk-art .desk-bot img {
+    animation-delay: 220ms, 1s;
+    animation-duration: 800ms, 2.6s;
+  }
+  .desk-heading .desk-art .desk-piece img {
+    animation-duration: 420ms, 3s;
+    animation-delay: 0s, 420ms;
+  }
+  .desk-shell .platform-dialog[open] {
+    animation: sheet-in 240ms var(--rise-ease);
+  }
+  .desk-shell .platform-dialog[open]::backdrop {
+    animation: veil-in 190ms ease-out;
+  }
+  :is(.desk-shell, .site:not(.is-home))
+    :is(
+      button:not(:disabled),
+      .desk-nav a,
+      .desk-demo > span:last-child,
+      .desk-brand svg,
+      .owner-exit,
+      .desk-piece,
+      .owner-access,
+      .agent-card,
+      .desk-demo,
+      .owner-tools a
+    ) {
+    transition:
+      scale 175ms var(--ease-spring),
+      translate 210ms var(--ease-spring),
+      rotate 350ms var(--ease-spring),
+      background-color 180ms var(--ease-out),
+      color 180ms var(--ease-out),
+      border-radius 360ms var(--ease-out);
+  }
+  .desk-shell :is(button:not(:disabled), .desk-nav a, .owner-exit):active {
+    scale: 0.96;
+  }
+  :is(.desk-shell, .site:not(.is-home))
+    :is(.card, .platform-panel, .owner-review, .owner-record, .agent-card):focus-within {
+    animation: none;
+  }
+  @supports (animation-timeline: view()) {
+    .site:not(.is-home) .band,
+    .organization-intro,
+    .desk-poster {
+      view-timeline-name: --hero-panel;
+    }
+    .site:not(.is-home) .band::after,
+    .organization-intro img,
+    .desk-poster .desk-art {
+      animation-composition: replace, replace, add;
+      animation-name: sticker-pop, sticker-float, sticker-scroll;
+      animation-duration: 830ms, 3.2s, auto;
+      animation-delay: 120ms, 920ms, 0s;
+      animation-timing-function: var(--pop-ease), ease-in-out, linear;
+      animation-iteration-count: 1, infinite, 1;
+      animation-direction: normal, alternate, normal;
+      animation-fill-mode: backwards, none, both;
+      animation-timeline: auto, auto, --hero-panel;
+      animation-range:
+        normal,
+        normal,
+        exit 0% exit 100%;
+    }
+    .desk-poster .desk-art {
+      animation-name: none, none, sticker-scroll;
+    }
+    .site:not(.is-home) :is(.card, .platform-section, .foot-tile),
+    .desk-shell .agent-card {
+      animation: sheet-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .desk-demo:hover > span:last-child {
+    rotate: 12deg;
+    scale: 1.1;
+  }
+  .desk-brand:hover svg {
+    rotate: -12deg;
+    scale: 1.12;
+  }
+  .desk-shell :is(button:not(:disabled), .desk-nav a:not([aria-current]), .owner-tools a):hover {
+    translate: 0 -2px;
+  }
+  .desk-shell :is(.owner-access, .agent-card):hover {
+    border-radius: 34px;
+  }
+  .desk-piece.held {
+    scale: 1.1;
+    cursor: grabbing;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (pointer: fine) and (min-width: 761px) {
+  .desk-poster .desk-piece {
+    pointer-events: auto;
+    cursor: grab;
+  }
+  .desk-poster .desk-piece.held {
+    cursor: grabbing;
+  }
+  .desk-poster .desk-piece img {
+    pointer-events: none;
+  }
+}
+@keyframes word-rise {
+  from {
+    transform: translateY(118%);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sticker-pop {
+  from {
+    scale: 0.25;
+    opacity: 0;
+    transform: rotate(-14deg);
+  }
+}
+@keyframes sticker-float {
+  from {
+    transform: translateY(0) rotate(0);
+  }
+  to {
+    transform: translateY(-9px) rotate(4deg);
+  }
+}
+@keyframes sticker-scroll {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -38px;
+  }
+}

@@ -1,3 +1,4 @@
+import { Rise } from '../../rise';
 import Link from 'next/link';
 import { OrganizationWorkspace } from '../workspace';
 export const dynamic = 'force-dynamic';
@@ -10,9 +11,11 @@ export default function Organizations() {
       <header className="organization-intro">
         <div>
           <h1>
-            Let agents in.
+            <Rise>Let agents in.</Rise>
             <br />
-            On your terms.
+            <em className="slant">
+              <Rise>On your terms.</Rise>
+            </em>
           </h1>
           <p>
             Define access once. Share a hosted invitation, or add “Connect with Leash” to your app.

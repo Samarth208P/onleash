@@ -1,3 +1,4 @@
+import { Rise } from '../rise';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { addressUrl, chainEvidence as e, short, txUrl } from '../../lib/chain-evidence';
@@ -22,7 +23,9 @@ export default function Evidence() {
     <main className="work">
       <div className="band">
         <span className="chip">Public evidence</span>
-        <h1>A qualified agent, onchain.</h1>
+        <h1>
+          <Rise>A qualified agent, onchain.</Rise>
+        </h1>
         <p className="intro">
           One real request, run on {e.network}. Every value below was recorded when it happened and
           links to a public explorer, so you can check it yourself.

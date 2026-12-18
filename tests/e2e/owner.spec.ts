@@ -5,6 +5,50 @@ import { readFile } from 'node:fs/promises';
 import { buildApp } from '../../apps/api/dist/app.js';
 import { connectDatabase, createOrganization, migrate } from '../../apps/api/dist/database.js';
 
+test('platform motion respects pointer and reduced-motion changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/platform');
+  const piece = page.locator('.desk-poster .desk-bot');
+  await expect(piece).toBeVisible();
+  await expect(piece.locator('img')).toHaveCSS('animation-name', 'sticker-pop, sticker-float');
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await piece.hover();
+  await page.mouse.down();
+  await expect(piece).toHaveClass(/held/);
+  const before = await piece.boundingBox();
+  await page.mouse.move(before!.x + 12, before!.y + 60, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(async () => (await piece.boundingBox())!.x).toBeLessThan(before!.x - 20);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(piece.locator('img')).toHaveCSS('animation-name', 'none');
+  await expect(piece).toHaveCSS('transform', 'none');
+  await page.goto('/guide');
+  const menu = page.getByRole('button', { name: 'Open menu' });
+  await menu.press('Enter');
+  await expect(page.getByRole('button', { name: 'Close menu' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const path of [
+    '/platform',
+    '/demo',
+    '/guide',
+    '/evidence',
+    '/dashboard',
+    '/setup',
+    '/platform/organizations',
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('main h1').first()).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      path,
+    ).toBeLessThanOrEqual(375);
+    await expect(page.locator('.rise-mask span').first()).toHaveCSS('animation-name', 'none');
+  }
+});
+
 test('owner downloads both redacted formats across pages and recovers from cancellation and errors', async ({
   page,
   context,
@@ -50,6 +94,17 @@ test('owner downloads both redacted formats across pages and recovers from cance
     await app.listen({ host: '127.0.0.1', port: 3292 });
     const res = await signInTestOwner(context, page, baseURL!, operator);
     expect(res?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const nav = page.getByRole('navigation', { name: 'Owner workspace' });
+    for (const title of ['Activity', 'Settings', 'Approvals', 'Developer tools', 'Agents']) {
+      await nav.getByRole('link', { name: title, exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+      await expect(page.locator('.desk-heading img')).toHaveCSS(
+        'animation-name',
+        'sticker-pop, sticker-float',
+      );
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await button('View profile').click();
     await expect(page.getByText(/Export all 505 decisions/)).toBeVisible();

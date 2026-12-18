@@ -1,3 +1,4 @@
+import { Rise } from '../../rise';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getParticipant } from '@/lib/participant/client';
@@ -27,7 +28,9 @@ export default async function ParticipantPage({
     <main className="work participant">
       <section className="band">
         <span className="chip">Participant setup</span>
-        <h1>Review your setup request.</h1>
+        <h1>
+          <Rise>Review your setup request.</Rise>
+        </h1>
         <p className="intro">
           {r.ok ? r.data.reference : 'Review access before connecting your agent.'}
         </p>

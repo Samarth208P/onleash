@@ -1,4 +1,5 @@
 'use client';
+import { Rise } from '../rise';
 import { useState, useEffect } from 'react';
 import { sample, status, decide } from '../../features/agents/owner';
 import { Review, useClock } from '../../features/agents/review';
@@ -32,7 +33,9 @@ export default function Demo() {
           </div>
         </div>
         <div className="owner-intro">
-          <h1>Meet Scout.</h1>
+          <h1>
+            <Rise>Meet Scout.</Rise>
+          </h1>
           <p>Review Scout’s suggested fix. No GitHub account is connected.</p>
         </div>
         <div className="owner-split">

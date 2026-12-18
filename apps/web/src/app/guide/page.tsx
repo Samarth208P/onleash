@@ -1,3 +1,4 @@
+import { Rise } from '../rise';
 import Link from 'next/link';
 export const metadata = { title: 'Guide' };
 export default function Guide() {
@@ -5,7 +6,9 @@ export default function Guide() {
     <main className="work">
       <div className="band">
         <span className="chip">Field guide</span>
-        <h1>How onleash works.</h1>
+        <h1>
+          <Rise>How onleash works.</Rise>
+        </h1>
         <p className="intro">A short guide for organizers and participants.</p>
       </div>
       <div className="card">

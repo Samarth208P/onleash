@@ -1,4 +1,5 @@
 'use client';
+import { Rise } from '../rise';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -170,7 +171,9 @@ export function Dashboard() {
       <div className="band between">
         <div>
           <span className="chip">Organizer workspace</span>
-          <h1>Your dashboard.</h1>
+          <h1>
+            <Rise>Your dashboard.</Rise>
+          </h1>
           <p className="intro">Track requests from invitation to evidence.</p>
         </div>
         <Link href="/dashboard/new" className="btn black">
@@ -348,7 +351,9 @@ export function NewRequest() {
       <Nav />
       <div className="band">
         <span className="chip">Organizer · New request</span>
-        <h1>Set the scope.</h1>
+        <h1>
+          <Rise>Set the scope.</Rise>
+        </h1>
         <p className="intro">
           Choose what your research agent may read and what it needs to prove.
         </p>
