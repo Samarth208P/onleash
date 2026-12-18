@@ -62,7 +62,7 @@ const manifestSchema = z
     publication_digest: word,
     expires_at: timestamp,
     rpc_url: z.string().url(),
-    roles: z.record(z.enum(roles), address),
+    roles: z.partialRecord(z.enum(roles), address),
     targets: z.array(address).min(1).max(12),
     max_gas: decimal,
     max_fee_per_gas_wei: decimal,
@@ -250,7 +250,7 @@ export function typedDataProposal(m, from, raw, now = Date.now()) {
 /** All keys arrive once through a private pipe. Parent administrator and unselected roles are forbidden. */
 export function operationalAccounts(manifest, raw) {
   const input = z
-    .object({ keys: z.record(z.enum(roles), z.string().regex(/^0x[0-9a-fA-F]{64}$/)) })
+    .object({ keys: z.partialRecord(z.enum(roles), z.string().regex(/^0x[0-9a-fA-F]{64}$/)) })
     .strict()
     .parse(raw);
   if (Object.keys(input.keys).sort().join(',') !== Object.keys(manifest.roles).sort().join(','))
