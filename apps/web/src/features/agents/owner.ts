@@ -1,3 +1,4 @@
+import { decisionFileSize } from '@leash/shared';
 import type { PlatformDecision } from '@leash/shared';
 
 export function canPair(connection: { active: boolean; resource: string; permissions: string[] }) {
@@ -86,7 +87,7 @@ export function decide(
   };
 }
 type ExportRow = Pick<PlatformDecision, 'id' | 'action' | 'allowed' | 'created_at'>;
-export const exportLimit = 20000;
+export const exportLimit = decisionFileSize;
 function activityFile(format: 'csv' | 'json') {
   const parts = [format === 'csv' ? 'id,action,allowed,created_at' : '['];
   const cell = (value: unknown) =>
@@ -136,6 +137,7 @@ export async function exportPeriod(
   format: 'csv' | 'json',
   fetchPage: (path: string) => Promise<DecisionPage>,
   progress: (count: number) => void,
+  part?: { after: string | null; last: string },
 ) {
   if (period.allowed + period.denied > exportLimit)
     throw Error('Choose a smaller period to export up to 20,000 decisions.');
@@ -146,7 +148,7 @@ export async function exportPeriod(
   const start = Date.parse(period.from),
     end = Date.parse(period.to);
   let allowed = 0;
-  let cursor: string | null = null;
+  let cursor: string | null = part?.after ?? null;
   do {
     const page: DecisionPage = await fetchPage(path + (cursor ? '&cursor=' + cursor : ''));
     if (!page.items.length && page.next_cursor) throw changed();
@@ -159,6 +161,10 @@ export async function exportPeriod(
     if (allowed > period.allowed || seen.size - allowed > period.denied) throw changed();
     file.append(page.items);
     progress(seen.size);
+    if (part && seen.size === period.allowed + period.denied) {
+      if (page.items.at(-1)?.id !== part.last) throw changed();
+      break;
+    }
     cursor = page.next_cursor;
   } while (cursor);
   if (allowed !== period.allowed || seen.size - allowed !== period.denied) throw changed();

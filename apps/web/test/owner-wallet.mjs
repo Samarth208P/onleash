@@ -1,0 +1,39 @@
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { expect } from '@playwright/test';
+export const temporaryOwner = () => privateKeyToAccount(generatePrivateKey());
+export async function signInTestOwner(context, p, webOrigin, operator) {
+  await context.exposeFunction('signOwnerMessage', async (raw) =>
+    operator.signMessage({ message: { raw } }),
+  );
+  await context.addInitScript((address) => {
+    let rejectOnce = true;
+    globalThis.ethereum = {
+      isMetaMask: true,
+      on() {},
+      removeListener() {},
+      request: async ({ method, params }) => {
+        if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
+        if (method === 'eth_chainId') return '0xaa36a7';
+        if (method === 'personal_sign' && rejectOnce) {
+          rejectOnce = false;
+          throw Object.assign(Error('User rejected request'), { code: 4001 });
+        }
+        if (method === 'personal_sign') return globalThis.signOwnerMessage(params[0]);
+        if (method === 'wallet_requestPermissions' || method === 'wallet_getPermissions') return [];
+        throw Error('Unsupported test wallet method');
+      },
+    };
+  }, operator.address);
+  const response = await p.goto(webOrigin + '/platform', { waitUntil: 'domcontentloaded' });
+  await expect(p.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await p.getByText('Already use a wallet?', { exact: true }).click();
+  if (!(await p.getByRole('button', { name: 'Sign in', exact: true }).isVisible())) {
+    await p.getByRole('button', { name: 'Connect wallet', exact: true }).click();
+    await p.getByRole('button', { name: 'Browser Wallet', exact: false }).click();
+  }
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(p.getByText(/Signature declined/)).toBeVisible();
+  await p.getByRole('button', { name: 'Retry' }).click();
+  await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
+  return response;
+}
