@@ -22,7 +22,7 @@ test('owner downloads both redacted formats across pages and recovers from cance
   const agent = randomUUID(),
     event = randomUUID(),
     connection = randomUUID();
-  let mode: 'cancel' | 'fail' | 'ok' = 'cancel';
+  let mode: 'cancel' | 'fail' | 'limited' | 'ok' = 'cancel';
   const app = buildApp({
     sql,
     signingKey: generateKeyPairSync('ed25519')
@@ -43,6 +43,7 @@ test('owner downloads both redacted formats across pages and recovers from cance
     app.addHook('onRequest', async (req, reply) => {
       if (!req.url.includes('/export?') || !req.url.includes('cursor=')) return;
       if (mode === 'cancel') await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (mode === 'limited') return reply.code(429).send({ error: { message: 'Rate limited' } });
       if (mode === 'fail')
         return reply.code(503).send({ error: { message: 'Test page unavailable' } });
     });
@@ -60,6 +61,10 @@ test('owner downloads both redacted formats across pages and recovers from cance
     mode = 'fail';
     await button('Export period as CSV').click();
     await expect(page.getByText('Test page unavailable')).toBeVisible();
+    mode = 'limited';
+    await button('Export period as CSV').click();
+    await expect(page.getByText(/Export limit reached/)).toBeVisible();
+    await button('Cancel export').click();
     expect(downloads).toHaveLength(0);
     mode = 'ok';
     await button('30 days').click();

@@ -1,6 +1,6 @@
 import { isEvidencePath } from '../src/features/agents/evidence-path';
 import { canPair } from '../src/features/agents/owner';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   rotationPayload,
   sample,
@@ -8,8 +8,43 @@ import {
   status,
   exportActivity,
   exportPeriod,
+  exportRequest,
+  ExportRateLimit,
   metricsPath,
 } from '../src/features/agents/owner';
+
+test('export retries a throttled page only once and releases the timer on cancellation', async () => {
+  vi.useFakeTimers();
+  try {
+    const waiting = vi.fn();
+    const controller = new AbortController();
+    const limited = new ExportRateLimit('limited');
+    const request = vi.fn().mockRejectedValueOnce(limited).mockResolvedValue('page');
+    const pending = exportRequest(request, controller.signal, waiting);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(request).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await pending).toBe('page');
+    expect(waiting.mock.calls).toEqual([[true], [false]]);
+    const blocked = vi.fn().mockRejectedValue(limited);
+    const exhausted = expect(exportRequest(blocked, controller.signal, waiting)).rejects.toBe(
+      limited,
+    );
+    await vi.advanceTimersByTimeAsync(61000);
+    await exhausted;
+    expect(blocked).toHaveBeenCalledTimes(2);
+    const cancelled = expect(
+      exportRequest(blocked, controller.signal, waiting),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.advanceTimersByTimeAsync(1);
+    controller.abort();
+    await cancelled;
+    expect(vi.getTimerCount()).toBe(0);
+    expect(blocked).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test('rotation binds old and replacement signatures and refuses pasted secrets or stale challenges', () => {
   const fields = new FormData();

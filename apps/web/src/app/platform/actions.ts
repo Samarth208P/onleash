@@ -16,7 +16,7 @@ const cookieOptions = {
   path: '/platform',
   maxAge: 3600,
 };
-type Reply = { ok: true; data: unknown } | { ok: false; error: string };
+type Reply = { ok: true; data: unknown } | { ok: false; error: string; rateLimited?: boolean };
 async function call(
   path: string,
   method: 'GET' | 'POST',
@@ -45,6 +45,7 @@ async function call(
       const error = z.object({ error: z.object({ message: z.string() }) }).safeParse(data);
       return {
         ok: false,
+        rateLimited: response.status === 429,
         error: error.success ? error.data.error.message : 'This action could not be completed.',
       };
     }
