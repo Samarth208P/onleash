@@ -67,15 +67,12 @@ const links = [
 /** The strap-loop mark: a loop you hold (also the "o"), the lead, and the agent at its end. */
 export function Logo() {
   return (
-    <svg viewBox="5 27 101 61" aria-hidden>
+    <svg viewBox="0 0 64 48" fill="none" stroke="currentColor" aria-hidden>
       <path
-        d="M18.44 71.56A22 22 0 0 1 34 34a22 22 0 0 1 0 44h37"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="14"
-        strokeLinecap="round"
+        strokeWidth="7"
+        d="M26 26C13 28 3.5 24 3.5 14.5A11 11 0 0 1 25.5 14.5C25.5 19 25 22 26 26C30 42 44 43 54 31"
       />
-      <circle cx="96" cy="78" r="10" fill="currentColor" />
+      <circle cx="57" cy="27" r="4.5" strokeWidth="5" />
     </svg>
   );
 }
