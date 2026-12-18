@@ -1,10 +1,14 @@
 # Hosted deployment
 
-Owner: sam. Verified on 2026-12-05 (Asia/Calcutta). Vercel CLI 68.6.0; Node 22; pnpm 11.9.0. The existing Vercel team remains Hobby and the existing Supabase project remains the private application database. No paid upgrade or chain transaction was made.
+## Production status · 18 December 2026
 
-**Please take note — significant change:** the reusable agent platform now runs on the public Vercel sites with a separate API and durable worker. **Impact:** hosted migration 0003, production secrets, API configuration and receiver event setup. **Action required:** use these URLs for the platform demo; preserve the signing/setup identity, review worker quota usage and retain human review before merging PR #13.
+Vercel Hobby serves the owner dashboard, sample portal, API and Mumbai worker. Supabase runs application migrations through 0011. The migration rehearsal and grant checks passed, and all 36 application tables had row-level security enabled. The public signing key was unchanged. Hosted wallet sign-in and sign-out passed. The passkey challenge used the dashboard domain. GitHub sign-in reached GitHub with the expected callback and no repository scope. Completing the authorization still requires a consenting user.
 
-## Live services
+Configure `GITHUB_LOGIN_CLIENT_ID`, `GITHUB_LOGIN_CLIENT_SECRET` and `GITHUB_LOGIN_WEB_ORIGIN=https://onleash-pearl.vercel.app` on **onleash-api** in Production. Use `https://onleash-pearl.vercel.app/auth/github/callback` as the exact OAuth callback. Redeploy the API after changes. The owner OAuth app is separate from the repository installation and the participant integration. Keep repository writes disabled until the installation and organization binding have been checked.
+
+Dashboard and portal follow main. Stage the API separately and check the migration ledger before promotion. The API requires the exact migration versions and checksums it ships. Historical deployment IDs below identify the original rollout. Use Vercel to find the current targets before any rollback.
+
+## Original deployment · 5 December 2026
 
 | Component | Public URL | Deployment |
 | --- | --- | --- |
@@ -13,7 +17,7 @@ Owner: sam. Verified on 2026-12-05 (Asia/Calcutta). Vercel CLI 68.6.0; Node 22; 
 | API | https://onleash-api.vercel.app | `dpl_ENH8oPF2HKxhrt1c1MkBRGVBX5Fj` |
 | API readiness | https://onleash-api.vercel.app/ready | Checks migration compatibility and SQL reachability, not complete sponsor qualification |
 
-The frontends call the trusted API from server components/actions. SQL credentials and report-signing keys are present only on the API project. The portal holds its own organization credential server-side. Production aliases are accessible without a Vercel login; preview/deployment-URL protection remains enabled. The `onleash` website and `onleash-portal` receiving demo are connected to `Samarth208P/Leash` through Vercel Git integration. Changes to `main` automatically create production deployments; branch previews are disabled. Their existing monorepo root/build settings and production-only environment variables are preserved. API/worker deployments still use the explicit staged CLI process below; they are not connected to Git auto-deployment.
+The frontends call the trusted API from server components/actions. SQL credentials and report-signing keys are present only on the API project. The portal holds its own organization credential server-side. Production aliases are accessible without a Vercel login; preview/deployment-URL protection remains enabled. The `onleash` website and `onleash-portal` receiving demo are connected to `Samarth208P/onleash` through Vercel Git integration. Changes to `main` automatically create production deployments; branch previews are disabled. Their existing monorepo root/build settings and production-only environment variables are preserved. API/worker deployments still use the explicit staged CLI process below; they are not connected to Git auto-deployment.
 
 ## Runtime layout
 
@@ -23,7 +27,7 @@ The frontends call the trusted API from server components/actions. SQL credentia
 
 ## Deploy and roll back
 
-The connected-workflow build requires migration **0004**, followed by `supabase/harden.sql`, and compatible API/worker deployments. It adds the research-only `/agents/*` and `/runtime/health` function routes. Configure `LEASH_RUNTIME_URL`, `LEASH_RUNTIME_SECRET` and `LEASH_AGENT_SEED`; never add a receipt-executor seed to this shared API project. See [connected workflows](connected-workflows.md) for custody, queue limits and rollback. Earlier deployment evidence below remains historical.
+The current build requires all migrations through **0011**, followed by `supabase/harden.sql`, and compatible API/worker deployments. It adds the research-only `/agents/*` and `/runtime/health` function routes. Configure `LEASH_RUNTIME_URL`, `LEASH_RUNTIME_SECRET` and `LEASH_AGENT_SEED`; never add a receipt-executor seed to this shared API project. See [connected workflows](connected-workflows.md) for custody, queue limits and rollback. Earlier deployment evidence below remains historical.
 
 First run the normal local checks and review the upload/config changes. Apply application migrations using the separate administrator env, then execute `supabase/harden.sql`; do not deploy with an unprotected new table. Use only the restricted runtime DSN in Vercel. See [Supabase operations](supabase-setup.md).
 
@@ -61,4 +65,4 @@ Vercel Hobby was read back as `hobby`. [Daemon quotas](https://vercel.com/docs/d
 
 [Supabase Free](https://supabase.com/pricing) limits and inactivity pausing still apply. Do not manufacture keep-alive traffic; at quota/pause, report unavailable and resume within the free plan.
 
-The hosted **agent connection platform** is operational. Full GitHub/ENS/Bloxchain qualification is separate and is not claimed complete: GitHub OAuth client secret/callback setup, reviewed/funded dedicated Sepolia operational signers, per-request publication/policy approvals, real agent identity/account and mined execution evidence remain prerequisites. Missing integrations remain unavailable. No wallet private keys, chain writes, model API or invented research result was added by deployment.
+The hosted **agent connection platform** is operational. Full participant qualification still requires separate GitHub App verification, dedicated operational signers, per-request approvals and execution evidence. Missing integrations remain unavailable. No wallet private keys, chain writes, model API or invented research result was added by deployment.

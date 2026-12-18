@@ -113,6 +113,9 @@ describe('operator consent', () => {
     expect(consentOutcome({ ...record, revokedAt: now }, now).detail).toEqual({
       reason: 'consent_revoked',
     });
+    expect(
+      consentOutcome({ ...record, revokedAt: new Date(now.getTime() + 5000) }, now).detail,
+    ).toEqual({ reason: 'consent_revoked' });
     expect(consentOutcome(record, deadline).detail).toEqual({ reason: 'consent_expired' });
   });
 

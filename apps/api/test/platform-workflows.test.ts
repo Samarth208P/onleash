@@ -295,6 +295,45 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     );
     expect(response.json()).toMatchObject({ allowed: false, reason: 'approval_required' });
   });
+  it('groups only completed comparisons by version, agent and selected period', async () => {
+    const c = await connected();
+    const path = '/agents/' + c.agent_id + '/metrics';
+    const v1 = { task: 'repo-summary-v1', evaluator: 'readback-v1', runtime: '1.0' };
+    const v2 = { ...v1, runtime: '2.0' };
+    const passed = (evaluation: typeof v1) => ({
+      ...result(),
+      detail: { rubric: v1.task, evaluation },
+    });
+    const outcomes: CheckOutcome[] = [
+      result(),
+      passed(v1),
+      {
+        result: 'failed',
+        method: 'repo_summary_readback',
+        observed_at: new Date().toISOString(),
+        detail: { reason: 'summary_differs_from_source', evaluation: v1 },
+      },
+      passed(v2),
+    ];
+    for (const outcome of outcomes) {
+      vi.mocked(runtime.execute).mockResolvedValueOnce(outcome);
+      expect((await enqueue(c)).statusCode).toBe(202);
+      await runPlatformJobOnce(sql, runtime);
+    }
+    expect((await get(path, ownerToken)).json().evaluations).toEqual([
+      { ...v1, passed: 1, failed: 1 },
+      { ...v2, passed: 1, failed: 0 },
+    ]);
+    expect(
+      (await get(path + '?from=2000-01-01T00:00:00Z&to=2000-01-02T00:00:00Z', ownerToken)).json()
+        .evaluations,
+    ).toEqual([]);
+    expect((await get(path, strangerToken)).statusCode).toBe(404);
+    const second = await connected();
+    expect(
+      (await get('/agents/' + second.agent_id + '/metrics', ownerToken)).json().evaluations,
+    ).toEqual([]);
+  });
   it('isolates agent history and pauses new research without resetting quota', async () => {
     const c = await connected();
     const path = '/agents/' + c.agent_id;

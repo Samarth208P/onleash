@@ -21,6 +21,7 @@ import {
   type Summary,
 } from './index.js';
 
+const runtimeVersion = '1.0';
 const requestSchema = z
   .object({
     jsonrpc: z.literal('2.0'),
@@ -117,7 +118,7 @@ export function createRuntimeService(options: RuntimeOptions) {
         description: 'Reads one public repository README at a pinned commit.',
         url,
         protocolVersion: '0.3.0',
-        version: '1.0',
+        version: runtimeVersion,
         preferredTransport: 'JSONRPC',
         capabilities: {},
         defaultInputModes: ['application/json'],
@@ -201,6 +202,7 @@ export function createRuntimeService(options: RuntimeOptions) {
           kind: 'message',
           role: 'agent',
           messageId: rpc.data.id,
+          metadata: { runtimeVersion },
           parts: [{ kind: 'data', data: attest(options.seed, job, summary) }],
         },
       });

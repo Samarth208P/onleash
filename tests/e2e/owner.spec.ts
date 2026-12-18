@@ -53,6 +53,8 @@ test('owner downloads both redacted formats across pages and recovers from cance
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await button('View profile').click();
     await expect(page.getByText(/Export all 505 decisions/)).toBeVisible();
+    await page.getByText('Repository summary accuracy', { exact: true }).click();
+    await expect(page.getByText('No versioned comparisons in this period.')).toBeVisible();
     const downloads: string[] = [];
     page.on('download', (d) => downloads.push(d.suggestedFilename()));
     await button('Export period as CSV').click();

@@ -239,6 +239,17 @@ const metricsSchema = z
   .object({
     from: z.string().datetime(),
     to: z.string().datetime(),
+    evaluations: z
+      .array(
+        z.object({
+          task: z.string(),
+          evaluator: z.string(),
+          runtime: z.string(),
+          passed: countSchema,
+          failed: countSchema,
+        }),
+      )
+      .default([]),
     verified_research: countSchema,
     verified_github: countSchema,
     unresolved: countSchema,
@@ -683,6 +694,25 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
               totals.
             </p>
           )}
+          <details>
+            <summary>Repository summary accuracy</summary>
+            <p>
+              Each check compares a signed summary with an independent read of the same commit. Only
+              completed, versioned comparisons count. Older jobs, cancellations and unavailable
+              checks are excluded.
+            </p>
+            {metrics.evaluations.length === 0 && <p>No versioned comparisons in this period.</p>}
+            {metrics.evaluations.map(({ task, evaluator, runtime, passed, failed }) => (
+              <p key={JSON.stringify([task, evaluator, runtime])}>
+                <strong>
+                  {passed} of {passed + failed} matched
+                </strong>{' '}
+                · {failed} mismatched
+                <br />
+                Task {task} · Evaluator {evaluator} · Reported runtime {runtime}
+              </p>
+            ))}
+          </details>
           <PeriodDownload root={root} metrics={metrics} />
         </>
       )}
