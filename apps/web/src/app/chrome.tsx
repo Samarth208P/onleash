@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useId, type ReactNode } from 'react';
-import gsap from 'gsap';
+import './platform-motion.css';
 import { SmoothScroll } from './smooth';
 export function notify(text: string) {
   window.dispatchEvent(new CustomEvent('onleash-notice', { detail: text }));
@@ -80,7 +80,7 @@ export function Logo() {
   );
 }
 /**
- * Floating navigation. On wide screens the menu is open at the top of the page and folds into the
+ * Floating navigation. On wide screens the menu opens at the top of the homepage and folds into the
  * plus button once the visitor scrolls; the button opens it again. On small screens it starts closed.
  */
 function Nav({ path }: { path: string }) {
@@ -110,7 +110,7 @@ function Nav({ path }: { path: string }) {
     };
   }, []);
   useEffect(() => setChoice(null), [path]);
-  const open = choice ?? (top && wide);
+  const open = choice ?? (top && wide && path === '/');
   const current = links
     .filter(([href]) => href === path || (href !== '/' && path.startsWith(href + '/')))
     .sort(([a], [b]) => b.length - a.length)[0]?.[0];
@@ -207,23 +207,6 @@ export function Chrome({ children }: { children: ReactNode }) {
     window.addEventListener('onleash-notice', hear);
     return () => window.removeEventListener('onleash-notice', hear);
   }, []);
-  useEffect(() => {
-    if (home || path === '/platform' || path === '/platform/connect' || path === '/demo') return;
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const main = document.getElementById('main');
-      // App pages settle in after navigation instead of appearing at once.
-      if (main)
-        gsap.from(main.children, {
-          autoAlpha: 0,
-          y: 24,
-          duration: 0.7,
-          stagger: 0.06,
-          ease: 'expo.out',
-        });
-    });
-    return () => mm.revert();
-  }, [path, home]);
   if (path === '/platform' || path === '/platform/connect' || path === '/demo')
     return (
       <div className="desk-shell">

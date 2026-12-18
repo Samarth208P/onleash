@@ -117,21 +117,34 @@
   min-height: 240px;
   margin: 10px -10% -7%;
 }
+.desk-piece {
+  position: absolute;
+  height: 100%;
+  top: 0;
+}
 .desk-art img {
   position: absolute;
   object-fit: contain;
   width: 100%;
   height: 100%;
 }
+.desk-art.single .desk-bot {
+  width: 100%;
+  right: 0;
+}
 .desk-art .desk-bot {
   right: 3%;
   width: 46%;
-  transform: rotate(11deg);
+}
+.desk-bot img {
+  rotate: 11deg;
 }
 .desk-art .desk-lead {
   left: -5%;
   width: 66%;
-  transform: rotate(-12deg);
+}
+.desk-lead img {
+  rotate: -12deg;
 }
 .desk-entry {
   background: var(--panel);

@@ -1,4 +1,5 @@
 'use client';
+import { Rise } from '../rise';
 import { Logo } from '../chrome';
 import '../invitation-base.css';
 import './invitation.css';
@@ -152,7 +153,9 @@ function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
   const busy = !!phase;
   return (
     <div className="platform-panel desk-login">
-      <h2>Sign in</h2>
+      <h2>
+        <Rise>Sign in</Rise>
+      </h2>
       <p>Signing in with GitHub doesn’t grant repository access.</p>
       <form action={github.bind(null, false)}>
         <input type="hidden" name="invite" value={invite} />
@@ -251,9 +254,11 @@ function OwnerBoundary({
         <div className="desk-welcome">
           <section className="desk-poster">
             <h1>
-              Your agents,
+              <Rise>Your agents,</Rise>
               <br />
-              <em>your authority.</em>
+              <em>
+                <Rise>your authority.</Rise>
+              </em>
             </h1>
             <p>Review requests and control agent access.</p>
             <Scene />
@@ -296,7 +301,9 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
         </OwnerBoundary>
       ) : (
         <div className="desk-body">
-          <h1>Organizations</h1>
+          <h1>
+            <Rise>Organizations</Rise>
+          </h1>
           <OrganizationWorkspace apiOrigin={apiOrigin} />
         </div>
       )}
@@ -351,9 +358,11 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           </a>
         ))}
       </nav>
-      <div className="desk-heading">
+      <div className="desk-heading" key={view}>
         <div>
-          <h1>{home ? 'Your workspace' : sections[view]}</h1>
+          <h1>
+            <Rise>{home ? 'Your workspace' : sections[view]!}</Rise>
+          </h1>
           {home && (
             <p>
               {agents.length} {agents.length === 1 ? 'agent' : 'agents'} ·{' '}
@@ -361,7 +370,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
             </p>
           )}
         </div>
-        {home && <Scene />}
+        <Scene section={view} />
       </div>
       <div className="platform-account">
         <div className="platform-account-who">
@@ -1165,7 +1174,9 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
               <strong>{event.organization_name}</strong> invites your agent
             </p>
           )}
-          <h1 className="mock-title">Connect your agent.</h1>
+          <h1 className="mock-title">
+            <Rise>Connect your agent.</Rise>
+          </h1>
           <Notice text={error} error />
           {event ? (
             <>

@@ -1,4 +1,5 @@
 'use client';
+import { Rise } from '../rise';
 import { useRouter } from 'next/navigation';
 import { Info, notify } from '../chrome';
 export default function Setup() {
@@ -7,7 +8,9 @@ export default function Setup() {
     <main className="work">
       <section className="band">
         <span className="chip">Participant</span>
-        <h1>Set up your agent.</h1>
+        <h1>
+          <Rise>Set up your agent.</Rise>
+        </h1>
         <p className="intro">Open the private invitation from your organizer.</p>
       </section>
       <form
