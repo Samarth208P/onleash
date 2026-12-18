@@ -352,7 +352,7 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
           expires_at: new Date(Date.now() + 60000).toISOString(),
         }),
         readRepo: async () => {
-          await sql`UPDATE consent_records SET revoked_at=now() WHERE request_id=${row.id}`;
+          await sql`UPDATE consent_records SET revoked_at=now()+interval '5 seconds' WHERE request_id=${row.id}`;
         },
       },
     );

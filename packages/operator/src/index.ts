@@ -50,7 +50,8 @@ function failed(reason: string, observedAt: Date, method = consentMethod): Check
 /** The current outcome for a stored consent record. Revoked or past-deadline consent fails. */
 export function consentOutcome(record: ConsentRecord | null, now = new Date()): CheckOutcome {
   if (!record) return failed('consent_missing', now);
-  if (record.revokedAt && record.revokedAt <= now) return failed('consent_revoked', now);
+  // Revocation is immediate. The database clock can lead the API clock.
+  if (record.revokedAt !== null) return failed('consent_revoked', now);
   if (record.expiresAt <= now) return failed('consent_expired', now);
   return {
     result: 'verified',
