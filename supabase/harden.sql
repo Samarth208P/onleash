@@ -3,18 +3,18 @@ BEGIN;
 REVOKE ALL ON ALL TABLES IN SCHEMA leash FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA leash FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA leash FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA leash TO leash_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA leash TO leash_app;
-REVOKE INSERT, UPDATE, DELETE ON leash.leash_migrations FROM leash_app;
-REVOKE UPDATE, DELETE ON leash.platform_agent_audit, leash.platform_decisions,
-  leash.platform_action_transitions, leash.platform_action_receipts FROM leash_app;
-REVOKE DELETE ON leash.platform_actions, leash.platform_action_attempts,
-  leash.platform_agent_keys, leash.platform_connections FROM leash_app;
+REVOKE ALL ON ALL TABLES IN SCHEMA leash FROM leash_app;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA leash FROM leash_app;
+GRANT SELECT ON leash.leash_migrations TO leash_app;
+GRANT SELECT, INSERT ON leash.platform_agent_audit, leash.platform_decisions, leash.platform_action_transitions, leash.platform_action_receipts TO leash_app;
+GRANT SELECT, INSERT, UPDATE ON leash.agent_requests, leash.agents, leash.chain_transactions, leash.challenges, leash.check_outcomes, leash.check_runs, leash.consent_records, leash.github_install_nonces, leash.github_installations, leash.organizations, leash.outbox, leash.participant_checks, leash.platform_accounts, leash.platform_action_attempts, leash.platform_actions, leash.platform_agent_keys, leash.platform_agent_operations, leash.platform_agents, leash.platform_challenges, leash.platform_codes, leash.platform_connect_sessions, leash.platform_connections, leash.platform_events, leash.platform_identities, leash.platform_jobs, leash.platform_organization_owners, leash.platform_passkeys, leash.platform_sessions, leash.platform_tokens, leash.rate_buckets, leash.steps TO leash_app;
+GRANT DELETE ON leash.platform_challenges, leash.platform_codes, leash.platform_connect_sessions, leash.platform_passkeys, leash.platform_sessions, leash.platform_tokens, leash.rate_buckets TO leash_app;
+GRANT USAGE ON SEQUENCE leash.platform_action_transitions_id_seq, leash.platform_agent_audit_id_seq TO leash_app;
 DO $$
 DECLARE
   relation record;
 BEGIN
-  FOR relation IN SELECT tablename FROM pg_tables WHERE schemaname = 'leash' LOOP
+  FOR relation IN SELECT tablename FROM pg_tables WHERE schemaname = 'leash' AND has_table_privilege('leash_app',format('leash.%I',tablename),'SELECT') LOOP
     EXECUTE format('ALTER TABLE leash.%I ENABLE ROW LEVEL SECURITY', relation.tablename);
     EXECUTE format('DROP POLICY IF EXISTS leash_backend_access ON leash.%I', relation.tablename);
     EXECUTE format('CREATE POLICY leash_backend_access ON leash.%I FOR ALL TO leash_app USING (true) WITH CHECK (true)', relation.tablename);

@@ -8,6 +8,8 @@ import {
   sha256,
   type Database,
 } from '../src/database.js';
+import { executeGithub, TransientGithubError } from '../src/services/actions/github.js';
+import { proposal as sdkProposal } from '../../../packages/sdk/src/index.js';
 import { proposal, registerActions, runAction } from '../src/services/actions/index.js';
 
 const agent = randomUUID(),
@@ -32,6 +34,23 @@ it('denies untyped operations, malformed targets and body smuggling on reads', (
     { body: ' ' },
   ])
     expect(proposal.safeParse({ ...comment, ...patch }).success).toBe(false);
+});
+it('agrees with the SDK on proposal fields and UTF-8 text near the request budget', () => {
+  for (const [body, repo, valid] of [
+    ['文'.repeat(10000), 'acme/docs', true],
+    ['文'.repeat(10001), 'acme/docs', false],
+    ['x', 'acme/..', false],
+    ['x\u0000', 'acme/docs', false],
+    [' ', 'acme/docs', false],
+  ] as const) {
+    const input = { action: comment.action, issue: 42, body, repo };
+    expect(sdkProposal.safeParse(input).success).toBe(valid);
+    expect(proposal.safeParse({ ...input, connection_id, access_token }).success).toBe(valid);
+    if (valid)
+      expect(
+        Buffer.byteLength(JSON.stringify({ ...input, connection_id, access_token })),
+      ).toBeLessThan(32768);
+  }
 });
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('Action review and recovery', () => {
@@ -78,6 +97,56 @@ describe.skipIf(!url)('Action review and recovery', () => {
     await sql.end();
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin.end();
+  });
+  it('distinguishes interrupted reads, oversize bodies and ambiguous recovery', async () => {
+    const target = {
+      id: randomUUID(),
+      repo: 'acme/docs',
+      action: 'github:comment' as const,
+      body: 'ok',
+      issue: 42,
+    };
+    const beforePost = vi.fn(async () => true);
+    try {
+      vi.stubGlobal(
+        'fetch',
+        async () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.error(Error('interrupted'));
+              },
+            }),
+          ),
+      );
+      await expect(executeGithub(target, false, beforePost)).rejects.toBeInstanceOf(
+        TransientGithubError,
+      );
+      vi.stubGlobal('fetch', async () => new Response('x'.repeat(8 * 1024 * 1024 + 1)));
+      await expect(executeGithub(target, false, beforePost)).rejects.toThrow('too large');
+      vi.stubGlobal('fetch', async (url: string) => {
+        if (url.endsWith('/access_tokens')) return Response.json({ token: 'fixture' });
+        if (url.endsWith('/docs'))
+          return Response.json({ id: 1, full_name: target.repo, description: null });
+        if (url.endsWith('/42')) return Response.json({ id: 1, number: 42, title: 'Docs' });
+        const first = url.endsWith('&page=1');
+        return Response.json(
+          [
+            {
+              id: first ? 10 : 11,
+              issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
+              performed_via_github_app: { id: 123 },
+              body: 'ok\n\n<!-- onleash:' + target.id + ' -->',
+            },
+          ],
+          { headers: first ? { link: '<https://api.github.com/next>; rel="next"' } : {} },
+        );
+      });
+      await expect(executeGithub(target, true, beforePost)).rejects.toThrow('Outcome unresolved');
+      expect(beforePost).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it('keeps pending decisions visible ahead of a full page of newer outcomes', async () => {
     const request = (await post('', comment)).json();

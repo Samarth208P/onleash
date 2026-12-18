@@ -18,8 +18,27 @@ export async function handleRequest(request: Request, ip: string): Promise<Respo
   const method = request.method;
   if (method !== 'GET' && method !== 'POST' && method !== 'OPTIONS' && method !== 'HEAD')
     return new Response(null, { status: 405 });
-  const payload = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
-  if (payload && payload.length > 32768) return new Response(null, { status: 413 });
+  let payload: Buffer | undefined;
+  if (request.body) {
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        size += chunk.value.length;
+        if (size > 32768) {
+          await reader.cancel().catch(() => {});
+          return new Response(null, { status: 413 });
+        }
+        chunks.push(chunk.value);
+      }
+    } catch {
+      return new Response(null, { status: 400 });
+    }
+    payload = Buffer.concat(chunks);
+  }
   instance ??= createHostedApp().catch((error: unknown) => {
     instance = undefined;
     throw error;

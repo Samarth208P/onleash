@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { expect, it, vi } from 'vitest';
-import { AgentCardResolver, ClientFactory } from '@a2a-js/sdk/client';
+import { DefaultAgentCardResolver, ClientFactory } from '@a2a-js/sdk/client';
 import { discover } from '../src/index.js';
 it('separates declared skills from tasks and rejects cross-origin interfaces', async () => {
-  const resolver = vi.spyOn(AgentCardResolver.default, 'resolve');
+  const resolver = vi.spyOn(DefaultAgentCardResolver.prototype, 'resolve');
   const factory = vi.spyOn(ClientFactory.prototype, 'createFromAgentCard');
   const card = {
     name: 'Docs',
@@ -23,6 +23,21 @@ it('separates declared skills from tasks and rejects cross-origin interfaces', a
     await expect(discover('https://other.example')).rejects.toThrow();
   } finally {
     vi.restoreAllMocks();
+  }
+});
+
+it('bounds card reads and respects caller cancellation', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async (_, init) => {
+      expect(init?.redirect).toBe('error');
+      init?.signal?.throwIfAborted();
+      return new Response('x'.repeat(1024 * 1024 + 1));
+    };
+    await expect(discover('https://docs.example')).rejects.toThrow();
+    await expect(discover('https://docs.example', AbortSignal.abort())).rejects.toThrow();
+  } finally {
+    globalThis.fetch = original;
   }
 });
 
