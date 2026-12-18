@@ -178,6 +178,21 @@ export function registerAgents(
  FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id WHERE c.agent_id=${id} AND d.created_at>=${from} AND d.created_at<${to}
  )
  SELECT totals.*,decisions.*,
+ (SELECT coalesce(json_agg(scores ORDER BY task,evaluator,runtime),'[]'::json) FROM (
+  SELECT result #>> '{detail,evaluation,task}' AS task,
+    result #>> '{detail,evaluation,evaluator}' AS evaluator,
+    result #>> '{detail,evaluation,runtime}' AS runtime,
+    count(*) FILTER(WHERE state='succeeded')::int AS passed,
+    count(*) FILTER(WHERE state='failed')::int AS failed
+  FROM platform_jobs WHERE agent_id=${id} AND finished_at>=${from} AND finished_at<${to}
+    AND result->>'method'='repo_summary_readback'
+    AND result #>> '{detail,evaluation,task}' IS NOT NULL
+    AND result #>> '{detail,evaluation,evaluator}' IS NOT NULL
+    AND result #>> '{detail,evaluation,runtime}' IS NOT NULL
+    AND ((state='succeeded' AND result->>'result'='passed')
+      OR (state='failed' AND result->>'result'='failed' AND result #>> '{detail,reason}'='summary_differs_from_source'))
+  GROUP BY 1,2,3
+ ) scores) AS evaluations,
  (SELECT count(*)::int FROM platform_jobs WHERE agent_id=${id} AND state IN ('failed','succeeded','cancelled') AND finished_at IS NULL) AS undated_jobs,
  (SELECT count(*)::int FROM platform_jobs j WHERE j.agent_id=${id} AND j.state='succeeded' AND j.result->>'method'='repo_summary_readback' AND j.finished_at>=${from} AND j.finished_at<${to}) verified_research,
  (SELECT count(*)::int FROM platform_action_receipts r JOIN platform_actions a ON a.id=r.action_id WHERE a.agent_id=${id} AND r.created_at>=${from} AND r.created_at<${to}) verified_github,

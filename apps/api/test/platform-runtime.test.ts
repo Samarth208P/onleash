@@ -96,6 +96,7 @@ describe('managed platform runtime over HTTP', () => {
         method: 'repo_summary_readback',
         detail: {
           rubric: 'repo-summary-v1',
+          evaluation: { task: 'repo-summary-v1', evaluator: 'readback-v1', runtime: '1.0' },
           proof: {
             job: { request_id: job.agent_id, repo: repository, commit },
             summary: summarize(commit, source),
@@ -147,7 +148,10 @@ describe('managed platform runtime over HTTP', () => {
       expect(await runtime.execute(job, AbortSignal.timeout(5000))).toMatchObject({
         result: 'failed',
         method: 'repo_summary_readback',
-        detail: { reason: 'summary_differs_from_source' },
+        detail: {
+          reason: 'summary_differs_from_source',
+          evaluation: { task: 'repo-summary-v1', evaluator: 'readback-v1', runtime: '1.0' },
+        },
       });
     }, true);
   });

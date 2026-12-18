@@ -10,7 +10,7 @@
 
 # Leash
 
-Start with the [Docker owner preview](docs/owner-preview.md) for the new demo, agent profiles, approvals and receipts. The hosted links above point to the earlier project. See the [architecture](docs/architecture/README.md) and the original [assessment](docs/agent-management-report.md).
+[Try the guided demo](https://onleash-pearl.vercel.app/demo) without signing in, or open the [owner workspace](https://onleash-pearl.vercel.app/platform). The [Docker guide](docs/owner-preview.md) covers local setup, approvals and receipts. See the [architecture](docs/architecture/README.md) and the original [assessment](docs/agent-management-report.md).
 
 AI agents are starting to work across apps, teams and events. Every new destination brings the same questions: **Whose agent is this? What can it do here? How do we cut off access?**
 
@@ -42,13 +42,13 @@ An identity travels with the agent. Permission belongs to a specific connection.
 
 The **hosted connection demo** is available in the [owner workspace](https://onleash-pearl.vercel.app/platform) and [receiving portal](https://onleash-portal.vercel.app/connect).
 
-1. **Create a research agent** in the owner workspace after wallet sign-in. Leash manages its signing key and bounded runtime. You can also register an existing agent using its own key proof.
+1. **Create a research agent** in the owner workspace after signing in. Leash manages its signing key and bounded runtime. You can also register an existing agent using its own key proof.
 2. **Open the receiving portal** and choose **Connect and run research** to request one public-repository research job. Ordinary **Connect with Leash** grants access without starting work.
 3. **Review the request** in the consent window: organization, event, role, resource, expiry and call limit. Select your agent and approve.
 4. **Inspect the result.** The worker reads a pinned public GitHub commit, verifies the signed result against the source, and checks authorization again before the portal displays it.
 5. **Revoke the connection** in Leash, then try again. The next protected operation is denied.
 
-The hosted demo event allows **20 authorized calls per agent** and expires **5 January 2027, 00:00 IST**. Revocation is permanent for that event/agent pair; reconnecting does not reset its quota. Wallet owners can create one organization and recover its integration key; existing provisioned keys remain supported. See the [demo configuration and operating limits](docs/vercel-deployment.md).
+The hosted demo event allows **20 authorized calls per agent** and expires **5 January 2027, 00:00 IST**. Revocation is permanent for that event/agent pair; reconnecting does not reset its quota. Owners can create one organization and rotate its integration key. Existing provisioned keys remain supported. See the [demo configuration and operating limits](docs/vercel-deployment.md).
 
 ## Built for ENS + ParticleCS
 
@@ -92,7 +92,7 @@ Connection usage counts authorized operations, not model tokens. The protocol is
 
 The hosted workflow supports wallet-owned organization creation, managed agent setup and durable repository research after connection. See [connected workflows](docs/connected-workflows.md). A research result is separate from ENS/ParticleCS qualification; the [qualified agent manifest](docs/deployments/onleash-qualified-agent.json) records that additional path for one agent. The [public policy rejection](docs/deployments/onleash-policy-rejection.json) is recorded separately.
 
-Open [organization setup](https://onleash-pearl.vercel.app/platform/organizations), publish access rules, and copy the generated server configuration. Follow the [organization quickstart](docs/organization-quickstart.md) for the receiving-app starter and an allow/revoke/deny rehearsal. Create an organization with your owner wallet or use an existing provisioned key. Store the one-time integration key on your receiving server; no Leash deployment is needed for hosted integrations.
+Open [organization setup](https://onleash-pearl.vercel.app/platform/organizations), publish access rules, and copy the generated server configuration. Follow the [organization quickstart](docs/organization-quickstart.md) for the receiving-app starter and an allow/revoke/deny rehearsal. Sign in to create an organization or use an existing provisioned key. Store the one-time integration key on your receiving server; no Leash deployment is needed for hosted integrations.
 
 ## Run it yourself
 

@@ -18,6 +18,12 @@ docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no
 
 See the [local operations guide](local-operations.md) for backup verification, agent key rotation, audit history, health checks and private GitHub fixture setup.
 
+## Reading research results
+
+Under **Agents → View profile → Results**, expand **Repository summary accuracy**. Each eligible job compares a signed `repo-summary-v1` result against a second read of the same commit. The `readback-v1` evaluator requires an exact match. Counts use the selected UTC period and the completion time. A mismatch counts once. Missing sources, invalid signatures, cancellations and legacy jobs without evaluation labels are excluded. These can still affect execution totals.
+
+The runtime version is self-reported metadata outside the signature. A missing version is shown as `unknown`. Changing the task or comparison rules requires a new version. This comparison measures reproducibility for this task only.
+
 ## Optional integrations
 
 The root .env is ignored. Set GITHUB_LOGIN_CLIENT_ID and GITHUB_LOGIN_CLIENT_SECRET for a GitHub OAuth application registered with callback `http://localhost:3000/auth/github/callback`. Recreate the API after changing its environment. GitHub login does not grant repository access. Existing wallet users should sign in first and link GitHub from Settings to preserve ownership.
@@ -34,13 +40,13 @@ The following checks remain before calling each part complete. A passing local b
 
 | Phase | Available locally | Remaining acceptance work |
 | --- | --- | --- |
-| 0 · Baseline | Docker stack, migrations, restricted database role and health checks | Keep hosted callbacks, database and worker rehearsal on hold until deployment is requested. |
+| 0 · Baseline | Docker stack, migrations, restricted database role and health checks | Vercel and Supabase are live. Verify a full GitHub authorization with a consenting account and rehearse hosted recovery. |
 | 1 · Experience | Guided demo, mobile navigation, light-only interface, focused owner views | Observe five owners connecting an agent, reviewing a proposal and finding its receipt without coaching. Record where they hesitate. |
 | 2 · Accounts | GitHub, passkeys and optional wallet access | Rehearse recovery and migration with existing grants, history and agent identities. Verify that losing one factor cannot bypass proof of ownership. |
 | 3 · Agents | Pairing instructions, profiles, rotation, pause controls and access history | Verify an old receipt after external key rotation in a separate client. Test reconnecting after rotation with a fresh grant. |
 | 4 · Approvals | Pending requests, one-time decisions and outcome updates | Verify concurrent decisions, expiry and pause before dispatch across separate browsers. Editing a sample creates a new request only in the demo. |
 | 5 · GitHub | Local fixture for scoped repository access, rejection and revocation | With explicit permission, approve a comment in the fixture, match its returned ID and body, then simulate response loss and confirm reconciliation without a duplicate. |
-| 6 · Evidence | Full-period and loaded-row CSV and JSON exports, verified across pages and connections in PostgreSQL | Add versioned evaluation tasks and measure browser memory use for large exports. |
+| 6 · Evidence | Full-period and loaded-row CSV and JSON exports, verified across pages and connections in PostgreSQL | Repository summaries now record versioned comparisons. See the [browser measurements](project-audit-2026-12-18.md) and repeat on low-memory devices. |
 | 7 · Integrations | Local adapters and example receiver | Have an independent developer verify a receipt and denial after revocation. Validate signed webhook delivery and document SDK distribution. |
 | 8 · Beta | Local restore drill and operational checks | Review accessibility, retention, deletion, support and isolation. Rehearse hosted recovery and rollback before opening registration. |
 
@@ -48,4 +54,4 @@ The later testnet and financial releases remain separate and outside this local 
 
 ## Release status
 
-This preview has no hosted credentials or live payment authority. Before public use, complete the [hosting rehearsal](netlify-deployment.md), verify live OAuth and installation binding, test with an independent receiving app and five owners, and measure service consumption. The local restore drill is separate from the required hosted backup and recovery plan. Hosted provider quotas, privacy and deletion, independently reviewed financial controls and public launch are separate release decisions.
+Docker uses local credentials. The [hosted deployment](vercel-deployment.md) runs on Vercel and Supabase. Netlify remains an optional prototype. Before expanding the beta, verify live OAuth and installation binding, test with an independent receiving app and five owners, and measure service consumption. The local restore drill is separate from the required hosted backup and recovery plan. Hosted provider quotas, privacy and deletion, independently reviewed financial controls and public launch are separate release decisions.

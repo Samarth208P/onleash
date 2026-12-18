@@ -48,6 +48,14 @@ const rpcSchema = z.object({
   result: z.object({
     kind: z.literal('message'),
     role: z.literal('agent'),
+    metadata: z
+      .object({
+        runtimeVersion: z
+          .string()
+          .regex(/^\d{1,4}\.\d{1,4}(?:\.\d{1,4})?$/)
+          .optional(),
+      })
+      .optional(),
     parts: z.tuple([z.object({ kind: z.literal('data'), data: z.unknown() })]),
   }),
 });
@@ -135,10 +143,11 @@ export async function performRuntimeCheck(
       };
     return unavailable('runtime_job_unavailable');
   }
-  let proof;
+  let proof, runtimeVersion: string | undefined;
   try {
     const wire = rpcSchema.parse(JSON.parse(await readBounded(response, 8192)));
     if (wire.id !== nonce) throw Error('Response ID mismatch');
+    runtimeVersion = wire.result.metadata?.runtimeVersion;
     proof = verifyProof(wire.result.parts[0].data, job, pem);
   } catch {
     return {
@@ -166,12 +175,18 @@ export async function performRuntimeCheck(
       detail: { latency_ms: Date.now() - start },
     };
   const independent = await research(job.repo, proof.summary.commit, signal);
+  // Version labels describe the comparison, outside the signed proof.
+  const evaluation = {
+    task: job.operation,
+    evaluator: 'readback-v1',
+    runtime: runtimeVersion ?? 'unknown',
+  };
   if (JSON.stringify(independent) !== JSON.stringify(proof.summary))
     return {
       result: 'failed',
       method: 'repo_summary_readback',
       observed_at,
-      detail: { reason: 'summary_differs_from_source' },
+      detail: { evaluation, reason: 'summary_differs_from_source' },
     };
   return {
     result: 'passed',
@@ -184,7 +199,7 @@ export async function performRuntimeCheck(
       { kind: 'github_commit', ref: proof.summary.commit },
       { kind: 'readme_sha256', ref: proof.summary.readme_sha256 },
     ],
-    detail: { rubric: 'repo-summary-v1', duration_ms: Date.now() - start, proof },
+    detail: { rubric: 'repo-summary-v1', duration_ms: Date.now() - start, evaluation, proof },
   };
 }
 
