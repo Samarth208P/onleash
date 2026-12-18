@@ -8,6 +8,8 @@ import {
   metricsPath,
   exportActivity,
   exportPeriod,
+  exportRequest,
+  ExportRateLimit,
   exportLimit,
   type Proposal,
 } from './owner';
@@ -18,6 +20,7 @@ import './owner.css';
 
 async function read<T>(path: string) {
   const reply = await platformRead(path, 'owner');
+  if (!reply.ok && reply.rateLimited) throw new ExportRateLimit(reply.error);
   if (!reply.ok) throw Error(reply.error);
   return reply.data as T;
 }
@@ -371,12 +374,15 @@ function FileDownload({
   index?: number;
   after?: string | null;
 }) {
+  const [waiting, setWaiting] = useState(false);
   const [format, setFormat] = useState<'csv' | 'json'>();
   const [count, setCount] = useState(0);
   const [error, setError] = useState('');
   const total = part ? part.allowed + part.denied : metrics.allowed + metrics.denied;
   useEffect(() => {
     if (!format) return;
+    const controller = new AbortController();
+    setWaiting(false);
     let active = true;
     setError('');
     setCount(0);
@@ -385,7 +391,11 @@ function FileDownload({
       part ? { ...metrics, ...part } : metrics,
       format,
       async (path) => {
-        const page = await validated(path, exportSchema);
+        const page = await exportRequest(
+          () => validated(path, exportSchema),
+          controller.signal,
+          setWaiting,
+        );
         if (!active) throw Error('Cancelled');
         return page;
       },
@@ -414,6 +424,7 @@ function FileDownload({
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [format, metrics, root, part, after, index]);
   if (!total) return null;
@@ -429,9 +440,17 @@ function FileDownload({
         {format ? (
           <>
             <span role="status">
-              Preparing {count} of {total} decisions…
+              {waiting ? (
+                'Export limit reached. Resuming in about a minute.'
+              ) : (
+                <>
+                  Preparing {count} of {total} decisions…
+                </>
+              )}
             </span>
-            <button onClick={() => setFormat(undefined)}>Stop after this page</button>
+            <button onClick={() => setFormat(undefined)}>
+              {waiting ? 'Cancel export' : 'Stop after this page'}
+            </button>
           </>
         ) : (
           <>

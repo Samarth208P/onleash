@@ -131,6 +131,38 @@ export function exportActivity(rows: ExportRow[], format: 'csv' | 'json') {
 type DecisionWindow = { from: string; to: string; allowed: number; denied: number };
 type DecisionPage = { items: ExportRow[]; next_cursor: string | null };
 
+export class ExportRateLimit extends Error {}
+
+export async function exportRequest<T>(
+  request: () => Promise<T>,
+  signal: AbortSignal,
+  waiting: (state: boolean) => void,
+) {
+  signal.throwIfAborted();
+  try {
+    return await request();
+  } catch (error) {
+    if (!(error instanceof ExportRateLimit)) throw error;
+    signal.throwIfAborted();
+    waiting(true);
+    // The API resets each bucket every UTC minute. Retry the same read once.
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', abort);
+        resolve();
+      }, 61000);
+      signal.addEventListener('abort', abort, { once: true });
+    });
+    signal.throwIfAborted();
+    waiting(false);
+    return request();
+  }
+}
+
 export async function exportPeriod(
   root: string,
   period: DecisionWindow,
