@@ -1,10 +1,12 @@
 'use server';
+import { destinationTag, signInDestination } from './destination';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { api, flowCookie, flowOptions, saveSession } from './client';
 export async function github(link: boolean, form?: FormData) {
-  let target = '/platform?signin=unavailable';
+  const destination = link ? 'settings' : destinationTag(form?.get('invite'));
+  let target = signInDestination(destination, 'unavailable');
   try {
     const flow = z
       .object({
@@ -13,8 +15,6 @@ export async function github(link: boolean, form?: FormData) {
         url: z.string().startsWith('https://github.com/login/oauth/authorize?'),
       })
       .parse(await api('github/start', { link }, link));
-    const invite = String(form?.get('invite') ?? '');
-    const destination = /^(session|event)=[a-f0-9-]{36}$/i.test(invite) ? invite : '';
     (await cookies()).set(
       flowCookie,
       [flow.state, flow.verifier, destination].join('.'),

@@ -10,13 +10,23 @@ import { github, sessions, revokeOthers, walletLink, verifyLink } from './action
 export function SignInStatus() {
   const [status, setStatus] = useState('');
   useEffect(() => {
-    setStatus(new URLSearchParams(window.location.search).get('signin') ?? '');
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('signin')) return;
+    setStatus(url.searchParams.get('signin') ?? '');
+    url.searchParams.delete('signin');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   }, []);
-  if (!status) return null;
+  if (status === 'cancelled')
+    return (
+      <p className="platform-note" role="status">
+        GitHub sign-in cancelled. Try again or choose another sign-in method.
+      </p>
+    );
+  if (!['unavailable', 'failed'].includes(status)) return null;
   return (
     <p className="platform-note platform-error" role="alert">
       {status === 'unavailable'
-        ? 'GitHub sign-in is unavailable. Check configuration or sign in again before linking.'
+        ? 'GitHub sign-in is unavailable. Try again or use a linked sign-in method.'
         : 'GitHub sign-in could not be completed. Use the original sign-in method if that account is already linked.'}
     </p>
   );
@@ -62,7 +72,10 @@ export function AccountSecurity() {
     <section className="platform-panel">
       <h2>Sign-in and recovery</h2>
       <Passkey />
-      <p>Link within five minutes. Either method can sign you in.</p>
+      <p>
+        Add a backup sign-in method within five minutes of signing in. If you lose a device, sign in
+        another way and revoke its session.
+      </p>
       {methods.map((m) => (
         <p key={m.provider}>
           {m.provider === 'github' ? 'GitHub ID' : 'Wallet'} <code>{m.provider_id}</code>

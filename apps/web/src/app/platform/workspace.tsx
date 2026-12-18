@@ -153,7 +153,7 @@ function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
   return (
     <div className="platform-panel desk-login">
       <h2>Sign in</h2>
-      <p>Choose repositories after signing in.</p>
+      <p>Signing in with GitHub doesn’t grant repository access.</p>
       <form action={github.bind(null, false)}>
         <input type="hidden" name="invite" value={invite} />
         <button className="btn black">Continue with GitHub</button>
@@ -238,7 +238,7 @@ function OwnerBoundary({
   }, [load]);
   return (
     <>
-      <SignInStatus />
+      {!loading && <SignInStatus />}
       {loading ? (
         <p role="status">Checking your session…</p>
       ) : owner ? (
@@ -629,7 +629,7 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
           <h2>Create your organization</h2>
           <p>Offchain administration · No gas.</p>
           <WalletProviders>
-            <OwnerBoundary>{() => <OwnedOrganizations />}</OwnerBoundary>
+            <OwnerBoundary invite="organizations">{() => <OwnedOrganizations />}</OwnerBoundary>
           </WalletProviders>
         </section>
         <section className="platform-panel">
