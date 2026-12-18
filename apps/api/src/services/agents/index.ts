@@ -103,9 +103,19 @@ export function registerAgents(
   }
   app.get(base + '/activity', async (req) => {
     const { id } = await owned(req.params, req.headers.authorization);
-    const { cursor } = z.object({ cursor: z.string().uuid().optional() }).parse(req.query);
+    const paging = z.object({ cursor: z.string().uuid().optional() }).strict();
+    const query = z
+      .union([
+        paging,
+        paging
+          .extend({ from: z.string().datetime(), to: z.string().datetime() })
+          .refine((v) => Date.parse(v.to) > Date.parse(v.from)),
+      ])
+      .parse(req.query);
+    const { cursor } = query;
     const rows =
       await sql`SELECT d.id,d.connection_id,d.action,d.resource,d.allowed,d.reason,d.created_at FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id WHERE c.agent_id=${id}
+ ${'from' in query ? sql`AND d.created_at>=${new Date(query.from)} AND d.created_at<${new Date(query.to)}` : sql``}
  ${cursor ? sql`AND (d.created_at,d.id)<(SELECT p.created_at,p.id FROM platform_decisions p JOIN platform_connections pc ON pc.id=p.connection_id WHERE p.id=${cursor} AND pc.agent_id=${id})` : sql``}
  ORDER BY d.created_at DESC,d.id DESC LIMIT 51`;
     return { items: rows.slice(0, 50), next_cursor: rows.length > 50 ? rows[49]!.id : null };

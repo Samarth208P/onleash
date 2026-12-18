@@ -1,4 +1,5 @@
 'use client';
+import { Effect, State, walletError } from '../../features/agents/status';
 import { Passkey } from './passkey';
 import { useState, useEffect } from 'react';
 import { useAccount, useSignMessage } from 'wagmi';
@@ -25,6 +26,7 @@ export function AccountSecurity() {
   const [methods, setMethods] = useState<{ provider: string; provider_id: string }[]>([]);
   const [active, setActive] = useState<Awaited<ReturnType<typeof sessions>>>([]);
   const [message, setMessage] = useState('');
+  const [phase, setPhase] = useState('');
   const [busy, setBusy] = useState(false);
   const { address } = useAccount(),
     { signMessageAsync } = useSignMessage(),
@@ -45,11 +47,14 @@ export function AccountSecurity() {
       await action();
       await refresh();
       setMessage('Account updated.');
-    } catch {
+    } catch (e) {
       setMessage(
-        'Could not update this account. Sign in again and check that the credential is unused.',
+        e instanceof Error && e.name === 'WalletPrompt'
+          ? e.message
+          : 'Account update failed. Sign in again and retry.',
       );
     } finally {
+      setPhase('');
       setBusy(false);
     }
   }
@@ -57,10 +62,7 @@ export function AccountSecurity() {
     <section className="platform-panel">
       <h2>Sign-in and recovery</h2>
       <Passkey />
-      <p>
-        Link a second method within five minutes of signing in. Either method can restore access if
-        you lose the other.
-      </p>
+      <p>Link within five minutes. Either method can sign you in.</p>
       {methods.map((m) => (
         <p key={m.provider}>
           {m.provider === 'github' ? 'GitHub ID' : 'Wallet'} <code>{m.provider_id}</code>
@@ -72,23 +74,48 @@ export function AccountSecurity() {
             <button className="btn">Link GitHub</button>
           </form>
         ) : (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => {
-              if (!address) {
-                openConnectModal?.();
-                return;
-              }
-              void run(async () => {
-                const c = await walletLink(address);
-                await verifyLink(c.challenge_id, await signMessageAsync({ message: c.message }));
-              });
-            }}
-          >
-            {address ? 'Sign to link wallet' : 'Connect optional wallet'}
-          </button>
+          <>
+            {address && (
+              <Effect target={address} kind="Signature · No gas">
+                This wallet can sign in to your account.
+              </Effect>
+            )}
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || (!address && !openConnectModal)}
+              title={!address && !openConnectModal ? 'Loading wallets' : undefined}
+              onClick={() => {
+                if (!address) {
+                  openConnectModal?.();
+                  return;
+                }
+                void run(async () => {
+                  setPhase('Preparing signature…');
+                  const c = await walletLink(address);
+                  setPhase('Awaiting wallet…');
+                  let signature;
+                  try {
+                    signature = await signMessageAsync({ message: c.message });
+                  } catch (e) {
+                    const reason = new Error(walletError(e));
+                    reason.name = 'WalletPrompt';
+                    throw reason;
+                  }
+                  setPhase('Verifying signature…');
+                  await verifyLink(c.challenge_id, signature);
+                });
+              }}
+            >
+              {phase ? (
+                <State tone="busy">{phase}</State>
+              ) : address ? (
+                'Link wallet'
+              ) : (
+                'Connect wallet'
+              )}
+            </button>
+          </>
         ))}
       <h3>Active sessions</h3>
       {active.map((item) => (
@@ -104,10 +131,10 @@ export function AccountSecurity() {
           disabled={busy}
           onClick={() => void run(revokeOthers)}
         >
-          Sign out other sessions
+          {busy && !phase ? 'Signing out…' : 'End other sessions'}
         </button>
       )}
-      <p role="status">{message}</p>
+      <p role={message && message !== 'Account updated.' ? 'alert' : 'status'}>{message}</p>
     </section>
   );
 }

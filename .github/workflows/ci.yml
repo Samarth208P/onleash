@@ -13,6 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    if: github.repository != 'Samarth208P/onleash' || github.event.repository.private != false
+    steps:
+      - run: echo "::warning::Backend CI skipped outside the public upstream repository. Run pnpm check and pnpm test with disposable PostgreSQL."
   backend:
     # Keep compute on the requested public repository and standard free runners.
     if: github.repository == 'Samarth208P/onleash' && github.event.repository.private == false
@@ -20,7 +25,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_DB: leash_test
           POSTGRES_USER: leash_test
@@ -42,7 +47,8 @@ jobs:
           package-manager-cache: false
       - run: npm install --global pnpm@11.9.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build:packages
+      - run: pnpm audit --prod --audit-level high
+      - run: pnpm audit --audit-level high
       - run: pnpm check
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
         with:

@@ -84,25 +84,79 @@ export function decide(
             : 'rejected',
   };
 }
-export function exportActivity(rows: PlatformDecision[], format: 'csv' | 'json') {
-  const entries = rows.map(({ id, action, allowed, created_at }) => ({
-    id,
-    action,
-    allowed,
-    created_at,
-  }));
-  if (format === 'json') return JSON.stringify(entries, null, 2);
+function activityFile(format: 'csv' | 'json') {
+  const parts = [format === 'csv' ? 'id,action,allowed,created_at' : '['];
   const cell = (value: unknown) =>
     '"' +
     String(value)
-      .replace(/^(?=\s*[=+@-])/, "'")
+      .replace(/^(?=[\t\r]|\s*[=+@-])/, "'")
       .replaceAll('"', '""') +
     '"';
-  return [
-    'id,action,allowed,created_at',
-    ...entries.map((row) => Object.values(row).map(cell).join(',')),
-  ].join('\r\n');
+  return {
+    append(rows: PlatformDecision[]) {
+      if (!rows.length) return;
+      const entries = rows.map(({ id, action, allowed, created_at }) => ({
+        id,
+        action,
+        allowed,
+        created_at,
+      }));
+      if (format === 'csv') {
+        parts.push(
+          '\r\n',
+          entries.map((row) => Object.values(row).map(cell).join(',')).join('\r\n'),
+        );
+      } else {
+        if (parts.length > 1) parts.push(',');
+        parts.push(entries.map((row) => JSON.stringify(row)).join(','));
+      }
+    },
+    finish() {
+      if (format === 'json') parts.push(']');
+      return parts;
+    },
+  };
 }
+
+export function exportActivity(rows: PlatformDecision[], format: 'csv' | 'json') {
+  const file = activityFile(format);
+  file.append(rows);
+  return file.finish().join('');
+}
+
+type DecisionWindow = { from: string; to: string; allowed: number; denied: number };
+type DecisionPage = { items: PlatformDecision[]; next_cursor: string | null };
+
+export async function exportPeriod(
+  root: string,
+  period: DecisionWindow,
+  format: 'csv' | 'json',
+  fetchPage: (path: string) => Promise<DecisionPage>,
+  progress: (count: number) => void,
+) {
+  const path = root + '/activity?from=' + period.from + '&to=' + period.to;
+  const seen = new Set<string>();
+  const file = activityFile(format);
+  const changed = () => Error('History changed. Refresh results before downloading again.');
+  let allowed = 0;
+  let cursor: string | null = null;
+  do {
+    const page: DecisionPage = await fetchPage(path + (cursor ? '&cursor=' + cursor : ''));
+    if (!page.items.length && page.next_cursor) throw changed();
+    for (const row of page.items) {
+      if (seen.has(row.id)) throw changed();
+      seen.add(row.id);
+      if (row.allowed) allowed++;
+    }
+    if (allowed > period.allowed || seen.size - allowed > period.denied) throw changed();
+    file.append(page.items);
+    progress(seen.size);
+    cursor = page.next_cursor;
+  } while (cursor);
+  if (allowed !== period.allowed || seen.size - allowed !== period.denied) throw changed();
+  return file.finish();
+}
+
 export function metricsPath(id: string, from: string, to: string) {
   const start = Date.parse(from),
     end = Date.parse(to);

@@ -1,4 +1,4 @@
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 
 import {
   apiErrorSchema,
@@ -32,7 +32,7 @@ const notFound = {
 export async function participantCall<T>(
   token: string,
   suffix: string,
-  schema: ZodType<T, ZodTypeDef, unknown>,
+  schema: ZodType<T>,
   body?: unknown,
 ): Promise<ApiResult<T>> {
   if (!setupTokenPattern.test(token)) return notFound;

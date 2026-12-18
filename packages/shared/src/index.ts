@@ -44,7 +44,7 @@ export const checkOutcomeSchema = z
       .array(z.object({ kind: z.string().max(100), ref: z.string().max(2048) }).strict())
       .max(32)
       .optional(),
-    detail: z.record(z.unknown()).optional(),
+    detail: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 export type CheckOutcome = z.infer<typeof checkOutcomeSchema>;

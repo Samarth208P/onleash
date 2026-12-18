@@ -1,4 +1,5 @@
 /* global document, innerWidth */
+import { checkDemo } from './check-demo.mjs';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
@@ -125,41 +126,12 @@ try {
   const context = await browser.newContext({ reducedMotion: 'reduce' }),
     p = await context.newPage(),
     operator = privateKeyToAccount(generatePrivateKey());
-  const demo = await context.newPage();
-  const unexpected = [];
-  demo.on('request', (request) => {
-    if (
-      request.method() !== 'GET' ||
-      new URL(request.url()).origin !== webOrigin ||
-      request.url().includes('/v1/')
-    )
-      unexpected.push(request.url());
-  });
-  await demo.setViewportSize({ width: 390, height: 844 });
-  await demo.goto(webOrigin + '/demo');
-  const demoButton = (name) => demo.getByRole('button', { name, exact: true });
-  await expect(demo.getByText(/Expires in /)).toBeVisible();
-  await demoButton('Approve once').press('Enter');
-  await demoButton('Open sample receipt').click();
-  await expect(demo.getByText('GitHub · acme/docs #42 · Sample comment 1')).toBeVisible();
-  await demoButton('Revoke access').click();
-  await expect(demo.getByText('Access revoked. Future requests are blocked.')).toBeVisible();
-  await demoButton('Restart demo').click();
-  await demoButton('Reject').click();
-  await expect(demo.getByText('You rejected this request.')).toBeVisible();
-  await demoButton('Restart demo').click();
-  await demoButton('Revoke access').click();
-  await expect(demoButton('Approve once')).toHaveCount(0);
-  assert.ok(
-    await demo.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    'Mobile demo overflows',
-  );
-  assert.deepEqual(unexpected, []);
-  await demo.close();
+  await checkDemo(context, webOrigin);
   await context.exposeFunction('signOwnerMessage', async (raw) =>
     operator.signMessage({ message: { raw } }),
   );
   await context.addInitScript((address) => {
+    let rejectOnce = true;
     globalThis.ethereum = {
       isMetaMask: true,
       on() {},
@@ -167,6 +139,10 @@ try {
       request: async ({ method, params }) => {
         if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
         if (method === 'eth_chainId') return '0xaa36a7';
+        if (method === 'personal_sign' && rejectOnce) {
+          rejectOnce = false;
+          throw Object.assign(Error('User rejected request'), { code: 4001 });
+        }
         if (method === 'personal_sign') return globalThis.signOwnerMessage(params[0]);
         if (method === 'wallet_requestPermissions' || method === 'wallet_getPermissions') return [];
         throw Error('Unsupported test wallet method');
@@ -174,14 +150,17 @@ try {
     };
   }, operator.address);
   await p.goto(webOrigin + '/platform');
-  await expect(p.getByRole('heading', { name: 'Your agents, your authority.' })).toBeVisible();
-  if (!(await p.getByRole('button', { name: 'Sign in with wallet', exact: true }).isVisible())) {
+  await expect(p.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await p.getByText('Already use a wallet?', { exact: true }).click();
+  if (!(await p.getByRole('button', { name: 'Sign in', exact: true }).isVisible())) {
     await p.getByRole('button', { name: 'Connect wallet', exact: true }).click();
     await p.getByRole('button', { name: 'Browser Wallet', exact: false }).click();
   }
-  await p.getByRole('button', { name: 'Sign in with wallet', exact: true }).click();
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(p.getByText(/Signature declined/)).toBeVisible();
+  await p.getByRole('button', { name: 'Retry' }).click();
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
-  await p.getByText('Register an existing agent', { exact: true }).click();
+  await p.getByText('Register agent', { exact: true }).click();
   const keys = generateKeyPairSync('ed25519');
   await p.getByLabel('Agent name', { exact: true }).fill('Atlas research agent');
   await p
@@ -192,6 +171,7 @@ try {
     .getByLabel('Ed25519 public key')
     .fill(keys.publicKey.export({ format: 'pem', type: 'spki' }).toString());
   await p.getByRole('button', { name: 'Create ownership challenge' }).click();
+  await p.getByText('Signing challenge', { exact: true }).click();
   const challenge = await p.locator('pre.platform-code').innerText();
   await p
     .getByLabel('Agent signature')
@@ -206,7 +186,8 @@ try {
   await expect(popup.getByRole('heading', { name: 'Review access' })).toBeVisible();
   await expect(popup.getByText('Open research hackathon', { exact: true }).last()).toBeVisible();
   await expect(popup.getByText('tasks:read', { exact: true })).toBeVisible();
-  await popup.getByRole('button', { name: 'Approve and connect agent' }).click();
+  await popup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+  await popup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(popup.getByRole('heading', { name: 'Your agent is connected.' })).toBeVisible();
   await popup.getByRole('button', { name: 'Return to the event' }).click();
   await expect(
@@ -217,19 +198,21 @@ try {
   await p.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(p.getByText('1 of 2 authorized calls', { exact: false })).toBeVisible();
   // Revoking asks for confirmation first.
-  p.once('dialog', (dialog) => dialog.accept());
-  await p.getByRole('button', { name: 'Revoke connection', exact: true }).click();
-  await expect(p.getByText('Researcher · Inactive', { exact: false })).toBeVisible();
+  await p.getByText('Manage access', { exact: true }).click();
+  await p.getByRole('button', { name: 'Revoke connection' }).click();
+  await p.getByRole('button', { name: 'Confirm revocation' }).click();
+  await expect(p.getByText('Revoked', { exact: true })).toBeVisible();
   await receiver.getByRole('button', { name: 'Read protected event resource' }).click();
   await expect(receiver.getByRole('status')).toContainText('Access denied: inactive');
   await p.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await p.locator('.desk-nav a[href="#activity"]').click();
   await expect(p.getByText('Denied: tasks:read', { exact: true })).toBeVisible();
   await p.getByRole('button', { name: 'For organizations' }).click();
   await p.getByLabel('Organization API key').fill(org.api_key);
   await p.getByRole('button', { name: 'Open organization workspace' }).click();
   await expect(p.getByRole('heading', { name: 'Open research sprint', exact: true })).toBeVisible();
   // Event rules are published from a dialog.
-  await p.getByRole('button', { name: 'Create an event or task' }).click();
+  await p.getByRole('button', { name: 'Create event' }).click();
   await expect(p.getByLabel('Name', { exact: true })).toBeVisible();
   await p.getByLabel('Name', { exact: true }).fill('Documentation task');
   await p.getByLabel('Rules and purpose').fill('Read documentation and return a summary.');
@@ -316,20 +299,20 @@ try {
     )
     .toBe(401);
   await p.goto(webOrigin + '/platform');
-  await p.getByRole('button', { name: 'For agent owners' }).click();
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
+  await p.locator('.desk-nav a[href="#developers"]').click();
   await p.getByLabel('New organization name').fill('Research organization browser test');
   await p.getByRole('button', { name: 'Create organization', exact: true }).click();
   await expect(
-    p.getByRole('heading', { name: 'Research organization browser test is ready' }),
+    p.getByRole('heading', { name: 'New integration key for Research organization browser test' }),
   ).toBeVisible();
-  await p.getByRole('button', { name: 'I saved the key. Hide it.' }).click();
-  p.once('dialog', (dialog) => dialog.accept());
+  await p.getByRole('button', { name: 'Saved securely' }).click();
   await p.getByRole('button', { name: 'Rotate integration key' }).click();
+  await p.getByRole('button', { name: 'Confirm rotation' }).click();
   await expect(
-    p.getByRole('heading', { name: 'Research organization browser test is ready' }),
+    p.getByRole('heading', { name: 'New integration key for Research organization browser test' }),
   ).toBeVisible();
-  await p.getByRole('button', { name: 'I saved the key. Hide it.' }).click();
+  await p.getByRole('button', { name: 'Saved securely' }).click();
   await p.getByRole('button', { name: 'Open Research organization browser test' }).click();
   await expect(p.getByRole('heading', { name: 'Your events and tasks' })).toBeVisible();
   await p.goto(webOrigin + '/dashboard');
@@ -337,7 +320,7 @@ try {
     p.getByText('No requests yet. Create your first request above.', { exact: true }),
   ).toBeVisible();
   await p.goto(webOrigin + '/platform');
-  await p.getByRole('button', { name: 'Create a research agent' }).click();
+  await p.getByRole('button', { name: 'Create research agent' }).click();
   await p.getByLabel('Research agent name').fill('Managed browser researcher');
   await p.getByRole('button', { name: 'Create managed agent' }).click();
   await expect(
@@ -383,11 +366,17 @@ try {
   await researchPopup
     .getByRole('combobox')
     .first()
-    .selectOption({ label: 'Managed browser researcher' })
+    .selectOption(
+      await researchPopup
+        .locator('option')
+        .filter({ hasText: /^Managed browser researcher ·/ })
+        .getAttribute('value'),
+    )
     .catch(async () => {
       throw Error('Research consent: ' + (await researchPopup.locator('main').innerText()));
     });
-  await researchPopup.getByRole('button', { name: 'Approve and connect agent' }).click();
+  await researchPopup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+  await researchPopup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(
     researchPopup.getByRole('heading', { name: 'Your agent is connected.' }),
   ).toBeVisible();
@@ -430,8 +419,14 @@ try {
   await secondPopup
     .getByRole('combobox')
     .first()
-    .selectOption({ label: 'Second managed researcher' });
-  await secondPopup.getByRole('button', { name: 'Approve and connect agent' }).click();
+    .selectOption(
+      await secondPopup
+        .locator('option')
+        .filter({ hasText: /^Second managed researcher ·/ })
+        .getAttribute('value'),
+    );
+  await secondPopup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+  await secondPopup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(
     secondPopup.getByRole('heading', { name: 'Your agent is connected.' }),
   ).toBeVisible();
@@ -460,8 +455,9 @@ try {
     }),
   });
   // Revoking asks for confirmation first.
-  p.once('dialog', (dialog) => dialog.accept());
+  await researchConnection.getByText('Manage access', { exact: true }).click();
   await researchConnection.getByRole('button', { name: 'Revoke connection' }).click();
+  await researchConnection.getByRole('button', { name: 'Confirm revocation' }).click();
   await researchPage.reload();
   await expect(researchPage.locator('main').getByRole('alert')).toContainText(
     'Research access was denied',

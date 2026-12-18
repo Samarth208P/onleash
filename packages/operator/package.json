@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "viem": "2.58.8",
-    "zod": "3.25.76",
     "@leash/shared": "workspace:*"
   }
 }

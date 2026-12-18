@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import type { PlatformAgent, PlatformDecision, PlatformConnection } from '@leash/shared';
 import { platformRead, platformWrite } from '../../app/platform/actions';
-import { status, metricsPath, exportActivity, type Proposal } from './owner';
+import { status, metricsPath, exportActivity, exportPeriod, type Proposal } from './owner';
+import { Effect, State } from './status';
 import { Rotation } from './controls';
 import { Review, useClock } from './review';
 import './owner.css';
@@ -18,11 +19,14 @@ function message(reason: unknown) {
     : 'Connection interrupted. Refresh to check the result.';
 }
 
-export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
+export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
+  const [revision, reload] = useState(0);
   const [items, setItems] = useState<Proposal[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
-  const [history, setHistory] = useState(false);
+  const [deciding, setDeciding] = useState<{ id: string; choice: 'approve' | 'reject' }>();
+  const [failure, setFailure] = useState('');
+  const [history, setHistory] = useState(outcomes);
   const now = useClock();
   useEffect(() => {
     let active = true;
@@ -39,10 +43,51 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [revision]);
+  // Only follow unfinished writes already on screen. Never reorder a review under the pointer.
+  const watching =
+    history &&
+    !busy &&
+    !error &&
+    items.some((item) => item.state === 'approved' || item.state === 'running');
+  useEffect(() => {
+    if (!watching) return;
+    let active = true;
+    let remaining = 12;
+    let timer = window.setTimeout(check, 5000);
+    async function check() {
+      if (!active) return;
+      if (!document.hidden) {
+        try {
+          const result = await read<{ items: Proposal[] }>('/actions');
+          if (!active) return;
+          const updates = new Map(result.items.map((item) => [item.id, item]));
+          setItems((previous) =>
+            previous.map((item) =>
+              item.state === 'approved' || item.state === 'running'
+                ? (updates.get(item.id) ?? item)
+                : item,
+            ),
+          );
+          remaining--;
+        } catch (e) {
+          if (active) setError(message(e) + ' Refresh the inbox to check the result.');
+          return;
+        }
+      }
+      if (active && remaining > 0) timer = window.setTimeout(check, 5000);
+    }
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [watching]);
   const pending = items.filter((item) => status(item, now) === 'pending');
   const visible = history ? items : pending;
   async function submit(request: Proposal, decision: 'approve' | 'reject') {
+    if (busy) return;
+    setDeciding({ id: request.id, choice: decision });
+    setFailure('');
     setBusy(true);
     setError('');
     try {
@@ -56,24 +101,21 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
       );
       setHistory(true);
     } catch (error) {
-      setError(message(error) + ' Refresh to check the current decision before trying again.');
+      setFailure(request.id);
+      setError(message(error) + ' Refresh before retrying.');
     } finally {
+      setDeciding(undefined);
       setBusy(false);
     }
   }
   return (
     <>
-      <nav className="owner-nav" aria-label="Owner workspace">
-        <a href="#owner-home">Home</a>
-        <a href="#agents">Agents</a>
-        <a href="#approvals">Approvals {pending.length || ''}</a>
-        <a href="#activity">Activity</a>
-        <a href="#settings">Settings</a>
-        <a href="#developers">Developer tools</a>
-      </nav>
-      <section className="owner-area" id="approvals">
+      <section className="owner-area desk-inbox">
         <div className="owner-meta">
-          <h2>Approvals</h2>
+          <h2>
+            {outcomes ? 'Requests and receipts' : 'Approvals'}
+            {!history && <span className="desk-count">{pending.length}</span>}
+          </h2>
           <div className="owner-tools">
             <button aria-pressed={!history} onClick={() => setHistory(false)}>
               Pending
@@ -88,7 +130,22 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
           <p role="status">Updating requests…</p>
         ) : (
           !visible.length &&
-          !error && <p>{history ? 'No requests yet.' : 'No requests waiting for review.'}</p>
+          !error && (
+            <div className="desk-clear">
+              <img alt="" src="/art/shield.webp" width="84" height="88" />
+              <h3>{history ? 'No requests yet.' : 'All caught up'}</h3>
+              <p>
+                {history
+                  ? 'Your requests and verified receipts will appear here.'
+                  : 'No requests waiting for review.'}
+              </p>
+              {!history && (
+                <a href="/demo" className="desk-inline">
+                  Practice a review ↗
+                </a>
+              )}
+            </div>
+          )
         )}
         {visible.map((request) => (
           <Review
@@ -96,11 +153,21 @@ export function Inbox({ refresh }: { refresh: () => Promise<void> }) {
             request={request}
             now={now}
             busy={busy || !!error}
+            pending={deciding?.id === request.id ? deciding.choice : undefined}
+            failed={failure === request.id && !!error}
             onDecision={(choice) => void submit(request, choice)}
           />
         ))}
-        <button disabled={busy} onClick={() => void refresh()}>
-          Refresh inbox
+        <button
+          className="desk-refresh"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError('');
+            reload((n) => n + 1);
+          }}
+        >
+          {error ? 'Retry' : 'Refresh inbox'}
         </button>
       </section>
     </>
@@ -112,6 +179,8 @@ type Profile = {
   keys: { id: string; valid_from: string; retired_at: string | null; public_key: string }[];
 };
 type Metrics = {
+  from: string;
+  to: string;
   verified_research: number;
   verified_github: number;
   unresolved: number;
@@ -126,6 +195,80 @@ type Metrics = {
   p95_ms: number | null;
 };
 type Page = { items: PlatformDecision[]; next_cursor: string | null };
+
+function download(parts: string[], format: 'csv' | 'json', name: string) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(
+    new Blob(parts, {
+      type: format === 'csv' ? 'text/csv' : 'application/json',
+    }),
+  );
+  link.href = url;
+  link.download = name + '.' + format;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
+  const [format, setFormat] = useState<'csv' | 'json'>();
+  const [count, setCount] = useState(0);
+  const [error, setError] = useState('');
+  const total = metrics.allowed + metrics.denied;
+  useEffect(() => {
+    if (!format) return;
+    let active = true;
+    setError('');
+    setCount(0);
+    exportPeriod(
+      root,
+      metrics,
+      format,
+      async (path) => {
+        const page = await read<Page>(path);
+        if (!active) throw Error('Cancelled');
+        return page;
+      },
+      setCount,
+    )
+      .then((parts) => {
+        if (active) download(parts, format, 'authorization-period');
+      })
+      .catch((e) => {
+        if (active) setError(message(e));
+      })
+      .finally(() => {
+        if (active) setFormat(undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [format, metrics, root]);
+  if (!total) return null;
+  return (
+    <>
+      <p>
+        Export all {total} decisions in this period. Files omit resource names, reasons and
+        connection IDs.
+      </p>
+      <div className="owner-tools">
+        {format ? (
+          <>
+            <span role="status">
+              Preparing {count} of {total} decisions…
+            </span>
+            <button onClick={() => setFormat(undefined)}>Cancel export</button>
+          </>
+        ) : (
+          <>
+            <button onClick={() => setFormat('csv')}>Export period as CSV</button>
+            <button onClick={() => setFormat('json')}>Export period as JSON</button>
+          </>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
 
 function Evidence({ id, connections }: { id: string; connections: PlatformConnection[] }) {
   const root = '/agents/' + id;
@@ -182,27 +325,17 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
     }
   }
   function save(format: 'json' | 'csv') {
-    if (!page) return;
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(
-      new Blob([exportActivity(page.items, format)], {
-        type: format === 'csv' ? 'text/csv' : 'application/json',
-      }),
-    );
-    link.href = url;
-    link.download = 'authorization-history.' + format;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (page) download([exportActivity(page.items, format)], format, 'authorization-history');
   }
   return (
     <div className="owner-record">
       {error && <p role="alert">{error}</p>}
       {profile && (
         <>
-          <p>Public key · SHA-256</p>
-          <code>{profile.fingerprint}</code>
           <details>
             <summary>Signing key history ({profile.keys.length})</summary>
+            <p>SHA-256</p>
+            <code>{profile.fingerprint}</code>
             {profile.keys.map((key) => (
               <div key={key.id}>
                 <p>
@@ -307,6 +440,7 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
             Source · onleash authorization decisions, actions and research jobs. Permission alone
             does not prove completion.
           </small>
+          <PeriodDownload root={root} metrics={metrics} />
         </>
       )}
       <h3>Authorization history · All dates</h3>
@@ -340,6 +474,113 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
   );
 }
 
+type AuditEntry = {
+  cursor: string;
+  event: string;
+  occurred_at: string;
+  connection_id: string | null;
+};
+type AuditPage = { items: AuditEntry[]; next_cursor: string | null };
+function Lifecycle({ agent, refresh }: { agent: PlatformAgent; refresh: () => Promise<void> }) {
+  const root = '/agents/' + agent.id;
+  const [audit, setAudit] = useState<AuditPage>();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [problem, setProblem] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  async function history(cursor?: string) {
+    setProblem('');
+    setBusy(true);
+    try {
+      const page = await read<AuditPage>(root + '/audit' + (cursor ? '?before=' + cursor : ''));
+      setAudit((old) => (cursor && old ? { ...page, items: [...old.items, ...page.items] } : page));
+    } catch (e) {
+      setProblem(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function rotate() {
+    setProblem('');
+    setBusy(true);
+    setNotice('');
+    try {
+      const current = await read<Profile>(root);
+      if (!current.keys.some((k) => !k.retired_at && k.public_key === agent.public_key))
+        throw Error('The key changed. Refresh before continuing.');
+      const reply = await platformWrite(root + '/keys/managed', 'owner', {
+        fingerprint: current.fingerprint,
+      });
+      if (!reply.ok) throw Error(reply.error);
+      setConfirm(false);
+      setNotice('Key rotated. Reconnect apps to restore access.');
+      await refresh();
+      await history();
+    } catch (e) {
+      setProblem(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="desk-life">
+      {agent.managed && !agent.disabled_at && (
+        <details>
+          <summary>Rotate signing key</summary>
+          <small>Requires sign-in within five minutes.</small>
+          {confirm && (
+            <Effect target={agent.name}>
+              Changes endpoint, revokes all connections and cancels pending requests.
+            </Effect>
+          )}
+          <div className="owner-tools">
+            {confirm ? (
+              <>
+                <button className="scope-final" disabled={busy} onClick={() => void rotate()}>
+                  {busy ? 'Rotating…' : 'Rotate key'}
+                </button>
+                <button disabled={busy} onClick={() => setConfirm(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button disabled={busy} onClick={() => setConfirm(true)}>
+                Review key change
+              </button>
+            )}
+          </div>
+        </details>
+      )}
+      <details
+        onToggle={(e) => {
+          if (e.currentTarget.open && !audit && !busy) void history();
+        }}
+      >
+        <summary>Access history</summary>
+        {audit?.items.map((item) => (
+          <div className="desk-event" key={item.cursor}>
+            <strong>{item.event.replaceAll('_', ' ')}</strong>
+            <time dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleString()}</time>
+            {item.connection_id && <small>Connection {item.connection_id.slice(0, 8)}</small>}
+          </div>
+        ))}
+        {audit && !audit.items.length && <p>No recorded changes yet.</p>}
+        {audit?.next_cursor && (
+          <button disabled={busy} onClick={() => void history(audit.next_cursor!)}>
+            Older changes
+          </button>
+        )}
+        {busy && <p role="status">Updating…</p>}
+      </details>
+      {problem && <p role="alert">{problem}</p>}
+      {notice && (
+        <p role="status">
+          <State tone="ok">{notice}</State>
+        </p>
+      )}
+    </div>
+  );
+}
 export function AgentProfile({
   agent,
   connections,
@@ -350,48 +591,146 @@ export function AgentProfile({
   refresh: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  type Action = 'pause' | 'resume' | 'disable';
+  const [busy, setBusy] = useState<Action>();
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState<Action>();
+  const [undo, setUndo] = useState<'resume' | 'pause'>();
+  const [confirm, setConfirm] = useState(false);
   const command = agent.paused_at ? 'resume' : 'pause';
-  async function control() {
-    setBusy(true);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(undefined), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  async function control(action: Action) {
+    if (busy) return;
+    setBusy(action);
     setError('');
+    setFailed(undefined);
+    setUndo(undefined);
     try {
-      const result = await platformWrite('/agents/' + agent.id + '/' + command, 'owner');
+      const result = await platformWrite('/agents/' + agent.id + '/' + action, 'owner');
       if (!result.ok) throw Error(result.error);
       await refresh();
+      setConfirm(false);
+      if (action !== 'disable') setUndo(action === 'pause' ? 'resume' : 'pause');
     } catch (e) {
+      setFailed(action);
       setError(message(e));
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   }
+  const own = connections.filter((c) => c.agent_id === agent.id);
+  const count = own.filter((c) => c.active).length;
   return (
-    <div className="owner-area">
-      <div className="owner-tools">
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Close profile' : 'View profile and results'}
-        </button>
-        {!agent.disabled_at && (
-          <button disabled={busy} onClick={() => void control()}>
-            {agent.paused_at ? 'Resume agent' : 'Pause agent'}
-          </button>
+    <>
+      <div className="scope-tools">
+        <h3>{agent.name}</h3>
+        {busy ? (
+          <State tone="busy">
+            {{ pause: 'Pausing…', resume: 'Resuming…', disable: 'Disabling…' }[busy]}
+          </State>
+        ) : (
+          <State tone={agent.disabled_at || agent.paused_at ? 'blocked' : count ? 'ok' : 'neutral'}>
+            {agent.disabled_at
+              ? 'Disabled'
+              : agent.paused_at
+                ? 'Paused'
+                : count
+                  ? 'Active'
+                  : 'Unconnected'}
+          </State>
         )}
       </div>
-      {agent.paused_at && !agent.disabled_at && (
-        <p role="status">Paused across onleash connections.</p>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {open && (
-        <>
-          {!agent.managed && !agent.disabled_at && <Rotation id={agent.id} refresh={refresh} />}
-          <Evidence
-            key={agent.public_key + agent.paused_at}
-            id={agent.id}
-            connections={connections.filter((c) => c.agent_id === agent.id)}
-          />
-        </>
-      )}
-    </div>
+      <p>
+        {agent.managed ? 'Managed' : 'External'} · {count} active{' '}
+        {count === 1 ? 'connection' : 'connections'}
+      </p>
+      <div className="owner-area">
+        <div className="owner-tools">
+          <button
+            aria-expanded={open}
+            onClick={() => {
+              setOpen(!open);
+              setConfirm(false);
+            }}
+          >
+            {open ? 'Close profile' : 'View profile'}
+          </button>
+          {!agent.disabled_at && (
+            <details className="scope-controls">
+              <summary aria-label={'Actions for ' + agent.name}>•••</summary>
+              <button disabled={!!busy} onClick={() => void control(command)}>
+                {busy === command
+                  ? command === 'pause'
+                    ? 'Pausing…'
+                    : 'Resuming…'
+                  : command === 'pause'
+                    ? 'Pause agent'
+                    : 'Resume agent'}
+              </button>
+              <button disabled={!!busy} className="scope-warning" onClick={() => setConfirm(true)}>
+                Disable agent
+              </button>
+            </details>
+          )}
+        </div>
+        {!agent.disabled_at && undo === command && (
+          <div className="scope-feedback" role="status">
+            <State tone="ok">✓ {command === 'resume' ? 'Agent paused.' : 'Agent resumed.'}</State>
+            <button onClick={() => void control(command)}>Undo</button>
+          </div>
+        )}
+        {confirm && !agent.disabled_at && (
+          <div className="scope-confirm">
+            <Effect target={agent.name}>
+              Permanently disables this agent, its key and all connections.
+            </Effect>
+            <div className="owner-tools">
+              <button disabled={!!busy} onClick={() => setConfirm(false)}>
+                Cancel
+              </button>
+              <button
+                disabled={!!busy}
+                className="scope-final"
+                onClick={() => void control('disable')}
+              >
+                {busy === 'disable' ? 'Disabling…' : 'Confirm disable'}
+              </button>
+            </div>
+          </div>
+        )}
+        {error && (
+          <div role="alert">
+            {error}{' '}
+            {failed && (failed === command || (failed === 'disable' && confirm)) && (
+              <button onClick={() => void control(failed)}>Retry</button>
+            )}
+          </div>
+        )}
+        {open && (
+          <>
+            <details>
+              <summary>Identity details</summary>
+              <p>{agent.description}</p>
+              <p>{agent.endpoint}</p>
+              <p>
+                {agent.managed
+                  ? 'Signing key held by onleash'
+                  : 'Key proven · Endpoint self-reported'}
+              </p>
+              <code>{agent.id}</code>
+            </details>
+            {!agent.managed && !agent.disabled_at && (
+              <Rotation id={agent.id} name={agent.name} refresh={refresh} />
+            )}
+            <Lifecycle agent={agent} refresh={refresh} />
+            <Evidence key={agent.public_key + agent.paused_at} id={agent.id} connections={own} />
+          </>
+        )}
+      </div>
+    </>
   );
 }

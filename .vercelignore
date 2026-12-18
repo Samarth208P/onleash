@@ -17,5 +17,11 @@ supabase/.branches/**
 contracts/out/**
 contracts/cache/**
 contracts/lib/**
+**/*.jks
+**/.secrets/**
+**/private-keys/**
+**/keystores/**
 **/.leash/**
+output/
+tmp/
 artifacts/**

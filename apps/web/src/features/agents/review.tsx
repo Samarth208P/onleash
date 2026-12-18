@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, type ReactNode } from 'react';
+import { State } from './status';
 import { status, type Proposal } from './owner';
 
 export function useClock() {
@@ -28,29 +29,52 @@ export function Review({
   request,
   now,
   busy,
+  pending,
+  failed,
+  sample = false,
   onDecision,
   children,
 }: {
   request: Proposal;
   now: number;
   busy: boolean;
+  pending?: 'approve' | 'reject' | undefined;
+  failed?: boolean;
+  sample?: boolean;
   onDecision: (choice: 'approve' | 'reject') => void;
   children?: ReactNode;
 }) {
   const state = status(request, now);
   const seconds = Math.ceil((Date.parse(request.expires_at) - now) / 1000);
   const receipt = request.receipt;
+  const reason = failed
+    ? 'Refresh to check the decision'
+    : busy
+      ? 'Wait for the current decision'
+      : !now
+        ? 'Checking expiry'
+        : request.action !== 'github:comment' || !request.body || !request.issue
+          ? 'Only complete comment requests can be approved'
+          : '';
+  const tone =
+    state === 'pending'
+      ? 'wait'
+      : state === 'running' || state === 'approved'
+        ? 'busy'
+        : state === 'verified'
+          ? 'ok'
+          : 'blocked';
   return (
     <article className="owner-review">
       <div className="owner-meta">
         <strong>
           {request.agent_name} · {request.organization_name}
         </strong>
-        <span>
+        <State tone={tone}>
           {state === 'pending' && now
             ? 'Expires in ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
             : state.replaceAll('_', ' ')}
-        </span>
+        </State>
       </div>
       <h3>
         {request.action === 'github:comment'
@@ -68,24 +92,32 @@ export function Review({
       {request.body !== null && (
         <>
           <blockquote dir="auto">{request.body}</blockquote>
-          <small>
-            GitHub Markdown includes a hidden operation ID to prevent duplicate comments.
-          </small>
+          {state === 'pending' && (
+            <small>
+              {sample
+                ? 'Sample only · Nothing will be published.'
+                : 'Offchain · Publishes once with a hidden duplicate-prevention ID.'}
+            </small>
+          )}
         </>
       )}
       {state === 'pending' ? (
         <div className="owner-tools">
+          {failed && <span role="alert">Refresh to verify this decision.</span>}
           <button
-            disabled={
-              busy || !now || request.action !== 'github:comment' || !request.body || !request.issue
-            }
+            title={reason || undefined}
+            disabled={!!reason}
             className="solid"
             onClick={() => onDecision('approve')}
           >
-            Approve once
+            {pending === 'approve' ? <State tone="busy">Approving…</State> : 'Approve once'}
           </button>
-          <button disabled={busy || !now} onClick={() => onDecision('reject')}>
-            Reject
+          <button
+            title={busy || !now ? reason : undefined}
+            disabled={busy || !now}
+            onClick={() => onDecision('reject')}
+          >
+            {pending === 'reject' ? <State tone="busy">Rejecting…</State> : 'Reject'}
           </button>
           {children}
         </div>

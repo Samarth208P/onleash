@@ -11,7 +11,13 @@
 **/*.tsbuildinfo
 .git
 .vercel
-.leash
+**/*.jks
+**/.secrets/**
+**/private-keys/**
+**/keystores/**
+**/.leash/**
+output/
+tmp/
 artifacts
 supabase/.temp
 supabase/.branches

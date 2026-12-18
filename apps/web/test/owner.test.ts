@@ -6,6 +6,7 @@ import {
   decide,
   status,
   exportActivity,
+  exportPeriod,
   metricsPath,
 } from '../src/features/agents/owner';
 
@@ -64,6 +65,59 @@ test('activity exports allowlist fields and neutralize spreadsheet formulas', ()
   const csv = exportActivity([row], 'csv');
   expect(csv).toContain("'=SUM(1)");
   expect(csv).not.toMatch(/private|secret|abc/);
+});
+test('period downloads follow fixed bounds and reject partial or duplicate results', async () => {
+  const period = {
+    from: '2026-12-01T00:00:00.000Z',
+    to: '2026-12-02T00:00:00.000Z',
+    allowed: 1,
+    denied: 1,
+  };
+  const row = {
+    id: '1',
+    action: '\tvalue',
+    created_at: period.from,
+    allowed: true,
+    reason: 'private',
+    resource: 'private',
+    connection_id: 'private',
+  };
+  const last = { ...row, id: '2', allowed: false };
+  const path = '/agents/id/activity?from=' + period.from + '&to=' + period.to;
+  const progress = () => {};
+  for (const format of ['csv', 'json'] as const) {
+    const paths: string[] = [];
+    const parts = await exportPeriod(
+      '/agents/id',
+      period,
+      format,
+      async (url) => {
+        paths.push(url);
+        return url === path
+          ? { items: [row], next_cursor: '1' }
+          : { items: [last], next_cursor: null };
+      },
+      progress,
+    );
+    expect(paths).toEqual([path, path + '&cursor=1']);
+    const data = parts.join('');
+    expect(data).not.toContain('private');
+    if (format === 'csv') {
+      expect(data).toEqual(exportActivity([row, last], format));
+      expect(data).toContain("'\tvalue");
+    } else expect(JSON.parse(data)).toEqual(JSON.parse(exportActivity([row, last], format)));
+  }
+  for (const items of [[row], [row, row], [last, { ...last, id: '3' }]]) {
+    await expect(
+      exportPeriod(
+        '/agents/id',
+        period,
+        'json',
+        async () => ({ items, next_cursor: null }),
+        progress,
+      ),
+    ).rejects.toThrow('History changed');
+  }
 });
 test('custom metric windows cover the entire last day UTC and reject inverted dates', () => {
   expect(metricsPath('id', '2026-11-30', '2026-12-01')).toBe(

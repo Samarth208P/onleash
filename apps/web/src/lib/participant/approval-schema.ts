@@ -7,7 +7,7 @@ const word = z.string().regex(/^0x[0-9a-fA-F]{64}$/);
 const field = z.object({ name: z.string(), type: z.string() });
 export const previewSchema = z.object({
   purpose: purposeSchema,
-  preview: z.record(z.unknown()),
+  preview: z.record(z.string(), z.unknown()),
   accepted: z.boolean(),
   typed_data: z
     .object({
@@ -19,7 +19,7 @@ export const previewSchema = z.object({
         })
         .strict(),
       primaryType: z.enum(['PublicationApproval', 'AccountPolicyApproval']),
-      types: z.record(z.array(field)),
+      types: z.record(z.string(), z.array(field)),
       message: z
         .object({
           requestId: z.string().uuid(),

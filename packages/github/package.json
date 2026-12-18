@@ -15,7 +15,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "octokit": "5.0.7",
     "@leash/shared": "workspace:*"
   }
 }

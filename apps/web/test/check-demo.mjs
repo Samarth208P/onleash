@@ -1,0 +1,42 @@
+/* global URL,document,innerWidth */
+import assert from 'node:assert/strict';
+import { expect } from '@playwright/test';
+export async function checkDemo(context, webOrigin) {
+  const demo = await context.newPage();
+  const unexpected = [];
+  demo.on('request', (request) => {
+    if (
+      request.method() !== 'GET' ||
+      new URL(request.url()).origin !== webOrigin ||
+      request.url().includes('/v1/')
+    )
+      unexpected.push(request.url());
+  });
+  await demo.setViewportSize({ width: 390, height: 844 });
+  await demo.goto(webOrigin + '/demo');
+  const demoButton = (name) => demo.getByRole('button', { name, exact: true });
+  await expect(demo.getByText(/Expires in /)).toBeVisible();
+  await expect(demo.getByRole('button', { name: /^(dark|light) theme$/i })).toHaveCount(0);
+  await expect(demo.locator('main')).toHaveCSS('background-color', 'rgb(220, 238, 255)');
+  await demoButton('Edit sample').click();
+  await demo.getByLabel('New comment').fill('Use the current runtime.');
+  await demoButton('Create new request').click();
+  await demoButton('Approve once').press('Enter');
+  await demoButton('Open sample receipt').click();
+  await expect(demo.getByText('GitHub · acme/docs #42 · Sample comment 1')).toBeVisible();
+  await expect(demo.getByText('Use the current runtime.', { exact: true })).toHaveCount(2);
+  await demoButton('Revoke access').click();
+  await expect(demo.getByText('Access revoked. Future requests are blocked.')).toBeVisible();
+  await demoButton('Restart demo').click();
+  await demoButton('Reject').click();
+  await expect(demo.getByText('You rejected this request.')).toBeVisible();
+  await demoButton('Restart demo').click();
+  await demoButton('Revoke access').click();
+  await expect(demoButton('Approve once')).toHaveCount(0);
+  assert.ok(
+    await demo.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    'Mobile demo overflows',
+  );
+  assert.deepEqual(unexpected, []);
+  await demo.close();
+}

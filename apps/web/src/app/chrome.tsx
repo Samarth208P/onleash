@@ -208,7 +208,7 @@ export function Chrome({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('onleash-notice', hear);
   }, []);
   useEffect(() => {
-    if (home) return;
+    if (home || path === '/platform' || path === '/platform/connect' || path === '/demo') return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const main = document.getElementById('main');
@@ -224,6 +224,18 @@ export function Chrome({ children }: { children: ReactNode }) {
     });
     return () => mm.revert();
   }, [path, home]);
+  if (path === '/platform' || path === '/platform/connect' || path === '/demo')
+    return (
+      <div className="desk-shell">
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
+        <div id="main" tabIndex={-1}>
+          {children}
+        </div>
+        {msg && <ErrorBubble key={seq} text={msg} />}
+      </div>
+    );
   return (
     <div className={`site${home ? ' is-home' : ''}`}>
       <SmoothScroll />
