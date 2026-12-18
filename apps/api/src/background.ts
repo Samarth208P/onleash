@@ -4,20 +4,32 @@ type BackgroundTask = 'checks' | 'webhooks' | 'maintenance' | 'research' | 'acti
 export function startBackgroundWorkers(
   tasks: Record<'checks' | 'webhooks', () => Promise<unknown>> &
     Partial<Record<'maintenance' | 'research' | 'actions', () => Promise<unknown>>>,
-  onError: (task: BackgroundTask) => void,
+  onError: (
+    task: BackgroundTask,
+    details: { category: 'timeout' | 'operation'; durationMs: number; failures: number },
+  ) => void,
   pollIntervalMs = 500,
 ) {
   const workers = (Object.keys(tasks) as BackgroundTask[]).map((name) => {
     const task = tasks[name]!;
     let active: Promise<void> | undefined;
+    let failures = 0;
     const interval = setInterval(() => {
       if (active) return;
       active = (async () => {
+        const start = Date.now();
         try {
           await task();
-        } catch {
+        } catch (error) {
           // Never pass provider errors to logs: they can contain URLs or credentials.
-          onError(name);
+          onError(name, {
+            category:
+              error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)
+                ? 'timeout'
+                : 'operation',
+            durationMs: Math.max(0, Date.now() - start),
+            failures: ++failures,
+          });
         }
       })().finally(() => {
         active = undefined;

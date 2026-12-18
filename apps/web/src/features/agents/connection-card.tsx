@@ -31,6 +31,14 @@ export function ConnectionCard({
     const timer = setTimeout(() => setNotice(''), 1500);
     return () => clearTimeout(timer);
   }, [notice]);
+  useEffect(() => {
+    if (!credential) return;
+    const timer = setTimeout(
+      () => setCredential(undefined),
+      Math.max(0, Date.parse(credential.expires_at) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [credential]);
   const busy = !!task;
   const owner = audience === 'owner';
   const dirty = limit !== String(c.max_calls);

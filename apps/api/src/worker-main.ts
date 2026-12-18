@@ -49,7 +49,7 @@ try {
         await prune();
       },
     },
-    (task) => console.error('Background operation failed:', task),
+    (task, details) => console.error('Background operation failed:', task, details),
     5000,
   );
   console.info('Leash durable worker ready');

@@ -58,4 +58,6 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm test:smoke
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
       - run: pnpm --filter @leash/contracts test

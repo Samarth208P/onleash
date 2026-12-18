@@ -27,18 +27,27 @@ export async function github(link: boolean, form?: FormData) {
   redirect(target);
 }
 export async function sessions() {
-  return z
-    .object({
-      items: z.array(
-        z.object({
-          id: z.string().uuid(),
-          created_at: z.string(),
-          expires_at: z.string(),
-          current_session: z.boolean(),
-        }),
-      ),
-    })
-    .parse(await api('sessions')).items;
+  const schema = z.object({
+    next_cursor: z.string().uuid().nullable().optional(),
+    items: z.array(
+      z.object({
+        id: z.string().uuid(),
+        created_at: z.string(),
+        expires_at: z.string(),
+        current_session: z.boolean(),
+      }),
+    ),
+  });
+  const page = schema.parse(await api('sessions'));
+  const seen = new Set<string>();
+  while (page.next_cursor) {
+    if (seen.has(page.next_cursor)) throw Error('Unable to load all sessions');
+    seen.add(page.next_cursor);
+    const next = schema.parse(await api('sessions?cursor=' + page.next_cursor));
+    page.items.push(...next.items);
+    page.next_cursor = next.next_cursor;
+  }
+  return page.items;
 }
 export async function revokeOthers() {
   await api('sessions/revoke', {});

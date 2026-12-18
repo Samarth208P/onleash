@@ -184,6 +184,25 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       denied: 53,
     });
     const path = root + '/activity' + range;
+    const downloaded = (await get(root + '/export' + range, ownerToken)).json();
+    expect(downloaded.items).toHaveLength(106);
+    expect(Object.keys(downloaded.items[0]).sort()).toEqual([
+      'action',
+      'allowed',
+      'created_at',
+      'id',
+    ]);
+    expect((await get(root + '/export' + range, strangerToken)).statusCode).toBe(404);
+    expect((await get(path + '&cursor=' + randomUUID(), ownerToken)).statusCode).toBe(400);
+    expect(
+      (await get(root + '/export?from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z', ownerToken))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await get(root + '/export?from=2025-01-01T00:00:00Z&to=2025-01-02T00:00:00Z', ownerToken)
+      ).json().items,
+    ).toEqual([]);
     expect((await get(path, strangerToken)).statusCode).toBe(404);
     expect((await get(root + '/activity?from=2026-12-01T00:00:00Z', ownerToken)).statusCode).toBe(
       400,
@@ -200,6 +219,25 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(new Set(rows.map((row) => row.id)).size).toBe(106);
     expect(rows.filter((row) => row.allowed)).toHaveLength(53);
     expect(rows.every((row) => row.created_at === '2026-12-01T00:00:00.000Z')).toBe(true);
+    expect(rows.map((r) => r.id)).toEqual(
+      rows
+        .map((r) => r.id)
+        .sort()
+        .reverse(),
+    );
+    await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason,created_at)
+    SELECT gen_random_uuid(),${first.id},'large-'||i,'hash','research:run','example',true,'fixture',
+    CASE WHEN i=1 THEN '2026-12-01T23:59:59.999999Z'::timestamptz ELSE '2026-12-01T12:00:00Z'::timestamptz END FROM generate_series(1,3001) i`;
+    let after = '',
+      count = 0;
+    for (let i = 0; i < 7; i++) {
+      const result = (await get(root + '/export' + range + after, ownerToken)).json();
+      count += result.items.length;
+      after = result.next_cursor ? '&cursor=' + result.next_cursor : '';
+    }
+    expect(after).toBe('');
+    expect(count).toBe(3107);
+    expect((await get(root + '/metrics' + range, ownerToken)).json().allowed).toBe(3054);
   });
   it('aggregates before cursor pagination and separates decisions from verified executions', async () => {
     const c = await connected();

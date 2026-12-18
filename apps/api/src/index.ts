@@ -65,8 +65,11 @@ try {
         webhooks: () => deliverOnce(sql),
         maintenance: throttled(60_000, () => pruneExpired(sql)),
       },
-      (task) =>
-        app.log.error({ task }, 'Background operation failed; durable lease will permit recovery'),
+      (task, details) =>
+        app.log.error(
+          { task, ...details },
+          'Background operation failed; durable lease will permit recovery',
+        ),
     );
 } catch {
   app.log.error(

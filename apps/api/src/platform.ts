@@ -1,3 +1,4 @@
+import { pageOrder, pageOf } from './paging.js';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { verifyMessage } from 'viem';
@@ -91,12 +92,12 @@ export function registerPlatform(
   },
 ) {
   const prefix = '/v1/platform';
-  const owner = async (header?: string) => {
+  const owner = async (header?: string, bucket: 'owner' | 'export' = 'owner') => {
     const [session] = await sql<
       { owner: string }[]
     >`SELECT owner FROM platform_sessions WHERE token_hash=${sha256(bearer(header))} AND role='owner' AND expires_at>now()`;
     if (!session) throw new ApiError(401, 'unauthorized', 'Your owner session has expired');
-    await rateLimit(sql, `owner:${session.owner}`, 60);
+    await rateLimit(sql, `${bucket}:${session.owner}`, 60);
     return session.owner;
   };
   registerRotation(app, sql, owner, origin);
@@ -123,20 +124,27 @@ export function registerPlatform(
     organization_name: e.organization_name,
     closed_at: e.closed_at,
   });
-  const connections = async (subject: string, organization: boolean) => {
+  const connections = async (subject: string, organization: boolean, query: unknown) => {
     const rows =
-      await sql`SELECT c.*, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, COALESCE(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at,
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT c.*, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, COALESCE(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at,
       e.organization_id, e.input->>'name' AS event_name, o.name AS organization_name, o.disabled AS organization_disabled
       FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id
       JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
       WHERE ${organization ? sql`e.organization_id=${subject}` : sql`a.owner=${subject}`}
-      ORDER BY c.created_at DESC LIMIT 200`;
-    return rows.map((row) => {
-      const view = { ...row };
-      for (const key of ['owner', 'disabled_at', 'closed_at', 'organization_disabled'])
-        delete view[key];
-      return { ...view, active: isActive(row as ConnectionRow) };
-    });
+      ) ${pageOrder(sql, query)}`;
+    const page = pageOf(rows);
+    return {
+      ...page,
+      items: page.items.map((row) => {
+        const view = { ...row };
+        for (const key of ['owner', 'disabled_at', 'closed_at', 'organization_disabled'])
+          delete view[key];
+        return {
+          ...view,
+          active: isActive(row as ConnectionRow) && row.used_calls < row.max_calls,
+        };
+      }),
+    };
   };
   app.post(prefix + '/auth/challenge', async (request) => {
     const { address, link } = z
@@ -201,10 +209,10 @@ export function registerPlatform(
 
   app.get(prefix + '/agents', async (request) => {
     const who = await owner(request.headers.authorization);
-    return {
-      items:
-        await sql`SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at,paused_at FROM platform_agents WHERE owner=${who} ORDER BY created_at DESC LIMIT 200`,
-    };
+    return pageOf(
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at,paused_at FROM platform_agents WHERE owner=${who}) ${pageOrder(sql, request.query, 200)}`,
+      200,
+    );
   });
   app.post(prefix + '/agents/challenge', async (request) => {
     const who = await owner(request.headers.authorization);
@@ -267,8 +275,9 @@ export function registerPlatform(
     const org = await organization(request.headers.authorization);
     const rows = await sql<
       EventRow[]
-    >`SELECT e.*,o.name AS organization_name FROM platform_events e JOIN organizations o ON o.id=e.organization_id WHERE organization_id=${org} ORDER BY created_at DESC LIMIT 200`;
-    return { items: rows.map(eventView) };
+    >`WITH visible AS NOT MATERIALIZED (SELECT e.*,o.name AS organization_name FROM platform_events e JOIN organizations o ON o.id=e.organization_id WHERE organization_id=${org}) ${pageOrder(sql, request.query)}`;
+    const page = pageOf(rows);
+    return { ...page, items: page.items.map(eventView) };
   });
   app.post(prefix + '/events', async (request, reply) => {
     const org = await organization(request.headers.authorization),
@@ -437,18 +446,19 @@ export function registerPlatform(
   });
   for (const audience of ['owner', 'organization'] as const) {
     const orgMode = audience === 'organization';
-    app.get(prefix + `/${audience}/connections`, async (request) => ({
-      items: await connections(
+    app.get(prefix + `/${audience}/connections`, async (request) =>
+      connections(
         await (orgMode ? organization : owner)(request.headers.authorization),
         orgMode,
+        request.query,
       ),
-    }));
+    );
     app.get(prefix + `/${audience}/activity`, async (request) => {
       const subject = await (orgMode ? organization : owner)(request.headers.authorization);
-      return {
-        items:
-          await sql`SELECT d.id,d.connection_id,d.action,d.resource,d.allowed,d.reason,d.created_at FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id WHERE ${orgMode ? sql`e.organization_id=${subject}` : sql`a.owner=${subject}`} ORDER BY d.created_at DESC LIMIT 200`,
-      };
+      return pageOf(
+        await sql`WITH visible AS NOT MATERIALIZED (SELECT d.id,d.connection_id,d.action,d.resource,d.allowed,d.reason,d.created_at FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id WHERE ${orgMode ? sql`e.organization_id=${subject}` : sql`a.owner=${subject}`}) ${pageOrder(sql, request.query, 200)}`,
+        200,
+      );
     });
     app.post<{ Params: { id: string } }>(
       prefix + `/${audience}/connections/:id/revoke`,
@@ -479,7 +489,7 @@ export function registerPlatform(
       id = uuid.parse(request.params.id);
     const [c] = await sql<
       { expires_at: Date }[]
-    >`SELECT c.expires_at FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL AND c.expires_at>now()`;
+    >`SELECT c.expires_at FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL AND c.expires_at>now() AND c.used_calls<c.max_calls`;
     if (!c) throw missing();
     const token = secret(),
       expires = new Date(Math.min(c.expires_at.getTime(), Date.now() + 3600000));

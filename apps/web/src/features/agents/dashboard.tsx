@@ -1,8 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import type { PlatformAgent, PlatformDecision, PlatformConnection } from '@leash/shared';
+import { z } from 'zod';
+import type { PlatformAgent, PlatformConnection } from '@leash/shared';
 import { platformRead, platformWrite } from '../../app/platform/actions';
-import { status, metricsPath, exportActivity, exportPeriod, type Proposal } from './owner';
+import {
+  status,
+  metricsPath,
+  exportActivity,
+  exportPeriod,
+  exportLimit,
+  type Proposal,
+} from './owner';
 import { Effect, State } from './status';
 import { Rotation } from './controls';
 import { Review, useClock } from './review';
@@ -19,6 +27,8 @@ function message(reason: unknown) {
     : 'Connection interrupted. Refresh to check the result.';
 }
 
+type InboxPage = { items: Proposal[]; next_cursor: string | null; pending_count: number };
+const unfinished = (item: Proposal) => ['approved', 'running', 'unknown'].includes(item.state);
 export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
   const [revision, reload] = useState(0);
   const [items, setItems] = useState<Proposal[]>([]);
@@ -27,12 +37,37 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
   const [deciding, setDeciding] = useState<{ id: string; choice: 'approve' | 'reject' }>();
   const [failure, setFailure] = useState('');
   const [history, setHistory] = useState(outcomes);
+  const [next, setNext] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
+  const [stale, setStale] = useState(false);
+  const path = history ? '/actions?history=all' : '/actions?status=pending';
   const now = useClock();
+  function accept(page: InboxPage, append = false) {
+    setNext(page.next_cursor);
+    setTotal(page.pending_count);
+    setItems((previous) => (append ? [...previous, ...page.items] : page.items));
+  }
+  async function loadMore() {
+    if (!next || busy) return;
+    setBusy(true);
+    try {
+      accept(await read<InboxPage>(path + '&cursor=' + next), true);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     let active = true;
-    read<{ items: Proposal[] }>('/actions')
+    setBusy(true);
+    setStale(false);
+    setNext(null);
+    setItems([]);
+    setError('');
+    read<InboxPage>(path)
       .then((result) => {
-        if (active) setItems(result.items);
+        if (active) accept(result);
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -43,33 +78,36 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
     return () => {
       active = false;
     };
-  }, [revision]);
+  }, [revision, path]);
   // Only follow unfinished writes already on screen. Never reorder a review under the pointer.
-  const watching =
-    history &&
-    !busy &&
-    !error &&
-    items.some((item) => item.state === 'approved' || item.state === 'running');
+  const tracked =
+    history && !busy && !error
+      ? items
+          .filter(unfinished)
+          .map((item) => item.id)
+          .join(',')
+      : '';
   useEffect(() => {
-    if (!watching) return;
+    if (!tracked) return;
+    const ids = tracked.split(',');
     let active = true;
-    let remaining = 12;
+    let remaining = Math.max(12, Math.ceil(ids.length / 20));
+    let offset = 0;
     let timer = window.setTimeout(check, 5000);
     async function check() {
       if (!active) return;
       if (!document.hidden) {
         try {
-          const result = await read<{ items: Proposal[] }>('/actions');
+          const batch = ids.slice(offset, offset + 20);
+          offset = offset + 20 >= ids.length ? 0 : offset + 20;
+          const result = await read<{ items: Proposal[] }>('/actions?ids=' + batch.join(','));
           if (!active) return;
           const updates = new Map(result.items.map((item) => [item.id, item]));
           setItems((previous) =>
-            previous.map((item) =>
-              item.state === 'approved' || item.state === 'running'
-                ? (updates.get(item.id) ?? item)
-                : item,
-            ),
+            previous.map((item) => (unfinished(item) ? (updates.get(item.id) ?? item) : item)),
           );
           remaining--;
+          if (!remaining || updates.size !== batch.length) setStale(true);
         } catch (e) {
           if (active) setError(message(e) + ' Refresh the inbox to check the result.');
           return;
@@ -81,7 +119,7 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [watching]);
+  }, [tracked, revision]);
   const pending = items.filter((item) => status(item, now) === 'pending');
   const visible = history ? items : pending;
   async function submit(request: Proposal, decision: 'approve' | 'reject') {
@@ -114,13 +152,17 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
         <div className="owner-meta">
           <h2>
             {outcomes ? 'Requests and receipts' : 'Approvals'}
-            {!history && <span className="desk-count">{pending.length}</span>}
+            {!history && (
+              <span className="desk-count">
+                {Math.max(0, total - items.length + pending.length)}
+              </span>
+            )}
           </h2>
           <div className="owner-tools">
-            <button aria-pressed={!history} onClick={() => setHistory(false)}>
+            <button disabled={busy} aria-pressed={!history} onClick={() => setHistory(false)}>
               Pending
             </button>
-            <button aria-pressed={history} onClick={() => setHistory(true)}>
+            <button disabled={busy} aria-pressed={history} onClick={() => setHistory(true)}>
               All outcomes
             </button>
           </div>
@@ -158,6 +200,16 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
             onDecision={(choice) => void submit(request, choice)}
           />
         ))}
+        {next && (
+          <button disabled={busy || !!error} onClick={() => void loadMore()}>
+            Load more requests
+          </button>
+        )}
+        {stale && tracked && (
+          <p role="status">
+            Some outcomes may have changed. Refresh the inbox for the latest status.
+          </p>
+        )}
         <button
           className="desk-refresh"
           disabled={busy}
@@ -175,26 +227,51 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
 }
 
 type Profile = {
+  next_cursor: string | null;
   fingerprint: string;
   keys: { id: string; valid_from: string; retired_at: string | null; public_key: string }[];
 };
-type Metrics = {
-  from: string;
-  to: string;
-  verified_research: number;
-  verified_github: number;
-  unresolved: number;
-  allowed: number;
-  denied: number;
-  succeeded: number;
-  failed: number;
-  cancelled: number;
-  active_connections: number;
-  success_rate: number | null;
-  p50_ms: number | null;
-  p95_ms: number | null;
-};
-type Page = { items: PlatformDecision[]; next_cursor: string | null };
+const countSchema = z.number().int().nonnegative();
+const metricsSchema = z
+  .object({
+    from: z.string().datetime(),
+    to: z.string().datetime(),
+    verified_research: countSchema,
+    verified_github: countSchema,
+    unresolved: countSchema,
+    allowed: countSchema,
+    denied: countSchema,
+    succeeded: countSchema,
+    failed: countSchema,
+    cancelled: countSchema,
+    active_connections: countSchema,
+    success_rate: z.number().min(0).max(1).nullable(),
+    p50_ms: z.number().nullable(),
+    p95_ms: z.number().nullable(),
+    timed_count: countSchema,
+    undated_jobs: countSchema,
+  })
+  .refine((v) => Date.parse(v.from) < Date.parse(v.to));
+const decision = z.object({
+  id: z.string().uuid(),
+  action: z.string().max(256),
+  created_at: z.string().datetime(),
+  allowed: z.boolean(),
+});
+const exportSchema = z.object({
+  items: z.array(decision.strict()).max(500),
+  next_cursor: z.string().uuid().nullable(),
+});
+const pageSchema = exportSchema.extend({
+  items: z.array(decision.extend({ reason: z.string() })).max(50),
+});
+type Metrics = z.infer<typeof metricsSchema>;
+type Page = z.infer<typeof pageSchema>;
+async function validated<T>(path: string, schema: z.ZodType<T>) {
+  const result = schema.safeParse(await read<unknown>(path));
+  if (!result.success) throw Error('Invalid response. Refresh and try again.');
+  return result.data;
+}
 
 function download(parts: string[], format: 'csv' | 'json', name: string) {
   const link = document.createElement('a');
@@ -224,14 +301,19 @@ function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
       metrics,
       format,
       async (path) => {
-        const page = await read<Page>(path);
+        const page = await validated(path, exportSchema);
         if (!active) throw Error('Cancelled');
         return page;
       },
       setCount,
     )
       .then((parts) => {
-        if (active) download(parts, format, 'authorization-period');
+        if (active)
+          download(
+            parts,
+            format,
+            ('authorization-' + metrics.from + '-until-' + metrics.to).replaceAll(':', '-'),
+          );
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -244,6 +326,8 @@ function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
     };
   }, [format, metrics, root]);
   if (!total) return null;
+  if (total > exportLimit)
+    return <p>Choose a smaller range to export up to 20,000 decisions per file.</p>;
   return (
     <>
       <p>
@@ -256,7 +340,7 @@ function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
             <span role="status">
               Preparing {count} of {total} decisions…
             </span>
-            <button onClick={() => setFormat(undefined)}>Cancel export</button>
+            <button onClick={() => setFormat(undefined)}>Stop after this page</button>
           </>
         ) : (
           <>
@@ -280,14 +364,30 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
   const [error, setError] = useState('');
   const [windowError, setWindowError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [retryResults, refreshResults] = useState(0);
+  const [retryHistory, refreshHistory] = useState(0);
+  const [keyError, setKeyError] = useState('');
+  const [retryKeys, refreshKeys] = useState(0);
   useEffect(() => {
     let active = true;
-    Promise.all([read<Profile>(root), read<Page>(root + '/activity')])
-      .then(([agent, result]) => {
-        if (active) {
-          setProfile(agent);
-          setPage(result);
-        }
+    setKeyError('');
+    read<Profile>(root)
+      .then((value) => {
+        if (active) setProfile(value);
+      })
+      .catch((e) => {
+        if (active) setKeyError(message(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [root, retryKeys]);
+  useEffect(() => {
+    let active = true;
+    setError('');
+    validated(root + '/activity', pageSchema)
+      .then((value) => {
+        if (active) setPage(value);
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -295,12 +395,12 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
     return () => {
       active = false;
     };
-  }, [root]);
+  }, [root, retryHistory]);
   useEffect(() => {
     let active = true;
     setMetrics(null);
     setWindowError('');
-    read<Metrics>(path)
+    validated(path, metricsSchema)
       .then((value) => {
         if (active) setMetrics(value);
       })
@@ -310,16 +410,29 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
     return () => {
       active = false;
     };
-  }, [path]);
+  }, [path, retryResults]);
   async function more() {
     if (!page?.next_cursor) return;
     setLoading(true);
     setError('');
     try {
-      const result = await read<Page>(root + '/activity?cursor=' + page.next_cursor);
+      const result = await validated(root + '/activity?cursor=' + page.next_cursor, pageSchema);
       setPage({ ...result, items: [...page.items, ...result.items] });
     } catch (e) {
       setError(message(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+  async function moreKeys() {
+    if (!profile?.next_cursor) return;
+    setLoading(true);
+    try {
+      const next = await read<Profile>(root + '?cursor=' + profile.next_cursor);
+      if (next.fingerprint !== profile.fingerprint) throw Error('Key changed. Reload the profile.');
+      setProfile({ ...next, keys: [...profile.keys, ...next.keys] });
+    } catch (e) {
+      setKeyError(message(e));
     } finally {
       setLoading(false);
     }
@@ -329,11 +442,18 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
   }
   return (
     <div className="owner-record">
-      {error && <p role="alert">{error}</p>}
+      {keyError && (
+        <p role="alert">
+          {keyError} <button onClick={() => refreshKeys((n) => n + 1)}>Retry key history</button>
+        </p>
+      )}
       {profile && (
         <>
           <details>
-            <summary>Signing key history ({profile.keys.length})</summary>
+            <summary>
+              Signing key history ({profile.keys.length}
+              {profile.next_cursor ? '+' : ''})
+            </summary>
             <p>SHA-256</p>
             <code>{profile.fingerprint}</code>
             {profile.keys.map((key) => (
@@ -347,6 +467,11 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
                 <code>{key.public_key}</code>
               </div>
             ))}
+            {profile.next_cursor && (
+              <button disabled={loading} onClick={() => void moreKeys()}>
+                Load older keys
+              </button>
+            )}
           </details>
         </>
       )}
@@ -364,9 +489,10 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
         {[7, 30].map((days) => (
           <button
             key={days}
-            aria-pressed={!custom && path.endsWith('days=' + days)}
+            aria-pressed={path.endsWith('days=' + days)}
             onClick={() => {
               setCustom(false);
+              refreshResults((n) => n + 1);
               setPath(root + '/metrics?days=' + days);
             }}
           >
@@ -385,6 +511,7 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
             const fields = new FormData(event.currentTarget);
             try {
               setPath(metricsPath(id, String(fields.get('from')), String(fields.get('to'))));
+              refreshResults((n) => n + 1);
               setWindowError('');
             } catch (e) {
               setWindowError(message(e));
@@ -403,16 +530,15 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
         </form>
       )}
       {windowError ? (
-        <p role="alert">{windowError}</p>
+        <p role="alert">
+          {windowError} <button onClick={() => refreshResults((n) => n + 1)}>Retry results</button>
+        </p>
       ) : !metrics ? (
         <p role="status">Loading metrics…</p>
       ) : (
         <>
           <small>
-            {path.includes('days=')
-              ? 'Last ' + path.split('days=')[1] + ' days'
-              : path.split('from=')[1]?.replace('&to=', ' until ')}{' '}
-            · UTC
+            {metrics.from} until {metrics.to} · UTC, end excluded
           </small>
           <p>
             {metrics.allowed} allowed · {metrics.denied} denied · {metrics.active_connections}{' '}
@@ -433,17 +559,32 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
             {metrics.verified_github} GitHub receipts. Currently unresolved: {metrics.unresolved}.
           </p>
           <p>
-            Median {metrics.p50_ms == null ? 'unavailable' : metrics.p50_ms + ' ms'} · p95{' '}
+            Timed executions: {metrics.timed_count} · Median{' '}
+            {metrics.p50_ms == null ? 'unavailable' : metrics.p50_ms + ' ms'} · p95{' '}
             {metrics.p95_ms == null ? 'unavailable' : metrics.p95_ms + ' ms'} · Cost unknown
           </p>
           <small>
             Source · onleash authorization decisions, actions and research jobs. Permission alone
             does not prove completion.
           </small>
+          {metrics.undated_jobs > 0 && (
+            <p>
+              {metrics.undated_jobs} older jobs have no completion date and are excluded from period
+              totals.
+            </p>
+          )}
           <PeriodDownload root={root} metrics={metrics} />
         </>
       )}
-      <h3>Authorization history · All dates</h3>
+      <h3>Authorization history · All dates · UTC</h3>
+      {error && (
+        <p role="alert">
+          {error}{' '}
+          <button onClick={() => (page ? void more() : refreshHistory((n) => n + 1))}>
+            Retry history
+          </button>
+        </p>
+      )}
       {page &&
         (!page.items.length ? (
           <p>No decisions recorded.</p>
@@ -451,8 +592,8 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
           <>
             {page.items.map((item) => (
               <p key={item.id}>
-                {new Date(item.created_at).toLocaleString()} · {item.allowed ? 'Allowed' : 'Denied'}{' '}
-                · {item.action} · {item.reason}
+                {new Date(item.created_at).toISOString()} · {item.allowed ? 'Allowed' : 'Denied'} ·{' '}
+                {item.action} · {item.reason}
               </p>
             ))}
             {page.next_cursor && (
@@ -465,8 +606,12 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
               connection IDs.
             </p>
             <div className="owner-tools">
-              <button onClick={() => save('csv')}>Download CSV</button>
-              <button onClick={() => save('json')}>Download JSON</button>
+              <button disabled={loading} onClick={() => save('csv')}>
+                Download CSV
+              </button>
+              <button disabled={loading} onClick={() => save('json')}>
+                Download JSON
+              </button>
             </div>
           </>
         ))}
