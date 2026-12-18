@@ -27,8 +27,8 @@ export default function Organizations() {
             </a>
           </div>
           <p className="platform-muted">
-            The demo uses real signatures, consent and authorization. Bring a wallet and a
-            registered agent. No gas is needed for connections.
+            The demo uses real signatures, consent and authorization. Sign in and choose a
+            registered agent. Connecting is free.
           </p>
         </div>
         <img src="/art/pass.webp" width="800" height="1424" alt="" />
@@ -37,8 +37,8 @@ export default function Organizations() {
         <li>
           <strong>Create your organization</strong>
           <p>
-            Sign in with your wallet, create a workspace and save its server key. Existing
-            administrators can also sign in with their organization key.
+            Sign in, create a workspace and save its server key. Existing administrators can also
+            sign in with their organization key.
           </p>
         </li>
         <li>
@@ -75,7 +75,7 @@ export default function Organizations() {
           ENS and governed-account evidence. This requires additional setup and separate participant
           approvals.
         </p>
-        <a href="https://github.com/Samarth208P/Leash/blob/sam/docs/organization-quickstart.md">
+        <a href="https://github.com/Samarth208P/onleash/blob/main/docs/organization-quickstart.md">
           Read the integration quickstart
         </a>
       </section>

@@ -208,7 +208,7 @@ try {
     .filter({ has: p.getByRole('heading', { name: 'Open research sprint', exact: true }) });
   await eventCard.getByText('Integrate this event', { exact: true }).click();
   await expect(eventCard.locator('pre.platform-code')).toContainText(
-    'REPLACE_WITH_YOUR_PRIVATE_KEY',
+    'REPLACE_WITH_YOUR_ORGANIZATION_KEY',
   );
   await expect(eventCard.locator('pre.platform-code')).toContainText(event.id);
   await expect(eventCard.locator('pre.platform-code')).toContainText(apiOrigin);

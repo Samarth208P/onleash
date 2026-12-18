@@ -16,7 +16,7 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
     `LEASH_API_URL=${api}`,
     `LEASH_WEB_URL=${web}`,
     `LEASH_PORTAL_URL=${portal}`,
-    'LEASH_ORGANIZATION_KEY=REPLACE_WITH_YOUR_PRIVATE_KEY',
+    'LEASH_ORGANIZATION_KEY=REPLACE_WITH_YOUR_ORGANIZATION_KEY',
     `LEASH_EVENT_ID=${event.id}`,
     `LEASH_EVENT_ROLE=${JSON.stringify(selected)}`,
     `LEASH_EVENT_RESOURCE=${JSON.stringify(event.resource)}`,
@@ -30,7 +30,13 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
       </p>
       <label>
         Integration role
-        <select value={selected} onChange={(e) => select(e.target.value)}>
+        <select
+          value={selected}
+          onChange={(e) => {
+            select(e.target.value);
+            setStatus('');
+          }}
+        >
           {event.roles.map((r) => (
             <option key={r.name}>{r.name}</option>
           ))}
@@ -52,11 +58,14 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
       <button
         className="btn black"
         type="button"
-        onClick={() => {
-          void navigator.clipboard.writeText(config).then(
-            () => setStatus('Configuration copied. Add your private key on your server.'),
-            () => setStatus('Select the configuration above and copy it manually.'),
-          );
+        disabled={!event.redirect_uri || !role?.permissions.length}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(config);
+            setStatus('Configuration copied. Add the organization key on your server.');
+          } catch {
+            setStatus('Select the configuration above and copy it manually.');
+          }
         }}
       >
         Copy server configuration
@@ -64,7 +73,7 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
       <p role="status">{status}</p>
       <ol className="integration-steps">
         <li>
-          <a href="https://github.com/Samarth208P/Leash/tree/main/apps/sample-portal">
+          <a href="https://github.com/Samarth208P/onleash/tree/main/apps/sample-portal">
             Use the Next.js receiving portal
           </a>{' '}
           and set these environment variables.
@@ -83,7 +92,7 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
         Check every additional protected operation on your server. Tokens last at most an hour;
         reconnect when expired. Event access ends {new Date(event.expires_at).toLocaleString()}.
       </p>
-      <a href="https://github.com/Samarth208P/Leash/blob/sam/docs/organization-quickstart.md">
+      <a href="https://github.com/Samarth208P/onleash/blob/main/docs/organization-quickstart.md">
         Integration guide and troubleshooting
       </a>
     </details>
