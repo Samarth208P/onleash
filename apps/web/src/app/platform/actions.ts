@@ -1,6 +1,7 @@
 'use server';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
+import { isEvidencePath } from '../../features/agents/evidence-path';
 import {
   organizationCredential,
   saveOrganizationSession,
@@ -96,11 +97,12 @@ export async function platformRead(
 ): Promise<Reply> {
   const permitted =
     audience === 'owner'
-      ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations|owner\/(connections|activity|jobs)|agents\/[0-9a-f-]{36}(\?cursor=[a-f0-9-]{36}|\/audit(\?before=[1-9][0-9]{0,18})?|\/(activity|export)(\?from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}(&cursor=[0-9a-f-]{36})?|\?cursor=[0-9a-f-]{36})?|\/metrics\?(days=(7|30)|from=[0-9TZ:.-]{24}&to=[0-9TZ:.-]{24}))?)$/
+      ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations|owner\/(connections|activity|jobs))$/
       : audience === 'organization'
         ? /^\/(events|organization\/(connections|activity))$/
         : /^(\/capabilities|\/(events|connect-sessions)\/[0-9a-f-]{36})$/;
-  if (!permitted.test(path)) return { ok: false, error: 'Invalid platform request.' };
+  if (!permitted.test(path) && !(audience === 'owner' && isEvidencePath(path)))
+    return { ok: false, error: 'Invalid platform request.' };
   const token =
     audience === 'public'
       ? undefined

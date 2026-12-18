@@ -238,6 +238,20 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(after).toBe('');
     expect(count).toBe(3107);
     expect((await get(root + '/metrics' + range, ownerToken)).json().allowed).toBe(3054);
+    await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason,created_at)
+    SELECT gen_random_uuid(),${first.id},'split-'||i,'hash','research:run','example',true,'fixture',
+    '2026-12-01T00:00:00Z' FROM generate_series(1,16900) i`;
+    expect((await get(root + '/export-parts' + range, strangerToken)).statusCode).toBe(404);
+    const { parts } = (await get(root + '/export-parts' + range, ownerToken)).json();
+    expect(parts).toHaveLength(2);
+    expect(parts[0].allowed + parts[0].denied).toBe(20000);
+    expect(parts[1].allowed + parts[1].denied).toBe(7);
+    const tail = (
+      await get(root + '/export' + range + '&cursor=' + parts[0].last_id, ownerToken)
+    ).json();
+    expect(tail.items).toHaveLength(7);
+    expect(tail.items.at(-1).id).toBe(parts[1].last_id);
+    expect(tail.next_cursor).toBeNull();
   });
   it('paginates tied owner lists and preserves scoped boundaries', async () => {
     await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)

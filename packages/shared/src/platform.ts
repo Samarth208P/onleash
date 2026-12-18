@@ -18,6 +18,19 @@ export const platformUrl = z
     );
   }, 'Use HTTPS without credentials, query or fragment (loopback HTTP is allowed locally)');
 export const permissionSchema = z.string().regex(/^[a-z][a-z0-9_.-]{0,63}:[a-z][a-z0-9_.-]{0,63}$/);
+export const decisionFileSize = 20000;
+const decisionBounds = z
+  .object({ from: z.string().datetime(), to: z.string().datetime() })
+  .strict();
+const chronological = (v: z.infer<typeof decisionBounds>) => Date.parse(v.to) > Date.parse(v.from);
+export const decisionInterval = decisionBounds.refine(chronological);
+export const decisionPage = decisionBounds
+  .extend({ cursor: z.string().uuid().optional() })
+  .refine(chronological);
+export const metricsInterval = z.union([
+  z.object({ days: z.enum(['7', '30']).default('30') }).strict(),
+  decisionInterval,
+]);
 export function isResearchResource(value: string) {
   return (
     /^github:[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(value) &&

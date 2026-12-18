@@ -1,28 +1,24 @@
+import { temporaryOwner, signInTestOwner } from '../../apps/web/test/owner-wallet.mjs';
 import { test, expect } from '@playwright/test';
 import { randomBytes, randomUUID, generateKeyPairSync } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { buildApp } from '../../apps/api/dist/app.js';
-import {
-  connectDatabase,
-  createOrganization,
-  migrate,
-  sha256,
-} from '../../apps/api/dist/database.js';
+import { connectDatabase, createOrganization, migrate } from '../../apps/api/dist/database.js';
 
 test('owner downloads both redacted formats across pages and recovers from cancellation and errors', async ({
   page,
   context,
   baseURL,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
   if (!['127.0.0.1', 'localhost'].includes(url.hostname))
     throw Error('Use local disposable PostgreSQL');
   const schema = 'browser_' + randomUUID().replaceAll('-', '');
   const admin = connectDatabase(url.href);
   const sql = connectDatabase(url.href, schema);
-  const token = randomBytes(32).toString('base64url');
-  const owner = '0x' + '1'.repeat(40);
+  const operator = temporaryOwner();
+  const owner = operator.address.toLowerCase();
   const agent = randomUUID(),
     event = randomUUID(),
     connection = randomUUID();
@@ -39,7 +35,6 @@ test('owner downloads both redacted formats across pages and recovers from cance
     await admin`CREATE SCHEMA ${admin(schema)}`;
     await migrate(sql);
     const org = await createOrganization(sql, 'Example');
-    await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${owner},now()+interval '1 hour')`;
     await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key) VALUES(${agent},${owner},'Scout','','https://example.org','example')`;
     await sql`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES(${event},${org.organization_id},'{"name":"Docs"}',now()+interval '1 hour')`;
     await sql`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at) VALUES(${connection},${agent},${event},'docs','["github:repo"]','github:private/docs',10,now()+interval '1 hour')`;
@@ -52,10 +47,7 @@ test('owner downloads both redacted formats across pages and recovers from cance
         return reply.code(503).send({ error: { message: 'Test page unavailable' } });
     });
     await app.listen({ host: '127.0.0.1', port: 3292 });
-    await context.addCookies([
-      { url: baseURL!, name: 'leash-platform-owner', value: token, httpOnly: true },
-    ]);
-    const res = await page.goto('/platform#agents');
+    const res = await signInTestOwner(context, page, baseURL!, operator);
     expect(res?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await button('View profile').click();
@@ -84,6 +76,15 @@ test('owner downloads both redacted formats across pages and recovers from cance
       } else expect(data.split('\r\n')).toHaveLength(506);
     }
     expect(downloads).toHaveLength(2);
+    await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason,created_at)
+      SELECT gen_random_uuid(),${connection},i::text,'hash','github:repo','private',i%2=0,'sensitive',now()-interval '1 hour' FROM generate_series(506,20007) i`;
+    await button('7 days').click();
+    await page.getByRole('combobox', { name: 'File' }).selectOption('1', { timeout: 15000 });
+    const next = page.waitForEvent('download', { timeout: 15000 });
+    await button('Export period as JSON').click();
+    const finalFile = await next;
+    expect(finalFile.suggestedFilename()).toContain('part-2');
+    expect(JSON.parse(await readFile(await finalFile.path(), 'utf8'))).toHaveLength(7);
   } finally {
     await app.close();
     await sql.end();

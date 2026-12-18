@@ -1,3 +1,4 @@
+import { isEvidencePath } from '../src/features/agents/evidence-path';
 import { canPair } from '../src/features/agents/owner';
 import { expect, test } from 'vitest';
 import {
@@ -111,6 +112,21 @@ test('period downloads follow fixed bounds and reject partial or duplicate resul
     } else expect(JSON.parse(data)).toEqual(JSON.parse(exportActivity([row, last], format)));
   }
   expect(counts).toEqual([1, 2, 1, 2]);
+  for (const boundary of ['2', '3']) {
+    const file = exportPeriod(
+      '/agents/id',
+      period,
+      'json',
+      async (url) => {
+        expect(url).toBe(path + '&cursor=0');
+        return { items: [row, last], next_cursor: '2' };
+      },
+      progress,
+      { after: '0', last: boundary },
+    );
+    if (boundary === '2') expect(JSON.parse((await file).join(''))).toHaveLength(2);
+    else await expect(file).rejects.toThrow('History changed');
+  }
   for (const items of [
     [{ ...row, created_at: period.to }, last],
     [row],
@@ -127,6 +143,19 @@ test('period downloads follow fixed bounds and reject partial or duplicate resul
       ),
     ).rejects.toThrow('History changed');
   }
+});
+test('evidence paths accept ordered UTC bounds without allowing duplicate fields or extra segments', () => {
+  const root = '/agents/12345678-1234-4234-8234-123456789abc';
+  const range = '?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00.000Z';
+  for (const route of ['metrics', 'activity', 'export']) {
+    const path = root + '/' + route + range;
+    expect(isEvidencePath(path)).toBe(true);
+    expect(isEvidencePath(path + '&from=2026-10-01T00:00:00Z')).toBe(false);
+    expect(isEvidencePath(path + '&extra=x')).toBe(false);
+  }
+  expect(isEvidencePath(root + '/export')).toBe(false);
+  expect(isEvidencePath(root + '/metrics?days=30')).toBe(true);
+  expect(isEvidencePath(root + '/../me')).toBe(false);
 });
 test('custom metric windows cover the entire last day UTC and reject inverted dates', () => {
   expect(metricsPath('id', '2026-11-30', '2026-12-01')).toBe(

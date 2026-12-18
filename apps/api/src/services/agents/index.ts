@@ -1,3 +1,4 @@
+import { decisionInterval, decisionFileSize, decisionPage, metricsInterval } from '@leash/shared';
 import { pageOrder, pageOf } from '../../paging.js';
 import { randomUUID } from 'node:crypto';
 import { bearer, freshAccount } from '../../accounts.js';
@@ -9,12 +10,6 @@ import { sha256, type Database } from '../../database.js';
 import { ApiError } from '../../errors.js';
 
 const params = z.object({ id: z.string().uuid() });
-const bounds = z.object({ from: z.string().datetime(), to: z.string().datetime() }).strict();
-const ordered = (v: z.infer<typeof bounds>) => Date.parse(v.to) > Date.parse(v.from);
-const interval = z.union([
-  z.object({ days: z.enum(['7', '30']).default('30') }).strict(),
-  bounds.refine(ordered),
-]);
 const missing = () => new ApiError(404, 'not_found', 'Agent unavailable');
 export function registerAgents(
   app: FastifyInstance,
@@ -107,6 +102,20 @@ export function registerAgents(
       return { ok: true };
     });
   }
+  // Return file boundaries and counts only. Even tied timestamps split on the database ID.
+  app.get(base + '/export-parts', async (req) => {
+    const { id } = await owned(req.params, req.headers.authorization, 'export');
+    const window = decisionInterval.parse(req.query);
+    const parts = await sql`WITH ranked AS (
+      SELECT d.id,d.allowed,row_number() OVER (ORDER BY d.created_at DESC,d.id DESC)-1 AS n
+      FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id
+      WHERE c.agent_id=${id} AND d.created_at>=${new Date(window.from)} AND d.created_at<${new Date(window.to)}
+    ) SELECT (array_agg(id ORDER BY n DESC))[1] AS last_id,
+      count(*) FILTER(WHERE allowed)::int AS allowed,
+      count(*) FILTER(WHERE NOT allowed)::int AS denied
+      FROM ranked GROUP BY n / ${decisionFileSize}::bigint ORDER BY min(n)`;
+    return { parts };
+  });
   for (const exporting of [false, true]) {
     app.get(base + (exporting ? '/export' : '/activity'), async (req) => {
       const { id } = await owned(
@@ -115,9 +124,8 @@ export function registerAgents(
         exporting ? 'export' : 'owner',
       );
       const paging = z.object({ cursor: z.string().uuid().optional() }).strict();
-      const ranged = bounds.extend(paging.shape).refine(ordered);
       const simple = paging.safeParse(req.query);
-      const selected = exporting || !simple.success ? ranged.parse(req.query) : undefined;
+      const selected = exporting || !simple.success ? decisionPage.parse(req.query) : undefined;
       const cursor = selected?.cursor ?? simple.data?.cursor;
       const limit = exporting ? 500 : 50;
       const range = selected
@@ -143,7 +151,7 @@ export function registerAgents(
   }
   app.get(base + '/metrics', async (req) => {
     const { id, agent } = await owned(req.params, req.headers.authorization);
-    const q = interval.parse(req.query);
+    const q = metricsInterval.parse(req.query);
     // Use the database clock and round up to a serializable exclusive millisecond.
     const to =
       'to' in q

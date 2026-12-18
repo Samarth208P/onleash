@@ -286,11 +286,95 @@ function download(parts: string[], format: 'csv' | 'json', name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const partSchema = z.object({
+  parts: z.array(
+    z.object({ allowed: countSchema, denied: countSchema, last_id: z.string().uuid() }),
+  ),
+});
 function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
+  const total = metrics.allowed + metrics.denied;
+  const [plan, setPlan] = useState<z.infer<typeof partSchema>>();
+  const [problem, setProblem] = useState('');
+  const [selected, select] = useState(0);
+  const [retry, reload] = useState(0);
+  useEffect(() => {
+    if (total <= exportLimit) return;
+    let active = true;
+    setProblem('');
+    validated(root + '/export-parts?from=' + metrics.from + '&to=' + metrics.to, partSchema)
+      .then((value) => {
+        if (!active) return;
+        const { parts } = value;
+        if (
+          parts.length !== Math.ceil(total / exportLimit) ||
+          parts.some(
+            (p, i) => p.allowed + p.denied !== Math.min(exportLimit, total - i * exportLimit),
+          ) ||
+          parts.reduce((n, p) => n + p.allowed, 0) !== metrics.allowed
+        )
+          throw Error('History changed. Refresh results.');
+        setPlan(value);
+      })
+      .catch((e) => {
+        if (active) setProblem(message(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [total, metrics, root, retry]);
+  if (total <= exportLimit) return <FileDownload root={root} metrics={metrics} />;
+  if (problem)
+    return (
+      <p role="alert">
+        {problem} <button onClick={() => reload((n) => n + 1)}>Retry file list</button>
+      </p>
+    );
+  if (!plan) return <p role="status">Preparing file list…</p>;
+  const part = plan.parts[selected]!;
+  return (
+    <>
+      <p>
+        {total} decisions in {plan.parts.length} files, newest first. Download each file separately.
+      </p>
+      <label>
+        File{' '}
+        <select value={selected} onChange={(e) => select(Number(e.target.value))}>
+          {plan.parts.map((p, i) => (
+            <option key={p.last_id} value={i}>
+              {i + 1} of {plan.parts.length} · {p.allowed + p.denied} decisions
+            </option>
+          ))}
+        </select>
+      </label>
+      <FileDownload
+        key={part.last_id}
+        root={root}
+        metrics={metrics}
+        part={part}
+        index={selected}
+        after={plan.parts[selected - 1]?.last_id ?? null}
+      />
+    </>
+  );
+}
+
+function FileDownload({
+  root,
+  metrics,
+  part,
+  index = 0,
+  after = null,
+}: {
+  root: string;
+  metrics: Metrics;
+  part?: { last_id: string; allowed: number; denied: number };
+  index?: number;
+  after?: string | null;
+}) {
   const [format, setFormat] = useState<'csv' | 'json'>();
   const [count, setCount] = useState(0);
   const [error, setError] = useState('');
-  const total = metrics.allowed + metrics.denied;
+  const total = part ? part.allowed + part.denied : metrics.allowed + metrics.denied;
   useEffect(() => {
     if (!format) return;
     let active = true;
@@ -298,7 +382,7 @@ function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
     setCount(0);
     exportPeriod(
       root,
-      metrics,
+      part ? { ...metrics, ...part } : metrics,
       format,
       async (path) => {
         const page = await validated(path, exportSchema);
@@ -306,13 +390,20 @@ function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
         return page;
       },
       setCount,
+      part ? { after, last: part.last_id } : undefined,
     )
       .then((parts) => {
         if (active)
           download(
             parts,
             format,
-            ('authorization-' + metrics.from + '-until-' + metrics.to).replaceAll(':', '-'),
+            (
+              'authorization-' +
+              metrics.from +
+              '-until-' +
+              metrics.to +
+              (part ? '-part-' + (index + 1) : '')
+            ).replaceAll(':', '-'),
           );
       })
       .catch((e) => {
@@ -324,15 +415,15 @@ function PeriodDownload({ root, metrics }: { root: string; metrics: Metrics }) {
     return () => {
       active = false;
     };
-  }, [format, metrics, root]);
+  }, [format, metrics, root, part, after, index]);
   if (!total) return null;
-  if (total > exportLimit)
-    return <p>Choose a smaller range to export up to 20,000 decisions per file.</p>;
   return (
     <>
       <p>
-        Export all {total} decisions in this period. Files omit resource names, reasons and
-        connection IDs.
+        {part
+          ? 'Export file ' + (index + 1) + ' with ' + total + ' decisions.'
+          : 'Export all ' + total + ' decisions in this period.'}{' '}
+        Files omit resource names, reasons and connection IDs.
       </p>
       <div className="owner-tools">
         {format ? (
