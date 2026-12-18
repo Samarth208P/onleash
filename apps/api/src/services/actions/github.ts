@@ -79,7 +79,12 @@ export async function executeGithub(
     encode({ iss: app, iat: now - 60, exp: now + 300 });
   const jwt = data + '.' + sign('RSA-SHA256', Buffer.from(data), key).toString('base64url');
   const signal = AbortSignal.timeout(25000);
-  async function request(path: string, credential: string, payload?: object): Promise<unknown> {
+  async function request(
+    path: string,
+    credential: string,
+    payload?: object,
+    pagination?: { more: boolean },
+  ): Promise<unknown> {
     const res = await fetch(api + path, {
       signal,
       redirect: 'error',
@@ -94,7 +99,26 @@ export async function executeGithub(
     });
     if (!res.ok) await res.body?.cancel().catch(() => {});
     checkResponse(res);
-    return res.json();
+    if (pagination) pagination.more = /rel="next"/i.test(res.headers.get('link') ?? '');
+    // A body can fail after successful headers. Only transport failures are retryable.
+    const reader = res.body?.getReader();
+    if (!reader) throw Error('Missing GitHub response');
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    let text = '',
+      bytes = 0;
+    for (;;) {
+      const chunk = await reader.read().catch(() => {
+        throw new TransientGithubError();
+      });
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      if (bytes > 8 * 1024 * 1024) {
+        await reader.cancel().catch(() => {});
+        throw Error('GitHub response too large');
+      }
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode()) as unknown;
   }
   const write = target.action === 'github:comment' && !reconcile;
   const { token } = z.object({ token: z.string().min(1) }).parse(
@@ -116,7 +140,12 @@ export async function executeGithub(
   if (target.action === 'github:repo') return { id: repo.id, url, description: repo.description };
   const issuePath = base + '/issues/' + target.issue;
   const issue = z
-    .object({ id: numeric, number: numeric, title: z.string(), pull_request: z.undefined() })
+    .object({
+      id: numeric,
+      number: numeric,
+      title: z.string(),
+      pull_request: z.undefined().optional(),
+    })
     .parse(await request(issuePath, token));
   if (issue.number !== target.issue) throw Error('Issue mismatch');
   const issueUrl = url + '/issues/' + issue.number;
@@ -130,14 +159,27 @@ export async function executeGithub(
   });
   let id: number;
   if (reconcile) {
-    const comments = z
-      .array(z.unknown())
-      .parse(await request(issuePath + '/comments?per_page=100', token));
-    const matches = comments.flatMap((v) => {
-      const m = comment.safeParse(v);
-      return m.success ? [m.data.id] : [];
-    });
-    if (matches.length !== 1) throw Error('Outcome unresolved');
+    const matches: number[] = [];
+    const pagination = { more: false };
+    for (let page = 1; page <= 10; page++) {
+      const comments = z
+        .array(z.unknown())
+        .max(100)
+        .parse(
+          await request(
+            issuePath + '/comments?per_page=100&page=' + page,
+            token,
+            undefined,
+            pagination,
+          ),
+        );
+      for (const value of comments) {
+        const match = comment.safeParse(value);
+        if (match.success) matches.push(match.data.id);
+      }
+      if (!pagination.more || matches.length > 1) break;
+    }
+    if (pagination.more || matches.length !== 1) throw Error('Outcome unresolved');
     id = matches[0]!;
   } else {
     signal.throwIfAborted();

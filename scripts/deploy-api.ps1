@@ -14,7 +14,7 @@ try {
   foreach ($file in $manifest.files) {
     if ($file.mode -eq 16822) { continue }
     $relative = $file.path.Replace('\', '/')
-    if ($relative -match '(^|/)(\.env[^/]*|\.leash|\.secrets|\.git|\.vercel|artifacts)(/|$)|\.(pem|key|pfx|p12|keystore)$') {
+    if ($relative -match '(^|/)(\.env[^/]*|\.leash|\.secrets|private-keys|keystores|output|tmp|\.git|\.vercel|artifacts)(/|$)|\.(pem|key|pfx|p12|jks|keystore)$') {
       throw 'Upload inspection found a private/generated path; deployment stopped'
     }
     $source = [IO.Path]::GetFullPath((Join-Path $repo $relative))

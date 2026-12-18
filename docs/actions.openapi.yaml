@@ -169,10 +169,15 @@ components:
               repo:
                 type: string
                 description: Exact granted owner/repository, excluding dot and double-dot segments.
-                pattern: '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$'
+                pattern: '^(?!\.{1,2}/)[A-Za-z0-9_.-]{1,100}/(?!\.{1,2}$)[A-Za-z0-9_.-]{1,100}$'
               issue: { type: integer, minimum: 1, maximum: 2147483647 }
               body:
-                { type: string, maxLength: 10000, pattern: '\S', description: NUL is forbidden. }
+                {
+                  type: string,
+                  maxLength: 10000,
+                  pattern: '^(?![\s\S]*\u0000)[\s\S]*\S',
+                  description: NUL is forbidden.,
+                }
             oneOf:
               - properties: { action: { const: 'github:repo' }, issue: false, body: false }
               - properties: { action: { const: 'github:issue' }, body: false }
@@ -204,6 +209,9 @@ components:
           schema:
             type: object
             required: [id, connection_id, state, digest, expires_at, receipt]
+            if: { properties: { state: { const: verified } } }
+            then: { properties: { receipt: { type: object } } }
+            else: { properties: { receipt: { type: 'null' } } }
             properties:
               id: { type: string, format: uuid }
               connection_id: { type: string, format: uuid }
@@ -227,7 +235,7 @@ components:
                 type: [object, 'null']
                 required: [id, url]
                 properties:
-                  id: { type: integer }
-                  url: { type: string, format: uri }
+                  id: { type: integer, minimum: 1 }
+                  url: { type: string, format: uri, pattern: '^https://github\.com/' }
                   title: { type: string }
                   description: { type: [string, 'null'] }

@@ -5,7 +5,14 @@ packages:
 strictPeerDependencies: true
 autoInstallPeers: false
 overrides:
+  '@walletconnect/jsonrpc-ws-connection>ws': 7.5.14
+  'ws@8': 8.23.0
+  'uuid@<11.1.1': 11.1.1
+  'decode-uri-component@<0.5.1': 0.5.1
+  'css-what@<8.1.0': 8.1.0
+  'zod@<4.6.6': 4.6.7
   use-sync-external-store: 1.7.0
+# Only bundler, image, CSS and hashing native bindings can build on install.
 allowBuilds:
   esbuild: true
   sharp: true
@@ -13,7 +20,5 @@ allowBuilds:
   bufferutil: false
   utf-8-validate: false
   keccak: true
-minimumReleaseAgeExclude:
-  - prettier@3.10.2
 patchedDependencies:
   cuer@0.0.3: patches/cuer@0.0.3.patch

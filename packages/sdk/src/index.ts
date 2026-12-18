@@ -27,32 +27,40 @@ const credential = z.object({
   connection_id: uuid,
   access_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
 });
-const outcome = z.object({
-  id: uuid,
-  connection_id: uuid,
-  state: z.enum([
-    'pending',
-    'approved',
-    'rejected',
-    'cancelled',
-    'running',
-    'unknown',
-    'manual_review',
-    'verified',
-    'expired',
-    'failed',
-  ]),
-  digest: z.string().length(64),
-  expires_at: z.string().datetime(),
-  receipt: z
-    .object({
-      id: z.number(),
-      url: z.string().url(),
-      description: z.string().nullable().optional(),
-      title: z.string().optional(),
-    })
-    .nullable(),
-});
+const outcome = z
+  .object({
+    id: uuid,
+    connection_id: uuid,
+    state: z.enum([
+      'pending',
+      'approved',
+      'rejected',
+      'cancelled',
+      'running',
+      'unknown',
+      'manual_review',
+      'verified',
+      'expired',
+      'failed',
+    ]),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+    expires_at: z.string().datetime(),
+    receipt: z
+      .object({
+        id: z.number().int().positive(),
+        url: z
+          .string()
+          .url()
+          .refine((value) => {
+            const url = new URL(value);
+            return url.origin === 'https://github.com' && !url.username && !url.password;
+          }),
+        description: z.string().nullable().optional(),
+        title: z.string().optional(),
+      })
+      .nullable(),
+  })
+  .refine((value) => (value.state === 'verified') === (value.receipt !== null));
 export type Outcome = z.infer<typeof outcome>;
 export class OnleashError extends Error {
   constructor(readonly status: number) {
@@ -162,9 +170,11 @@ export function integration(api: string, key?: string) {
           );
         },
         async status(id: string) {
-          return scoped(
+          const result = scoped(
             await request(actions + '/' + uuid.parse(id), undefined, undefined, authorization),
           );
+          if (result.id !== id) throw Error('Action unavailable');
+          return result;
         },
         async revoke() {
           if (key) await request('/tokens/revoke', { access_token: token.access_token });

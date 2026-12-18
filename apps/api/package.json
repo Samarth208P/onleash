@@ -16,20 +16,15 @@
   },
   "dependencies": {
     "@simplewebauthn/server": "14.2.0",
-    "@fastify/cors": "11.4.3",
     "@fastify/rate-limit": "11.3.0",
     "@leash/agent": "workspace:*",
     "@leash/github": "workspace:*",
     "@leash/identity": "workspace:*",
     "@leash/operator": "workspace:*",
     "@leash/shared": "workspace:*",
-    "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "postgres": "4.2.0",
-    "zod": "3.25.76",
+    "zod": "4.6.7",
     "viem": "2.58.8"
-  },
-  "devDependencies": {
-    "drizzle-kit": "0.31.11"
   }
 }

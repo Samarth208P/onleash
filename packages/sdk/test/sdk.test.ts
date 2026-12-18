@@ -48,3 +48,33 @@ it('binds the callback to state, issuer and S256 challenge and scopes status', a
     'Action unavailable',
   );
 });
+it('rejects mismatched actions and malformed receipts on the same connection', async () => {
+  const id = randomUUID(),
+    connection_id = randomUUID();
+  const client = integration('https://api.example', 'key').connect({
+    connection_id,
+    access_token: 'a'.repeat(43),
+  });
+  const receipt = { id: 42, url: 'https://github.com/acme/docs' };
+  const valid = {
+    id,
+    connection_id,
+    state: 'verified',
+    receipt,
+    digest: 'b'.repeat(64),
+    expires_at: new Date().toISOString(),
+  };
+  for (const bad of [
+    { id: randomUUID() },
+    { receipt: null },
+    { digest: 'x'.repeat(64) },
+    { state: 'failed' },
+    { receipt: { ...receipt, id: 1.5 } },
+    { receipt: { ...receipt, url: 'https://example.org' } },
+  ]) {
+    vi.stubGlobal('fetch', async () => Response.json({ ...valid, ...bad }));
+    await expect(client.status(id)).rejects.toThrow();
+  }
+  vi.stubGlobal('fetch', async () => Response.json(valid));
+  await expect(client.status(id)).resolves.toEqual(valid);
+});

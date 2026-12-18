@@ -39,7 +39,7 @@ const locked = {
 const fail = (error: string): { ok: false; error: string; locked?: true } => ({ ok: false, error });
 async function api<T>(
   path: string,
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  schema: z.ZodType<T>,
   body?: unknown,
   id?: string,
 ): Promise<Reply<T>> {

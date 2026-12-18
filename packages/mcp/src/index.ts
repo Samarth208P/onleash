@@ -1,20 +1,32 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { pathToFileURL } from 'node:url';
-import { integration, proposal, type Outcome } from '@leash/sdk';
+import { integration, proposal, OnleashError, type Outcome } from '@leash/sdk';
 import { z } from 'zod';
 
 type Connection = ReturnType<ReturnType<typeof integration>['connect']>;
 async function result(request: () => Promise<Outcome>) {
   try {
     return { content: [{ type: 'text' as const, text: JSON.stringify(await request()) }] };
-  } catch {
+  } catch (e) {
+    const status = e instanceof OnleashError ? e.status : 0;
+    const hint =
+      status === 429
+        ? 'Rate limited. Wait before retrying with the same key.'
+        : status === 409
+          ? 'Conflict. Check the original proposal before retrying.'
+          : [401, 403, 404].includes(status)
+            ? 'Access unavailable. Check pairing, scope and expiry.'
+            : status >= 500
+              ? 'Service unavailable. Check status before retrying with the same key.'
+              : undefined;
     return {
       isError: true,
       content: [
         {
           type: 'text' as const,
-          text: 'Request unavailable. Check pairing, permission, expiry and idempotency key.',
+          text:
+            hint ?? 'Request unavailable. Check pairing, permission, expiry and idempotency key.',
         },
       ],
     };

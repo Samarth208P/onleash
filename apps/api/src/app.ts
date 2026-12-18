@@ -418,7 +418,10 @@ export function buildApp(options: AppOptions) {
       ORDER BY created_at DESC, id DESC LIMIT ${query.limit + 1}`;
     // Keep one list request from queuing a transaction for every item on the shared pool.
     const items = [];
-    for (const row of rows.slice(0, query.limit)) items.push(await requestView(sql, row));
+    for (let i = 0; i < Math.min(query.limit, rows.length); i += 3) {
+      const batch = rows.slice(i, Math.min(i + 3, query.limit));
+      items.push(...(await Promise.all(batch.map((row) => requestView(sql, row)))));
+    }
     return {
       items,
       next_cursor: rows.length > query.limit ? rows[query.limit - 1]?.id : null,

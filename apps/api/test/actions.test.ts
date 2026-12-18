@@ -165,6 +165,10 @@ describe.skipIf(!url)('Action review and recovery', () => {
         record.body = JSON.parse(String(init.body)).body;
         throw Error('lost response');
       }
+      if (url.endsWith('&page=1'))
+        return Response.json([], {
+          headers: { link: '<https://api.github.com/next>; rel="next"' },
+        });
       return Response.json(url.includes('?') ? [record] : record);
     });
     const second = (await post('', comment)).json();
