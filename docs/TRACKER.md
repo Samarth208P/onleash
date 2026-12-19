@@ -2,25 +2,25 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 84 of 219 tasks complete.** 135 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 88 of 219 tasks complete.** 131 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 84 | 103 |
+| P0 · Required for launch | 187 | 88 | 99 |
 | P1 · Production improvements | 15 | 0 | 15 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · AGENT-010** — Show comment origin and limits before owner decisions.
+**Current focus · OPS-009** — Measure local service and provider headroom.
 
 | Next eligible work | First action |
 | --- | --- |
-| AGENT-013 | Verify stale approvals and changed conditions. |
-| SAAS-009 | Explain quota and outage states. |
-| SEC-009 | Define retention and deletion by data class. |
-| OPS-009 | Measure pool and provider headroom. |
+| SEC-009 | Define data lifetimes and deletion. |
+| SAAS-009 | Explain blocked operations and safe retry options. |
+| UX-001 | Inventory web entry routes. |
+| INT-001 | Review API contracts against positive and negative fixtures. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
 
@@ -181,10 +181,13 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 0124f9e · [Lifecycle tests](../apps/api/test/platform.test.ts) preserved individual pauses and isolated emergency controls.
 - [x] AGENT-009 · P0 · Done · ORG-007 — Show cross-workspace access → Owner can identify and revoke one grant without affecting another workspace.
   - Codex · 19 December 2026 · 0124f9e · [Two workspaces](../apps/api/test/platform.test.ts) with identical names retained independent grants after revocation.
-- [ ] AGENT-010 · P0 · Ready · GH-005, AGENT-009 — Explain approval origin → Display workspace, initiator, repository, issue, exact body, limits and expiry.
+- [x] AGENT-010 · P0 · Done · GH-005, AGENT-009 — Explain approval origin → Display workspace, initiator, repository, issue, exact body, limits and expiry.
+  - Codex · 19 December 2026 · 9a36319 · [Approval card](../apps/web/test/approval-guidance.test.ts) verified both initiators, exact text, repository, issue, workspace, calls left and UTC expiry.
 - [ ] AGENT-011 · P1 · Ready · AGENT-010 — Revise a comment safely → Editing requires a fresh proposal and digest. Old approval never authorizes new text.
-- [ ] AGENT-012 · P0 · Verification · AGENT-010 — Race decisions in two browsers → Only one decision commits and both sessions converge on the outcome.
-- [ ] AGENT-013 · P0 · Verification · AGENT-010, WORK-018 — Test changed conditions → Expiry, payload mismatch or revoked access prevents stale approval or dispatch.
+- [x] AGENT-012 · P0 · Done · AGENT-010 — Race decisions in two browsers → Only one decision commits and both sessions converge on the outcome.
+  - Codex · 19 December 2026 · 9a36319 · [Chromium](../tests/e2e/owner.spec.ts) raced two isolated sessions. One decision committed and both displayed the same outcome after the losing session opened history.
+- [x] AGENT-013 · P0 · Done · AGENT-010, WORK-018 — Test changed conditions → Expiry, payload mismatch or revoked access prevents stale approval or dispatch.
+  - Codex · 19 December 2026 · 9a36319 · [Action tests](../apps/api/test/actions.test.ts) rejected changed content and digests and blocked expired or revoked dispatch.
 - [x] AGENT-014 · P0 · Done · WORK-012 — Explain unresolved outcomes → Distinguish stale, failed, unknown and reviewed cases with safe recovery guidance.
   - Codex · 19 December 2026 · 639aef5 · [Approval guidance](../apps/web/test/approval-guidance.test.ts) distinguishes uncertain outcomes from verified receipts.
 - [ ] AGENT-015 · P1 · Ready · AGENT-014 — Provide in-app notifications → Pending requests and unresolved actions link to authorized detail and clear on resolution.
@@ -211,7 +214,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [ ] SEC-012 · P0 · Verification · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
 - [ ] SEC-013 · P0 · Verification · SEC-002, SEC-004 — Test defensive tenant fixtures → Negative tests cover mixed roles, sessions, keys, reports, receipts and queued operations.
-- [ ] SEC-014 · P0 · Ready · BASE-012 — Monitor dependencies and secrets → Verify CI advisory gates, inert secret fixtures and exception expiry.
+- [x] SEC-014 · P0 · Done · BASE-012 — Monitor dependencies and secrets → Verify CI advisory gates, inert secret fixtures and exception expiry.
+  - Codex · 19 December 2026 · a5cdcbd · [Release guard](../scripts/release-guards.test.mjs) passed inert credential, expiry and mandatory audit checks. [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/50501191988) passed both audit commands on the preceding revision.
 - [ ] SEC-015 · P0 · Ready · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.
 - [ ] SEC-016 · P0 · Blocked · SEC-002, SEC-013 — Arrange independent security review → Record scope, reviewer and disposition before accepting sensitive workloads.
 
