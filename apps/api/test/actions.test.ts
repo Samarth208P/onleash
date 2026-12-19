@@ -264,6 +264,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
       payload: { ...comment, access_token: first },
     });
     expect(action.statusCode, action.body).toBe(202);
+    expect(action.json()).toMatchObject({ initiator: 'paired_mcp', max_calls: 1, used_calls: 0 });
     const { id, digest } = action.json();
     const status = (token: string) =>
       app.inject({
@@ -282,6 +283,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
     expect((await post('', { ...comment, repo: 'acme/other' })).statusCode).toBe(403);
     const first = await post('', comment, key);
     expect(first.statusCode, first.body).toBe(202);
+    expect(first.json()).toMatchObject({ initiator: 'integration', max_calls: 1, used_calls: 0 });
     const { id, digest } = first.json();
     expect((await post('', comment, key)).json().id).toBe(id);
     expect((await post('', { ...comment, body: 'changed' }, key)).statusCode).toBe(409);

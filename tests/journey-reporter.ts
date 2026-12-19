@@ -1,6 +1,13 @@
 import type { FullConfig, FullResult, Reporter, Suite, TestCase } from '@playwright/test/reporter';
 
-const required = ['@agent-setup', '@workspace', '@archive', '@passkey', '@export'];
+const required = [
+  '@approval-race',
+  '@agent-setup',
+  '@workspace',
+  '@archive',
+  '@passkey',
+  '@export',
+];
 type Journey = { title: string; tags: string[]; passed: boolean; skipped: boolean };
 
 export function journeyCoverage(tests: Journey[]) {

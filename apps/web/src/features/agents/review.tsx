@@ -92,6 +92,38 @@ export function Review({
         GitHub · {request.repo}
         {request.issue !== null ? ' #' + request.issue : ''}
       </p>
+      {!sample && (
+        <>
+          <p>
+            {request.initiator === 'paired_mcp'
+              ? 'Paired assistant'
+              : request.initiator === 'integration'
+                ? 'Workspace integration'
+                : 'Initiator unavailable'}
+            {request.organization_id && (
+              <>
+                {' '}
+                · Workspace <code>{request.organization_id.slice(0, 8)}</code>
+              </>
+            )}
+          </p>
+          {state === 'pending' && (
+            <small>
+              {request.max_calls !== undefined && request.used_calls !== undefined
+                ? Math.max(0, request.max_calls - request.used_calls) +
+                  ' of ' +
+                  request.max_calls +
+                  ' calls left on this connection. '
+                : 'Connection limit unavailable. '}
+              Expires{' '}
+              <time dateTime={request.expires_at}>
+                {new Date(request.expires_at).toUTCString()}
+              </time>
+              .
+            </small>
+          )}
+        </>
+      )}
       {request.body !== null && (
         <>
           <blockquote dir="auto">{request.body}</blockquote>

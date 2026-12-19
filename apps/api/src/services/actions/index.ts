@@ -122,9 +122,9 @@ export function registerActions(
   auth: { owner: Auth; integration: Auth; organization: DashboardAuth },
 ) {
   const base = '/v1/platform';
-  const view = sql`SELECT p.id,p.connection_id,p.agent_id,CASE WHEN p.token_hash LIKE 'mcp:%' THEN 'paired_mcp' ELSE 'integration' END AS initiator,a.name AS agent_name,o.name AS organization_name,p.action,p.repo,p.issue,p.body,p.digest,p.policy_version,p.created_at,p.expires_at,
+  const view = sql`SELECT p.id,p.connection_id,p.agent_id,p.organization_id,c.max_calls,c.used_calls,CASE WHEN p.token_hash LIKE 'mcp:%' THEN 'paired_mcp' ELSE 'integration' END AS initiator,a.name AS agent_name,o.name AS organization_name,p.action,p.repo,p.issue,p.body,p.digest,p.policy_version,p.created_at,p.expires_at,
  CASE WHEN p.state IN ('pending','approved') AND p.expires_at<=now() THEN 'expired' ELSE p.state END AS state,r.receipt
- FROM platform_actions p JOIN platform_agents a ON a.id=p.agent_id JOIN organizations o ON o.id=p.organization_id LEFT JOIN platform_action_receipts r ON r.action_id=p.id`;
+ FROM platform_actions p JOIN platform_connections c ON c.id=p.connection_id JOIN platform_agents a ON a.id=p.agent_id JOIN organizations o ON o.id=p.organization_id LEFT JOIN platform_action_receipts r ON r.action_id=p.id`;
   const tokenHash = (header?: string) => {
     if (!header || !/^Bearer [A-Za-z0-9_-]{43}$/.test(header)) throw denied();
     return 'mcp:' + sha256(header.slice(7));
@@ -168,7 +168,7 @@ export function registerActions(
     const hash = tokenHash(req.headers.authorization),
       id = uuid.parse(req.params.id);
     const [row] =
-      await sql`${view} JOIN platform_connections c ON c.id=p.connection_id JOIN platform_events e ON e.id=c.event_id JOIN platform_tokens t ON t.connection_id=c.id
+      await sql`${view} JOIN platform_events e ON e.id=c.event_id JOIN platform_tokens t ON t.connection_id=c.id
  WHERE p.id=${id} AND t.token_hash=${hash} AND p.token_hash=t.token_hash AND least(t.expires_at,c.expires_at,e.expires_at)>now() AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled`;
     if (!row) throw missing();
     return row;

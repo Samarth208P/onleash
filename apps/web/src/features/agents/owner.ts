@@ -33,6 +33,10 @@ export type Proposal = {
   id: string;
   agent_name: string;
   organization_name: string;
+  organization_id?: string;
+  initiator?: 'paired_mcp' | 'integration';
+  max_calls?: number;
+  used_calls?: number;
   action: string;
   repo: string;
   issue: number | null;

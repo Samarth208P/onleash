@@ -3,7 +3,12 @@ import { test, expect } from '@playwright/test';
 import { randomBytes, randomUUID, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { buildApp } from '../../apps/api/dist/app.js';
-import { connectDatabase, createOrganization, migrate } from '../../apps/api/dist/database.js';
+import {
+  connectDatabase,
+  createOrganization,
+  migrate,
+  sha256,
+} from '../../apps/api/dist/database.js';
 
 test('platform motion respects pointer and reduced-motion changes', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -474,6 +479,117 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     expect(finalFile.suggestedFilename()).toContain('part-2');
     expect(JSON.parse(await readFile(await finalFile.path(), 'utf8'))).toHaveLength(7);
   } finally {
+    await app.close();
+    await sql.end();
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+    await admin.end();
+  }
+});
+
+test('@approval-race two isolated sessions converge after competing decisions', async ({
+  browser,
+  context,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['localhost', '127.0.0.1'].includes(url.hostname))
+    throw Error('Use local disposable PostgreSQL');
+  const schema = 'approval_' + randomUUID().replaceAll('-', '');
+  const admin = connectDatabase(url.href);
+  const sql = connectDatabase(url.href, schema);
+  const owner = temporaryOwner();
+  const other = await browser.newContext({ baseURL });
+  const second = await other.newPage();
+  const app = buildApp({
+    sql,
+    publicUrl: 'http://127.0.0.1:3292',
+    setupSecret: randomBytes(32).toString('hex'),
+    signingKey: generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'pem', type: 'pkcs8' })
+      .toString(),
+  });
+  const statuses: number[] = [];
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.url.endsWith('/decision')) statuses.push(reply.statusCode);
+  });
+  const options = {
+    ONLEASH_ACTIONS_ENABLED: 'true',
+    ONLEASH_GITHUB_APP_ID: '123',
+    LEASH_EXTERNAL_WORKER: 'true',
+  };
+  const restore = Object.keys(options).map((key) => [key, process.env[key]] as const);
+  try {
+    Object.assign(process.env, options);
+    await admin`CREATE SCHEMA ${admin(schema)}`;
+    await migrate(sql);
+    const address = await app.listen({ host: '127.0.0.1', port: 3292 });
+    const org = await createOrganization(sql, 'North');
+    const agent = randomUUID(),
+      event = randomUUID(),
+      grant = randomUUID(),
+      token = randomBytes(32).toString('base64url');
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'acme/docs',1,true,true)`;
+    await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key) VALUES(${agent},${owner.address.toLowerCase()},'Scout','','','fixture')`;
+    await sql`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES(${event},${org.organization_id},'{"name":"Docs"}',now()+interval '1 hour')`;
+    await sql`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at) VALUES(${grant},${agent},${event},'docs','["github:comment"]','github:acme/docs',4,now()+interval '1 hour')`;
+    await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES(${sha256(token)},${grant},now()+interval '1 hour')`;
+    const response = await fetch(address + '/v1/platform/actions', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + org.api_key,
+        'content-type': 'application/json',
+        'idempotency-key': randomUUID(),
+      },
+      body: JSON.stringify({
+        connection_id: grant,
+        access_token: token,
+        action: 'github:comment',
+        repo: 'acme/docs',
+        issue: 42,
+        body: 'Review this exact text.',
+      }),
+    });
+    expect(response.status).toBe(202);
+    const { id } = await response.json();
+    await Promise.all([
+      signInTestOwner(context, page, baseURL!, owner),
+      signInTestOwner(other, second, baseURL!, owner),
+    ]);
+    for (const tab of [page, second]) {
+      await expect(tab.getByText('Review this exact text.', { exact: true })).toBeVisible();
+      await expect(tab.getByText(/Workspace integration · Workspace/)).toBeVisible();
+      await expect(tab.getByText(/4 of 4 calls left/)).toBeVisible();
+    }
+    await Promise.all([
+      page.getByRole('button', { name: 'Approve once', exact: true }).click(),
+      second.getByRole('button', { name: 'Reject', exact: true }).click(),
+    ]);
+    await expect.poll(() => statuses.slice().sort()).toEqual([200, 409]);
+    const decisions =
+      await sql`SELECT state FROM platform_action_transitions WHERE action_id=${id} AND state IN ('approved','rejected')`;
+    expect(decisions).toHaveLength(1);
+    const approved = decisions[0]!.state === 'approved';
+    const loser = approved ? second : page;
+    await expect(loser.getByText(/This request changed/)).toBeVisible();
+    await loser.getByRole('button', { name: 'All outcomes', exact: true }).click();
+    for (const tab of [page, second]) {
+      await expect(
+        tab.getByText(
+          approved ? 'Approved once. Waiting for execution.' : 'You rejected this request.',
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(tab.getByRole('button', { name: 'Approve once', exact: true })).toHaveCount(0);
+    }
+    expect(await sql`SELECT id FROM platform_action_attempts`).toHaveLength(0);
+  } finally {
+    for (const [key, value] of restore) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await other.close();
     await app.close();
     await sql.end();
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;

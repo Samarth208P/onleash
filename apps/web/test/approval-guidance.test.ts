@@ -92,3 +92,37 @@ it('flags interrupted review saves so a fresh read is required', async ({ onTest
     }),
   ).toMatchObject({ ok: false, unconfirmed: true });
 });
+
+it('shows the exact request origin, connection allowance and expiry', () => {
+  for (const [initiator, label] of [
+    ['paired_mcp', 'Paired assistant'],
+    ['integration', 'Workspace integration'],
+  ] as const) {
+    const html = renderToStaticMarkup(
+      createElement(Review, {
+        request: {
+          ...request,
+          organization_id: '12345678-1234-4321-8123-123456789abc',
+          initiator,
+          max_calls: 7,
+          used_calls: 3,
+          body: 'Exact <text>\n  second line',
+        },
+        now,
+        busy: false,
+        failed: false,
+        onDecision: () => {},
+      }),
+    );
+    for (const value of [
+      label,
+      '12345678',
+      '4 of 7 calls left',
+      'acme/docs',
+      '42',
+      'Exact &lt;text&gt;\n  second line',
+      request.expires_at,
+    ])
+      expect(html).toContain(value);
+  }
+});
