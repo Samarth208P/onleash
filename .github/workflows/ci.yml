@@ -52,6 +52,7 @@ jobs:
       - run: pnpm audit --prod --audit-level high
       - run: pnpm audit --audit-level high
       - run: pnpm check
+      - run: npm --prefix packages/sdk run test:pack
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
         with:
           version: v1.10.1
