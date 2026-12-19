@@ -10,6 +10,10 @@ The release maintainer reviews dependency advisories, pinned tools, image digest
 - On a clean checkout use the pinned toolchain and frozen install. Run both CI audit commands (`pnpm audit --prod --audit-level high` and `pnpm audit --audit-level high`), then `pnpm check`, database-backed tests, build, smoke and affected browser or contract checks. Record failures and skips.
 - For a deferred update, record the package, versions, advisory, reachable paths, mitigation, accountable owner, independent approver and UTC expiry in a tracked issue. Expire exceptions after at most 14 days or when a fix becomes available, whichever comes first. Reassess at each review. An expired exception blocks release. No automatic renewal or waiver of CI failures or mandatory release gates.
 
+Run `node --test scripts/release-guards.test.mjs` and `node scripts/check-release.mjs` before release. CI runs both before package installation. The guard checks tracked text for recognizable GitHub tokens, private key blocks and long literal credential assignments. It reports file paths and categories. It does not scan history, binary content, untracked files or hosted settings. Revoke any exposed credentials and review their use before removing the material.
+
+Mirror deferred updates in the [exception register](dependency-exceptions.json). Each entry needs package, versions, advisory, exposure, mitigation, owner, approver, a positive issue number, approved and expires timestamps in UTC (such as `2026-12-19T00:00:00Z`), and a boolean fixAvailable. A reviewer checks for a fix at each review and updates that flag. A missing or expired review, identical reviewer and owner, or an available fix fails the guard. The register never suppresses either advisory scan.
+
 ## Database changes
 
 The API maintainer reviews each migration with a second reviewer before merge. The release maintainer owns rollback and names the individual on duty and a backup before deployment.
