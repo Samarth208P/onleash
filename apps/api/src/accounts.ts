@@ -1,3 +1,4 @@
+import { admit } from './capacity.js';
 import { lockSessionAccount, recoverAccount, recoveryInput } from './recovery.js';
 import { deviceLabel } from './device.js';
 import { pageOrder, pageOf } from './paging.js';
@@ -71,6 +72,7 @@ export async function authenticateIdentity(
       throw invalid();
   }
   if (!account) {
+    admit('registration');
     const id = randomUUID();
     account = { id, subject: provider === 'wallet' ? providerId : id };
     await tx`INSERT INTO platform_accounts(id,subject) VALUES (${id},${account.subject})`;

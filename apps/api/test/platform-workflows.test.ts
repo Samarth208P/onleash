@@ -1294,6 +1294,50 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(view.state).toBe('cancelled');
     expect(view.result).toBeNull();
   });
+  it('throttles new work in stages and preserves existing access and idempotent retrieval', async () => {
+    const c = await connected(5);
+    const key = randomUUID();
+    const admitted = await enqueue(c, key);
+    expect(admitted.statusCode).toBe(202);
+    const capabilities = async () => (await get('/capabilities', ownerToken)).json();
+    const setting = 'ONLEASH_CAPACITY_PERCENT';
+    try {
+      vi.stubEnv(setting, '49');
+      expect(await capabilities()).toMatchObject({
+        research_jobs: true,
+        organization_signup: true,
+      });
+      vi.stubEnv(setting, '50');
+      expect(await capabilities()).toMatchObject({ capacity: 'review', research_jobs: true });
+      vi.stubEnv(setting, '75');
+      expect(await capabilities()).toMatchObject({
+        capacity: 'reduced',
+        research_jobs: false,
+        organization_signup: true,
+      });
+      expect((await enqueue(c)).statusCode).toBe(503);
+      vi.stubEnv(setting, '90');
+      expect(await capabilities()).toMatchObject({
+        capacity: 'limited',
+        organization_signup: false,
+        managed_agents: false,
+      });
+      expect((await post('/organizations', ownerToken, { name: 'Over capacity' })).statusCode).toBe(
+        503,
+      );
+      expect(
+        (await post('/agents/managed', ownerToken, { name: 'New agent' }, randomUUID())).statusCode,
+      ).toBe(503);
+      expect((await enqueue(c, key)).json().id).toBe(admitted.json().id);
+      expect((await get('/owner/connections', ownerToken)).statusCode).toBe(200);
+      expect((await post('/owner/connections/' + c.id + '/revoke', ownerToken)).statusCode).toBe(
+        200,
+      );
+      expect(await sql`SELECT id FROM platform_jobs`).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('cancels over-budget research before contacting the runtime', async () => {
     const c = await connected();
     const job = (await enqueue(c)).json();

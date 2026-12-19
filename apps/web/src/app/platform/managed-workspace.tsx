@@ -34,16 +34,26 @@ export function ServiceReadiness() {
       ) : state ? (
         <dl className="readiness-list">
           {[
-            ['Organization creation', state.organization_signup],
-            ['Managed agent creation', state.managed_agents],
-            ['Repository research jobs', state.research_jobs],
+            ['Organization creation', state.organization_signup, state.capacity === 'limited'],
+            ['Managed agent creation', state.managed_agents, state.capacity === 'limited'],
+            [
+              'Repository research jobs',
+              state.research_jobs,
+              state.capacity === 'limited' || state.capacity === 'reduced',
+            ],
             ['GitHub verification adapter', state.qualification.github],
             ['Qualification runtime', state.qualification.runtime],
             ['Qualification chain reads', state.qualification.chain_reads],
-          ].map(([label, configured]) => (
+          ].map(([label, configured, paused]) => (
             <div key={String(label)}>
               <dt>{label}</dt>
-              <dd>{configured ? 'Configured' : 'Setup required'}</dd>
+              <dd>
+                {paused
+                  ? 'Paused until capacity recovers'
+                  : configured
+                    ? 'Configured'
+                    : 'Setup required'}
+              </dd>
             </div>
           ))}
         </dl>
@@ -65,16 +75,26 @@ export function ManagedAgent({
   /** Offered when managed agents are not configured. */
   onRegister?: () => void;
 }) {
-  const [enabled, setEnabled] = useState<boolean | null>(null),
+  const [limited, setLimited] = useState(false),
+    [enabled, setEnabled] = useState<boolean | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const operation = useRef<{ key: string; body: string } | null>(null);
   useEffect(() => {
     void platformRead('/capabilities', 'public').then((r) => {
-      if (r.ok) setEnabled((r.data as PlatformCapabilities).managed_agents);
-      else setError(r.error);
+      if (r.ok) {
+        const capabilities = r.data as PlatformCapabilities;
+        setLimited(capabilities.capacity === 'limited');
+        setEnabled(capabilities.managed_agents);
+      } else setError(r.error);
     });
   }, []);
+  if (limited)
+    return (
+      <p role="status">
+        Agent registration is temporarily paused. Try again later. Existing agents remain available.
+      </p>
+    );
   return (
     <div>
       <p>onleash manages signing. Approve public repository research separately.</p>

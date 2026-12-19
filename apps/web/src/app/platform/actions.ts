@@ -47,10 +47,39 @@ async function call(
     );
     const data: unknown = await response.json();
     if (!response.ok) {
-      const error = z.object({ error: z.object({ message: z.string() }) }).safeParse(data);
+      const error = z
+        .object({ error: z.object({ message: z.string(), code: z.string().optional() }) })
+        .safeParse(data);
+      const code = error.success ? error.data.error.code : undefined;
+      if (response.status === 429) {
+        const hint =
+          code === 'busy'
+            ? 'Wait for a pending job to finish before submitting another.'
+            : code === 'limit_reached'
+              ? 'The managed agent limit is reached. Use an existing agent.'
+              : code === 'pending_limit'
+                ? 'Review outstanding actions before submitting another.'
+                : 'Too many requests. Wait a minute before trying again.';
+        return { ok: false, rateLimited: true, error: hint };
+      }
+      if (response.status >= 500) {
+        if (response.status === 503 && code === 'capacity_limited')
+          return {
+            ok: false,
+            error:
+              'New work is temporarily paused. Try again later. You can still review and revoke access.',
+          };
+        return {
+          ok: false,
+          unconfirmed: method === 'POST',
+          error:
+            method === 'GET'
+              ? 'Service unavailable. Wait a moment and try again.'
+              : 'Service unavailable. Refresh and check activity before trying again.',
+        };
+      }
       return {
         ok: false,
-        rateLimited: response.status === 429,
         conflict: response.status === 409,
         error: error.success ? error.data.error.message : 'This action could not be completed.',
       };
@@ -61,7 +90,7 @@ async function call(
       ok: false,
       unconfirmed: true,
       error:
-        'The Leash API is unavailable. Your changes have not been confirmed. Retry when it reconnects.',
+        'The Leash API is unavailable. Your changes have not been confirmed. Check activity before trying again.',
     };
   }
 }

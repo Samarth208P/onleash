@@ -1,3 +1,4 @@
+import { admit, capacity } from './capacity.js';
 import { registerTeam } from './team.js';
 import { registerActionReviews } from './action-reviews.js';
 import { registerGithubSetup } from './github-setup.js';
@@ -112,12 +113,16 @@ export function registerPlatformWorkflows(
   registerGithubSetup(app, sql, auth.owner);
   registerOwnership(app, sql, auth.owner);
   const base = '/v1/platform';
-  app.get(base + '/capabilities', async (): Promise<PlatformCapabilities> => ({
-    organization_signup: true,
-    managed_agents: !!options.runtime,
-    research_jobs: !!options.runtime,
-    qualification: options.qualification ?? { github: false, runtime: false, chain_reads: false },
-  }));
+  app.get(base + '/capabilities', async (): Promise<PlatformCapabilities> => {
+    const state = capacity();
+    return {
+      capacity: state,
+      organization_signup: state !== 'limited',
+      managed_agents: !!options.runtime && state !== 'limited',
+      research_jobs: !!options.runtime && state !== 'limited' && state !== 'reduced',
+      qualification: options.qualification ?? { github: false, runtime: false, chain_reads: false },
+    };
+  });
   app.get(base + '/organizations', async (request) => {
     const owner = await auth.owner(request.headers.authorization);
     return {
@@ -139,6 +144,7 @@ export function registerPlatformWorkflows(
     const owner = await auth.owner(request.headers.authorization);
     const { name } = organizationInput.parse(request.body);
     const result = await sql.begin(async (tx) => {
+      admit('registration');
       await reserveOwnership(tx, owner);
       await freshAccount(tx, sha256(bearer(request.headers.authorization)));
       const id = randomUUID(),
@@ -193,6 +199,7 @@ export function registerPlatformWorkflows(
         delete agent.owner;
         return agent;
       }
+      admit('registration');
       const [count] = await tx<
         { count: number }[]
       >`SELECT count(*)::int AS count FROM platform_agents WHERE owner=${owner} AND managed`;
@@ -237,6 +244,7 @@ export function registerPlatformWorkflows(
       const [prior] =
         await tx`SELECT * FROM platform_jobs WHERE connection_id=${grant.id} AND idempotency_key=${key}`;
       if (prior) return jobView(prior, true);
+      admit('research');
       if (grant.used_calls >= grant.max_calls) throw denied('Connection call limit reached');
       const [pending] = await tx<
         { count: number }[]

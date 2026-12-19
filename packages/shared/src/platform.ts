@@ -98,6 +98,7 @@ export const managedAgentInput = z
   .strict();
 export const organizationInput = z.object({ name: label }).strict();
 export interface PlatformCapabilities {
+  capacity?: 'unmeasured' | 'normal' | 'review' | 'reduced' | 'limited';
   organization_signup: boolean;
   managed_agents: boolean;
   research_jobs: boolean;

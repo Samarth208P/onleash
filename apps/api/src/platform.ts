@@ -1,3 +1,4 @@
+import { admit } from './capacity.js';
 import { reserveAgentSeat } from './plan.js';
 import type { DashboardAuth } from './workspace-policy.js';
 import { pageOrder, pageOf } from './paging.js';
@@ -270,6 +271,7 @@ export function registerPlatform(
         )
       )
         throw denied('Agent proof is invalid, expired or already used');
+      admit('registration');
       const id = randomUUID(),
         a = c.data;
       const rows =

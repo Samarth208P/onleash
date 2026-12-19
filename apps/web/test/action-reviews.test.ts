@@ -33,3 +33,22 @@ it('only forwards owner review pages and explicit review writes', async () => {
     }),
   );
 });
+
+it.each([
+  [429, 'busy', 'pending job'],
+  [429, 'pending_limit', 'outstanding actions'],
+  [429, 'limit_reached', 'existing agent'],
+  [429, 'rate_limited', 'Wait a minute'],
+  [503, 'capacity_limited', 'review and revoke'],
+  [502, 'unknown', 'Wait a moment'],
+] as const)('gives safe recovery instructions for %s %s', async (status, code, hint) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ error: { code, message: 'other tenant details' } }, { status }),
+    ),
+  );
+  const response = await platformRead('/owner/action-reviews', 'owner');
+  expect(response).toMatchObject({ ok: false, error: expect.stringContaining(hint) });
+  expect(JSON.stringify(response)).not.toContain('other tenant details');
+});

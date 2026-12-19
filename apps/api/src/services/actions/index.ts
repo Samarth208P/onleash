@@ -1,3 +1,4 @@
+import { admit } from '../../capacity.js';
 import { plan, reserveExecution } from '../../plan.js';
 import type { DashboardAuth } from '../../workspace-policy.js';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -219,6 +220,7 @@ export function registerActions(
         if (prior && prior.digest !== action.digest) throw conflict();
         // grant() holds the connection lock, so concurrent proposals share one limit.
         if (!prior) {
+          admit('action');
           const [full] =
             await tx`SELECT 1 FROM platform_actions WHERE connection_id=${input.connection_id}
             AND state IN ('pending','approved','running','unknown') AND expires_at>now()
@@ -226,7 +228,7 @@ export function registerActions(
           if (full)
             throw new ApiError(
               429,
-              'rate_limited',
+              'pending_limit',
               'Too many outstanding actions for this connection',
             );
           await tx`INSERT INTO platform_actions ${tx({ ...action, idempotency_key: key })}`;

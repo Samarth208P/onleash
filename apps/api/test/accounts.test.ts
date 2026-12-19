@@ -185,7 +185,19 @@ describe.skipIf(!url)('Account upgrade', () => {
         (await post('challenge', { address: wallet.address, link: true }, stranger.token))
           .statusCode,
       ).toBe(403);
+
+      vi.stubEnv('ONLEASH_CAPACITY_PERCENT', '90');
+      const signIn = async (account: typeof wallet) => {
+        const challenge = (await post('challenge', { address: account.address })).json();
+        return post('verify', {
+          challenge_id: challenge.challenge_id,
+          signature: await account.signMessage({ message: challenge.message }),
+        });
+      };
+      expect((await signIn(wallet)).json().owner_id).toBe(login.owner_id);
+      expect((await signIn(privateKeyToAccount(generatePrivateKey()))).statusCode).toBe(503);
     } finally {
+      vi.unstubAllEnvs();
       vi.unstubAllGlobals();
       await app.close();
       await sql.end();
