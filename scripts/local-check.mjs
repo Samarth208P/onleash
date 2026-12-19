@@ -1,7 +1,8 @@
 /* global fetch, AbortSignal, console */
+import { requestSummary } from './request-summary.mjs';
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 
 const compose = (...args) =>
@@ -27,6 +28,39 @@ const db = (statement) =>
     '-c',
     statement,
   );
+function recentTraffic() {
+  try {
+    const output = execFileSync(
+      'docker',
+      [
+        'compose',
+        '-p',
+        'onleash-owner',
+        '-f',
+        'compose.yaml',
+        '-f',
+        'compose.local.yaml',
+        'logs',
+        '--no-color',
+        '--no-log-prefix',
+        '--since',
+        '15m',
+        '--tail',
+        '5000',
+        'api',
+      ],
+      {
+        encoding: 'utf8',
+        timeout: 15000,
+        maxBuffer: 8 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+    return requestSummary(output);
+  } catch {
+    return null;
+  }
+}
 const alerts = [];
 const services = compose('ps', '--format', 'json')
   .trim()
@@ -36,6 +70,21 @@ const services = compose('ps', '--format', 'json')
 for (const name of ['api', 'runtime', 'worker', 'web', 'postgres']) {
   if (!services.some((s) => s.Service === name && s.Health === 'healthy'))
     alerts.push(name + ' is not healthy');
+}
+const expectedVersion = Math.max(
+  ...readdirSync('apps/api/migrations')
+    .filter((file) => /^\d{4}_.*\.sql$/.test(file))
+    .map((file) => Number(file.slice(0, 4))),
+);
+const version = Number(db('SELECT coalesce(max(version),0) FROM leash_migrations').trim());
+if (version !== expectedVersion) {
+  alerts.push(
+    'Preview schema differs from this checkout. Use the matching build or review the upgrade before running queue checks.',
+  );
+  console.log(
+    JSON.stringify({ schema_version: version, expected_version: expectedVersion, alerts }, null, 2),
+  );
+  process.exit(1);
 }
 const report = JSON.parse(db(readFileSync('scripts/queue-status.sql', 'utf8')));
 if (report.actions.stalled)
@@ -78,6 +127,7 @@ console.log(
   JSON.stringify(
     {
       report,
+      recent_api_traffic: recentTraffic(),
       requests: durations.length,
       errors,
       p50_ms: percentile(0.5),

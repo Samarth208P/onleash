@@ -68,6 +68,30 @@ work(queue, due_at, leased, review) AS (
          WHEN state='delivering' THEN lease_until END,
     state='delivering', state='dead' FROM outbox WHERE state IN ('pending','delivering','dead')
 ),
+db_health AS (
+  SELECT pg_database_size(current_database()) AS size_bytes,
+    current_setting('max_connections')::int AS max_connections,
+    count(*) AS client_connections,
+    count(*) FILTER (WHERE application_name='leash-api' AND datname=current_database()) AS app_connections,
+    count(*) FILTER (WHERE application_name='leash-api' AND datname=current_database() AND state='active') AS active,
+    count(*) FILTER (WHERE application_name='leash-api' AND datname=current_database() AND wait_event_type='Lock') AS lock_waiters
+  FROM pg_stat_activity WHERE backend_type='client backend'
+),
+-- Mirrors installationBudget. An expired window restores capacity unless
+-- a provider-directed backoff is still active. Ignore removed installations.
+budgets AS (
+  SELECT CASE WHEN b.window_start>now()-interval '1 minute' THEN 60-b.requests ELSE 60 END AS slots,
+    greatest(b.blocked_until, CASE WHEN b.requests>=60 THEN b.window_start+interval '1 minute' END,now()) AS retry_at
+  FROM platform_github_bindings g JOIN organizations o ON o.id=g.organization_id
+  LEFT JOIN platform_github_budgets b ON b.installation_id=g.installation_id::text
+  WHERE g.revoked_at IS NULL AND NOT o.disabled
+),
+provider AS (
+  SELECT count(*) AS installations, count(*) FILTER (WHERE retry_at>now()) AS blocked,
+    min(CASE WHEN retry_at>now() THEN 0 ELSE slots END) AS minimum_remaining,
+    coalesce(ceil(extract(epoch FROM max(retry_at)-now())),0) AS longest_wait_seconds
+  FROM budgets
+),
 snapshot AS (
   SELECT name,
     count(*) FILTER (WHERE due_at<=now()) AS ready,
@@ -83,6 +107,8 @@ SELECT json_build_object(
   'schema_version',(SELECT max(version) FROM leash_migrations),
   'pending_owner',(SELECT count(*) FROM platform_actions WHERE state='pending' AND expires_at>now()),
   'actions',(SELECT row_to_json(progress) FROM progress),
+  'database',(SELECT row_to_json(db_health) FROM db_health),
+  'provider',(SELECT row_to_json(provider) FROM provider),
   'queues',json_agg(snapshot ORDER BY name)
 ) FROM snapshot;
 COMMIT;

@@ -23,7 +23,7 @@
     "check": "pnpm build:packages && pnpm typecheck && pnpm lint && pnpm format:check && node scripts/check-doc-links.mjs",
     "test": "pnpm test:env && pnpm test:bootstrap && pnpm test:wallet && pnpm test:rejection && vitest run",
     "test:db": "node -e \"if (!process.env.TEST_DATABASE_URL) throw Error('Set TEST_DATABASE_URL to a disposable database')\" && vitest run apps/api/test apps/sample-portal/test",
-    "test:env": "node --test scripts/environment.test.mjs",
+    "test:env": "node --test scripts/environment.test.mjs scripts/request-summary.test.mjs",
     "test:bootstrap": "node --test packages/identity/test/bootstrap-apply.test.mjs",
     "test:wallet": "node --test scripts/wallet-rpc.test.mjs",
     "test:rejection": "node --test packages/identity/test/rejection-proof.test.mjs packages/identity/test/publish-rejection.test.mjs",

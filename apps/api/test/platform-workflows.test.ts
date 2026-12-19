@@ -270,6 +270,30 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     return row!.json_build_object;
   };
 
+  it('measures database pressure and the tightest live provider budget without identifiers', async () => {
+    const empty = await snapshot();
+    expect(empty.database.size_bytes).toBeGreaterThan(0);
+    expect(empty.database.client_connections).toBeGreaterThan(0);
+    expect(empty.database.app_connections).toBeGreaterThan(0);
+    expect(empty.database.max_connections).toBeGreaterThan(0);
+    expect(empty.provider).toMatchObject({ installations: 0, blocked: 0, minimum_remaining: null });
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES
+      (${org.organization_id},123,987654321,'private/one',1,true,true),
+      (${other.organization_id},123,987654322,'private/two',2,true,true)`;
+    await sql`INSERT INTO platform_github_budgets(installation_id,requests,window_start,blocked_until) VALUES
+      ('987654321',56,now(),null),('987654322',60,now()-interval '2 minutes',null),('999999999',60,now(),null)`;
+    expect((await snapshot()).provider).toMatchObject({
+      installations: 2,
+      blocked: 0,
+      minimum_remaining: 4,
+    });
+    await sql`UPDATE platform_github_budgets SET blocked_until=now()+interval '30 seconds' WHERE installation_id='987654322'`;
+    const blocked = await snapshot();
+    expect(blocked.provider).toMatchObject({ installations: 2, blocked: 1, minimum_remaining: 0 });
+    expect(blocked.provider.longest_wait_seconds).toBeGreaterThan(0);
+    expect(JSON.stringify(blocked)).not.toMatch(/private|98765432/);
+    await sql`TRUNCATE platform_github_budgets`;
+  });
   it('reports expired leases, dead deliveries and only unresolved owner reviews', async () => {
     const c = await connected(5, ['github:comment']);
     const id = randomUUID();
