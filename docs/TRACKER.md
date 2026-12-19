@@ -1,0 +1,373 @@
+# Onleash task tracker
+
+[Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
+
+**19 December 2026 · Owner preview · 61 of 219 tasks complete.** 158 remain, including 17 future options. These counts measure completion of this backlog.
+
+| Priority | Total | Done | Open |
+| --- | ---: | ---: | ---: |
+| P0 · Required for launch | 187 | 61 | 126 |
+| P1 · Production improvements | 15 | 0 | 15 |
+| P2 · Expansion | 9 | 0 | 9 |
+| P3 · Research and separate approvals | 8 | 0 | 8 |
+
+### Work queue
+
+**Current focus · WORK-015** — Separate time waiting for owner approval from worker delays, remaining lifetime and outcomes.
+
+| Next eligible work | First action |
+| --- | --- |
+| OPS-007 | Alert when dispatch stops advancing despite a healthy API. |
+| AUTH-004 | Define account recovery using a previously enrolled proof. |
+| BASE-009 | Inventory environment boundaries without recording credentials. |
+| WORK-006 | Verify progress when a wake is missed. |
+| AGENT-001 | Guide owners through agent creation and connection. |
+
+**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
+
+**Completed work** — BASE-001 through BASE-007, BASE-010 and GH-014 establish the baseline and operating instructions. ORG-001 through ORG-003 add memberships, migrate existing owners and enable three owned workspaces. ORG-004 through ORG-006 enforce dashboard permissions and recheck membership for delegated sessions. ORG-007 through ORG-010 and ORG-012 cover switching, invitations, role changes, member removal and owner protection. ORG-013 and ORG-015 revoke workspace grants on removal and expose team history to managers. AUTH-008, ORG-011, ORG-014 and ORG-016 cover fresh authentication, ownership handoff, renaming, archiving and key management. ORG-017 through ORG-020 cover the [tenant matrix, concurrent isolation and local compatibility rehearsal](tenant-isolation.md). GH-001 and GH-004 cover workspace bindings and uniqueness with mocked GitHub calls. GH-002 records setup callbacks without activation. BASE-008 and BASE-012 cover setup guidance and change review. WORK-001, WORK-002 and WORK-017 cover bounded polling and expiry cleanup. AUTH-003 and AUTH-005 through AUTH-007 cover identity retention, passkeys and session revocation. GH-003 and GH-005 through GH-009 cover installation verification, consent, changes, request budgets and dispatch checks. WORK-003 through WORK-005, WORK-009 and WORK-016 cover fair scheduling, delays and lease recovery. Live verification remains open.
+
+### How to work one task at a time
+
+Each line gives the ID, priority, status and prerequisite IDs, then the task and its acceptance check. A dash means no prerequisites. IDs are permanent. A row inherits **Owner = Unassigned** and **Evidence = Pending** until assigned or verified. Append an indented owner, evidence link and date when taking a task. Keep secrets and customer content out of evidence.
+
+1. Select a Ready implementation or Verification check whose prerequisites are Done. Ready means scoped for implementation. A dependency always takes precedence. Blocked indicates an additional external blocker.
+2. Set one task to In progress, assign an owner and write the acceptance test first. Split independent subtasks with new IDs and retain the original parent.
+3. Move to Verification when the behavior exists. Record the test, revision, result and any remaining limitations. For external checks use sanitized drill records. Mark Done and check the box only when every criterion passes.
+4. Update counts, queue, blockers and [release evidence](RELEASE-CHECKLIST.md) in the same change. Reopen a task if a regression invalidates its evidence. Record scope changes in [Decisions](DECISIONS.md).
+
+## 0 · Engineering baseline
+
+- [x] BASE-001 · P0 · Done · - — Consolidate audits and execution drafts → Tracker covers the two audits and roadmap phases 0–12. See the reconciliation below.
+- [x] BASE-002 · P0 · Done · BASE-001 — Verify LF checkout → Clean LF checkout passed pnpm check before production build. See baseline evidence below.
+- [x] BASE-003 · P0 · Done · BASE-001 — Reproduce PostgreSQL 17 environment → Docker 29.5.3 started the pinned CI image. PostgreSQL reported 17.12 on a temporary loopback port.
+- [x] BASE-004 · P0 · Done · BASE-001 — Reproduce production build → Frozen install and pnpm build passed on the clean clone. Generated file drift is tracked in BASE-007.
+- [x] BASE-005 · P0 · Done · BASE-003 — Run database-backed suites → All 430 Vitest cases, compiled smoke and Chromium export passed with PostgreSQL 17.12.
+- [x] BASE-006 · P0 · Done · BASE-003 — Exercise Docker lifecycle → Five healthy services, owner browser check and restart with two agents retained. See the local drill below.
+- [x] BASE-007 · P0 · Done · BASE-002 — Isolate generated framework files → Both apps run type generation before checking. Dev startup and production build leave generated declarations ignored.
+- [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
+- [ ] BASE-009 · P0 · Ready · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+- [x] BASE-010 · P0 · Done · BASE-001 — Document architecture and gates → [Architecture](architecture/README.md), [roadmap](ROADMAP.md) and [release gates](RELEASE-CHECKLIST.md) trace consent through dispatch, evidence and release.
+- [ ] BASE-011 · P1 · Ready · BASE-001 — Review deprecated dependencies → Trace seven connector warnings, document upgrade path and test wallet compatibility.
+- [x] BASE-012 · P0 · Done · BASE-001 — Set update and migration process → Assign review cadence, exception expiry, upgrade tests and rollback owner.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Change review](change-review.md) defines weekly checks, exception expiry, upgrade tests and rollback ownership.
+
+## 1 · Multi-tenant architecture
+
+- [x] ORG-001 · P0 · Done · BASE-010 — Introduce workspace memberships → [Migration 0012](../apps/api/migrations/0012_workspace_memberships.sql) permits multiple workspaces, rejects duplicate pairs and validates role names.
+- [x] ORG-002 · P0 · Done · ORG-001 — Backfill owners → All 14 original owners matched. Existing grants, jobs and receipts matched the encrypted backup. See the migration evidence below.
+- [x] ORG-003 · P0 · Done · ORG-002 — Allow multiple workspaces → [API tests](../apps/api/test/platform-workflows.test.ts) cover four concurrent attempts, three successes and one denial. [Browser tests](../tests/e2e/owner.spec.ts) verify three creations and isolated event lists.
+- [x] ORG-004 · P0 · Done · ORG-001 — Define three roles → Automated permission matrix covers owner, admin and member including denials.
+- [x] ORG-005 · P0 · Done · ORG-004 — Centralize workspace authorization → All protected organization operations require an explicit permission and current membership or scoped service authority.
+- [x] ORG-006 · P0 · Done · ORG-002, ORG-005 — Attribute sessions to actors → Owner session binding, sign-out cascade and membership rechecks passed. Delegated sessions reflect role changes and lose access on removal.
+- [x] ORG-007 · P0 · Done · ORG-003, ORG-006 — Build workspace creation and switching → Creation and sequential switching passed in Chromium. The stale event creation unit test passed. Chromium verified a second tab switching during a delayed refresh.
+- [x] ORG-008 · P0 · Done · ORG-006 — Issue invitations → Only permitted roles can create a single-use, scoped, expiring link. Persist its digest.
+- [x] ORG-009 · P0 · Done · ORG-008 — Accept and cancel invitations → Expired, cancelled, mismatched and replayed invitations cannot create memberships.
+- [x] ORG-010 · P0 · Done · ORG-009, ORG-012 — Change roles and remove members → Admin cannot change owners or admins. Record successful and denied transitions.
+- [x] ORG-011 · P0 · Done · ORG-012, AUTH-008 — Transfer ownership → Fresh proof and explicit acceptance atomically preserve at least one owner.
+- [x] ORG-012 · P0 · Done · ORG-005 — Protect the last owner → Owner changes are forbidden on team routes. Concurrent self-removal, demotion and admin removal requests leave the owner in place.
+- [x] ORG-013 · P0 · Done · ORG-006, ORG-010 — Revoke member access promptly → Removed member loses session and workspace-derived authority on the next request and dispatch.
+- [x] ORG-014 · P0 · Done · ORG-007, ORG-013 — Edit and archive workspaces → Archive stops new grants and dispatch while preserving permitted history.
+- [x] ORG-015 · P0 · Done · ORG-006 — Record workspace audit history → Show actor, operation, target, timestamp and outcome only within the authorized workspace.
+- [x] ORG-016 · P0 · Done · ORG-006, AUTH-008 — Rotate and revoke integration keys → Only owners rotate keys. Old keys fail and new keys are disclosed once.
+- [x] ORG-017 · P0 · Done · ORG-005, ORG-006 — Inventory all tenant boundaries → Review API, session, queues, webhook, export and receipt queries against a tenant matrix.
+- [x] ORG-018 · P0 · Done · ORG-017 — Automate isolation checks → Shared user and unrelated accounts see only permitted records across two organizations.
+- [x] ORG-019 · P0 · Done · ORG-002, BASE-003 — Rehearse upgrade and rollback → Old data reconciles, compatible rollback reads work and dispatch stays stopped during the drill.
+- [x] ORG-020 · P0 · Done · ORG-018, ORG-019 — Verify concurrent isolation → Concurrent API requests under the restricted login stay scoped. Existing receipt and journal updates and deletes are denied. Direct SQL remains backend-only.
+
+## 2 · Authentication and account lifecycle
+
+- [ ] AUTH-001 · P0 · Verification · BASE-009 — Exercise self-service GitHub sign-in → First and returning login land in the same account without a wallet.
+- [ ] AUTH-002 · P0 · Verification · OPS-003 — Verify callback configuration → Registered origins complete login, mismatched redirects and stale state fail.
+- [x] AUTH-003 · P0 · Done · ORG-002 — Rehearse identity linking → Existing wallet owner retains two grants, history and agents after proving both identities.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account tests](../apps/api/test/accounts.test.ts) preserved two grants, agent and activity after wallet proof and mocked GitHub OAuth.
+- [ ] AUTH-004 · P0 · Ready · AUTH-008 — Recover lost credentials → Require an enrolled recovery proof, suspend unprovable claims and audit recovery.
+- [x] AUTH-005 · P0 · Done · AUTH-008 — Exercise passkey lifecycle → Enroll, authenticate, remove and recover while retaining a valid method.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Chromium virtual authenticator](../tests/e2e/passkeys.spec.ts) covered enrollment, sign-in, replay denial, removal and wallet recovery. Physical devices remain open.
+- [x] AUTH-006 · P0 · Done · ORG-006 — Improve session management → List active devices and times, identify current session and revoke another device.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account tests](../apps/api/test/accounts.test.ts) covered estimated device labels, current session and targeted revocation including derived sessions.
+- [x] AUTH-007 · P0 · Done · AUTH-006 — Sign out everywhere → Every prior owner and derived dashboard session fails on next use.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account and session tests](../apps/web/test/account-security.test.ts) and [API tests](../apps/api/test/accounts.test.ts) covered global sign-out, other accounts and dashboard invalidation.
+- [x] AUTH-008 · P0 · Done · BASE-010 — Enforce fresh proof → Sensitive identity, key and ownership changes require authentication within five minutes.
+- [ ] AUTH-009 · P0 · Blocked · AUTH-003 — Test physical wallets → Record mobile pairing, rejection and retry on real devices. Requires devices.
+- [ ] AUTH-010 · P0 · Ready · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
+- [ ] AUTH-011 · P0 · Ready · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
+- [ ] AUTH-012 · P0 · Ready · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
+- [ ] AUTH-013 · P0 · Verification · AUTH-004, ORG-018 — Prove recovery isolation → No recovery case changes another user's agents or elevates workspace permissions.
+
+## 3 · GitHub installations
+
+- [x] GH-001 · P0 · Done · ORG-005 — Store workspace installation bindings → Resolve from the authorized connection in API, MCP and worker. Remove global tenant selection.
+  - Codex · 19 December 2026 · Local working tree based on 2557b9a · [Two-workspace API and MCP test](../apps/api/test/platform-workflows.test.ts) passed with mocked token requests and stale dispatch cancellation.
+- [x] GH-002 · P0 · Done · GH-001, ORG-006 — Add installation setup and callback → Owner or admin initiates setup with expiring state bound to actor and workspace.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [API](../apps/api/test/github-setup.test.ts) and [web](../apps/web/test/github-setup.test.ts) tests passed for setup, replay, expiry, membership and redirects. Callback alone grants no access.
+- [x] GH-003 · P0 · Done · GH-002 — Verify installation control → Confirm app, provider account and install authorization server-side before activation.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Verification cases](../apps/api/test/github-verification.test.ts) check app, GitHub account, personal owner or active organization admin with a simulated provider.
+- [x] GH-004 · P0 · Done · GH-001 — Enforce binding uniqueness → Concurrent requests cannot share an active installation or attach two to one workspace.
+  - Codex · 19 December 2026 · Local working tree based on 2557b9a · [Migration 0017](../apps/api/migrations/0017_github_bindings.sql) and [concurrent inserts](../apps/api/test/platform-workflows.test.ts) passed on PostgreSQL 17.
+- [x] GH-005 · P0 · Done · GH-003, GH-004 — Select repositories and permissions → Consent identifies selected repository, allowed reads and optional issue comments.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Consent](../apps/web/src/app/platform/github/consent.tsx) and [setup tests](../apps/api/test/github-setup.test.ts) restrict activation to one verified repository and approved operations.
+- [x] GH-006 · P0 · Done · GH-005 — Handle installation changes → Verified changes to suspension, removal or permissions invalidate incompatible work.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Signed delivery tests](../apps/api/test/github-setup.test.ts) cover suspension, deletion, permission changes and duplicate delivery after reconnect.
+- [x] GH-007 · P0 · Done · GH-004 — Track installation budgets → Limit requests independently per installation and honor provider backoff across workers.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Budget tests](../apps/api/test/actions.test.ts) covered independent request windows, exhaustion and shared provider delays. Initial 60 requests per minute needs capacity measurement.
+- [x] GH-008 · P0 · Done · GH-005, GH-006 — Revalidate at dispatch → Recheck binding, scope, policy and access before publishing. Stale binding cannot dispatch.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Pre-publication checks](../apps/api/test/platform-workflows.test.ts) reject rebinding, changed policy, removal, pause and revocation during simulated provider calls.
+- [x] GH-009 · P0 · Done · GH-006 — Handle repository lifecycle → Rename, transfer, archival and removal require revalidation before further writes.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Lifecycle tests](../apps/api/test/github-setup.test.ts) and [adapter cases](../apps/api/test/actions.test.ts) cover transfer, rename, archival, removal, disabled repositories and repository ID changes.
+- [ ] GH-010 · P0 · Verification · GH-008 — Exercise authorized reads → Selected repo and issue succeed while unselected targets and disallowed operations fail.
+  - Codex · 19 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. Live provider evidence pending.
+- [ ] GH-011 · P0 · Blocked · GH-010, WORK-018, OPS-005 — Publish one fixture comment → Requires explicit repository write approval. Retain provider ID and sanitized evidence.
+- [ ] GH-012 · P0 · Verification · GH-011 — Confirm signed-off content → Compare exact marked body, issue, app, comment ID and stored receipt with provider.
+- [ ] GH-013 · P0 · Verification · GH-012, WORK-012 — Rehearse lost responses → Read back a unique match, keep ambiguity in review and count exactly one publication.
+- [x] GH-014 · P0 · Done · BASE-001 — Correct recovery guide → [Runbook](worker-operations.md) agrees with the [adapter](../apps/api/src/services/actions/github.ts) on pagination, deadline, ambiguity and no repost.
+- [ ] GH-015 · P0 · Verification · GH-008, ORG-018 — Verify independent installations → Two workspaces use different repositories. Revoking one leaves the other intact.
+  - Codex · 19 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. Live provider evidence pending.
+
+## 4 · Reliable execution and recovery
+
+- [x] WORK-001 · P0 · Done · BASE-001 — Separate expiry cleanup → Expired pending rows are cleaned in bounded batches outside the dispatch claim path.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Action tests](../apps/api/test/actions.test.ts) drained 50 then 10 expired rows independently of dispatch.
+- [x] WORK-002 · P0 · Done · WORK-001 — Drain bounded batches → Drain eligible work within a configurable time and count budget, then yield.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Worker tests](../apps/api/test/background.test.ts) passed for count, time and shutdown boundaries. See [worker settings](worker-operations.md).
+- [x] WORK-003 · P0 · Done · WORK-002 — Prioritize expiring requests → Order eligible actions by deadline with deterministic ties and no dispatch after expiry.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Scheduling tests](../apps/api/test/actions.test.ts) covered deadlines, deterministic ties and expired proposals.
+- [x] WORK-004 · P0 · Done · WORK-003, ORG-005 — Schedule tenants fairly → A sustained backlog from one tenant cannot starve a second workspace.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Concurrent claims](../apps/api/test/actions.test.ts) alternated workspaces across three rounds using a shared cursor.
+- [x] WORK-005 · P0 · Done · GH-007, WORK-004 — Enforce shared provider backoff → Persist delay per installation across processes and isolate unaffected tenants.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Backoff tests](../apps/api/test/actions.test.ts) cover shared delays after throttling and exhaustion without stopping a second installation.
+- [ ] WORK-006 · P0 · Ready · WORK-002 — Replace slow fallback → A dropped wake still schedules eligible work before its deadline under target load.
+- [ ] WORK-007 · P0 · Ready · WORK-006, OPS-001 — Supervise the worker → Restart failed workers automatically and drain leases on clean shutdown.
+- [ ] WORK-008 · P0 · Verification · WORK-007 — Rehearse process crash → Kill worker before and after dispatch in a fixture, then verify safe recovery.
+- [x] WORK-009 · P0 · Done · WORK-002 — Exercise late responses → Abandoned leases permit read-back only and stale workers cannot overwrite a newer outcome.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Lease takeover tests](../apps/api/test/actions.test.ts) preserved read-back evidence when an old worker returned late.
+- [x] WORK-010 · P0 · Done · ORG-006 — Expose a review queue → Agent owner sees unresolved actions with target, marker, attempts and next safe step.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Owner queue](../apps/web/src/features/agents/action-reviews.tsx) and [API tests](../apps/api/test/action-reviews.test.ts) covered owner scope, operation markers, attempts and review advice.
+- [x] WORK-011 · P0 · Done · WORK-010 — Record review decisions → Append reviewer, time, evidence and outcome. Original action and receipt stay immutable.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Review decisions](../apps/api/test/action-reviews.test.ts) preserve action and receipt history, enforce immutable evidence and serialize concurrent outcomes.
+- [x] WORK-012 · P0 · Done · WORK-011 — Close reviewed cases → Resolved items leave alerts without redispatch. Inconclusive cases remain open.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Review tests](../apps/api/test/action-reviews.test.ts) verified inconclusive and closed cases, agent counts and no redispatch.
+- [x] WORK-013 · P0 · Done · ORG-005 — Recover failed webhooks → Inspect dead deliveries and retry with the original event ID and tenant scope.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Webhook recovery tests](../apps/api/test/api.test.ts) covered cross-tenant denial, one manual retry, original signed bytes, consent checks and abandoned leases.
+- [x] WORK-014 · P0 · Done · ORG-005 — Add dispatch stop controls → Stop globally or per workspace, reconcile leases and require explicit safe resumption.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Operator controls](worker-operations.md) and [workspace tests](../apps/api/test/platform-workflows.test.ts) covered overlapping scopes and concurrent resumption. [Lease tests](../apps/api/test/actions.test.ts) verified read-back under a stop.
+- [ ] WORK-015 · P0 · Ready · WORK-001 — Measure execution progress → Separate owner wait, approval-to-claim, remaining lifetime, throughput and failures.
+- [x] WORK-016 · P0 · Done · WORK-004, WORK-005 — Exercise parallel workers → Concurrent claimers reserve quota once and never duplicate provider effects.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Multiple database pools](../apps/api/test/actions.test.ts) exercised quota reservation and a single simulated publication during takeover.
+- [x] WORK-017 · P0 · Done · WORK-001, WORK-002 — Regress expiry starvation → Seed 60 expired proposals followed by a fresh approval. Fresh work starts before expiry.
+  - Codex · 19 December 2026 · Working tree based on 2557b9a · [Regression](../apps/api/test/actions.test.ts) reproduced zero posts before the fix and verified fresh work on the first poll afterward with a simulated provider.
+- [x] WORK-018 · P0 · Done · GH-008, WORK-014 — Enforce final authorization → Pause, removal, revocation or policy changes before dispatch prevent a provider write.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Final checks](../apps/api/test/platform-workflows.test.ts) blocked publication after pause, policy change, removal, revocation, rebinding and operator stop.
+
+## 5 · Agent and approval experience
+
+- [ ] AGENT-001 · P0 · Ready · ORG-007 — Guide agent creation → New users can register external or managed agents, then connect to a workspace.
+- [ ] AGENT-002 · P0 · Ready · AGENT-001 — Label identity assurance → Profiles distinguish paired assistants, managed agents and proof-verified external agents.
+- [ ] AGENT-003 · P0 · Blocked · AGENT-001, GH-010 — Pair a real MCP client → Record client version, successful pairing, permitted read and revocation. Needs compatible client.
+- [x] AGENT-004 · P0 · Done · GH-001 — Verify pairing limits → Expired or reused codes and cross-workspace exchanges fail.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [MCP tests](../apps/api/test/mcp-pairing.test.ts) covered expired, reused and competing exchanges, revoked bindings and mixed workspace tokens.
+- [ ] AGENT-005 · P0 · Blocked · AGENT-001 — Rotate external signing key → Independent client proves old and new keys, verifies continuity and reconnects with fresh consent.
+- [ ] AGENT-006 · P0 · Verification · AGENT-005 — Verify historical receipts → Old public key verifies a pre-rotation receipt but cannot authorize new work.
+- [ ] AGENT-007 · P0 · Ready · SEC-005 — Define signing recovery → Separate lost-key recovery from compromised seed recovery and test on disposable agents.
+- [ ] AGENT-008 · P0 · Verification · ORG-013 — Exercise lifecycle controls → Pause, resume, disable and emergency pause preserve individual pause state and deny new work appropriately.
+- [ ] AGENT-009 · P0 · Ready · ORG-007 — Show cross-workspace access → Owner can identify and revoke one grant without affecting another workspace.
+- [ ] AGENT-010 · P0 · Ready · GH-005, AGENT-009 — Explain approval origin → Display workspace, initiator, repository, issue, exact body, limits and expiry.
+- [ ] AGENT-011 · P1 · Ready · AGENT-010 — Revise a comment safely → Editing requires a fresh proposal and digest. Old approval never authorizes new text.
+- [ ] AGENT-012 · P0 · Verification · AGENT-010 — Race decisions in two browsers → Only one decision commits and both sessions converge on the outcome.
+- [ ] AGENT-013 · P0 · Verification · AGENT-010, WORK-018 — Test changed conditions → Expiry, payload mismatch or revoked access prevents stale approval or dispatch.
+- [ ] AGENT-014 · P0 · Ready · WORK-012 — Explain unresolved outcomes → Distinguish stale, failed, unknown and reviewed cases with safe recovery guidance.
+- [ ] AGENT-015 · P1 · Ready · AGENT-014 — Provide in-app notifications → Pending requests and unresolved actions link to authorized detail and clear on resolution.
+- [ ] AGENT-016 · P0 · Ready · AGENT-009 — Explain access boundaries → Pairing and revocation identify permissions controlled by Onleash and any independent access.
+- [ ] AGENT-017 · P0 · Verification · ORG-018, AGENT-010 — Prove owner-only approval → An organization owner or admin cannot approve another person's action.
+
+## 6 · Security and privacy
+
+- [ ] SEC-001 · P0 · Ready · BASE-010 — Model threats and trust → Document actors, protected data, authority boundaries and abuse controls for each workflow.
+- [ ] SEC-002 · P0 · Ready · SEC-001, ORG-017 — Review endpoint permissions → Map every protected route to an explicit role, resource and negative test.
+- [ ] SEC-003 · P0 · Blocked · OPS-003, ORG-020 — Verify deployed runtime grants → Needs staging roles. Check effective permissions, ledger protection and restricted data access.
+- [ ] SEC-004 · P0 · Ready · BASE-009 — Separate database credentials → Migration, API and worker roles have distinct minimum grants tested with real queries.
+- [ ] SEC-005 · P0 · Ready · BASE-009 — Manage production secrets → Inventory custodians, access, rotation and revocation without storing secret values in Git.
+- [ ] SEC-006 · P0 · Verification · OPS-003 — Verify ingress policy → Check HTTPS, effective headers, proxy address handling, shared-IP budgets and callback origins.
+- [ ] SEC-007 · P0 · Ready · SEC-001 — Review browser request controls → Verify cookie flags, origin validation, session expiry and server-action authorization.
+- [ ] SEC-008 · P0 · Verification · ORG-018 — Check redaction → Synthetic canaries do not appear in logs, analytics, unauthorized exports or error responses.
+- [ ] SEC-009 · P0 · Ready · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
+- [ ] SEC-010 · P0 · Ready · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+- [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
+- [ ] SEC-012 · P0 · Verification · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
+- [ ] SEC-013 · P0 · Verification · SEC-002, SEC-004 — Test defensive tenant fixtures → Negative tests cover mixed roles, sessions, keys, reports, receipts and queued operations.
+- [ ] SEC-014 · P0 · Ready · BASE-012 — Monitor dependencies and secrets → Verify CI advisory gates, inert secret fixtures and exception expiry.
+- [ ] SEC-015 · P0 · Ready · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.
+- [ ] SEC-016 · P0 · Blocked · SEC-002, SEC-013 — Arrange independent security review → Record scope, reviewer and disposition before accepting sensitive workloads.
+
+## 7 · Hosting, monitoring and recovery
+
+- [ ] OPS-001 · P0 · Ready · BASE-009 — Compare hosting options → Document current commercial terms, worker support, storage, quotas and free-tier gaps.
+- [ ] OPS-002 · P0 · Blocked · OPS-001 — Provision staging → Requires separate hosting access. Verify no production identities, data or secrets are reused.
+- [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
+- [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.
+- [ ] OPS-005 · P0 · Blocked · OPS-003, GH-003 — Validate hosted integrations → Needs registered provider apps. Exercise OAuth, passkey origin and installation callback.
+- [ ] OPS-006 · P0 · Ready · SEC-001 — Structure operational logs → Emit correlation ID, operation, latency and safe outcome without raw provider content.
+- [ ] OPS-007 · P0 · Ready · WORK-015 — Monitor worker progression → Stalled action dispatch is visible while API and database heartbeat remain healthy.
+- [ ] OPS-008 · P0 · Ready · OPS-007, WORK-012 — Monitor queues → Show oldest approved work, expired leases, dead deliveries and unresolved reviews.
+- [ ] OPS-009 · P0 · Ready · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
+- [ ] OPS-010 · P0 · Blocked · OPS-008, OPS-009, OPS-003 — Exercise operational alerts → Needs monitored destination. Stalled dispatch alerts a named contact within 60 seconds.
+- [ ] OPS-011 · P0 · Ready · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
+- [ ] OPS-012 · P0 · Ready · OPS-011 — Protect recovery material → Restore signing keys, seeds, roles and secrets from separately protected copies.
+- [ ] OPS-013 · P0 · Verification · OPS-012, OPS-003 — Restore isolated staging → Keep dispatch disabled, compare checksums and counts and record recovery time and data loss.
+- [ ] OPS-014 · P0 · Verification · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.
+- [ ] OPS-015 · P0 · Verification · OPS-014 — Rehearse rollback → Compatible prior build reads history, grants survive and resumed workers do not replay writes.
+- [ ] OPS-016 · P0 · Ready · BASE-010 — Track releases → Record revision, schema compatibility, rollout owner, canary and rollback target.
+- [ ] OPS-017 · P0 · Ready · SEC-012 — Assign incident ownership → Document responsible contact, escalation, containment, recovery and post-incident review.
+- [ ] OPS-018 · P0 · Blocked · OPS-003, OPS-009, SAAS-012 — Meter seven consecutive days → Requires staging traffic. Record daily usage, monthly projection and remaining headroom.
+- [ ] OPS-019 · P0 · Verification · OPS-003, WORK-016, SAAS-007 — Measure realistic capacity → Exercise mixed tenants, bursts, provider delays and backlog recovery at declared peak.
+- [ ] OPS-020 · P0 · Ready · OPS-018, OPS-019 — Define scaling thresholds → Record measured safe limits, recovery objectives, expansion triggers and cost risks.
+
+## 8 · Self-service and usage controls
+
+- [ ] SAAS-001 · P0 · Ready · ORG-007, AUTH-001 — Enable self-service onboarding → A new user creates a workspace without operator approval in a release fixture.
+- [ ] SAAS-002 · P0 · Ready · BASE-010 — Configure plan limits → One server configuration defines all initial limits and reset periods.
+- [ ] SAAS-003 · P0 · Ready · SAAS-002, SAAS-004 — Enforce resource ceilings → Check owned workspace limits at creation and transfer, member limits at invitation acceptance, and agent, installation, proposal, execution and comment limits before effects.
+- [ ] SAAS-004 · P0 · Ready · SAAS-002, ORG-005 — Reserve usage atomically → Concurrent requests at the limit cannot overspend. Retries reuse reservations.
+- [ ] SAAS-005 · P0 · Ready · SAAS-003 — Show workspace usage → Authorized users see consumption matching database counters.
+- [ ] SAAS-006 · P0 · Ready · SAAS-005 — Explain capacity → Display remaining allowance, limiting policy and exact next reset time.
+- [ ] SAAS-007 · P0 · Ready · SAAS-003, WORK-004 — Isolate capacity → Saturate one tenant while a second continues making progress.
+- [ ] SAAS-008 · P0 · Ready · SAAS-003, SAAS-012 — Apply infrastructure thresholds → Exercise 50, 75 and 90 percent responses with synthetic readings.
+- [ ] SAAS-009 · P0 · Ready · SAAS-006 — Explain blocked operations → Show actionable quota, service outage and retry states without exposing tenant data.
+- [ ] SAAS-010 · P0 · Ready · ORG-015 — Suspend and reactivate workspaces → Only authorized service operators can act, with reason, actor, time and review trail.
+- [ ] SAAS-011 · P0 · Verification · SAAS-008, SAAS-010 — Preserve safety controls → Users can sign in, revoke and export permitted records while new work is capped.
+- [ ] SAAS-012 · P0 · Ready · OPS-009 — Forecast costs → Project monthly consumption per limited resource and flag missing measurements.
+- [ ] SAAS-013 · P1 · Ready · SAAS-002 — Plan future paid migration → Document entitlements and grandfathering without adding payment collection.
+
+## 9 · Design and usability
+
+- [ ] UX-001 · P0 · Ready · BASE-008 — Map entry routes → Inventory links, stale redirects, demo, legacy portal and current workspace destinations.
+- [ ] UX-002 · P1 · Ready · UX-001 — Unify interface components → Review forms, dialogs, type, spacing, status labels and interaction feedback across core routes.
+- [ ] UX-003 · P0 · Ready · UX-001 — Clarify landing page → One primary path leads to real onboarding with legacy experiences clearly identified.
+- [ ] UX-004 · P0 · Verification · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
+- [ ] UX-005 · P0 · Ready · SAAS-001 — Guide first login → Owner sees setup progress and can return to an interrupted connection.
+- [ ] UX-006 · P0 · Ready · ORG-007 — Clarify workspace context → Switcher and action screens always identify the active organization, including after refresh.
+- [ ] UX-007 · P0 · Ready · ORG-009, UX-006 — Improve team settings → Members understand role limits, invitation status and removal consequences.
+- [ ] UX-008 · P1 · Ready · AGENT-010 — Prioritize pending work → Dashboard lists urgent decisions and unresolved actions with counts and links.
+- [ ] UX-009 · P0 · Ready · AGENT-010 — Improve consent clarity → Users can identify effect, destination, expiry and destructive consequences before submitting.
+- [ ] UX-010 · P0 · Ready · UX-005 — Handle incomplete states → Exercise slow, empty, unavailable, expired and retry paths without indefinite spinners.
+- [ ] UX-011 · P0 · Verification · UX-006, UX-009 — Verify mobile usability → Complete setup and decisions at narrow widths with touch controls and no clipped content.
+- [ ] UX-012 · P0 · Verification · UX-009 — Verify keyboard flow → Complete onboarding, dialogs and approvals by keyboard with visible focus and correct return.
+- [ ] UX-013 · P0 · Blocked · UX-012 — Audit accessibility → Requires screen-reader trial. Record WCAG 2.2 AA results and fix critical journey defects.
+- [ ] UX-014 · P0 · Verification · UX-009 — Check visual accessibility → Verify contrast, reduced motion and non-color cues in every decision state.
+- [ ] UX-015 · P1 · Ready · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
+- [ ] UX-016 · P0 · Verification · UX-010 — Measure low-resource experience → Record interaction feedback, load time and export memory on constrained devices.
+- [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
+- [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.
+- [ ] UX-019 · P0 · Ready · OPS-017 — Publish help and support → Provide recovery guidance, known limits and a working contact for each critical flow.
+- [ ] UX-020 · P1 · Ready · UX-001 — Separate developer navigation → Owner onboarding stays free of technical setup and developer examples remain discoverable.
+
+## 10a · Evidence and analytics
+
+- [ ] DATA-001 · P0 · Verification · ORG-018 — Reconcile metrics → Compare two workspaces, multiple connections, over 100 jobs, cancellations, retries and missing times.
+- [ ] DATA-002 · P1 · Ready · DATA-001 — Version evaluation fixtures → Store task, evaluator and runtime versions with repeatable expected results.
+- [ ] DATA-003 · P1 · Ready · DATA-002 — Distinguish execution and verification → Report completion, policy compliance and provider proof separately, including unknowns.
+- [ ] DATA-004 · P0 · Verification · DATA-001 — Exercise large exports → Record peak memory, cancellation, retry and 20,007 distinct rows over two files.
+- [ ] DATA-005 · P1 · Ready · DATA-004 — Define snapshot guarantees → Document page consistency and require stable membership for evidence-grade exports.
+- [ ] DATA-006 · P0 · Verification · AGENT-006 — Validate key history → Independent verifier identifies issuing key and affected compromise periods.
+- [ ] DATA-007 · P1 · Ready · SEC-009 — Measure onboarding → Track aggregate completion and drop-off using approved fields and retention.
+- [ ] DATA-008 · P1 · Ready · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
+- [ ] DATA-009 · P0 · Verification · OPS-018 — Reconcile usage → Compare provider measurements with internal counters and explain discrepancies.
+
+## 10b · Integrations
+
+- [ ] INT-001 · P0 · Ready · GH-008 — Update API contracts → Document organization, installation, action and review boundaries with shared positive and negative fixtures.
+- [ ] INT-002 · P0 · Ready · INT-001 — Prepare SDK distribution → Verify a packed client in a clean consumer, document versioning and release process.
+- [ ] INT-003 · P0 · Verification · AGENT-003 — Check MCP compatibility → Record supported client versions, pairing, status, denial and disconnect behavior.
+- [ ] INT-004 · P0 · Blocked · INT-001 — Validate signed webhook receiver → Independent receiver accepts valid evidence and rejects altered or expired deliveries.
+- [ ] INT-005 · P0 · Verification · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
+- [ ] INT-006 · P0 · Blocked · INT-001, INT-002 — Run independent integration → A second developer connects an app from docs without private implementation guidance.
+- [ ] INT-007 · P0 · Verification · INT-006, GH-012 — Verify receiver behavior → Receiver verifies receipt evidence and denies a new operation after revocation.
+- [ ] INT-008 · P1 · Ready · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.
+- [ ] INT-009 · P1 · Ready · INT-006 — Publish integration guide → Examples cover scoped server keys, pairing, revocation, error handling and support.
+
+## 11 · Quality and launch
+
+- [x] QA-001 · P0 · Done · BASE-005 — Extend browser harness → CI discovers critical journeys alongside exports and reports skipped suites.
+  - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Journey reporting](../tests/journey-reporter.ts) and [reporter tests](../apps/web/test/browser-coverage.test.ts) cover skipped and missing journeys. Four required Chromium journeys passed locally. Hosted CI remains unverified.
+- [ ] QA-002 · P0 · Ready · QA-001, SAAS-001 — Automate workspace signup → Fresh account creates and switches two isolated workspaces.
+- [ ] QA-003 · P0 · Ready · QA-002, ORG-013 — Automate team lifecycle → Exercise invitations, role changes, stale sessions and removal.
+- [ ] QA-004 · P0 · Verification · QA-002, AGENT-004 — Automate pairing → Register, pair and grant exact consent with a controlled provider.
+  - Codex · 19 December 2026 · Controlled [pairing flow](../apps/api/test/mcp-pairing.test.ts) passed locally. QA-002 remains open.
+- [ ] QA-005 · P0 · Ready · QA-004, AGENT-012, AGENT-013 — Automate approval races → Reject, approve and expire requests across two browser sessions.
+- [ ] QA-006 · P0 · Ready · QA-005, GH-010 — Automate publication → Controlled provider sees one exact comment and the receipt matches.
+- [ ] QA-007 · P0 · Ready · QA-006, AGENT-008 — Automate revocation → New work is denied after pause, revocation or disablement.
+- [ ] QA-008 · P0 · Ready · QA-002, AUTH-013, AGENT-007 — Automate recovery → Recover credentials and rotate a disposable key while preserving evidence.
+- [ ] QA-009 · P0 · Ready · QA-003, ORG-018 — Automate tenant isolation → Parallel browser contexts cannot read unrelated resources or use stale workspace data.
+- [ ] QA-010 · P0 · Ready · SAAS-003 — Race quotas → Race workspace creation against ownership transfer, simultaneous invitation acceptance and parallel action claims at each cap. Reserve exactly the permitted quantity.
+- [ ] QA-011 · P0 · Ready · WORK-008, WORK-009, WORK-017 — Automate resilience → Provider outage, lost acknowledgement, restart and expired backlog preserve safe outcomes.
+- [ ] QA-012 · P0 · Ready · ORG-019 — Test upgrades → Supported starting versions migrate with expected counts and ownership.
+- [ ] QA-013 · P0 · Ready · QA-005, UX-011 — Add browser coverage → Core journeys pass in Chromium, Firefox and WebKit including a mobile viewport.
+- [ ] QA-014 · P0 · Ready · UX-012, UX-014 — Add accessibility tests → Automate focus, labels and common accessibility regressions alongside manual checks.
+- [ ] QA-015 · P0 · Verification · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
+- [ ] QA-016 · P0 · Verification · OPS-019 — Record performance baseline → Document traffic mix, percentiles, error rates and supported capacity.
+- [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Requires staging. Capture alert, canary, stop, recovery and rollback timings.
+- [ ] QA-018 · P0 · Ready · UX-019, INT-001 — Finalize support documentation → Public onboarding, known limits, API reference and escalation routes agree.
+- [ ] QA-019 · P0 · Verification · QA-017, QA-018, OPS-016 — Review release candidate → Require every P0 task except QA-019 and QA-020 Done. Verify environment targets, migration compatibility, evidence and rollback owner.
+- [ ] QA-020 · P0 · Blocked · QA-019 — Open free registration → Requires all mandatory gates and explicit deployment approval. Smoke-test signup and revoke after canary.
+
+## 12 · Future options
+
+- [ ] FUT-001 · P2 · Ready · QA-020 — Support multiple installations → Choose per-connection binding and verify independent removal.
+- [ ] FUT-002 · P2 · Ready · QA-020 — Explore team-owned agents → Separate consent model reviewed before any delegated approval.
+- [ ] FUT-003 · P2 · Ready · QA-020 — Add custom roles → Demonstrate default-deny permission changes and audit history.
+- [ ] FUT-004 · P2 · Ready · QA-020 — Add integrations → Choose by measured demand and verify scope, receipts and revocation.
+- [ ] FUT-005 · P2 · Ready · QA-020 — Add external notifications → Opt-in delivery, redaction, preferences and unsubscribe verified.
+- [ ] FUT-006 · P2 · Ready · QA-020 — Expand analytics → Verify tenant-scoped trends, privacy and aggregate coverage.
+- [ ] FUT-007 · P2 · Ready · SAAS-013, QA-020 — Explore subscriptions → Approve costs and test plan changes and billing reconciliation in a sandbox.
+- [ ] FUT-008 · P2 · Ready · QA-020 — Evaluate SSO and verification → Verify organization control, provisioning and deprovisioning.
+- [ ] FUT-009 · P2 · Ready · INT-003, QA-020 — Support remote MCP → Exercise client authorization, renewal and revocation in compatibility trials.
+- [ ] FUT-010 · P3 · Ready · QA-020 — Verify public identities → Confirm current ownership and separate discovery metadata from authority.
+- [ ] FUT-011 · P3 · Ready · FUT-010 — Rehearse portable key recovery → Restore disposable operational identity on an independent device.
+- [ ] FUT-012 · P3 · Ready · FUT-010 — Collect publication consent → Display exact metadata and bind separate approval to intended public record.
+- [ ] FUT-013 · P3 · Ready · FUT-012 — Rehearse testnet transfer → Independent receiver observes ownership change and stale access denial.
+- [ ] FUT-014 · P3 · Ready · FUT-011 — Improve transaction recovery → Reconcile journal, fees, replacement, reorganizations and signer rotation on testnet.
+- [ ] FUT-015 · P3 · Ready · FUT-013, FUT-014 — Evaluate owner-signed testnet transfers → Show decoded effect, recipient, network, fee and settlement with disposable assets.
+- [ ] FUT-016 · P3 · Ready · FUT-015 — Review owner-signed real funds → Require independent security, legal, incident and funding reviews before separate authorization.
+- [ ] FUT-017 · P3 · Ready · FUT-016 — Review constrained autonomous budgets → Independently demonstrate expiring account-enforced limits and offline revocation before any activation.
+
+## Audit reconciliation
+
+The [original audit](project-audit-2026-12-18.md) preserves historical findings. Its remediation log records changes in [PR 50](https://github.com/Samarth208P/onleash/pull/50), [PR 51](https://github.com/Samarth208P/onleash/pull/51), [PR 52](https://github.com/Samarth208P/onleash/pull/52) and [PR 53](https://github.com/Samarth208P/onleash/pull/53). Each row separates local remediation from outstanding work. The [production review](production-readiness-2026-12-18.md) covers the later snapshot. Its single-organization pilot recommendation was superseded by the [launch decision](DECISIONS.md).
+
+| Original IDs | Evidence already available | Remaining check |
+| --- | --- | --- |
+| H01 H02 H03 M19 M20 M21 M22 M23 | Dependency changes and CI advisory gates in PR 50, follow-up connector upgrade and clean scans | BASE-004, BASE-011, SEC-014 |
+| H04 M04 M05 M06 M07 | PR 51 added paging, capacity checks and tracked status polling | AGENT-014, QA-009, QA-010 |
+| M01 M02 M03 L01 L02 L03 L04 L05 L06 L07 L08 L09 L11 L12 | PRs 51 and 53 covered redaction, paging, cancellation, UTC intervals, 20,000 rows plus seven and memory sampling | DATA-004, DATA-005, UX-016 |
+| M08 M09 M10 Q03 | Bounded provider response and paginated recovery fixtures in PRs 50 and 52 | GH-011, GH-012, GH-013, GH-014 |
+| M11 M12 L16 L17 L18 | SDK schema, status identity and bridge changes in the remediation log | INT-001, INT-002, INT-003 |
+| M13 M24 Q04 | Frame policy, upload exclusions and address fixtures in PRs 50 and 52 | SEC-006, SEC-008 |
+| M14 L19 L20 L24 L25 | CI browser job, scope notice, database command and Markdown link check | BASE-005, QA-001, QA-015 |
+| M15 M16 M17 M18 L10 L13 L14 L15 | PR 51 improved metric coverage, partial errors, retry, expiry and credential display | DATA-001, AGENT-013, UX-010 |
+| L21 L22 L23 Q02 | Pinned images, dependency cleanup and documented connector exceptions | BASE-011, BASE-012 |
+| L26 L27 Q01 | Batched list reads, safe worker diagnostics and migration 0011 local index measurements | OPS-004, OPS-007, OPS-019 |
+| Q05 | Local privilege fixtures and hosted grant query correction in [PR 55](https://github.com/Samarth208P/onleash/pull/55) | SEC-003, ORG-020 |
+| Q06 | Loopback A2A tests cover cancellation, deadlines, redirect refusal and bounded responses | INT-008 |
+
+### Baseline evidence
+
+The [18 December review](production-readiness-2026-12-18.md) at `2557b9a` included an existing homepage edit. Build, type checks, lint, two advisory scans, compiled smoke, 11 contract tests and one Chromium export scenario passed. The default run passed 337 Vitest cases with 93 skips. A separate database run passed 241 overlapping cases on PostgreSQL 19. Do not add the totals. The local formatting gate failed on 230 files. LF-normalized checks passed for 310 supported tracked files. The fresh checkout below supersedes the earlier formatting and database limitations.
+
+**18 December follow-up** — An isolated LF clone of `2557b9a` passed frozen installation and `pnpm check` using Node 22.23.5 and pnpm 11.9.0. The first pass caught temporary Compose fixtures, which were moved outside the clone before rerunning. In the main working tree a separate disposable instance of the pinned PostgreSQL 17 image passed `pnpm test` with 52 of 52 Vitest files and 430 of 430 cases, `pnpm test:smoke` and one `pnpm test:e2e` Chromium scenario. The test database was stopped and removed. These local checks do not certify staging.
+
+**Docker drill · 18 December** — Built the owner image from the clean clone in a separate Compose project with alternate loopback ports and external actions disabled. The owner browser test passed. PostgreSQL, API, runtime, worker and web were healthy before and after a complete stop and restart. Both fixture agents persisted. The local role and queue checks reported schema 11 and zero alerts. Of 60 readiness requests, zero failed, with median 6 ms and p95 23 ms. This measures readiness only. The encrypted local restore drill matched ledger checksums and entity counts. Hosted recovery, signing material recovery and peak workload testing remain open. Removed the isolated test services, volumes and image afterward.
+
+**Workspace upgrade · 18 December** — Applied migrations 0011 and 0012 to the local Docker owner stack after an encrypted backup and restore rehearsal. Compared pre-upgrade and live rows for all 14 ownership records, 15 organizations, 31 agents, 12 connections, zero jobs, two receipts and three decisions. All matched. Confirmed 14 owner memberships with original timestamps. The other organization remains provisioned separately. Tests on isolated PostgreSQL 17.12 passed with 431 Vitest cases, compiled smoke and two Chromium scenarios. Type checks, production builds, lint and formatting of touched source passed. All five owner services were healthy and 60 readiness checks returned zero errors. This was a local upgrade only.
+
+**Workspace roles · 18 December** — On isolated PostgreSQL 17.12, 447 Vitest cases across 53 files, compiled smoke and both Chromium scenarios passed. Coverage includes membership removal, demotion, workspace switching, role-specific controls and personal approval authority. The isolated Docker browser check passed. Activated the tested image on the local owner stack. Five services were healthy, 60 readiness requests returned zero errors with p95 26 ms, and an unauthenticated workspace context request returned 401. Team invitations and role management still require implementation.
+
+**Team administration · 18 December** — [Migration 0013](../apps/api/migrations/0013_workspace_teams.sql) adds invitations and append-only team history. Applied locally after an encrypted backup and verified restore. All 14 owner memberships remained. Five services were healthy and 60 readiness requests returned zero errors with p95 22 ms. On isolated PostgreSQL 17.12 all 450 Vitest cases, compiled smoke and both Chromium scenarios passed. The browser run included a second account accepting a private link, promotion and removal, and a delayed refresh across tabs. Build, type checks, lint and touched source formatting passed. Dispatch revocation, ownership transfer and a user-facing audit log remain open.
+
+**Member removal and history · 18 December** — [Migration 0014](../apps/api/migrations/0014_workspace_revocations.sql) followed an encrypted local backup and restore check. Counts matched across the upgrade for 14 memberships, 31 agents, 12 connections, two receipts and zero jobs. All five services were healthy. All 60 readiness requests succeeded with p95 22 ms. On isolated PostgreSQL 17.12, 457 Vitest cases, compiled smoke and both Chromium scenarios passed. Tests included concurrent connection creation and removal, migration of prior removals, blocked reconnection, late results, GitHub preflight with a simulated provider, audit pagination and tenant isolation. Build, type checks, lint and touched source formatting passed. No live provider writes or hosted rollout.
+
+**Ownership and archival · 18 December** — Applied [migration 0015](../apps/api/migrations/0015_workspace_transfers.sql) to local Docker after an encrypted backup and verified restore. Counts matched for 14 memberships, 31 agents, 12 connections, two receipts and zero jobs. No local workspaces were transferred or archived. Five services were healthy and 60 readiness checks succeeded with p95 21 ms. On isolated PostgreSQL 17.12 all 462 Vitest cases, compiled smoke and three Chromium scenarios passed. Coverage includes fresh proof, concurrent acceptance and creation, key invalidation, a two-account handoff, renaming, archive confirmation, blocked jobs and webhooks, and owner-only archive history. The browser archive scenario runs independently to stay within the existing account limit. Build, type checks, lint and formatting of touched source passed. Hosted verification remains open.
+
+**Tenant isolation · 18 December** — [Migration 0016](../apps/api/migrations/0016_tenant_boundaries.sql) enforces tenant and agent relationships. The [matrix and drill](tenant-isolation.md) cover ORG-017 through ORG-020. Isolated upgrades from 11 and 15 preserved the fixture checksums, rejected the older ledger reader and passed compatible rollback reads with dispatch disabled. The restricted-login concurrency test passed, including concurrent denials of evidence changes. All 463 Vitest cases in 54 files, compiled smoke, three Chromium scenarios, type checks and lint passed. After a verified encrypted backup, local Docker upgraded from 15 to 16. Counts matched for 14 memberships, 31 agents, 12 connections, two receipts and zero jobs. A second restore check passed. Five services were healthy. All 60 readiness requests succeeded with p95 20 ms. Hosted recovery, independent security review and separate GitHub installations remain open.
+
+The [owner preview](owner-preview.md) and [architecture](architecture/README.md) establish the starting point. Profiles, pairing, signing, approvals, rotation and exports already exist. Review their acceptance tasks before rebuilding them. The local execution and vision drafts informed this inventory. Their proposed owners, historical effort estimates and service allowances are not current commitments.

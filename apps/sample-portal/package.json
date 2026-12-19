@@ -7,7 +7,7 @@
     "dev": "node ../../scripts/with-env.mjs portal next dev --hostname 127.0.0.1 --port 3001",
     "build": "node ../../scripts/with-env.mjs portal next build",
     "start": "node ../../scripts/with-env.mjs portal next start --hostname 127.0.0.1 --port 3001",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/anton": "5.3.0",

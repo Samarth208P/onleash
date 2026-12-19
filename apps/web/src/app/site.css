@@ -136,8 +136,8 @@ button.btn {
   background: var(--sticker-sun);
 }
 .nav-logo svg {
-  width: 28px;
-  height: 17px;
+  width: 34px;
+  height: auto;
 }
 .nav-right {
   position: relative;

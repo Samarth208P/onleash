@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { z } from 'zod';
 
 export const flowCookie = 'leash-github-flow';
@@ -23,6 +23,9 @@ export async function api(path: string, body?: unknown, authenticated = true) {
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
       headers: {
+        ...(['verify', 'github/verify', 'passkeys/login/finish'].includes(path)
+          ? { 'user-agent': (await headers()).get('user-agent') ?? '' }
+          : {}),
         ...(token ? { authorization: 'Bearer ' + token } : {}),
         ...(body ? { 'content-type': 'application/json' } : {}),
       },

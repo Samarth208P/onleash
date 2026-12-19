@@ -1,3 +1,4 @@
+import type { installationBudget } from './budget.js';
 import { sign } from 'node:crypto';
 import { z } from 'zod';
 import { isResearchResource } from '@leash/shared';
@@ -13,26 +14,17 @@ export function configuration() {
   const {
     ONLEASH_ACTIONS_ENABLED,
     ONLEASH_GITHUB_APP_ID: app,
-    ONLEASH_GITHUB_INSTALLATION_ID: installation,
     ONLEASH_GITHUB_PRIVATE_KEY: key,
-    ONLEASH_GITHUB_ORGANIZATION_ID: org,
   } = process.env;
   if (
     ONLEASH_ACTIONS_ENABLED === 'true' &&
     app &&
-    installation &&
-    /^\d+$/.test(app) &&
-    /^\d+$/.test(installation) &&
-    (key || process.env.LEASH_EXTERNAL_WORKER === 'true') &&
-    org &&
-    z.string().uuid().safeParse(org).success
+    /^[1-9]\d*$/.test(app) &&
+    (key || process.env.LEASH_EXTERNAL_WORKER === 'true')
   )
     return {
       app,
-      installation,
       key: key?.replace(/\\n/g, '\n'),
-      org,
-      binding: app + ':' + installation,
     };
 }
 // Carry only scheduling information across the adapter boundary.
@@ -42,13 +34,12 @@ export class TransientGithubError extends Error {
   }
 }
 
-function checkResponse(res: Response) {
-  if (res.ok) return;
+async function checkResponse(res: Response, budget?: ReturnType<typeof installationBudget>) {
   const after = res.headers.get('retry-after');
   const exhausted = res.headers.get('x-ratelimit-remaining') === '0';
   const limited = res.status === 429 || (res.status === 403 && (after !== null || exhausted));
-  if (!limited && ![408, 500, 502, 503, 504].includes(res.status))
-    throw Error('GitHub request failed');
+  const temporary = [408, 500, 502, 503, 504].includes(res.status);
+  if (res.ok && !exhausted && after === null) return;
   const reset = exhausted ? Number(res.headers.get('x-ratelimit-reset')) * 1000 - Date.now() : 0;
   const delay =
     after === null
@@ -56,21 +47,32 @@ function checkResponse(res: Response) {
       : /^\d+$/.test(after)
         ? Number(after) * 1000
         : Date.parse(after) - Date.now();
-  const minimum = Math.max(0, reset, delay);
-  if (!Number.isFinite(minimum)) throw Error('Invalid provider backoff');
-  throw new TransientGithubError(minimum || (limited ? 60000 : 0));
+  const minimum = Math.max(
+    0,
+    Number.isFinite(reset) ? reset : 0,
+    Number.isFinite(delay) ? delay : 0,
+  );
+  const wait = minimum || (limited || exhausted ? 60000 : 0);
+  if (wait > 0) await budget?.defer(wait);
+  if (res.ok) return;
+  if (!limited && !temporary) throw Error('GitHub request failed');
+  throw new TransientGithubError(wait);
 }
 const numeric = z.number().int().positive().safe();
 const api = 'https://api.github.com';
 export async function executeGithub(
-  target: Target,
+  target: Target & { installation: string },
   reconcile: boolean,
   beforePost: () => Promise<boolean>,
+  budget?: ReturnType<typeof installationBudget>,
 ) {
   const cfg = configuration();
   if (!cfg?.key || !isResearchResource('github:' + target.repo))
     throw Error('Invalid installation');
-  const { app, installation, key } = cfg;
+  const { app, key } = cfg;
+  const [boundApp, installation, , repositoryId] = target.installation.split(':');
+  if (boundApp !== app || !installation || !/^[1-9]\d*$/.test(installation))
+    throw Error('Invalid installation');
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
   const data =
@@ -79,12 +81,17 @@ export async function executeGithub(
     encode({ iss: app, iat: now - 60, exp: now + 300 });
   const jwt = data + '.' + sign('RSA-SHA256', Buffer.from(data), key).toString('base64url');
   const signal = AbortSignal.timeout(25000);
+  const cancelled = Symbol('publication cancelled');
   async function request(
     path: string,
     credential: string,
     payload?: object,
     pagination?: { more: boolean },
+    authorize?: () => Promise<boolean>,
   ): Promise<unknown> {
+    const wait = await budget?.reserve();
+    if (wait) throw new TransientGithubError(wait);
+    if (authorize && !(await authorize())) return cancelled;
     const res = await fetch(api + path, {
       signal,
       redirect: 'error',
@@ -98,7 +105,7 @@ export async function executeGithub(
       throw new TransientGithubError();
     });
     if (!res.ok) await res.body?.cancel().catch(() => {});
-    checkResponse(res);
+    await checkResponse(res, budget);
     if (pagination) pagination.more = /rel="next"/i.test(res.headers.get('link') ?? '');
     // A body can fail after successful headers. Only transport failures are retryable.
     const reader = res.body?.getReader();
@@ -133,9 +140,20 @@ export async function executeGithub(
   const base = '/repos/' + target.repo;
   const url = 'https://github.com/' + target.repo;
   const repo = z
-    .object({ id: numeric, full_name: z.string(), description: z.string().nullable() })
+    .object({
+      id: numeric,
+      archived: z.literal(false),
+      disabled: z.literal(false),
+      has_issues: z.boolean(),
+      full_name: z.string(),
+      description: z.string().nullable(),
+    })
     .parse(await request(base, token));
-  if (repo.full_name.toLowerCase() !== target.repo.toLowerCase())
+  if (
+    String(repo.id) !== repositoryId ||
+    repo.full_name !== target.repo ||
+    (target.action !== 'github:repo' && !repo.has_issues)
+  )
     throw Error('Repository mismatch');
   if (target.action === 'github:repo') return { id: repo.id, url, description: repo.description };
   const issuePath = base + '/issues/' + target.issue;
@@ -183,8 +201,15 @@ export async function executeGithub(
     id = matches[0]!;
   } else {
     signal.throwIfAborted();
-    if (!(await beforePost())) return null;
-    id = comment.parse(await request(issuePath + '/comments', token, { body })).id;
+    const published = await request(
+      issuePath + '/comments',
+      token,
+      { body },
+      undefined,
+      beforePost,
+    );
+    if (published === cancelled) return null;
+    id = comment.parse(published).id;
   }
   const check = comment.parse(await request(base + '/issues/comments/' + id, token));
   if (check.id !== id) throw Error('Comment mismatch');

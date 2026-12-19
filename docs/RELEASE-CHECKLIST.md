@@ -1,0 +1,79 @@
+# Production release checklist
+
+**HOLD · Owner preview.** Free self-service signup is the target. No release candidate has qualified yet. [Tracker](TRACKER.md) · [Roadmap](ROADMAP.md) · [Decisions](DECISIONS.md)
+
+Copy this checklist for each candidate. Treat missing evidence as open. Link sanitized results next to each checked gate with date, reviewer and exact candidate revision. Local evidence from the [audit](production-readiness-2026-12-18.md) is a starting point only.
+
+| Candidate record | Value |
+| --- | --- |
+| Release, commit and image digests | Pending |
+| Schema version, rollback build and migration owner | Pending |
+| Environment, allowed origins and release contact | Pending |
+| Measured capacity and configured free limits | Pending |
+| Agreed recovery time and data-loss objectives | Pending |
+| Test artifacts, skipped checks and exception owners | Pending |
+| On-call primary, backup and go/no-go decision | Pending |
+
+## Local progress on 19 December 2026
+
+The working tree based on 2557b9a passed 517 tests in 59 files on PostgreSQL 17 and the web production build. [Setup tests](../apps/api/test/github-setup.test.ts) cover single-use callbacks and revoked access. [Worker tests](../apps/api/test/actions.test.ts) cover 60 expired proposals ahead of a fresh approval. Provider responses were simulated. The [two-workspace test](../apps/api/test/github-installations.test.ts) exercises installation verification, repository consent, isolated revocation and reads with mocked GitHub responses. The [passkey lifecycle](../tests/e2e/passkeys.spec.ts) passed in Chromium with a virtual authenticator. Live installation control, physical devices, external writes and hosted recovery remain unverified. The [change review process](change-review.md) defines review cadence and rollback responsibilities.
+
+The next local run based on 13d9f74 passed 533 tests in 63 files against PostgreSQL 17. The production build and all four required Chromium journeys passed. [Operator stops](worker-operations.md), [review history](../apps/api/test/action-reviews.test.ts), [pairing](../apps/api/test/mcp-pairing.test.ts) and signed webhook recovery have local evidence. Hosted CI and independent receiver validation remain open.
+
+## Build and correctness
+
+- [ ] BASE-002–BASE-007, QA-015 — Frozen installation on pinned Node and pnpm, clean LF checks, lint, type checks, builds, documentation links and advisory scans pass.
+- [ ] BASE-005, QA-012 — PostgreSQL 17 migration and grant tests, compiled smoke, browser suite and contract checks pass. Record totals and investigate every unexpected skip.
+- [ ] ORG-018, ORG-020, QA-009 — Two installations, two organizations, a shared member and unrelated actors show zero cross-tenant disclosures in API, browser, worker, exports and receipts.
+- [ ] AUTH-003, AUTH-013, AGENT-006 — Account linking, recovery, logout, retired-key verification and membership removal preserve ownership and invalidate obsolete access.
+Local evidence for GH-001 and GH-004 on 19 December 2026 covers [migration 0017](../apps/api/migrations/0017_github_bindings.sql), conflicting inserts, mocked API and MCP dispatch, and cancellation after reinstall. Live installation control and independent revocation remain open.
+
+- [ ] GH-015, AGENT-017, QA-005 — Two installations work independently. Only the agent owner can approve. Race decisions, malformed or changed proposals and expiry produce zero unauthorized approvals.
+- [ ] GH-013, WORK-017, QA-011 — Authorized fixture and simulated outage tests show zero duplicate writes. Check 60 expired proposals, crash, lost response, ambiguous match and manual resolution. Record trial counts.
+- [ ] WORK-018, QA-007, INT-007 — Pause, revocation and provider removal deny every newly attempted protected operation. Independent receiver validates historical evidence.
+- [ ] SAAS-011, QA-010 — Signup requires no operator provisioning. Concurrent requests respect workspace and connection limits. Capacity restrictions preserve revocation.
+
+## Customer readiness
+
+- [ ] UX-013, QA-013, QA-014 — Critical paths pass keyboard, contrast, reduced motion, screen-reader, mobile and WCAG 2.2 AA review.
+- [ ] UX-018 — At least four of five owners connect in under three minutes and finish the approved workflow in under five unaided. Confirm receipt lookup and revocation.
+- [ ] SEC-010, SEC-011, AUTH-010 — Publish reviewed privacy, acceptable-use and service terms. Demonstrate export, deletion, retention expiry and appropriate evidence preservation.
+- [ ] SEC-003, SEC-006, SEC-008, SEC-016 — Verify effective hosted grants, ingress and log redaction. Record independent review scope, remediation and remaining restrictions.
+- [ ] INT-004, INT-006, QA-018 — Independent integration, signed delivery and duplicate handling work from the published instructions. Support and private incident reporting contacts are reachable.
+
+## Operations
+
+- [ ] OPS-005, OPS-016 — Rehearse exact production-like origins, authentication callbacks, application installation and schema-compatible deployment in isolated staging.
+- [ ] OPS-010 — Stop worker progress with healthy HTTP. Detect and deliver an actionable alert within 60 seconds. Verify escalation and recovery.
+- [ ] OPS-013, OPS-014 — Restore encrypted database and separately protected signing material in isolation. Compare observed recovery and loss against agreed targets and verify old and new evidence.
+- [ ] OPS-015 — Stop dispatch, reconcile leases, deploy a compatible rollback build and verify no replay or lost grant history.
+- [ ] OPS-018, OPS-020, QA-016 — Record seven consecutive days, realistic peak traffic, approval latency and monthly projection with headroom. Confirm service terms and no unapproved spending.
+- [ ] QA-019 — Require every P0 task except QA-019 and QA-020 Done, including tasks outside the dependency chain. Confirm evidence for all preceding gates and no unresolved launch blocker. Record approval and named rollback owner.
+
+## Canary and release
+
+- [ ] QA-020 — After approval, deploy the candidate with new public traffic held back. Confirm readiness, restricted database role, one successful scoped workflow and revocation on a canary account.
+- [ ] QA-020 — Open free self-service signup with limits enabled. Verify independent signup, workspace creation, team invitation, pairing, receipt and denial after revocation. Observe queues, errors and consumption before marking the release complete.
+
+### Stop and roll back
+
+If isolation fails, a fresh operation succeeds after revocation, a write duplicates or safe operation cannot be confirmed, suspend new dispatch and public registration. Preserve owner revocation and incident evidence. Notify on-call. Reconcile unsettled attempts against provider records. Restore the compatible application build without deleting grants, journals or history. Resume only after verifying controls and recording the incident decision.
+
+### Local verification order
+
+Use an isolated checkout and a disposable, loopback PostgreSQL 17 database. Set `TEST_DATABASE_URL` for tests, smoke and Chromium. Install the pinned Foundry toolchain and Playwright browser first. Do not use a customer database or real provider credentials.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm audit --prod
+pnpm audit
+pnpm check
+pnpm --filter @leash/contracts build
+pnpm test
+pnpm build
+pnpm test:smoke
+pnpm test:e2e
+pnpm --filter @leash/contracts test
+```
+
+Follow the [owner preview](owner-preview.md) for Docker verification and [local operations](local-operations.md) for the separate restore drill. Record any generated declaration changes before claiming a clean build.

@@ -6,6 +6,8 @@ Leash hosts agent consent and authorization. Your application enforces each deci
 
 Open [organization setup](https://onleash-pearl.vercel.app/platform/organizations). Sign in to create an organization or enter an existing organization key. If your agents already belong to a wallet account, sign in with that wallet and link GitHub from Settings before using GitHub sign-in.
 
+In the local owner build, sign in and open **Your organizations**. You can own up to three active workspaces. Save the one-time integration key before opening another workspace. Rotating the key invalidates the prior key and that organization's sessions. GitHub execution requires a verified installation and repository consent. See [connected workflows](connected-workflows.md) for deployment differences. See [ownership and settings](connected-workflows.md#transfer-ownership-or-change-workspace-settings) before a handoff or archive.
+
 Save the organization key on your server. The dashboard exchanges it for a one-hour session. Signing out invalidates that session. If you lose the key, rotate it in the owner workspace and update the receiving server. Rotation invalidates the old key and existing organization sessions.
 
 Administrator provisioning, using the service SQL role from the single private root `.env`:

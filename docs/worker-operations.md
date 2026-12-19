@@ -18,17 +18,39 @@ The report runs a read-only snapshot with a five-second statement timeout. Use t
 - Investigate repeated expired leases, an increasing queue age or any manual review. For the five-minute approval lifetime, start investigating at one minute of outstanding approved work. Action age uses creation time and can include time waiting for the owner.
 - If the worker is down, check database health and review worker logs, then run `docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build --wait worker`. Verify that due work drains. Never reset leases or resubmit an uncertain comment to force progress.
 
+## Stop and resume GitHub dispatch
+
+Use the compiled CLI with a database operator connection. The runtime role can inspect dispatch events and cannot append them. Run `node apps/api/dist/cli.js dispatch stop global` or replace `global` with one workspace UUID. Record the returned stop ID. Use `dispatch status <scope>` to check local and effective state. A global stop overrides any workspace resumption.
+
+A stop prevents new claims and retries for that scope. The worker checks again at final comment authorization. Requests already authorized can finish. Keep workers running to expire stale work and reconcile uncertain writes by reading GitHub. Review active leases, queued approvals, failed deliveries and manual outcomes before resuming. Unexpired approved actions remain eligible after resumption.
+
+Use `node apps/api/dist/cli.js dispatch resume <scope> <stop-id> --reviewed` after the incident is resolved. The CLI rejects an obsolete ID, missing acknowledgment or unresolved in-flight leases. A manual review stays in the agent owner's Approvals queue until the owner records a final observation. Review decisions never enqueue a replacement.
+
 ## Execution rules
 
 A connection accepts up to 20 outstanding unexpired requests. A duplicate proposal with the same idempotency key can still retrieve the original request. Return to polling when the limit is reached.
 
-Migration 0009 keeps an attempt history. A worker reserves quota once. Explicit temporary failures before publication may schedule two more dispatch attempts with exponential backoff, jitter and provider delay headers. The action stays running with a future lease deadline and no lease token during that wait. The next worker rechecks the grant, policy, installation and expiry. A pause, revocation or expiry blocks a retry. This limit applies per action. There is no installation-wide rate limiter yet.
+The dedicated and embedded workers process GitHub actions sequentially until the queue is empty, shutdown begins, or either batch limit is reached. Set `ONLEASH_ACTION_BATCH_COUNT` (default 10, maximum 100) and `ONLEASH_ACTION_BATCH_MS` (default 4000, maximum 120000) before startup. Invalid or nonpositive values use defaults. The time budget governs starting another claim. An in-flight action finishes under its existing lease and provider timeout. The worker yields until the next poll.
 
-An expired dispatch lease with a token, or an uncertain write, permits only read-back. The worker records a receipt when it can verify the result. Otherwise it requires manual review. Check the target issue and operation marker in GitHub before deciding what to do. The current adapter searches the first 100 comments. It cannot guarantee delivery during an outage.
+A separate sweep marks up to 50 expired pending proposals per poll, skipping locked rows. This keeps expiry cleanup out of the dispatch queue. Both tasks require an enabled action worker. The Netlify prototype keeps its existing shared five-round, 120-second drain and performs one bounded sweep afterward.
+
+Migration 0019 stores the last workspace served in a single database row. Each claim locks that row, selects the next eligible workspace in UUID order and wraps at the end. Within a workspace the earliest expiry wins, followed by creation time and action UUID. Locked actions are skipped. Every claim advances the cursor, including cancellations and recovery. The transaction releases the cursor before any GitHub request, allowing concurrent provider calls. A stalled database transaction can still delay other claimers. No worker-local scheduling state needs restoration.
+
+Migration 0009 keeps an attempt history. A worker reserves quota once. Explicit temporary failures before publication may schedule two more dispatch attempts with exponential backoff, jitter and provider delay headers. The action stays running with a future lease deadline and no lease token during that wait. The next worker rechecks the grant, policy, installation and expiry. A pause, revocation or expiry blocks a retry. This limit applies per action.
+
+Migration 0022 limits each GitHub installation to 60 worker HTTP requests in a fixed one-minute window beginning with the first reservation. Token creation, lookups, publication, pagination and read-back each reserve a slot. A reservation stays counted even if the worker stops or a final authorization check cancels the request. This is an initial local ceiling, separate from connection quotas and subject to capacity testing.
+
+An exhausted window or provider delay removes that installation from the claim queue until the window resets or the delay expires, whichever is later. Every worker also checks before each HTTP request. Already issued requests can finish. The longest observed provider wait wins, including Retry-After and an exhausted rate-limit reset on a successful response. A rate-limited response with no usable timing defaults to 60 seconds. Other installations continue independently. Inspect `platform_github_budgets` for `window_start`, `requests` and `blocked_until`. Do not clear a provider delay to accelerate a retry.
+
+An expired dispatch lease with a token, or an uncertain write, permits only read-back. The [adapter](../apps/api/src/services/actions/github.ts) checks up to ten pages of 100 comments within its request deadline. It requires one exact match for the issue, GitHub App and marked body, then reads the comment back before recording a receipt. An incomplete search, ambiguous match or failed verification requires manual review. Check the target issue and operation marker in GitHub. Never automatically repost an uncertain comment.
+
+## Recover a failed webhook
+
+Use the [dead delivery endpoints](api-contract.md#signatures-and-webhooks) to inspect metadata in the affected workspace. Check the receiver's durable deduplication record by delivery ID before retrying. A missing acknowledgement can follow a successful external effect. Repair receiver availability first. Never edit the outbox URL or reset attempts. Migration 0026 allows one explicit recovery after automatic delivery ends. A 202 acknowledges scheduling only. If the delivery returns to the dead list with a retry timestamp, reconcile directly with the receiver and preserve the event ID.
 
 ## Release and rollback
 
-Stop existing workers and drain in-flight operations before applying migration 0009. Capture a database backup and separately secure the signing and runtime keys. The local restore rehearsal verifies a temporary copy only. Older builds reject a newer ledger. Prefer a compatible forward fix. Do not downgrade an active queue or replay historical writes from a restored copy.
+Stop existing workers and drain in-flight operations before applying migrations. Capture a database backup and separately secure the signing and runtime keys. The local restore rehearsal verifies a temporary copy only. Migration 0012 preserves the legacy ownership map and expires earlier dashboard sessions. Verify that each original owner has a matching membership. Older builds reject a newer ledger. Prefer a compatible forward fix. Do not downgrade an active queue or replay historical writes from a restored copy.
 
 Docker sets `LEASH_EXTERNAL_WORKER=true` on the API only. The GitHub App key belongs on the worker. The OAuth client secret belongs on the API. Both services still use the local database and signing volume. The [hosted prototype](netlify-deployment.md) uses a different process model. Keep external dispatch disabled until an isolated installation and live recovery rehearsal pass.
 

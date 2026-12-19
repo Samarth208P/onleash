@@ -225,7 +225,12 @@ export async function processRun(
   await withLease(async (tx) => {
     await tx`UPDATE check_runs SET state = 'completed', result = ${tx.json(jsonValue(signed))}, completed_at = now(), lease_until = NULL WHERE id = ${run.id}`;
     await tx`UPDATE agent_requests SET state = ${state} WHERE id = ${row.id} AND latest_run_id = ${run.id}`;
-    if (row.input.webhook_url) {
+    if (
+      row.input.webhook_url &&
+      (
+        await tx`SELECT 1 FROM organizations WHERE id=${row.organization_id} AND NOT disabled FOR SHARE`
+      ).length
+    ) {
       const deliveryId = randomUUID();
       const envelope = signer.sign({
         version: '1',

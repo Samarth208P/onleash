@@ -34,7 +34,32 @@ flowchart LR
 
 `platform.ts` retains the connection protocol. `platform-workflows.ts` owns organization onboarding and task submission, `platform-worker.ts` owns execution/recovery, and `services/platform-runtime.ts` adapts the signed runtime. The API and worker share PostgreSQL transactions and leases. They never dispatch chain transactions. The receiving server keeps credentials private and gates every protected result read.
 
-A wallet can create one organization and open its workspace. This establishes workspace ownership, not verification of a business. The organization key is displayed once. Wallet-owned key rotation recovers a lost response and invalidates the previous key and all organization sessions. Update receiving servers, then reopen the workspace. Existing administrator-provisioned organizations remain key-accessible and cannot be claimed by creating a similarly named workspace.
+With migration 0012 an owner can create up to three workspaces. The creation transaction locks the account's allocation before counting memberships. Joined workspaces appear alongside owned ones and do not count toward the ownership limit. The organization key is displayed once. Rotation invalidates the previous key and that workspace's sessions. Administrator-provisioned organizations remain key-accessible and cannot be claimed by creating a similarly named workspace.
+
+### Invite a teammate
+
+1. Ask the recipient to sign in and share their account ID from **Developer tools → Your organizations**. No integration key is needed.
+2. Open **Manage team**, paste the ID and select a role. Owners can invite members or admins. Admins can invite members. Five seats include the owner and pending invitations.
+3. Copy the private link before closing the panel. Share it directly with the recipient. It expires after 24 hours. Cancel and reissue a lost link.
+4. The recipient opens the link while signed in, reviews the workspace name and role, then chooses **Accept invitation**. If sign-in loses the link, open it again after signing in.
+5. Owners can change roles and remove admins or members. Admins may remove ordinary members. Removing someone ends their workspace sessions and revokes all connections from their agents to that workspace. Old event links cannot reconnect a removed account. After a new invitation is accepted, use a fresh event or agent pair. Revoked connections stay revoked. Removing or demoting an admin cancels their outstanding invitations.
+6. In **Manage team → Team history**, review the outcome and local time. Expand a row for the acting account ID and target ID. Cancellations reference an invitation ID. Other actions reference an account ID. Owners and admins can load ten older records at a time. The API returns them under `history.items` with `history.next_cursor` for the next GET request's `cursor` parameter.
+
+Removal leaves personal agents, other workspaces and existing receipts intact. Workers check revoked connections before executing queued work and before posting a GitHub comment. Research and GitHub read results that arrive after removal are discarded. A write that has already passed its final authorization check may still reach the provider. Review the receipt or unresolved status before taking further action.
+
+The personal session authenticates GET and POST `/v1/platform/organizations/:id/team`. GET returns the roster and pending invitations to managers. POST accepts `invite` with account and role, `cancel` with invitation ID, `preview` or `accept` with token, `change` with account and role, or `remove` with account. Account and invitation identifiers are UUIDs. Links carry the token in a URL fragment. Only its digest is stored. The workspace session and integration key cannot manage the team.
+
+### Transfer ownership or change workspace settings
+
+Use **Developer tools → Your organizations**. Sign out and back in if the last sign-in was five minutes ago or longer. Only personal sessions can change ownership, workspace settings and integration keys.
+
+1. In **Manage team**, the owner chooses **Offer ownership** beside an existing member or admin. Only one offer can be pending. It expires in five minutes. The owner can cancel and the recipient can decline.
+2. The recipient signs in, chooses **Refresh organizations**, verifies the workspace and sender, and explicitly accepts. The recipient must own fewer than three active workspaces. A removed recipient cannot use an old offer after rejoining.
+3. Acceptance makes the previous owner a member, cancels their pending invitations, revokes the integration key and ends workspace sessions. The new owner uses **Rotate integration key** to issue a replacement and updates integrations. Existing agent grants and personal approvals stay with their original actors.
+4. To stop key access without issuing another secret, choose **Revoke integration key**. This also ends workspace sessions. Key rotation displays the replacement once.
+5. Owners can rename a workspace in **Workspace settings**. To archive, type its current name. This disables new work and access, cancels outstanding invitations and transfers, and releases the active ownership slot. Under **Archived workspaces**, the owner can review team history. There is no self-service restore. Archiving cannot recall a request already sent to a provider.
+
+Use POST under `/v1/platform/organizations/:id` with a personal session. The `/transfer` endpoint accepts `offer` with an account UUID, then `accept`, `decline` or `cancel` with the offer ID. GET `/v1/platform/organizations` lists pending transfers for the two parties. POST `/key` accepts `rotate` (default) or `revoke`. POST `/settings` accepts `rename` with the new name or `archive` with the current name. Send the operation in the JSON `action` field.
 
 Managed creation proves the runtime's per-agent Ed25519 key before registration. The service retains its signing seed, as disclosed in the UI. External agents still register with their own key proof. Up to ten managed agents per wallet are allowed, including disabled agents. Disablement is permanent. Creation retries reuse an idempotency key; changed metadata conflicts.
 
@@ -50,9 +75,10 @@ All endpoints below use `/v1/platform`.
 | --- | --- | --- |
 | `GET /capabilities` | Public | Configuration flags, never live readiness evidence |
 | `POST /organizations` | Owner session | `{name}` → organization and one-time API key |
-| `GET /organizations` | Owner session | That wallet's organization |
-| `POST /organizations/:id/session` | Owner session | Owned organization workspace session |
-| `POST /organizations/:id/key` | Owner session | Rotate integration key and revoke organization sessions |
+| `GET /organizations` | Personal session | Current memberships with organization ID, name and role, oldest first |
+| `POST /organizations/:id/session` | Personal session | Open a workspace as the authenticated member. Recheck membership and role on each dashboard request. |
+| `GET /organization/context` | Workspace session or organization key | Active organization ID, name and role. Key access returns `integration`. |
+| `POST /organizations/:id/key` | Workspace owner's personal session | Rotate integration key and revoke organization sessions |
 | `POST /agents/managed` | Owner + Idempotency-Key | `{name,description?}` → agent after signed key-control probe |
 | `POST /jobs` | Organization API key + Idempotency-Key | `{connection_id,access_token}` → durable job |
 | `GET /jobs`, `GET /jobs/:id` | Organization key/session | Tenant-scoped metadata; report omitted |
@@ -70,7 +96,7 @@ The worker validates observation freshness, rubric and one nonzero digest. Revoc
 
 ## Setup and validation
 
-Apply migration `0004_connected_workflows.sql` with the administrator connection, then `supabase/harden.sql`. API and worker must ship the same ledger. Existing grants, quotas and tokens are preserved. Never run tests against hosted data.
+Apply all migrations listed by the [candidate API](../apps/api/src/database.ts) using the migration login, then run `supabase/harden.sql` for hosted deployments. Stop incompatible writers first. The legacy map remains read-only. Existing dashboard sessions must be reopened after upgrade. Human workspace sessions expire with the originating sign-in or after one hour, whichever comes first. Key-based sessions are separate. Never run tests against hosted data.
 
 Set `LEASH_RUNTIME_URL` and `LEASH_RUNTIME_SECRET` on API/worker. Supply the matching origin/secret and independent `LEASH_AGENT_SEED` to the runtime. The shared API deployment serves `/agents/*` and `/runtime/health`; the independent worker processes jobs. See [runtime configuration](../packages/agent/README.md).
 
@@ -88,6 +114,6 @@ The browser rehearsal uses disposable local data, software wallet signatures and
 
 Existing free-tier stops and existing-hardware worker fallback remain. This release does not supply an uptime SLA, corporate verification, enterprise SSO, multi-member organization roles, billing, backups or on-call operations. A third-party app still needs its protected backend integration; use the example portal as a starter.
 
-Rollback requires a migration-0004-compatible API/worker; the readiness ledger rejects older builds. Disable runtime configuration to stop new managed operations and research dispatch. Retain authorization history and do not drop tables as rollback. Automatic public ENS/account provisioning remains gated by separate operator approvals and reviewed operational signers.
+Rollback requires an API and worker compatible with the exact deployed ledger. See [change review](change-review.md). The readiness ledger rejects older builds. Disable runtime configuration to stop new managed operations and research dispatch. Retain authorization history and do not drop tables as rollback. Automatic public ENS/account provisioning remains gated by separate operator approvals and reviewed operational signers. See the [tenant boundary matrix and compatibility rehearsal](tenant-isolation.md).
 
 For an approved qualification request, `pnpm --filter @leash/api chain complete <request-uuid> --broadcast` coordinates the existing account, policy, publication, receipt authorization and receipt commands. Each retains approval checks and journal recovery. It stops on unverified readback or expired approval and never claims admission; refresh and independent receiver verification follow. See the [signer runbook](identity-governance-operations.md).

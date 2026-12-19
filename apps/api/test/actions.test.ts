@@ -1,6 +1,7 @@
+import { dispatchCommand } from '../src/dispatch-command.js';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
-import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   connectDatabase,
   createOrganization,
@@ -10,7 +11,12 @@ import {
 } from '../src/database.js';
 import { executeGithub, TransientGithubError } from '../src/services/actions/github.js';
 import { proposal as sdkProposal } from '../../../packages/sdk/src/index.js';
-import { proposal, registerActions, runAction } from '../src/services/actions/index.js';
+import {
+  expirePendingActions,
+  proposal,
+  registerActions,
+  runAction,
+} from '../src/services/actions/index.js';
 
 const agent = randomUUID(),
   event = randomUUID(),
@@ -57,6 +63,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
   const schema = 'test_' + randomUUID().replaceAll('-', '');
   let admin: Database, sql: Database;
   const app = Fastify();
+  let otherWorkspace: string;
   const post = (path: string, payload: object, key = randomUUID(), authorization = 'owner') =>
     app.inject({
       method: 'POST',
@@ -70,9 +77,8 @@ describe.skipIf(!url)('Action review and recovery', () => {
     sql = connectDatabase(url!, schema);
     await migrate(sql);
     const { organization_id: org } = await createOrganization(sql, 'Docs');
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org},123,11,'acme/docs',1,true,true)`;
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
-      .stubEnv('ONLEASH_GITHUB_ORGANIZATION_ID', org)
-      .stubEnv('ONLEASH_GITHUB_INSTALLATION_ID', '11')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
       .stubEnv(
         'ONLEASH_GITHUB_PRIVATE_KEY',
@@ -86,9 +92,12 @@ describe.skipIf(!url)('Action review and recovery', () => {
     await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES(${sha256(access_token)},${connection_id},now()+interval '1 hour')`;
     registerActions(app, sql, {
       owner: async (header) => header!,
-      integration: async () => org,
+      integration: async (header) => (header === 'other-workspace' ? otherWorkspace : org),
       organization: async () => org,
     });
+  });
+  beforeEach(async () => {
+    await sql`TRUNCATE platform_github_budgets`;
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
@@ -98,8 +107,49 @@ describe.skipIf(!url)('Action review and recovery', () => {
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin.end();
   });
+  it.each([
+    { archived: true },
+    { disabled: true },
+    { has_issues: false },
+    { full_name: 'acme/other' },
+    { id: 99 },
+  ])('rejects changed repository metadata before publishing %j', async (change) => {
+    const target = {
+      installation: '123:11:' + randomUUID() + ':1',
+      id: randomUUID(),
+      repo: 'acme/docs',
+      action: 'github:comment' as const,
+      body: 'test',
+      issue: 42,
+    };
+    const beforePost = vi.fn(async () => true);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/access_tokens')
+          ? Response.json({ token: 'scoped' })
+          : Response.json({
+              id: 1,
+              archived: false,
+              disabled: false,
+              has_issues: true,
+              full_name: target.repo,
+              description: null,
+              ...change,
+            }),
+      ),
+    );
+    try {
+      await expect(executeGithub(target, false, beforePost)).rejects.toThrow();
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(beforePost).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('distinguishes interrupted reads, oversize bodies and ambiguous recovery', async () => {
     const target = {
+      installation: '123:11:' + randomUUID() + ':1',
       id: randomUUID(),
       repo: 'acme/docs',
       action: 'github:comment' as const,
@@ -127,7 +177,14 @@ describe.skipIf(!url)('Action review and recovery', () => {
       vi.stubGlobal('fetch', async (url: string) => {
         if (url.endsWith('/access_tokens')) return Response.json({ token: 'fixture' });
         if (url.endsWith('/docs'))
-          return Response.json({ id: 1, full_name: target.repo, description: null });
+          return Response.json({
+            id: 1,
+            archived: false,
+            disabled: false,
+            has_issues: true,
+            full_name: target.repo,
+            description: null,
+          });
         if (url.endsWith('/42')) return Response.json({ id: 1, number: 42, title: 'Docs' });
         const first = url.endsWith('&page=1');
         return Response.json(
@@ -246,7 +303,14 @@ describe.skipIf(!url)('Action review and recovery', () => {
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       if (url.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
       if (url.endsWith('/docs'))
-        return Response.json({ id: 1, full_name: 'acme/docs', description: null });
+        return Response.json({
+          id: 1,
+          archived: false,
+          disabled: false,
+          has_issues: true,
+          full_name: 'acme/docs',
+          description: null,
+        });
       if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'docs' });
       if (url.endsWith('/comments')) {
         writes++;
@@ -279,7 +343,14 @@ describe.skipIf(!url)('Action review and recovery', () => {
     const fetch = vi.fn(async (url: string) => {
       if (url.endsWith('/access_tokens')) return Response.json({ token: 'read' });
       if (url.endsWith('/docs'))
-        return Response.json({ id: 1, full_name: repo.repo, description: 'Docs' });
+        return Response.json({
+          id: 1,
+          archived: false,
+          disabled: false,
+          has_issues: true,
+          full_name: repo.repo,
+          description: 'Docs',
+        });
       return Response.json({ id: 2, number: 42, title: 'Test' });
     });
     vi.stubGlobal('fetch', fetch);
@@ -313,7 +384,14 @@ describe.skipIf(!url)('Action review and recovery', () => {
       if (url.endsWith('/access_tokens')) return Response.json({ token: 'read' });
       if (++count === 1)
         return new Response(null, { status: 429, headers: { 'retry-after': '31' } });
-      return Response.json({ id: 1, full_name: comment.repo, description: null });
+      return Response.json({
+        id: 1,
+        archived: false,
+        disabled: false,
+        has_issues: true,
+        full_name: comment.repo,
+        description: null,
+      });
     });
     vi.stubGlobal('fetch', provider);
     await runAction(sql);
@@ -322,6 +400,8 @@ describe.skipIf(!url)('Action review and recovery', () => {
     expect(waiting).toMatchObject({ state: 'running', lease_token: null, deferred: true });
     expect(await runAction(sql)).toBe(false);
     await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id}`;
+    expect(await runAction(sql)).toBe(false);
+    await sql`UPDATE platform_github_budgets SET blocked_until=now()`;
     await Promise.all([runAction(sql), runAction(sql)]);
     expect(count).toBe(2);
     expect((await sql`SELECT state FROM platform_actions WHERE id=${id}`)[0]?.state).toBe(
@@ -344,6 +424,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
       vi.stubGlobal('fetch', provider);
       for (let i = 0; i < 4; i++) {
         await runAction(sql);
+        await sql`UPDATE platform_github_budgets SET blocked_until=now()`;
         if (status === 502) await sql`UPDATE platform_agents SET paused_at=now()`;
         await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id} AND state='running'`;
       }
@@ -365,7 +446,14 @@ describe.skipIf(!url)('Action review and recovery', () => {
       vi.stubGlobal('fetch', async (url: string) => {
         if (url.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
         if (url.endsWith('/docs'))
-          return Response.json({ id: 1, full_name: comment.repo, description: null });
+          return Response.json({
+            id: 1,
+            archived: false,
+            disabled: false,
+            has_issues: true,
+            full_name: comment.repo,
+            description: null,
+          });
         if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'Docs' });
         if (url.endsWith('/comments')) {
           writes++;
@@ -383,6 +471,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
         expect(deferred).toHaveBeenCalledWith(30000);
         expect(await runAction(sql)).toBe(false);
         await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id}`;
+        await sql`UPDATE platform_github_budgets SET blocked_until=now()`;
         await runAction(sql);
       }
       expect(writes).toBe(1);
@@ -394,6 +483,337 @@ describe.skipIf(!url)('Action review and recovery', () => {
       );
     }
   });
+  it('dispatches a fresh approval ahead of 60 expired proposals and cleans independently', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
+    const seed = (await post('', comment)).json();
+    await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
+      SELECT gen_random_uuid(),agent_id,organization_id,connection_id,token_hash,installation,'expired-'||i,action,repo,issue,body,digest,'pending',now()-interval '6 minutes',now()-interval '1 minute',policy_version
+      FROM platform_actions CROSS JOIN generate_series(1,60) i WHERE id=${seed.id}`;
+    const approved = await post('/' + seed.id + '/decision', {
+      decision: 'approve',
+      digest: seed.digest,
+    });
+    expect(approved.statusCode, approved.body).toBe(200);
+    const calls: string[] = [];
+    let body = '';
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      calls.push(url);
+      if (url.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
+      if (url.endsWith('/docs'))
+        return Response.json({
+          id: 1,
+          archived: false,
+          disabled: false,
+          has_issues: true,
+          full_name: comment.repo,
+          description: null,
+        });
+      if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'Docs' });
+      if (url.endsWith('/comments')) body = JSON.parse(String(init.body)).body;
+      return Response.json({
+        id: 45,
+        issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
+        performed_via_github_app: { id: 123 },
+        body,
+      });
+    });
+    await runAction(sql);
+    expect(calls.filter((url) => url.endsWith('/comments'))).toHaveLength(1);
+    expect(
+      await sql`SELECT id FROM platform_action_attempts WHERE action_id=${seed.id} AND created_at<(SELECT expires_at FROM platform_actions WHERE id=${seed.id})`,
+    ).toHaveLength(1);
+    expect((await sql`SELECT state FROM platform_actions WHERE id=${seed.id}`)[0]?.state).toBe(
+      'verified',
+    );
+    const backlog = () =>
+      sql`SELECT id FROM platform_actions WHERE state='pending' AND idempotency_key LIKE 'expired-%'`;
+    expect(await backlog()).toHaveLength(60);
+    expect(await expirePendingActions(sql)).toBe(50);
+    expect(await backlog()).toHaveLength(10);
+    expect(await expirePendingActions(sql)).toBe(10);
+    expect(await backlog()).toHaveLength(0);
+  });
+  it('claims earlier deadlines first and breaks ties by creation then ID', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30,permissions='["github:repo"]'`;
+    const submit = async () =>
+      (
+        await post('', { action: 'github:repo', repo: comment.repo, connection_id, access_token })
+      ).json().id;
+    const later = await submit();
+    await sql`UPDATE platform_tokens SET expires_at=now()+interval '90 seconds' WHERE token_hash=${sha256(access_token)}`;
+    const first = await submit(),
+      second = await submit();
+    await sql`UPDATE platform_tokens SET expires_at=now()+interval '1 hour' WHERE token_hash=${sha256(access_token)}`;
+    vi.stubGlobal('fetch', async (url: string) =>
+      Response.json(
+        url.endsWith('/access_tokens')
+          ? { token: 'scoped' }
+          : {
+              id: 1,
+              archived: false,
+              disabled: false,
+              has_issues: true,
+              full_name: comment.repo,
+              description: null,
+            },
+      ),
+    );
+    for (const id of [first, second, later]) {
+      await runAction(sql);
+      expect((await sql`SELECT state FROM platform_actions WHERE id=${id}`)[0]?.state).toBe(
+        'verified',
+      );
+    }
+  });
+  it('uses UUID order for identical timestamps and never dispatches expired approvals', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30,permissions='["github:comment"]'`;
+    const seed = (await post('', comment)).json();
+    const [low, high] = [randomUUID(), randomUUID()].sort();
+    // Copy in reverse order. The changed IDs invalidate the digest so we can
+    // observe the claim order without permitting a provider request.
+    await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
+    SELECT i,agent_id,organization_id,connection_id,token_hash,installation,i::text,action,repo,issue,body,digest,'approved',created_at,expires_at,policy_version
+    FROM platform_actions CROSS JOIN (VALUES (${high!}::uuid),(${low!}::uuid)) ids(i) WHERE id=${seed.id}`;
+    const provider = vi.fn();
+    vi.stubGlobal('fetch', provider);
+    await runAction(sql);
+    expect((await sql`SELECT state FROM platform_actions WHERE id=${low!}`)[0]?.state).toBe(
+      'cancelled',
+    );
+    expect((await sql`SELECT state FROM platform_actions WHERE id=${high!}`)[0]?.state).toBe(
+      'approved',
+    );
+    await runAction(sql);
+    await post('/' + seed.id + '/decision', { decision: 'approve', digest: seed.digest });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 301000);
+      await runAction(sql);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await sql`SELECT state FROM platform_actions WHERE id=${seed.id}`)[0]?.state).toBe(
+      'expired',
+    );
+    expect(provider).not.toHaveBeenCalled();
+  });
+  it('rotates concurrent claims past a sustained workspace backlog', async () => {
+    const other = await createOrganization(sql, 'Second');
+    otherWorkspace = other.organization_id;
+    const otherEvent = randomUUID(),
+      otherConnection = randomUUID(),
+      token = 'z'.repeat(43);
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${otherWorkspace},123,22,'acme/docs',1,true,true)`;
+    await sql`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES(${otherEvent},${otherWorkspace},'{}',now()+interval '1 hour')`;
+    await sql`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at) VALUES(${otherConnection},${agent},${otherEvent},'docs','["github:repo"]','github:acme/docs',10,now()+interval '1 hour')`;
+    await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES(${sha256(token)},${otherConnection},now()+interval '1 hour')`;
+    await sql`UPDATE platform_connections SET max_calls=30,permissions='["github:repo"]'`;
+    const read = { action: 'github:repo', repo: comment.repo, connection_id, access_token };
+    for (let i = 0; i < 8; i++) expect((await post('', read)).statusCode).toBe(202);
+    const small = await Promise.all(
+      Array.from(
+        { length: 3 },
+        async () =>
+          (
+            await post(
+              '',
+              { ...read, connection_id: otherConnection, access_token: token },
+              randomUUID(),
+              'other-workspace',
+            )
+          ).json().id,
+      ),
+    );
+    vi.stubGlobal('fetch', async (url: string) =>
+      Response.json(
+        url.endsWith('/access_tokens')
+          ? { token: 'scoped' }
+          : {
+              id: 1,
+              archived: false,
+              disabled: false,
+              has_issues: true,
+              full_name: comment.repo,
+              description: null,
+            },
+      ),
+    );
+    for (let i = 1; i <= 3; i++) {
+      await Promise.all([runAction(sql), runAction(sql)]);
+      expect(
+        await sql`SELECT id FROM platform_actions WHERE id IN ${sql(small)} AND state='verified'`,
+      ).toHaveLength(i);
+    }
+    // Only the busy workspace has work left. A provider delay there must
+    // survive a new pool while allowing the smaller tenant to make progress.
+    const limited = vi.fn(
+      async () => new Response(null, { status: 429, headers: { 'retry-after': '31' } }),
+    );
+    vi.stubGlobal('fetch', limited);
+    await runAction(sql);
+    const extra = await post(
+      '',
+      { ...read, connection_id: otherConnection, access_token: token },
+      randomUUID(),
+      'other-workspace',
+    );
+    const peer = connectDatabase(url!, schema);
+    try {
+      const requests: string[] = [];
+      vi.stubGlobal('fetch', async (path: string) => {
+        requests.push(path);
+        return Response.json(
+          path.endsWith('/access_tokens')
+            ? { token: 'scoped' }
+            : {
+                id: 1,
+                archived: false,
+                disabled: false,
+                has_issues: true,
+                full_name: comment.repo,
+                description: null,
+              },
+        );
+      });
+      await Promise.all([runAction(peer), runAction(sql)]);
+      expect(requests).toHaveLength(2);
+      expect(requests[0]).toContain('/installations/22/');
+      expect(
+        (await sql`SELECT state FROM platform_actions WHERE id=${extra.json().id}`)[0]?.state,
+      ).toBe('verified');
+      expect(await runAction(peer)).toBe(false);
+    } finally {
+      await peer.end();
+    }
+    await sql`UPDATE platform_actions SET state='cancelled',lease_until=NULL,lease_token=NULL WHERE state IN ('approved','running')`;
+  });
+  it('atomically caps per-request reservations and resumes after the window', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30,permissions='["github:repo"]'`;
+    const read = { action: 'github:repo', repo: comment.repo, connection_id, access_token };
+    for (let i = 0; i < 3; i++) expect((await post('', read)).statusCode).toBe(202);
+    await sql`INSERT INTO platform_github_budgets(installation_id,requests) VALUES('11',59)`;
+    const fetch = vi.fn(async (path: string) =>
+      Response.json(
+        path.endsWith('/access_tokens')
+          ? { token: 'scoped' }
+          : {
+              id: 1,
+              archived: false,
+              disabled: false,
+              has_issues: true,
+              full_name: comment.repo,
+              description: null,
+            },
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    await Promise.all([runAction(sql), runAction(sql), runAction(sql)]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      (await sql`SELECT requests FROM platform_github_budgets WHERE installation_id='11'`)[0]
+        ?.requests,
+    ).toBe(60);
+    expect(await runAction(sql)).toBe(false);
+    await sql`UPDATE platform_github_budgets SET window_start=now()-interval '2 minutes'`;
+    await sql`UPDATE platform_actions SET lease_until=now() WHERE state='running'`;
+    for (let i = 0; i < 3; i++) await runAction(sql);
+    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(
+      (await sql`SELECT requests FROM platform_github_budgets WHERE installation_id='11'`)[0]
+        ?.requests,
+    ).toBe(6);
+  });
+  it('persists provider exhaustion even on a successful response', async () => {
+    await sql`UPDATE platform_connections SET max_calls=30,permissions='["github:repo"]'`;
+    const read = { action: 'github:repo', repo: comment.repo, connection_id, access_token };
+    const { id } = (await post('', read)).json();
+    const fetch = vi.fn(async () =>
+      Response.json(
+        { token: 'scoped' },
+        {
+          headers: {
+            'x-ratelimit-remaining': '0',
+            'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 80),
+          },
+        },
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    await runAction(sql);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      (
+        await sql`SELECT blocked_until>now()+interval '70 seconds' AS delayed FROM platform_github_budgets WHERE installation_id='11'`
+      )[0]?.delayed,
+    ).toBe(true);
+    await sql`UPDATE platform_actions SET state='cancelled',lease_until=NULL WHERE id=${id}`;
+  });
+  it.each([false, true])(
+    'keeps the takeover receipt when the original comment succeeds late, stopped=%s',
+    async (stopped) => {
+      let stopId: string | null = null;
+      await sql`UPDATE platform_connections SET max_calls=30,permissions='["github:comment"]'`;
+      const { id, digest } = (await post('', comment)).json();
+      expect((await post('/' + id + '/decision', { decision: 'approve', digest })).statusCode).toBe(
+        200,
+      );
+      let writes = 0;
+      const record = {
+        id: 51,
+        body: '',
+        issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
+        performed_via_github_app: { id: 123 },
+      };
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        if (url.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
+        if (url.endsWith('/docs'))
+          return Response.json({
+            id: 1,
+            archived: false,
+            disabled: false,
+            has_issues: true,
+            full_name: comment.repo,
+            description: null,
+          });
+        if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'Docs' });
+        if (url.endsWith('/comments')) {
+          writes++;
+          record.body = JSON.parse(String(init.body)).body;
+          if (stopped) {
+            stopId = (await dispatchCommand(sql, ['stop', 'global'])).id;
+            await expect(
+              dispatchCommand(sql, ['resume', 'global', stopId!, '--reviewed']),
+            ).rejects.toThrow('reconcile');
+          }
+          await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id}`;
+          await runAction(sql);
+          return Response.json({ ...record, id: 52 });
+        }
+        if (url.includes('/comments?')) return Response.json([record]);
+        return Response.json({ ...record, id: url.endsWith('/52') ? 52 : 51 });
+      });
+      const used = async () =>
+        (await sql`SELECT used_calls FROM platform_connections WHERE id=${connection_id}`)[0]!
+          .used_calls;
+      const before = await used();
+      await Promise.all([runAction(sql), runAction(sql)]);
+      expect(await used()).toBe(before + 1);
+      expect(writes).toBe(1);
+      expect(
+        await sql`SELECT kind FROM platform_action_attempts WHERE action_id=${id} ORDER BY kind`,
+      ).toMatchObject([{ kind: 'dispatch' }, { kind: 'reconcile' }]);
+      expect(
+        (await sql`SELECT receipt FROM platform_action_receipts WHERE action_id=${id}`)[0]?.receipt
+          .id,
+      ).toBe(51);
+      if (stopped) {
+        expect((await dispatchCommand(sql, ['status', 'global'])).stopped).toBe(true);
+        expect(
+          (await dispatchCommand(sql, ['resume', 'global', stopId!, '--reviewed'])).blocked,
+        ).toBe(false);
+      }
+    },
+  );
   it('limits open proposals per connection while allowing identical retries', async () => {
     await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
     const key = randomUUID();

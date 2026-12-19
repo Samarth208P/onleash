@@ -11,7 +11,10 @@ function deferred() {
 
 describe('background workers', () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
   it.each(['checks', 'webhooks'] as const)(
     'keeps the other queue moving while %s is blocked without overlapping work',
@@ -82,6 +85,47 @@ describe('background workers', () => {
     expect(checks).not.toHaveBeenCalled();
     expect(webhooks).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+  it('drains actions to the count budget and yields until the next tick', async () => {
+    vi.stubEnv('ONLEASH_ACTION_BATCH_COUNT', '3');
+    const actions = vi.fn(async () => true);
+    const workers = startBackgroundWorkers(
+      { checks: async () => {}, webhooks: async () => {}, actions },
+      vi.fn(),
+      500,
+    );
+    await vi.advanceTimersByTimeAsync(500);
+    expect(actions).toHaveBeenCalledTimes(3);
+    actions.mockResolvedValue(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(actions).toHaveBeenCalledTimes(4);
+    await workers.stop();
+  });
+  it('stops claiming when elapsed time runs out or shutdown begins', async () => {
+    vi.stubEnv('ONLEASH_ACTION_BATCH_MS', '100');
+    const gate = deferred();
+    const actions = vi
+      .fn(async () => true)
+      .mockImplementationOnce(async () => {
+        vi.setSystemTime(Date.now() + 101);
+        return true;
+      })
+      .mockImplementationOnce(async () => {
+        await gate.promise;
+        return true;
+      });
+    const workers = startBackgroundWorkers(
+      { checks: async () => {}, webhooks: async () => {}, actions },
+      vi.fn(),
+      500,
+    );
+    await vi.advanceTimersByTimeAsync(500);
+    expect(actions).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(500);
+    const stop = workers.stop();
+    gate.resolve();
+    await stop;
+    expect(actions).toHaveBeenCalledTimes(2);
   });
   it('runs an optional maintenance task on its own queue', async () => {
     const tasks = {

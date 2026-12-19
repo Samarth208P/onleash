@@ -1,3 +1,6 @@
+import { registerGithubWebhook } from './github-webhook.js';
+import { deadDeliveries, retryDelivery } from './outbox.js';
+import { workspaceAccess } from './workspace-policy.js';
 import { registerPlatform } from './platform.js';
 import type { WorkflowOptions } from './platform-workflows.js';
 import { runtimeMetrics } from './metrics.js';
@@ -171,6 +174,7 @@ export function buildApp(options: AppOptions) {
       request_id: request.id,
     });
   });
+  registerGithubWebhook(app, sql);
   const verifyOrganization = async (authorization: string | undefined) => {
     if (!authorization?.startsWith('Bearer ') || authorization.length > 256)
       throw new ApiError(401, 'unauthorized', 'A valid organization API key is required');
@@ -185,23 +189,15 @@ export function buildApp(options: AppOptions) {
     await rateLimit(sql, `org:${id}`, options.organizationRateLimit ?? 60);
     return id;
   };
-  /**
-   * Browser dashboards hold a one-hour organization session (from
-   * `POST /v1/platform/organization/session`) instead of the long-lived key. Routes that a
-   * dashboard calls accept either; integration-only routes keep requiring the key.
-   */
-  const authenticateDashboard = async (authorization: string | undefined) => {
-    if (authorization?.startsWith('Bearer leash_')) return authenticate(authorization);
-    if (!authorization || !/^Bearer [A-Za-z0-9_-]{43}$/.test(authorization))
-      throw new ApiError(401, 'unauthorized', 'A valid organization API key is required');
-    const [session] = await sql<
-      { id: string }[]
-    >`SELECT o.id FROM platform_sessions s JOIN organizations o ON s.owner = 'org:' || o.id::text
-      WHERE s.token_hash = ${sha256(authorization.slice(7))} AND s.expires_at > now() AND NOT o.disabled`;
-    if (!session) throw new ApiError(401, 'unauthorized', 'Your organization session has expired');
-    await rateLimit(sql, `org:${session.id}`, options.organizationRateLimit ?? 60);
-    return session.id;
-  };
+  const { authenticateDashboard, authorize } = workspaceAccess(
+    sql,
+    verifyOrganization,
+    options.organizationRateLimit ?? 60,
+  );
+  app.get('/v1/platform/organization/context', async (request) => {
+    const { id, name, role } = await authorize(request.headers.authorization, 'events.read');
+    return { organization_id: id, name, role };
+  });
   registerPlatform(app, sql, publicUrl.origin, authenticate, {
     authenticateDashboard,
     verifyOrganization,
@@ -358,7 +354,10 @@ export function buildApp(options: AppOptions) {
   });
   app.get('/.well-known/leash-keys', async () => signer.jwks);
   app.post('/v1/agent-requests', async (request, reply) => {
-    const orgId = await authenticateDashboard(request.headers.authorization);
+    const orgId = await authenticateDashboard(
+      request.headers.authorization,
+      'qualification.manage',
+    );
     const key = idempotencySchema.parse(request.headers['idempotency-key']);
     const input = createRequestSchema.parse(request.body);
     const hash = sha256(JSON.stringify(input));
@@ -401,8 +400,39 @@ export function buildApp(options: AppOptions) {
       setup_expires_at: row.setup_expires_at.toISOString(),
     });
   });
+  app.get('/v1/webhook-deliveries/dead', async (request, reply) => {
+    const org = await authenticateDashboard(request.headers.authorization, 'qualification.manage');
+    const { limit, before } = z
+      .object({
+        limit: z.coerce.number().int().min(1).max(100).default(25),
+        before: idSchema.optional(),
+      })
+      .strict()
+      .parse(request.query);
+    return reply
+      .header('Cache-Control', 'no-store')
+      .send(await deadDeliveries(sql, org, limit, before));
+  });
+  app.post<{ Params: { id: string } }>(
+    '/v1/webhook-deliveries/:id/retry',
+    async (request, reply) => {
+      const org = await authenticateDashboard(
+        request.headers.authorization,
+        'qualification.manage',
+      );
+      z.object({ confirm: z.literal(true) })
+        .strict()
+        .parse(request.body);
+      const id = idSchema.parse(request.params.id);
+      await retryDelivery(sql, org, id, signer.jwks);
+      return reply.code(202).send({ delivery_id: id, state: 'pending' });
+    },
+  );
   app.get('/v1/agent-requests', async (request) => {
-    const orgId = await authenticateDashboard(request.headers.authorization);
+    const orgId = await authenticateDashboard(
+      request.headers.authorization,
+      'qualification.manage',
+    );
     const query = z
       .object({
         limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -429,7 +459,7 @@ export function buildApp(options: AppOptions) {
   });
   app.get<{ Params: { requestId: string } }>('/v1/agent-requests/:requestId', async (request) => {
     const row = await owned(
-      await authenticateDashboard(request.headers.authorization),
+      await authenticateDashboard(request.headers.authorization, 'qualification.manage'),
       request.params.requestId,
     );
     const view = await requestView(sql, row);
@@ -437,7 +467,7 @@ export function buildApp(options: AppOptions) {
       view.latest_run_id && view.state !== 'provisioning'
         ? await sql<
             { result: unknown }[]
-          >`SELECT result FROM check_runs WHERE id = ${view.latest_run_id}`
+          >`SELECT result FROM check_runs WHERE id = ${view.latest_run_id} AND request_id=${row.id}`
         : [];
     return { ...view, signed_result: run?.result ?? null };
   });
@@ -447,7 +477,7 @@ export function buildApp(options: AppOptions) {
       runtimeMetrics(
         sql,
         await owned(
-          await authenticateDashboard(request.headers.authorization),
+          await authenticateDashboard(request.headers.authorization, 'qualification.manage'),
           request.params.requestId,
         ),
       ),
@@ -456,7 +486,7 @@ export function buildApp(options: AppOptions) {
     '/v1/agent-requests/:requestId/refresh',
     async (request, reply) => {
       const row = await owned(
-        await authenticateDashboard(request.headers.authorization),
+        await authenticateDashboard(request.headers.authorization, 'qualification.manage'),
         request.params.requestId,
       );
       const key = idempotencySchema.parse(request.headers['idempotency-key']);

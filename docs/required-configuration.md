@@ -1,5 +1,7 @@
 # Required configuration and public demo setup
 
+This inventory covers the earlier hosted qualification demo. See [owner preview](owner-preview.md) for the current local stack and [change review](change-review.md) for the database upgrade policy.
+
 Owner: sam for API/chain; djay for GitHub/runtime/web. Updated 2026-12-05. Use only free tiers with billing disabled. This inventory separates working configuration from credentials reserved for unfinished modules.
 
 ## Working API and ENS configuration
@@ -30,7 +32,7 @@ The App now exists: **OnLeash Agents**, slug `onleash-agents`, App ID `6059958`,
 
 - App ID/slug are public. The setup diagnostic consumes `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY_FILE`, and `GITHUB_DEMO_REPOSITORY`; no secret value is committed. The runtime uses its own variables: the API needs `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_FILE` and `LEASH_GITHUB_STATE_SECRET` (all three or none); the web app needs `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` and the same `LEASH_GITHUB_STATE_SECRET`. The App must have "Request user authorization (OAuth) during installation" ticked and its callback URL set to the web app's `/github/callback`. Djay develops against his own test App; see the [package README](../packages/github/README.md).
 - Keep the key in a private directory outside Git. Share only its file path, never its contents. For Vercel, provision the literal multiline `GITHUB_APP_PRIVATE_KEY` in the API secret settings and leave the FILE alternative unset; a Windows file path is not a deployed credential. Never upload the root `.env`.
-- A webhook implementation would additionally need a generated `GITHUB_WEBHOOK_SECRET` and a real public webhook route. No webhook route exists now: leave webhooks off and do not enter a fictional webhook URL. The only callback route is the web app's `/github/callback`; installation state is bound to the request and verified server-side before an installation ID is accepted.
+- The legacy participant flow uses the web app’s `/github/callback`. The separate workspace GitHub App uses [installation callbacks and signed webhooks](../apps/api/src/services/actions/README.md) with its own credential set.
 - The implemented participant installation flow uses user OAuth and requires the client ID/secret. Configure them only in the web server environment.
 
 ### WalletConnect project ID (web, optional)

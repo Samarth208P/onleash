@@ -4,6 +4,8 @@
 
 Vercel Hobby serves the owner dashboard, sample portal, API and Mumbai worker. Supabase runs application migrations through 0011. The migration rehearsal and grant checks passed, and all 36 application tables had row-level security enabled. The public signing key was unchanged. Hosted wallet sign-in and sign-out passed. The passkey challenge used the dashboard domain. GitHub sign-in reached GitHub with the expected callback and no repository scope. Completing the authorization still requires a consenting user.
 
+This is the historical Vercel deployment record. The hosted 0011 deployment and the URLs below do not establish current readiness. Start the [Docker owner preview](owner-preview.md) for current development. Follow [change review](change-review.md) before any new deployment.
+
 Configure `GITHUB_LOGIN_CLIENT_ID`, `GITHUB_LOGIN_CLIENT_SECRET` and `GITHUB_LOGIN_WEB_ORIGIN=https://onleash-pearl.vercel.app` on **onleash-api** in Production. Use `https://onleash-pearl.vercel.app/auth/github/callback` as the exact OAuth callback. Redeploy the API after changes. The owner OAuth app is separate from the repository installation and the participant integration. Keep repository writes disabled until the installation and organization binding have been checked.
 
 Dashboard and portal follow main. Stage the API separately and check the migration ledger before promotion. The API requires the exact migration versions and checksums it ships. Historical deployment IDs below identify the original rollout. Use Vercel to find the current targets before any rollback.
@@ -27,7 +29,7 @@ The frontends call the trusted API from server components/actions. SQL credentia
 
 ## Deploy and roll back
 
-The current build requires all migrations through **0011**, followed by `supabase/harden.sql`, and compatible API/worker deployments. It adds the research-only `/agents/*` and `/runtime/health` function routes. Configure `LEASH_RUNTIME_URL`, `LEASH_RUNTIME_SECRET` and `LEASH_AGENT_SEED`; never add a receipt-executor seed to this shared API project. See [connected workflows](connected-workflows.md) for custody, queue limits and rollback. Earlier deployment evidence below remains historical.
+The development build includes migrations through **0026**. Apply the entire candidate ledger, followed by `supabase/harden.sql`, and compatible API/worker deployments. It adds the research-only `/agents/*` and `/runtime/health` function routes. Configure `LEASH_RUNTIME_URL`, `LEASH_RUNTIME_SECRET` and `LEASH_AGENT_SEED`; never add a receipt-executor seed to this shared API project. See [connected workflows](connected-workflows.md) for custody, queue limits and rollback. Earlier deployment evidence below remains historical.
 
 First run the normal local checks and review the upload/config changes. Apply application migrations using the separate administrator env, then execute `supabase/harden.sql`; do not deploy with an unprotected new table. Use only the restricted runtime DSN in Vercel. See [Supabase operations](supabase-setup.md).
 
@@ -41,7 +43,7 @@ vercel daemons inspect worker --project onleash-api --scope samarth208ps-project
 
 Cloud secret changes require redeployment. Set the API signing key using a literal multiline `LEASH_SIGNING_KEY` secret; omit `LEASH_SIGNING_KEY_FILE` in cloud. Local file loading remains supported, but setting both sources fails validation. GitHub private-key loading follows the same alternative-source rule. Upload secret values through stdin/private tooling, never command-line values, Git, logs or browser JavaScript. Never upload the administrator database URL.
 
-For rollback, promote a previous **migration-0003-compatible** deployment. API rollback also rolls its daemon image; inspect worker health afterward. Do not reset the database, delete grants/history, downgrade the ledger or rotate canonical signing/setup keys as a rollback. Old starter frontend deployments remain in Vercel history but do not implement the platform.
+For rollback, promote only a tested build compatible with the exact deployed ledger. API rollback also rolls its daemon image; inspect worker health afterward. Do not reset the database, delete grants/history, downgrade the ledger or rotate canonical signing/setup keys as a rollback. Old starter frontend deployments remain in Vercel history but do not implement the platform.
 
 ## Production configuration
 

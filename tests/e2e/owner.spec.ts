@@ -49,7 +49,228 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
   }
 });
 
-test('owner downloads both redacted formats across pages and recovers from cancellation and errors', async ({
+test('@workspace an owner creates and switches between isolated workspaces', async ({
+  browser,
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(10000);
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['127.0.0.1', 'localhost'].includes(url.hostname))
+    throw Error('Use local disposable PostgreSQL');
+  const schema = 'browser_' + randomUUID().replaceAll('-', '');
+  const admin = connectDatabase(url.href);
+  const sql = connectDatabase(url.href, schema);
+  const app = buildApp({
+    sql,
+    signingKey: generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'pem', type: 'pkcs8' })
+      .toString(),
+    setupSecret: randomBytes(32).toString('hex'),
+    publicUrl: 'http://127.0.0.1:3292',
+  });
+  const guest = await browser.newContext({ baseURL });
+  let release!: () => void, entered!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const waiting = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let delay = false;
+  app.addHook('onRequest', async (req) => {
+    if (delay && req.url.endsWith('/organization/context')) {
+      delay = false;
+      entered();
+      await blocked;
+    }
+  });
+  try {
+    await admin`CREATE SCHEMA ${admin(schema)}`;
+    await migrate(sql);
+    await app.listen({ host: '127.0.0.1', port: 3292 });
+    await signInTestOwner(context, page, baseURL!, temporaryOwner());
+    const tools = page
+      .getByRole('navigation', { name: 'Owner workspace' })
+      .getByRole('link', { name: 'Developer tools' });
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    await tools.click();
+    for (const name of ['North', 'South', 'West']) {
+      await page.getByLabel('New organization name').fill(name);
+      await button('Create organization').click();
+      await expect(button('Open ' + name)).toBeDisabled();
+      await button('Saved securely').click();
+      await expect(button('Open ' + name)).toBeEnabled();
+    }
+    await expect(button('Create organization')).toBeDisabled();
+    const recipient = await guest.newPage();
+    await signInTestOwner(guest, recipient, baseURL!, temporaryOwner());
+    await recipient.getByRole('link', { name: 'Developer tools' }).click();
+    const account = recipient.getByText(/Your account ID for invitations/).locator('code');
+    await expect(account).toHaveText(/^[a-f0-9-]{36}$/);
+    await page.getByText('Manage team for West').click();
+    await page.getByLabel('Recipient account ID').fill(await account.innerText());
+    await button('Create invitation').click();
+    await recipient.goto(await page.getByLabel('Invitation link').inputValue());
+    await recipient.getByRole('button', { name: 'Accept invitation' }).click();
+    await expect(recipient.getByText('West · member', { exact: true })).toBeVisible();
+    await page.reload();
+    await tools.click();
+    await page.getByText('Manage team for West').click();
+    page.on('dialog', (dialog) => void dialog.accept());
+    await button('Make admin').click();
+    await expect(button('Make member')).toBeVisible();
+    recipient.on('dialog', (dialog) => void dialog.accept());
+    await button('Offer ownership').click();
+    await expect(button('Cancel transfer')).toBeVisible();
+    const guestButton = (name: string) => recipient.getByRole('button', { name, exact: true });
+    await guestButton('Refresh organizations').click();
+    await guestButton('Accept ownership').click();
+    await expect(recipient.getByText('West · owner', { exact: true })).toBeVisible();
+    await button('Refresh organizations').click();
+    await expect(page.getByText('West · member', { exact: true })).toBeVisible();
+    await guestButton('Revoke integration key').click();
+    await expect(recipient.getByText(/Key revoked\./)).toBeVisible();
+    await recipient.getByText('Manage team for West').click();
+    await guestButton('Offer ownership').click();
+    await expect(guestButton('Cancel transfer')).toBeVisible();
+    await button('Refresh organizations').click();
+    await button('Accept ownership').click();
+    await expect(page.getByText('West · owner', { exact: true })).toBeVisible();
+    await page.getByText('Manage team for West').click();
+    await button('Remove member').click();
+    await expect(page.getByText(/1 member · 0 reserved/)).toBeVisible();
+    const history = page.getByRole('region', { name: 'Team history for West' });
+    await expect(history.getByText('Remove member · Allowed')).toBeVisible();
+    await expect(history.getByText('Accept invitation · Allowed')).toBeVisible();
+    await history.getByText('Account and target IDs').first().click();
+    await expect(
+      history.getByText(await account.innerText(), { exact: true }).first(),
+    ).toBeVisible();
+    await recipient.reload();
+    await recipient.getByRole('link', { name: 'Developer tools' }).click();
+    await expect(recipient.getByText(/Your account ID for invitations/).locator('code')).toHaveText(
+      /^[a-f0-9-]{36}$/,
+    );
+    await expect(recipient.getByRole('button', { name: 'Open West' })).toHaveCount(0);
+    await sql`INSERT INTO platform_events(id,organization_id,input,expires_at)
+      SELECT gen_random_uuid(),id,jsonb_build_object('name',name || ' only','roles','[]'::jsonb,
+        'expires_at',now() + interval '1 day'),now() + interval '1 day' FROM organizations`;
+    await sql`UPDATE platform_memberships m SET role=CASE WHEN o.name='North' THEN 'admin' ELSE 'member' END
+        FROM organizations o WHERE o.id=m.organization_id AND o.name IN ('North','South')`;
+    await page.reload();
+    await tools.click();
+    await expect(button('Rotate integration key')).toHaveCount(1);
+    await expect(button('Create organization')).toBeEnabled();
+    const tab = await context.newPage();
+    tab.setDefaultTimeout(10000);
+    await tab.goto('/platform');
+    await tab.getByRole('link', { name: 'Developer tools' }).click();
+    await button('Open West').click();
+    await expect(page.getByRole('heading', { name: 'West only' })).toBeVisible();
+    await expect(page.getByText('West · owner', { exact: true })).toBeVisible();
+    delay = true;
+    await button('Refresh').click();
+    await waiting;
+    await tab.getByRole('button', { name: 'Open South' }).click();
+    await expect(tab.getByRole('heading', { name: 'South only' })).toBeVisible();
+    await expect(tab.getByText('South · member', { exact: true })).toBeVisible();
+    await expect(page.getByText('Checking organization access…')).toBeVisible();
+    release();
+    await expect(page.getByText('South · member', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'West only' })).toHaveCount(0);
+    await expect(button('Create event')).toHaveCount(0);
+    await tab.close();
+    await page.goto('/platform');
+    await tools.click();
+    for (const [name, role] of [
+      ['North', 'admin'],
+      ['South', 'member'],
+    ] as const) {
+      await button('Open ' + name).click();
+      await expect(page.getByText(name + ' · ' + role, { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: name + ' only' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: / only$/ })).toHaveCount(1);
+      await expect(button('Create event')).toHaveCount(role === 'member' ? 0 : 1);
+      await expect(page.getByRole('link', { name: 'Qualification requests' })).toHaveCount(
+        role === 'member' ? 0 : 1,
+      );
+      if (role === 'admin') {
+        await sql`UPDATE platform_memberships SET role='member' WHERE role='admin'`;
+        await button('Refresh').click();
+        await expect(page.getByText('North · member', { exact: true })).toBeVisible();
+        await expect(button('Create event')).toHaveCount(0);
+      }
+      await page.goto('/platform');
+      await tools.click();
+    }
+  } finally {
+    release();
+    await guest.close();
+    await app.close();
+    await sql.end();
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+    await admin.end();
+  }
+});
+
+test('@archive owner renames and archives a workspace with read-only history', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  page.setDefaultTimeout(8000);
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['127.0.0.1', 'localhost'].includes(url.hostname))
+    throw Error('Use local disposable PostgreSQL');
+  const schema = 'browser_' + randomUUID().replaceAll('-', '');
+  const admin = connectDatabase(url.href);
+  const sql = connectDatabase(url.href, schema);
+  const app = buildApp({
+    sql,
+    signingKey: generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'pem', type: 'pkcs8' })
+      .toString(),
+    setupSecret: randomBytes(32).toString('hex'),
+    publicUrl: 'http://127.0.0.1:3292',
+  });
+
+  try {
+    await admin`CREATE SCHEMA ${admin(schema)}`;
+    await migrate(sql);
+    await app.listen({ host: '127.0.0.1', port: 3292 });
+    await signInTestOwner(context, page, baseURL!, temporaryOwner());
+    const tools = page
+      .getByRole('navigation', { name: 'Owner workspace' })
+      .getByRole('link', { name: 'Developer tools' });
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    await tools.click();
+    await expect(page.getByRole('heading', { name: 'Your organizations' })).toBeVisible();
+    await page.getByLabel('New organization name').fill('West');
+    await button('Create organization').click();
+    await button('Saved securely').click();
+    await page.getByText('Workspace settings for West').click();
+    await page.getByLabel('Workspace name', { exact: true }).fill('West archive');
+    await button('Rename workspace').click();
+    await page.getByText('Workspace settings for West archive').click();
+
+    page.once('dialog', (dialog) => void dialog.accept('West archive'));
+    await button('Archive workspace').click();
+    await page.getByText('Archived workspaces (1)').click();
+    await page.getByText('Archived history for West archive').click();
+    await expect(page.getByText('Archive workspace · Allowed')).toBeVisible();
+    await expect(button('Open West archive')).toHaveCount(0);
+  } finally {
+    await app.close();
+    await sql.end();
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+    await admin.end();
+  }
+});
+
+test('@export owner downloads both redacted formats across pages and recovers from cancellation and errors', async ({
   page,
   context,
   baseURL,

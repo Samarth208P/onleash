@@ -12,6 +12,6 @@ Start the [Docker preview](../owner-preview.md) to run the web app, API, local w
 
 ## Boundaries and release checks
 
-- Migrations [0005 through 0011](../../apps/api/migrations/) cover accounts, profiles, actions, passkeys, retry history and the decision-history index. The [restore drill](../../scripts/docker-restore-check.mjs) checks a disposable copy of the local database. It excludes key volumes.
-- The GitHub adapter supports one configured organization and installation. The [SDK](../../packages/sdk/) and [stdio bridge](../../packages/mcp/) are workspace packages. [A2A discovery](../../packages/a2a/) reports declared capabilities. It gives no proof of control.
+- Migrations [0005 through 0016](../../apps/api/migrations/) cover accounts, profiles, actions, passkeys, retry history, the decision-history index, memberships, invitations, team history, revocation, transfers, archival and [tenant boundaries](../tenant-isolation.md). The [restore drill](../../scripts/docker-restore-check.mjs) checks a disposable copy of the local database. It excludes key volumes.
+- The GitHub adapter supports one active installation per workspace through migration 0017. The [SDK](../../packages/sdk/) and [stdio bridge](../../packages/mcp/) are workspace packages. [A2A discovery](../../packages/a2a/) reports declared capabilities. It gives no proof of control.
 - The [hosting rehearsal](../netlify-deployment.md) requires live credentials and measured usage before launch. The [chain integration](../chain-integration.md) is separate. No payment authority is granted by this workflow.

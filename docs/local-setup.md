@@ -1,6 +1,8 @@
 # Local setup
 
-Use Node **22.16.0 or newer within Node 22** and **pnpm 11.9.0**. The frozen lockfile is authoritative. The API uses hosted Supabase PostgreSQL; see [hosted setup](supabase-setup.md) for CLI linking, the private schema and restricted SQL credentials. Local PostgreSQL 17 / free-eligible Docker Compose remains optional for isolated tests and CI, bound to loopback with its named volume retained. Web shells run independently.
+For the local owner dashboard and worker, start with the [Docker preview](owner-preview.md). This guide covers standalone package development and the earlier qualification flow. Use the [full migration list](change-review.md) for standalone APIs.
+
+Use Node **22.16.0 or newer within Node 22** and **pnpm 11.9.0**. The frozen lockfile is authoritative. For a separately managed Supabase database, see [hosted setup](supabase-setup.md) for CLI linking, the private schema and restricted SQL credentials. Use disposable local PostgreSQL 17 for tests and CI. Web shells run independently.
 
 Solidity tests require free Foundry **v1.10.1**, available from [official releases](https://github.com/foundry-rs/foundry/releases/tag/v1.10.1). Verify `forge --version` and PATH. First compilation downloads solc 0.8.35. No paid services are used. `onleash.eth` and its resolver/subregistry are deployed on Sepolia using a dedicated faucet-funded wallet; automatic chain provisioning remains unconfigured. See [required configuration](required-configuration.md).
 
@@ -14,7 +16,7 @@ pnpm build
 pnpm --filter @leash/api keygen <private-file-outside-repository>
 ```
 
-The last command prints a setup secret once. Protect both, retain them across restarts and never commit them. Copy the [root `.env.example`](../.env.example) to root `.env` only if it does not already exist, then fill the private SQL DSN/schema, key path and secret. All local settings belong in this one ignored file; remove old service `.env` / `.env.local` files after preserving their settings. The scoped package commands reject legacy service files so Next.js cannot silently load them again. Independent local APIs require an isolated schema/project; do not mix separate signing/setup identities in the shared schema. After the administrator has provisioned/migrated/hardened the hosted schema, from root:
+The last command prints a setup secret once. Protect both, retain them across restarts and never commit them. Copy the [root `.env.example`](../.env.example) to root `.env` only if it does not already exist, then fill the private SQL DSN/schema, key path and secret. All local settings belong in this one ignored file; remove old service `.env` / `.env.local` files after preserving their settings. The scoped package commands reject legacy service files so Next.js cannot silently load them again. Independent local APIs require an isolated schema/project; do not mix separate signing/setup identities in the shared schema. After the administrator has provisioned, migrated and restricted the isolated schema, from root:
 
 ```sh
 pnpm --filter @leash/api organization:create "Demo organizer"

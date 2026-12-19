@@ -1,5 +1,5 @@
 'use server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { z } from 'zod';
 import { isEvidencePath } from '../../features/agents/evidence-path';
 import {
@@ -31,8 +31,11 @@ async function call(
         method,
         cache: 'no-store',
         redirect: 'error',
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(path.endsWith('/github/verify') ? 25000 : 12000),
         headers: {
+          ...(path === '/auth/verify'
+            ? { 'user-agent': (await headers()).get('user-agent') ?? '' }
+            : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -98,7 +101,7 @@ export async function platformRead(
 ): Promise<Reply> {
   const permitted =
     audience === 'owner'
-      ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations|owner\/(connections|activity|jobs))$/
+      ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations(\/[0-9a-f-]{36}\/team(\?cursor=[0-9a-f-]{36})?)?|owner\/(connections|activity|jobs|action-reviews(\?(closed=true(&cursor=[0-9a-f-]{36})?|cursor=[0-9a-f-]{36}))?))$/
       : audience === 'organization'
         ? /^\/(events|organization\/(connections|activity))$/
         : /^(\/capabilities|\/(events|connect-sessions)\/[0-9a-f-]{36})$/;
@@ -136,28 +139,85 @@ export async function platformRead(
     data = result.data;
   }
 }
+const workspaceSchema = z.object({
+  organization_id: z.string().uuid(),
+  name: z.string(),
+  role: z.enum(['owner', 'admin', 'member', 'integration']),
+});
+
+// Read one request's cookies for the whole snapshot, even if another tab switches workspace.
+export async function workspaceSnapshot() {
+  const context = await call(
+    '/organization/context',
+    'GET',
+    undefined,
+    await organizationCredential(),
+  );
+  if (!context.ok) return context;
+  const parsed = workspaceSchema.safeParse(context.data);
+  if (!parsed.success) return { ok: false as const, error: 'Unable to verify the workspace.' };
+  const member = parsed.data.role === 'member';
+  const empty = { ok: true as const, data: { items: [] } };
+  const [events, connections, activity] = await Promise.all([
+    platformRead('/events', 'organization'),
+    member ? empty : platformRead('/organization/connections', 'organization'),
+    member ? empty : platformRead('/organization/activity', 'organization'),
+  ]);
+  if (!events.ok) return events;
+  if (!connections.ok) return connections;
+  if (!activity.ok) return activity;
+  return { ok: true as const, workspace: parsed.data, events, connections, activity };
+}
+
 export async function platformWrite(
   path: string,
   audience: 'owner' | 'organization',
   body: unknown = {},
   idempotencyKey?: string,
+  expectedWorkspace?: string,
 ): Promise<Reply> {
   const permitted =
     audience === 'owner'
-      ? /^\/(organizations(\/[0-9a-f-]{36}\/key)?|agents(\/managed|\/challenge|\/[0-9a-f-]{36}\/(disable|pause|resume|keys\/(challenge|rotate|managed)))?|owner\/pause|actions\/[0-9a-f-]{36}\/decision|connections|owner\/jobs\/[0-9a-f-]{36}\/cancel|owner\/connections\/[0-9a-f-]{36}\/(revoke|limit|token|mcp-pair))$/
+      ? /^\/(organizations(\/[0-9a-f-]{36}\/(key|team|transfer|settings|github\/(callback|verify|review|activate)))?|agents(\/managed|\/challenge|\/[0-9a-f-]{36}\/(disable|pause|resume|keys\/(challenge|rotate|managed)))?|owner\/pause|owner\/action-reviews\/[0-9a-f-]{36}|actions\/[0-9a-f-]{36}\/decision|connections|owner\/jobs\/[0-9a-f-]{36}\/cancel|owner\/connections\/[0-9a-f-]{36}\/(revoke|limit|token|mcp-pair))$/
       : /^\/(events(\/[0-9a-f-]{36}\/close)?|organization\/connections\/[0-9a-f-]{36}\/revoke)$/;
   if (!permitted.test(path)) return { ok: false, error: 'Invalid platform action.' };
   if (idempotencyKey && !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey))
     return { ok: false, error: 'Invalid operation identifier.' };
-  return call(
-    path,
-    'POST',
-    body,
+  const token =
     audience === 'owner'
       ? (await cookies()).get(ownerCookie)?.value
-      : await organizationCredential(),
-    idempotencyKey,
+      : await organizationCredential();
+  if (path === '/events') {
+    const current = await call('/organization/context', 'GET', undefined, token);
+    if (!current.ok) return current;
+    const parsed = workspaceSchema.safeParse(current.data);
+    if (!parsed.success || parsed.data.organization_id !== expectedWorkspace)
+      return { ok: false, error: 'Workspace changed. Refresh before creating an event.' };
+  }
+  return call(path, 'POST', body, token, idempotencyKey);
+}
+
+export async function startGithubSetup(id: string) {
+  const failure = {
+    ok: false as const,
+    error: 'Unable to start GitHub setup. Refresh your workspace and try again.',
+  };
+  if (!z.string().uuid().safeParse(id).success) return failure;
+  const result = await call(
+    '/organizations/' + id + '/github/setup',
+    'POST',
+    {},
+    (await cookies()).get(ownerCookie)?.value,
   );
+  if (!result.ok) return result;
+  const data = z.object({ url: z.string() }).safeParse(result.data);
+  if (!data.success) return failure;
+  const match =
+    /^https:\/\/github\.com\/apps\/[a-zA-Z0-9][a-zA-Z0-9-]{0,99}\/installations\/new\?state=([a-f0-9-]{36})\.[A-Za-z0-9_-]{43}$/.exec(
+      data.data.url,
+    );
+  if (!match || match[1] !== id) return failure;
+  return { ok: true as const, url: data.data.url };
 }
 
 export async function openOwnedOrganization(id: string): Promise<Reply> {

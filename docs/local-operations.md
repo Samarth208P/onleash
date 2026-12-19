@@ -31,7 +31,7 @@ Read `GET /v1/platform/agents/{id}/audit` with an optional `before` cursor from 
 
 Use only a dedicated private repository named `onleash-local-fixture` with issue number 1 in the personal account. Start the local registration helper with `node scripts/github-local.mjs YOUR_LOGIN` and open http://127.0.0.1:3199. It listens for 30 minutes. Register the private app and install it on **Only select repositories**, choosing the fixture alone. It requests issue access for the approved-comment flow. Verification uses a read token and does not post comments.
 
-On successful verification, the helper creates a Docker fixture organization and writes ignored files `.leash/github-local.json`, `.leash/fixture-org.json` and `.env.github-local`. Treat them as secrets. To activate the configured app, stop the worker first and run the following from this checkout.
+Start the local stack with all bundled migrations through 0026 and actions disabled first. For an existing fixture, revisit the helper and verify the installation again. Legacy environment IDs do not activate a binding. On successful verification, the helper records the binding in the local Compose database for the fixture organization and writes ignored files `.leash/github-local.json`, `.leash/fixture-org.json` and `.env.github-local`. Treat them as secrets. To activate the configured app, stop the worker first and run the following from this checkout.
 
 ```sh
 docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop worker

@@ -53,7 +53,9 @@ export function Passkey({ login }: { login?: () => void }) {
       setMessage(
         login
           ? 'Passkey sign-in did not finish. Try another sign-in method.'
-          : 'Sign in again and confirm the passkey request within five minutes.',
+          : remove
+            ? 'Could not confirm removal. Keep another sign-in method and retry within five minutes of signing in.'
+            : 'Sign in again and confirm the passkey request within five minutes.',
       );
     } finally {
       setPhase('');

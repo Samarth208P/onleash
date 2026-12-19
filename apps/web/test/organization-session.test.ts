@@ -12,7 +12,12 @@ import {
   organizationCredential,
   saveOrganizationSession,
 } from '../src/lib/organization-session';
-import { organizationSignIn, platformRead, platformSignOut } from '../src/app/platform/actions';
+import {
+  organizationSignIn,
+  platformRead,
+  platformSignOut,
+  platformWrite,
+} from '../src/app/platform/actions';
 import { listRequests, connectOrg, disconnectOrg } from '../src/lib/organizer';
 
 beforeEach(() => {
@@ -41,6 +46,32 @@ afterEach(() => {
 });
 
 describe('one organization session across workspaces', () => {
+  it('rejects event creation from a stale tab before sending a write', async () => {
+    await saveOrganizationSession('S'.repeat(43));
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({
+        organization_id: '323b111e-262a-4f5c-9a2f-3097d9e3368d',
+        name: 'North',
+        role: 'admin',
+      }),
+    );
+    const result = await platformWrite(
+      '/events',
+      'organization',
+      {},
+      undefined,
+      '61fd3d13-8605-4e73-875d-6734475e64b7',
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('Workspace changed'),
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/organization/context'),
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
   it('uses platform sign-in to access qualification without exposing the key in the cookie', async () => {
     expect((await organizationSignIn('leash_' + 'K'.repeat(43))).ok).toBe(true);
     expect(await listRequests()).toEqual({ ok: true, data: { items: [], next_cursor: null } });

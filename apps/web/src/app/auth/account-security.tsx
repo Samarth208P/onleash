@@ -5,7 +5,15 @@ import { useState, useEffect } from 'react';
 import { useAccount, useSignMessage } from 'wagmi';
 import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { platformRead } from '../platform/actions';
-import { github, sessions, revokeOthers, walletLink, verifyLink } from './actions';
+import {
+  github,
+  sessions,
+  revokeSession,
+  revokeAll,
+  revokeOthers,
+  walletLink,
+  verifyLink,
+} from './actions';
 
 export function SignInStatus() {
   const [status, setStatus] = useState('');
@@ -131,11 +139,36 @@ export function AccountSecurity() {
           </>
         ))}
       <h3>Active sessions</h3>
+      <p>Device names are estimates. Times are local to this browser.</p>
       {active.map((item) => (
-        <p key={item.id}>
-          {item.current_session ? 'This session' : 'Other session'} · Expires{' '}
-          {new Date(item.expires_at).toLocaleString()}
-        </p>
+        <div key={item.id} className="platform-section-head">
+          <p>
+            <strong>
+              {item.device_label}
+              {item.current_session ? ' · This session' : ''}
+            </strong>
+            <br />
+            Signed in {new Date(item.created_at).toLocaleString()}
+            <br />
+            Expires {new Date(item.expires_at).toLocaleString()}
+          </p>
+          {!item.current_session && (
+            <button
+              type="button"
+              className="btn small"
+              disabled={busy}
+              aria-label={
+                'End session on ' +
+                item.device_label +
+                ' signed in ' +
+                new Date(item.created_at).toLocaleString()
+              }
+              onClick={() => void run(() => revokeSession(item.id))}
+            >
+              End session
+            </button>
+          )}
+        </div>
       ))}
       {active.some((s) => !s.current_session) && (
         <button
@@ -147,6 +180,29 @@ export function AccountSecurity() {
           {busy && !phase ? 'Signing out…' : 'End other sessions'}
         </button>
       )}
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={async () => {
+          if (
+            !window.confirm(
+              'Sign out on every device, including this one? Workspace sessions opened from these sign-ins will also end.',
+            )
+          )
+            return;
+          setBusy(true);
+          try {
+            await revokeAll();
+            window.location.replace('/platform');
+          } catch {
+            setMessage('Could not confirm sign-out. Refresh and try again.');
+            setBusy(false);
+          }
+        }}
+      >
+        Sign out everywhere
+      </button>
       <p role={message && message !== 'Account updated.' ? 'alert' : 'status'}>{message}</p>
     </section>
   );

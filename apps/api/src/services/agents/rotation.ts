@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../../database.js';
 import { sha256 } from '../../database.js';
+import { bearer, freshAccount } from '../../accounts.js';
 import { ApiError } from '../../errors.js';
 const invalid = () =>
   new ApiError(403, 'denied', 'Rotation requires current and replacement key proofs.');
@@ -62,6 +63,7 @@ export function registerRotation(
       .strict()
       .parse(req.body);
     return sql.begin(async (tx) => {
+      await freshAccount(tx, sha256(bearer(req.headers.authorization)));
       const [c] =
         await tx`SELECT message,data FROM platform_challenges WHERE id=${proof.challenge_id} AND subject=${who} AND purpose='rotate' AND expires_at>now() AND consumed_at IS NULL FOR UPDATE`;
       if (

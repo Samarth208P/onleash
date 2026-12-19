@@ -1,5 +1,7 @@
 # Receiving portal
 
+This separate example demonstrates earlier qualification and the `/connect` receiver. Start the Docker [owner preview](../../docs/owner-preview.md) at `/platform` for current owner workflows. The portal does not apply migrations. Its API requires the [full ledger](../../docs/change-review.md).
+
 The portal resolves an onleash.eth child name from Sepolia without contacting an agent-supplied URL. An optional request ID and expected research hash enable independent account-policy and receipt checks. The signed-report form verifies the issuing key, audience and freshness. A positive eligibility decision additionally requires a completed report, current identity and account state, the approved receipt digest, and a positive status response from the trusted API. It does not grant persistent access to an external organization.
 
 Run `pnpm install --frozen-lockfile`, `pnpm build:packages` and `pnpm --filter @leash/sample-portal dev`. Open http://127.0.0.1:3001. Set the trusted API origin, Sepolia RPC and reviewed receipt contract in the server environment using the single [root environment template](../../.env.example); package scripts select only portal settings from root `.env`, with shell/hosting values taking precedence. Outside loopback use HTTPS. No signing wallet, GitHub credential or private key belongs in the portal.

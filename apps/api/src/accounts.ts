@@ -1,3 +1,4 @@
+import { deviceLabel } from './device.js';
 import { pageOrder, pageOf } from './paging.js';
 import { registerPasskeys } from './passkeys.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -32,9 +33,13 @@ export async function freshAccount(tx: TransactionSql, hash: string) {
   const [account] = await tx<
     { id: string; subject: string }[]
   >`SELECT a.id,a.subject FROM platform_sessions s JOIN platform_accounts a ON a.subject=s.owner
-  WHERE s.token_hash=${hash} AND s.role='owner' AND s.expires_at>now() AND s.created_at>now()-interval '5 minutes' FOR UPDATE OF s`;
+  WHERE s.token_hash=${hash} AND s.role='owner' AND s.expires_at>clock_timestamp() AND s.created_at<=clock_timestamp() AND s.created_at>clock_timestamp()-interval '5 minutes' FOR UPDATE OF s`;
   if (!account)
-    throw new ApiError(403, 'denied', 'Sign in again before changing account or agent keys.');
+    throw new ApiError(
+      403,
+      'denied',
+      'Sign out and sign in again. This change requires a sign-in within five minutes.',
+    );
   return account;
 }
 
@@ -43,6 +48,7 @@ export async function authenticateIdentity(
   provider: 'wallet' | 'github',
   providerId: string,
   linkHash?: string,
+  agent?: string,
 ) {
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${provider + ':' + providerId},0))`;
   const [existing] = await tx<
@@ -66,7 +72,7 @@ export async function authenticateIdentity(
   const token = secret(),
     expires = new Date(Date.now() + 3600000);
   if (linkHash) await tx`DELETE FROM platform_sessions WHERE token_hash=${linkHash}`;
-  await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${account.subject},${expires})`;
+  await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,device_label) VALUES (${sha256(token)},${account.subject},${expires},${deviceLabel(agent)})`;
   return { token, owner: account.subject, owner_id: account.id, expires_at: expires };
 }
 
@@ -127,6 +133,7 @@ export function registerAccounts(
     config?.webOrigin ?? process.env.GITHUB_LOGIN_WEB_ORIGIN ?? origin,
     bearer,
     freshAccount,
+    !!config,
   );
   const redirect_uri =
     (config?.webOrigin ? new URL(config.webOrigin).origin : origin) + '/auth/github/callback';
@@ -166,7 +173,9 @@ export function registerAccounts(
     >`UPDATE platform_challenges SET consumed_at=now() WHERE id=${state} AND purpose='github' AND message=${challenge(verifier)} AND expires_at>now() AND consumed_at IS NULL RETURNING data->>'hash' AS hash`;
     if (!flow) throw invalid();
     const id = await githubId(config, redirect_uri, code, verifier);
-    return sql.begin((tx) => authenticateIdentity(tx, 'github', id, flow.hash ?? undefined));
+    return sql.begin((tx) =>
+      authenticateIdentity(tx, 'github', id, flow.hash ?? undefined, request.headers['user-agent']),
+    );
   });
   app.get(prefix + '/me', async (request) => {
     const subject = await owner(request.headers.authorization);
@@ -179,9 +188,16 @@ export function registerAccounts(
   app.get(prefix + '/auth/sessions', async (request) => {
     const subject = await owner(request.headers.authorization);
     return pageOf(
-      await sql`WITH visible AS NOT MATERIALIZED (SELECT id,created_at,expires_at,token_hash=${sha256(bearer(request.headers.authorization))} AS current_session FROM platform_sessions WHERE owner=${subject} AND role='owner' AND expires_at>now()) ${pageOrder(sql, request.query, 100)}`,
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT id,device_label,created_at,expires_at,token_hash=${sha256(bearer(request.headers.authorization))} AS current_session FROM platform_sessions WHERE owner=${subject} AND role='owner' AND expires_at>now()) ${pageOrder(sql, request.query, 100)}`,
       100,
     );
+  });
+  app.post(prefix + '/auth/sessions/revoke-all', async (request) => {
+    const subject = await owner(request.headers.authorization);
+    z.object({}).strict().parse(request.body);
+    // Derived dashboard sessions reference these rows with ON DELETE CASCADE.
+    await sql`DELETE FROM platform_sessions WHERE owner=${subject} AND role='owner'`;
+    return { ok: true };
   });
   app.post(prefix + '/auth/sessions/revoke', async (request) => {
     const subject = await owner(request.headers.authorization);

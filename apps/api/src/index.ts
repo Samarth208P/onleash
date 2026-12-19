@@ -9,7 +9,7 @@ import { deliverOnce } from './outbox.js';
 import { createAdapters } from './integrations.js';
 import { startBackgroundWorkers } from './background.js';
 import { platformWorkflowOptions } from './services/platform-runtime.js';
-import { runAction } from './services/actions/index.js';
+import { expirePendingActions, runAction } from './services/actions/index.js';
 import { runPlatformJobOnce } from './platform-worker.js';
 
 const config = await loadConfig();
@@ -61,6 +61,7 @@ try {
       {
         checks: () => runOnce(sql, adapters, signer),
         actions: () => runAction(sql),
+        expiry: () => expirePendingActions(sql),
         research: () => runPlatformJobOnce(sql, workflows.runtime),
         webhooks: () => deliverOnce(sql),
         maintenance: throttled(60_000, () => pruneExpired(sql)),

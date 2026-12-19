@@ -26,8 +26,6 @@ describe('deployment secret sources', () => {
       ...env,
       ONLEASH_ACTIONS_ENABLED: 'true',
       ONLEASH_GITHUB_APP_ID: '1',
-      ONLEASH_GITHUB_INSTALLATION_ID: '2',
-      ONLEASH_GITHUB_ORGANIZATION_ID: '77c38a7c-fa62-40b1-9928-012972b407bd',
     };
     await expect(loadConfig({ ...bound, ONLEASH_GITHUB_PRIVATE_KEY: key })).rejects.toThrow(
       'RSA private key',
