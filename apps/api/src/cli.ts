@@ -18,7 +18,12 @@ if (command === 'keygen') {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
   const sql = connectDatabase(process.env.DATABASE_URL, process.env.DATABASE_SCHEMA ?? 'public');
   try {
-    if (command === 'chain') {
+    if (command === 'dispatch') {
+      const { dispatchCommand } = await import('./dispatch-command.js');
+      process.stdout.write(
+        JSON.stringify(await dispatchCommand(sql, process.argv.slice(3))) + '\n',
+      );
+    } else if (command === 'chain') {
       const { runChainCommand } = await import('./chain-command.js');
       const { runQualificationPlan } = await import('./services/qualification-plan.js');
       const { receiptSignerConfig } = await import('./services/receipt-signer.js');
@@ -57,7 +62,7 @@ if (command === 'keygen') {
       );
     else
       throw new Error(
-        'Commands: migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
+        'Commands: dispatch status|stop|resume, migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
       );
   } finally {
     await sql.end();

@@ -8,7 +8,7 @@ x-probe: &probe
   retries: 3
   start_period: 20s
 x-service: &service
-  restart: on-failure:3
+  restart: unless-stopped
   stop_grace_period: 75s
   init: true
   security_opt: [no-new-privileges:true]
@@ -18,10 +18,12 @@ x-common: &common
   LEASH_SIGNING_KEY_FILE: /keys/local.pem
   LEASH_RUNTIME_URL: http://127.0.0.1:3003
   ONLEASH_ACTIONS_ENABLED: ${ONLEASH_ACTIONS_ENABLED:-false}
+  ONLEASH_ACTION_BATCH_COUNT: ${ONLEASH_ACTION_BATCH_COUNT:-10}
+  ONLEASH_ACTION_BATCH_MS: ${ONLEASH_ACTION_BATCH_MS:-4000}
   ONLEASH_GITHUB_APP_ID: ${ONLEASH_GITHUB_APP_ID:-}
-  ONLEASH_GITHUB_INSTALLATION_ID: ${ONLEASH_GITHUB_INSTALLATION_ID:-}
-  ONLEASH_GITHUB_ORGANIZATION_ID: ${ONLEASH_GITHUB_ORGANIZATION_ID:-}
 services:
+  postgres:
+    restart: unless-stopped
   init:
     image: onleash-owner:local
     pull_policy: never
@@ -68,6 +70,11 @@ services:
       LEASH_EXTERNAL_WORKER: 'true'
       HOST: 0.0.0.0
       PORT: 3002
+      ONLEASH_GITHUB_WEBHOOK_SECRET: ${ONLEASH_GITHUB_WEBHOOK_SECRET:-}
+      ONLEASH_GITHUB_CLIENT_ID: ${ONLEASH_GITHUB_CLIENT_ID:-}
+      ONLEASH_GITHUB_CLIENT_SECRET: ${ONLEASH_GITHUB_CLIENT_SECRET:-}
+      ONLEASH_GITHUB_WEB_ORIGIN: ${ONLEASH_GITHUB_WEB_ORIGIN:-}
+      ONLEASH_GITHUB_APP_SLUG: ${ONLEASH_GITHUB_APP_SLUG:-}
       GITHUB_LOGIN_WEB_ORIGIN: http://localhost:3000
       GITHUB_LOGIN_CLIENT_ID: ${GITHUB_LOGIN_CLIENT_ID:-}
       GITHUB_LOGIN_CLIENT_SECRET: ${GITHUB_LOGIN_CLIENT_SECRET:-}
@@ -150,6 +157,7 @@ services:
       api:
         condition: service_healthy
     environment:
+      ONLEASH_GITHUB_WEB_ORIGIN: ${ONLEASH_GITHUB_WEB_ORIGIN:-}
       LEASH_API_URL: http://api:3002
       LEASH_WEB_URL: http://localhost:3000
     ports: ['127.0.0.1:3000:3000']

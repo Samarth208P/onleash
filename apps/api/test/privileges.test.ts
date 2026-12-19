@@ -68,16 +68,34 @@ it.skipIf(!local)(
                 [
                   'unrelated',
                   'leash_migrations',
+                  'platform_dispatch_events',
+                  'platform_action_reviews',
+                  'platform_organization_owners',
+                  'platform_github_bindings',
+                  'platform_github_deliveries',
                   'platform_decisions',
                   'platform_action_receipts',
                   'platform_action_transitions',
                   'platform_agent_audit',
+                  'platform_team_history',
                 ].includes(row.tablename)
               ) {
                 expect(row.editable).toBe(false);
                 expect(row.removable).toBe(false);
               }
             }
+            await tx`GRANT USAGE ON SCHEMA ${tx(schema)} TO ${tx(role)}`;
+            await tx`SET LOCAL ROLE ${tx(role)}`;
+            await tx`SELECT id FROM platform_github_bindings FOR SHARE`;
+            expect(
+              (
+                await tx`SELECT has_table_privilege(current_user,'platform_dispatch_events','INSERT') AS allowed`
+              )[0]?.allowed,
+            ).toBe(false);
+            const columns = await tx`SELECT column_name FROM information_schema.column_privileges
+              WHERE table_schema=${schema} AND table_name='platform_github_bindings'
+                AND grantee=current_user AND privilege_type='UPDATE'`;
+            expect(columns.map((row) => row.column_name)).toEqual(['revoked_at']);
             throw rollback;
           });
         } catch (error) {

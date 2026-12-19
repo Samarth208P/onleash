@@ -190,6 +190,10 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
         })
       ).statusCode,
     ).toBe(403);
+
+    await sql`UPDATE platform_sessions SET created_at=now()-interval '6 minutes'`;
+    expect((await post(path + '/keys/rotate', ownerToken, proof)).statusCode).toBe(403);
+    await sql`UPDATE platform_sessions SET created_at=now()`;
     expect((await post(path + '/keys/rotate', ownerToken, proof)).statusCode).toBe(200);
     expect((await post(path + '/keys/rotate', ownerToken, proof)).statusCode).toBe(403);
     expect((await get(path, ownerToken)).json().keys).toHaveLength(2);

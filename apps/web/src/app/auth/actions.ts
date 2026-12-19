@@ -35,6 +35,7 @@ export async function sessions() {
         created_at: z.string(),
         expires_at: z.string(),
         current_session: z.boolean(),
+        device_label: z.string(),
       }),
     ),
   });
@@ -48,6 +49,19 @@ export async function sessions() {
     page.next_cursor = next.next_cursor;
   }
   return page.items;
+}
+export async function revokeSession(id: string) {
+  await api('sessions/revoke', { id: z.string().uuid().parse(id) });
+}
+export async function revokeAll() {
+  await api('sessions/revoke-all', {});
+  (await cookies()).set('leash-platform-owner', '', {
+    path: '/platform',
+    maxAge: 0,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+  });
 }
 export async function revokeOthers() {
   await api('sessions/revoke', {});

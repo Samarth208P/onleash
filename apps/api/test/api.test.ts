@@ -971,6 +971,115 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
     expect(adapters.provisionAgent).not.toHaveBeenCalled();
     expect((await sql`SELECT * FROM agents`).length).toBe(1);
   });
+
+  const deadPath = '/v1/webhook-deliveries/dead';
+  const retryDelivery = (id: string, key = org.api_key, payload: object = { confirm: true }) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/webhook-deliveries/' + id + '/retry',
+      headers: { authorization: 'Bearer ' + key },
+      payload,
+    });
+  async function failedDelivery() {
+    const operator = privateKeyToAccount(generatePrivateKey());
+    adapters.verifyConsent = createAdapters({}, { sql }).verifyConsent!;
+    const created = await create(undefined, { webhook_url: 'https://receiver.example/hooks' });
+    await consent(created, operator);
+    await runOnce(sql, adapters, signer);
+    const send = vi.fn().mockResolvedValue(400);
+    await deliverOnce(sql, send);
+    const id = send.mock.calls[0]![2] as string;
+    return { id, created, send };
+  }
+  it('lists dead webhook metadata by workspace and reserves only one explicit retry', async () => {
+    const { id, created, send } = await failedDelivery();
+    const list = await app.inject({ method: 'GET', url: deadPath, headers: headers() });
+    expect(list.statusCode, list.body).toBe(200);
+    expect(list.json().items).toMatchObject([
+      {
+        delivery_id: id,
+        request_id: created.request_id,
+        attempts: 1,
+        last_status: 400,
+        retried_at: null,
+      },
+    ]);
+    expect(list.body).not.toMatch(/receiver.example|envelope|payload|signature/);
+    const elsewhere = await app.inject({
+      method: 'GET',
+      url: deadPath,
+      headers: { authorization: 'Bearer ' + other.api_key },
+    });
+    expect(elsewhere.json().items).toEqual([]);
+    expect((await retryDelivery(id, other.api_key)).statusCode).toBe(404);
+    expect(
+      (await retryDelivery(id, org.api_key, { confirm: true, url: 'https://other.example/' }))
+        .statusCode,
+    ).toBe(400);
+    const race = await Promise.all([retryDelivery(id), retryDelivery(id)]);
+    expect(race.map((r) => r.statusCode).sort()).toEqual([202, 409]);
+    send.mockResolvedValue(503);
+    await Promise.all([deliverOnce(sql, send), deliverOnce(sql, send)]);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0]).toEqual(send.mock.calls[1]);
+    expect((await retryDelivery(id)).statusCode).toBe(409);
+    expect((await sql`SELECT state,attempts FROM outbox`)[0]).toMatchObject({
+      state: 'dead',
+      attempts: 2,
+    });
+  });
+  it('delivers the original signed event after manual recovery and blocks replay', async () => {
+    const { id, send } = await failedDelivery();
+    expect((await retryDelivery(id)).statusCode).toBe(202);
+    send.mockResolvedValue(204);
+    await deliverOnce(sql, send);
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+    expect((await retryDelivery(id)).statusCode).toBe(409);
+    expect((await sql`SELECT state FROM outbox`)[0]?.state).toBe('delivered');
+  });
+  it.each(['url', 'signature', 'superseded'])('rejects a changed webhook %s', async (change) => {
+    const { id } = await failedDelivery();
+    if (change === 'url') await sql`UPDATE outbox SET url='https://changed.example/hooks'`;
+    if (change === 'signature') await sql`UPDATE outbox SET envelope=envelope-'signature'`;
+    if (change === 'superseded') await sql`UPDATE agent_requests SET latest_run_id=NULL`;
+    expect((await retryDelivery(id)).statusCode).toBe(409);
+  });
+  it('allows one recovery at the automatic attempt cap and never replays an abandoned recovery lease', async () => {
+    const { id, send } = await failedDelivery();
+    await sql`UPDATE outbox SET attempts=8`;
+    expect((await retryDelivery(id)).statusCode).toBe(202);
+    send.mockImplementationOnce(async () => {
+      await sql`UPDATE outbox SET lease_until=now()-interval '1 second'`;
+      await deliverOnce(sql, send);
+      return 200;
+    });
+    await deliverOnce(sql, send);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect((await retryDelivery(id)).statusCode).toBe(409);
+    expect((await sql`SELECT state FROM outbox`)[0]?.state).toBe('dead');
+  });
+  it.each(['before', 'after'])(
+    'rejects consent loss %s webhook retry scheduling',
+    async (phase) => {
+      const { id, send } = await failedDelivery();
+      if (phase === 'after') expect((await retryDelivery(id)).statusCode).toBe(202);
+      await sql`UPDATE consent_records SET revoked_at=now()`;
+      if (phase === 'before') expect((await retryDelivery(id)).statusCode).toBe(409);
+      await deliverOnce(sql, send);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect((await sql`SELECT state FROM outbox`)[0]?.state).toBe('dead');
+    },
+  );
+  it('does not send a queued webhook for an archived workspace', async () => {
+    const created = await create(undefined, { webhook_url: 'https://receiver.example/hooks' });
+    await consent(created);
+    await runOnce(sql, adapters, signer);
+    await sql`UPDATE organizations SET disabled=true,archived_at=now() WHERE id=(SELECT organization_id FROM agent_requests WHERE id=${created.request_id})`;
+    const send = vi.fn().mockResolvedValue(200);
+    await deliverOnce(sql, send);
+    expect(send).not.toHaveBeenCalled();
+    expect(await sql`SELECT state FROM outbox`).toEqual([{ state: 'dead' }]);
+  });
   it('stores result and outbox together, retries the same signed delivery and stops on permanent errors', async () => {
     const created = await create(undefined, { webhook_url: 'https://receiver.example/hooks' });
     await consent(created);

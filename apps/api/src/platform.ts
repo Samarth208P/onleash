@@ -1,3 +1,4 @@
+import type { DashboardAuth } from './workspace-policy.js';
 import { pageOrder, pageOf } from './paging.js';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -83,7 +84,7 @@ export function registerPlatform(
   authenticateOrg: (header?: string) => Promise<string>,
   decisions: {
     /** Organization key or one-hour organization session, charged to the organization bucket. */
-    authenticateDashboard: (header?: string) => Promise<string>;
+    authenticateDashboard: DashboardAuth;
     /** Checks the organization key without charging the organization's management bucket. */
     verifyOrganization: (header?: string) => Promise<string>;
     authorizeRateLimit: number;
@@ -188,7 +189,13 @@ export function registerPlatform(
       )
         throw denied('Signature does not match this owner');
       await tx`UPDATE platform_challenges SET consumed_at=now() WHERE id=${data.challenge_id}`;
-      return authenticateIdentity(tx, 'wallet', c.subject, c.data.hash ?? undefined);
+      return authenticateIdentity(
+        tx,
+        'wallet',
+        c.subject,
+        c.data.hash ?? undefined,
+        request.headers['user-agent'],
+      );
     });
   });
   app.post(prefix + '/auth/logout', async (request) => {
@@ -199,7 +206,13 @@ export function registerPlatform(
     const org = await authenticateOrg(request.headers.authorization);
     const token = secret(),
       expires = new Date(Date.now() + 3600000);
-    await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${'org:' + org},${expires})`;
+    // Recheck under lock so a concurrent key change cannot miss a new session.
+    const [session] =
+      await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at,integration_session)
+      SELECT ${sha256(token)},${'org:' + org},${expires},true FROM organizations
+      WHERE id=${org} AND NOT disabled AND api_key_hash=${sha256(request.headers.authorization!.slice(7))} FOR SHARE
+      RETURNING id`;
+    if (!session) throw denied('The integration key has changed.');
     return { token, organization_id: org, expires_at: expires };
   });
   app.post(prefix + '/organization/logout', async (request) => {
@@ -240,6 +253,7 @@ export function registerPlatform(
       .strict()
       .parse(request.body);
     const result = await sql.begin(async (tx) => {
+      await freshAccount(tx, sha256(bearer(request.headers.authorization)));
       const [c] = await tx<
         { message: string; data: PlatformAgentInput }[]
       >`SELECT * FROM platform_challenges WHERE id=${input.challenge_id} AND subject=${who} AND purpose='agent' AND consumed_at IS NULL AND expires_at>now() FOR UPDATE`;
@@ -272,7 +286,7 @@ export function registerPlatform(
     return { ok: true };
   });
   app.get(prefix + '/events', async (request) => {
-    const org = await organization(request.headers.authorization);
+    const org = await organization(request.headers.authorization, 'events.read');
     const rows = await sql<
       EventRow[]
     >`WITH visible AS NOT MATERIALIZED (SELECT e.*,o.name AS organization_name FROM platform_events e JOIN organizations o ON o.id=e.organization_id WHERE organization_id=${org}) ${pageOrder(sql, request.query)}`;
@@ -280,7 +294,7 @@ export function registerPlatform(
     return { ...page, items: page.items.map(eventView) };
   });
   app.post(prefix + '/events', async (request, reply) => {
-    const org = await organization(request.headers.authorization),
+    const org = await organization(request.headers.authorization, 'events.manage'),
       input = eventInput.parse(request.body);
     const expires = new Date(input.expires_at);
     if (expires <= new Date() || expires.getTime() > Date.now() + 366 * 86400000)
@@ -293,7 +307,7 @@ export function registerPlatform(
     eventView(await event(request.params.id)),
   );
   app.post<{ Params: { id: string } }>(prefix + '/events/:id/close', async (request) => {
-    const org = await organization(request.headers.authorization),
+    const org = await organization(request.headers.authorization, 'events.manage'),
       e = await event(request.params.id, org);
     await sql`UPDATE platform_events SET closed_at=COALESCE(closed_at,now()) WHERE id=${e.id}`;
     return { ok: true };
@@ -361,6 +375,14 @@ export function registerPlatform(
         AgentRow[]
       >`SELECT * FROM platform_agents WHERE id=${input.agent_id} AND owner=${who} FOR SHARE`;
       if (!e || !a) throw missing();
+      // A simultaneous removal must either see this grant or prevent its creation.
+      await tx`SELECT pg_advisory_xact_lock_shared(hashtextextended(${'team:' + e.organization_id},0))`;
+      if (
+        (
+          await tx`SELECT 1 FROM platform_removed_members WHERE organization_id=${e.organization_id} AND subject=${who}`
+        ).length
+      )
+        throw denied('Rejoin this workspace before connecting an agent.');
       const [o] =
         await tx`SELECT id FROM organizations WHERE id=${e.organization_id} AND NOT disabled FOR SHARE`;
       const role = e.input.roles.find((r) => r.name === input.role);
@@ -448,13 +470,17 @@ export function registerPlatform(
     const orgMode = audience === 'organization';
     app.get(prefix + `/${audience}/connections`, async (request) =>
       connections(
-        await (orgMode ? organization : owner)(request.headers.authorization),
+        orgMode
+          ? await organization(request.headers.authorization, 'activity.read')
+          : await owner(request.headers.authorization),
         orgMode,
         request.query,
       ),
     );
     app.get(prefix + `/${audience}/activity`, async (request) => {
-      const subject = await (orgMode ? organization : owner)(request.headers.authorization);
+      const subject = orgMode
+        ? await organization(request.headers.authorization, 'activity.read')
+        : await owner(request.headers.authorization);
       return pageOf(
         await sql`WITH visible AS NOT MATERIALIZED (SELECT d.id,d.connection_id,d.action,d.resource,d.allowed,d.reason,d.created_at FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id WHERE ${orgMode ? sql`e.organization_id=${subject}` : sql`a.owner=${subject}`}) ${pageOrder(sql, request.query, 200)}`,
         200,
@@ -463,7 +489,9 @@ export function registerPlatform(
     app.post<{ Params: { id: string } }>(
       prefix + `/${audience}/connections/:id/revoke`,
       async (request) => {
-        const subject = await (orgMode ? organization : owner)(request.headers.authorization),
+        const subject = orgMode
+            ? await organization(request.headers.authorization, 'connections.revoke')
+            : await owner(request.headers.authorization),
           id = uuid.parse(request.params.id);
         const rows =
           await sql`UPDATE platform_connections c SET revoked_at=COALESCE(c.revoked_at,now()) FROM platform_agents a,platform_events e WHERE c.id=${id} AND a.id=c.agent_id AND e.id=c.event_id AND ${orgMode ? sql`e.organization_id=${subject}` : sql`a.owner=${subject}`} RETURNING c.id`;

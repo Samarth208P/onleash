@@ -1,4 +1,10 @@
+import { registerTeam } from './team.js';
+import { registerActionReviews } from './action-reviews.js';
+import { registerGithubSetup } from './github-setup.js';
+import { type DashboardAuth } from './workspace-policy.js';
 import { pageOrder, pageOf } from './paging.js';
+import { registerOwnership, reserveOwnership } from './ownership.js';
+import { bearer, freshAccount } from './accounts.js';
 import { registerAgents } from './services/agents/index.js';
 import { registerActions } from './services/actions/index.js';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -94,13 +100,17 @@ export function registerPlatformWorkflows(
   sql: Database,
   auth: {
     owner: (header?: string, bucket?: 'owner' | 'export') => Promise<string>;
-    organization: (header?: string) => Promise<string>;
+    organization: DashboardAuth;
     integration: (header?: string) => Promise<string>;
   },
   options: WorkflowOptions,
 ) {
   registerAgents(app, sql, auth.owner, options.runtime);
   registerActions(app, sql, auth);
+  registerTeam(app, sql, auth.owner);
+  registerActionReviews(app, sql, auth.owner);
+  registerGithubSetup(app, sql, auth.owner);
+  registerOwnership(app, sql, auth.owner);
   const base = '/v1/platform';
   app.get(base + '/capabilities', async (): Promise<PlatformCapabilities> => ({
     organization_signup: true,
@@ -111,25 +121,30 @@ export function registerPlatformWorkflows(
   app.get(base + '/organizations', async (request) => {
     const owner = await auth.owner(request.headers.authorization);
     return {
-      items:
-        await sql`SELECT o.id AS organization_id,o.name FROM organizations o JOIN platform_organization_owners p ON p.organization_id=o.id WHERE p.owner=${owner} AND NOT o.disabled`,
+      archived:
+        await sql`SELECT o.id AS organization_id,o.name,o.archived_at FROM organizations o JOIN platform_memberships m ON m.organization_id=o.id WHERE o.archived_at IS NOT NULL AND m.subject=${owner} AND m.role='owner' ORDER BY o.archived_at DESC`,
+      transfers:
+        await sql`SELECT t.organization_id,t.id,t.expires_at,s.id AS sender,r.id AS recipient
+        FROM platform_transfers t JOIN organizations o ON o.id=t.organization_id
+        JOIN platform_accounts s ON s.subject=t.sender JOIN platform_accounts r ON r.subject=t.recipient
+        WHERE NOT o.disabled AND t.expires_at>clock_timestamp() AND (t.sender=${owner} OR t.recipient=${owner})`,
+      account_id: (await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`)[0]?.id,
+      items: await sql`SELECT o.id AS organization_id,o.name,m.role FROM organizations o
+          JOIN platform_memberships m ON m.organization_id=o.id
+          WHERE m.subject=${owner} AND NOT o.disabled
+          ORDER BY m.created_at,o.id`,
     };
   });
   app.post(base + '/organizations', async (request, reply) => {
     const owner = await auth.owner(request.headers.authorization);
     const { name } = organizationInput.parse(request.body);
     const result = await sql.begin(async (tx) => {
-      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`organization:${owner}`},0))`;
-      if ((await tx`SELECT 1 FROM platform_organization_owners WHERE owner=${owner}`).length)
-        throw new ApiError(
-          409,
-          'organization_exists',
-          'This wallet already owns an organization. Open its workspace.',
-        );
+      await reserveOwnership(tx, owner);
+      await freshAccount(tx, sha256(bearer(request.headers.authorization)));
       const id = randomUUID(),
         apiKey = `leash_${randomBytes(32).toString('base64url')}`;
       await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (${id},${name},${sha256(apiKey)})`;
-      await tx`INSERT INTO platform_organization_owners(owner,organization_id) VALUES (${owner},${id})`;
+      await tx`INSERT INTO platform_memberships(subject,organization_id,role) VALUES (${owner},${id},'owner')`;
       return { organization_id: id, name, api_key: apiKey };
     });
     return reply.code(201).send(result);
@@ -138,26 +153,18 @@ export function registerPlatformWorkflows(
     const owner = await auth.owner(request.headers.authorization),
       id = uuid.parse(request.params.id);
     return sql.begin(async (tx) => {
-      const rows =
-        await tx`SELECT 1 FROM platform_organization_owners p JOIN organizations o ON o.id=p.organization_id WHERE p.owner=${owner} AND p.organization_id=${id} AND NOT o.disabled FOR SHARE OF o`;
-      if (!rows.length) throw missing();
-      const token = randomBytes(32).toString('base64url'),
-        expires = new Date(Date.now() + 3600000);
-      await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${'org:' + id},${expires})`;
-      return { token, organization_id: id, expires_at: expires };
-    });
-  });
-  app.post<{ Params: { id: string } }>(base + '/organizations/:id/key', async (request) => {
-    const owner = await auth.owner(request.headers.authorization),
-      id = uuid.parse(request.params.id);
-    return sql.begin(async (tx) => {
-      const rows =
-        await tx`SELECT o.id FROM platform_organization_owners p JOIN organizations o ON o.id=p.organization_id WHERE p.owner=${owner} AND p.organization_id=${id} AND NOT o.disabled FOR UPDATE OF o`;
-      if (!rows.length) throw missing();
-      const apiKey = `leash_${randomBytes(32).toString('base64url')}`;
-      await tx`UPDATE organizations SET api_key_hash=${sha256(apiKey)} WHERE id=${id}`;
-      await tx`DELETE FROM platform_sessions WHERE owner=${'org:' + id}`;
-      return { api_key: apiKey };
+      const token = randomBytes(32).toString('base64url');
+      const [session] =
+        await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,parent_session_id)
+        SELECT ${sha256(token)},${'org:' + id},least(s.expires_at, now()+interval '1 hour'),s.id
+        FROM platform_sessions s JOIN platform_memberships m ON m.subject=s.owner
+        JOIN organizations o ON o.id=m.organization_id
+        WHERE s.token_hash=${sha256(bearer(request.headers.authorization))} AND s.owner=${owner}
+          AND s.role='owner' AND s.expires_at>now()
+          AND m.organization_id=${id} AND NOT o.disabled FOR SHARE OF m,o,s
+        RETURNING expires_at`;
+      if (!session) throw missing();
+      return { token, organization_id: id, expires_at: session.expires_at };
     });
   });
   app.post(base + '/agents/managed', async (request, reply) => {
@@ -250,7 +257,7 @@ export function registerPlatformWorkflows(
     return reply.code(202).send(result);
   });
   app.get(base + '/jobs', async (request) => {
-    const org = await auth.organization(request.headers.authorization);
+    const org = await auth.organization(request.headers.authorization, 'activity.read');
     const rows =
       await sql`WITH visible AS NOT MATERIALIZED (SELECT * FROM platform_jobs WHERE organization_id=${org}) ${pageOrder(sql, request.query, 100)}`;
     const page = pageOf(rows, 100);
@@ -264,7 +271,7 @@ export function registerPlatformWorkflows(
     return { ...page, items: page.items.map((row) => jobView(row, true)) };
   });
   app.get<{ Params: { id: string } }>(base + '/jobs/:id', async (request) => {
-    const org = await auth.organization(request.headers.authorization),
+    const org = await auth.organization(request.headers.authorization, 'activity.read'),
       id = uuid.parse(request.params.id);
     const [row] = await sql`SELECT * FROM platform_jobs WHERE id=${id} AND organization_id=${org}`;
     if (!row) throw missing();

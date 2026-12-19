@@ -25,7 +25,10 @@ describe.skipIf(!url)('Account upgrade', () => {
         method: 'POST',
         url: '/v1/platform/auth/' + path,
         payload,
-        headers: { authorization: 'Bearer ' + token },
+        headers: {
+          authorization: 'Bearer ' + token,
+          'user-agent': 'Mozilla/5.0 (Android; secret-device)',
+        },
       });
     const get = (path: string, token: string) =>
       app.inject({
@@ -38,6 +41,9 @@ describe.skipIf(!url)('Account upgrade', () => {
       for (const m of migrations.slice(0, 4)) await sql.unsafe(m.migration);
       const org = await createOrganization(sql, 'Owner test');
       const wallet = privateKeyToAccount(generatePrivateKey());
+      await sql`INSERT INTO platform_organization_owners(owner,organization_id) VALUES (${wallet.address.toLowerCase()},${org.organization_id})`;
+      await createOrganization(sql, 'Service only');
+      await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES ('legacy',${'org:' + org.organization_id},now()+interval '1 hour')`;
       const agent = randomUUID();
       await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key) VALUES (${agent},${wallet.address.toLowerCase()},'Research','Reads','https://example.org','test-key')`;
       for (let i = 0; i < 2; i++) {
@@ -48,6 +54,14 @@ describe.skipIf(!url)('Account upgrade', () => {
         await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason) VALUES (gen_random_uuid(),${grant},'key','hash','read','resource',true,'ok')`;
       }
       for (const m of migrations.slice(4)) await sql.unsafe(m.migration);
+      expect(await sql`SELECT organization_id,subject,role FROM platform_memberships`).toEqual([
+        {
+          organization_id: org.organization_id,
+          subject: wallet.address.toLowerCase(),
+          role: 'owner',
+        },
+      ]);
+      expect(await sql`SELECT id FROM platform_sessions WHERE token_hash='legacy'`).toHaveLength(0);
       const c = (await post('challenge', { address: wallet.address })).json();
       const login = (
         await post('verify', {
@@ -81,11 +95,32 @@ describe.skipIf(!url)('Account upgrade', () => {
         expect((await post('github/verify', payload)).statusCode).toBe(403);
         return result.json();
       };
+      const snapshot = async (token: string) =>
+        Promise.all(
+          ['agents', 'owner/connections', 'owner/activity', 'organizations'].map(
+            async (resource) => {
+              const response = await get(resource, token);
+              expect(response.statusCode).toBe(200);
+              return response.json().items;
+            },
+          ),
+        );
+      const beforeLink = await snapshot(login.token);
+      expect(beforeLink[1]).toHaveLength(2);
+      expect(beforeLink[2]).toHaveLength(2);
+      expect(beforeLink[3]).toHaveLength(1);
       const linked = await github(login.token);
       expect(linked.owner_id).toBe(login.owner_id);
       expect((await get('me', login.token)).statusCode).toBe(401);
       const recovered = await github();
       expect(recovered.owner_id).toBe(login.owner_id);
+      expect(await snapshot(recovered.token)).toEqual(beforeLink);
+      expect((await get('me', recovered.token)).json().identities).toEqual(
+        expect.arrayContaining([
+          { provider: 'github', provider_id: '42' },
+          { provider: 'wallet', provider_id: wallet.address.toLowerCase() },
+        ]),
+      );
       expect((await get('agents', recovered.token)).json().items[0].id).toBe(agent);
       for (const resource of ['owner/connections', 'owner/activity', 'auth/sessions'])
         expect((await get(resource, recovered.token)).json().items).toHaveLength(2);
@@ -101,7 +136,48 @@ describe.skipIf(!url)('Account upgrade', () => {
       };
       expect((await post('verify', proof, recovered.token)).statusCode).toBe(403);
       expect((await post('verify', proof, stranger.token)).statusCode).toBe(409);
+      const dashboard = async (token: string) => {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/v1/platform/organizations/' + org.organization_id + '/session',
+          headers: { authorization: 'Bearer ' + token },
+          payload: {},
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json().token as string;
+      };
+      const delegated = await dashboard(linked.token);
+      const retained = await dashboard(recovered.token);
+      const list = await get('auth/sessions', recovered.token);
+      expect(list.body).not.toContain('secret-device');
+      expect(list.body).not.toContain('token_hash');
+      expect(list.json().items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ current_session: true, device_label: 'Android' }),
+          expect.objectContaining({ current_session: false, device_label: 'Android' }),
+        ]),
+      );
+      const target = list
+        .json()
+        .items.find((entry: { current_session: boolean }) => !entry.current_session);
+      await post('sessions/revoke', { id: target.id }, stranger.token);
+      expect((await get('me', linked.token)).statusCode).toBe(200);
+      await post('sessions/revoke', { id: target.id }, recovered.token);
+      expect((await get('me', linked.token)).statusCode).toBe(401);
+      expect((await get('events', delegated)).statusCode).toBe(401);
+      expect((await get('events', retained)).statusCode).toBe(200);
+      id = 42;
+      const previous = await github();
       await post('sessions/revoke', {}, recovered.token);
+      expect((await get('me', previous.token)).statusCode).toBe(401);
+      const extra = await github();
+      const another = await dashboard(extra.token);
+      expect((await post('sessions/revoke-all', {}, recovered.token)).statusCode).toBe(200);
+      for (const token of [recovered.token, extra.token])
+        expect((await get('me', token)).statusCode).toBe(401);
+      for (const token of [retained, another])
+        expect((await get('events', token)).statusCode).toBe(401);
+
       expect((await get('me', linked.token)).statusCode).toBe(401);
       expect((await get('me', stranger.token)).statusCode).toBe(200);
       await sql`UPDATE platform_sessions SET created_at=now()-interval '6 minutes' WHERE token_hash=${sha256(stranger.token)}`;

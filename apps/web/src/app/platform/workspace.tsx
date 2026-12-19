@@ -9,6 +9,7 @@ import { Effect, State, walletError } from '../../features/agents/status';
 import { EmergencyPause, PairingGuide } from '../../features/agents/controls';
 import { ConnectionCard } from '../../features/agents/connection-card';
 import { Inbox, AgentProfile } from '../../features/agents/dashboard';
+import { ActionReviews } from '../../features/agents/action-reviews';
 import { DeskBar, Scene } from '../../features/agents/desk';
 import { github } from '../auth/actions';
 
@@ -29,6 +30,7 @@ import {
   ownerChallenge,
   ownerSignIn,
   organizationSignIn,
+  workspaceSnapshot,
   platformRead,
   platformSignOut,
   platformWrite,
@@ -333,7 +335,9 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
   const [view, setView] = useState(0);
   useEffect(() => {
     function navigate() {
-      const index = routes.indexOf(window.location.hash.slice(1));
+      const index = window.location.hash.startsWith('#invite=')
+        ? routes.indexOf('developers')
+        : routes.indexOf(window.location.hash.slice(1));
       setView(Math.max(0, index));
       window.scrollTo(0, 0);
     }
@@ -389,6 +393,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
         {!loading && (home || view === 2 || view === 3) && (
           <Inbox key={view} outcomes={view === 3} />
         )}
+        {!loading && view === 2 && <ActionReviews />}
         {(home || view === 1) && (
           <>
             <section className="platform-section desk-agents">
@@ -583,46 +588,54 @@ function RegisterAgent({ done }: { done: () => Promise<void> }) {
   );
 }
 export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
+  const revision = useRef(0);
+  const [workspace, setWorkspace] = useState<
+    Extract<Awaited<ReturnType<typeof workspaceSnapshot>>, { ok: true }>['workspace'] | null
+  >(null);
   const [events, setEvents] = useState<PlatformEvent[]>([]),
     [connections, setConnections] = useState<PlatformConnection[]>([]),
     [activity, setActivity] = useState<PlatformDecision[]>([]),
     [closing, setClosing] = useState(''),
     [confirmClose, setConfirmClose] = useState(''),
-    [connected, setConnected] = useState(false),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [key, setKey] = useState(''),
-    [creating, setCreating] = useState(false),
+    [creating, setCreating] = useState(''),
     [copied, setCopied] = useState('');
   const load = useCallback(async () => {
+    const current = ++revision.current;
     setLoading(true);
     try {
-      const r = await platformRead('/events', 'organization');
-      if (!r.ok) {
-        setConnected(false);
-        setError(r.error);
-        return;
-      }
-      setEvents(value<{ items: PlatformEvent[] }>(r).items);
-      setConnected(true);
-      const [c, l] = await Promise.all([
-        platformRead('/organization/connections', 'organization'),
-        platformRead('/organization/activity', 'organization'),
-      ]);
-      setConnections(value<{ items: PlatformConnection[] }>(c).items);
-      setActivity(value<{ items: PlatformDecision[] }>(l).items);
+      const r = await workspaceSnapshot();
+      if (current !== revision.current) return;
+      if (!r.ok) throw Error(r.error);
+      setEvents(value<{ items: PlatformEvent[] }>(r.events).items);
+      setConnections(value<{ items: PlatformConnection[] }>(r.connections).items);
+      setActivity(value<{ items: PlatformDecision[] }>(r.activity).items);
+      setWorkspace(r.workspace);
       setError('');
     } catch (e) {
+      if (current !== revision.current) return;
+      setWorkspace(null);
       setError(errorText(e));
     } finally {
-      setLoading(false);
+      if (current === revision.current) setLoading(false);
     }
   }, []);
   useEffect(() => {
     void load();
+    function switched(event: StorageEvent) {
+      if (event.key !== 'onleash.workspace.changed') return;
+      setCreating('');
+      setConfirmClose('');
+      setWorkspace(null);
+      void load();
+    }
+    window.addEventListener('storage', switched);
+    return () => window.removeEventListener('storage', switched);
   }, [load]);
-  if (loading && !connected) return <p role="status">Checking organization access…</p>;
-  if (!connected)
+  if (loading && !workspace) return <p role="status">Checking organization access…</p>;
+  if (!workspace)
     return (
       <>
         <section className="platform-panel">
@@ -678,17 +691,22 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
         </section>
       </>
     );
+  const canManage = workspace.role !== 'member';
   return (
     <>
       <div className="platform-account">
         <div className="platform-account-who platform-account-state">
           <span className="wallet-dot on" aria-hidden="true" />
-          <span className="platform-account-label">Organization workspace connected</span>
+          <span className="platform-account-label">
+            {workspace.name} · {workspace.role}
+          </span>
         </div>
         <div className="platform-account-actions">
-          <Link className="btn small" href="/dashboard">
-            Qualification requests
-          </Link>
+          {canManage && (
+            <Link className="btn small" href="/dashboard">
+              Qualification requests
+            </Link>
+          )}
           <button
             type="button"
             className="btn small"
@@ -702,7 +720,10 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
             className="btn small black"
             onClick={async () => {
               await platformSignOut('organization');
-              setConnected(false);
+              ++revision.current;
+              setWorkspace(null);
+              setCreating('');
+              setLoading(false);
               setError('');
             }}
           >
@@ -714,14 +735,24 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
       <section className="platform-section">
         <div className="platform-section-head">
           <h2>Your events and tasks</h2>
-          <button type="button" className="btn small black" onClick={() => setCreating(true)}>
-            Create event
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              className="btn small black"
+              onClick={() => setCreating(workspace.organization_id)}
+            >
+              Create event
+            </button>
+          )}
         </div>
         {!events.length ? (
           <div className="platform-empty">
             <h3>No events yet</h3>
-            <p>Choose a resource, permissions and call limits.</p>
+            <p>
+              {canManage
+                ? 'Choose a resource, permissions and call limits.'
+                : 'An administrator can create an event for this workspace.'}
+            </p>
           </div>
         ) : (
           <div className="platform-list">
@@ -747,100 +778,114 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
                       <Link className="btn black" href={`/platform/connect?event=${e.id}`}>
                         Open connection invitation
                       </Link>
-                      <details className="scope-controls">
-                        <summary>More actions</summary>
-                        <Button
-                          className="btn"
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(
-                                window.location.origin + '/platform/connect?event=' + e.id,
-                              );
-                              setCopied(e.id);
-                              setError('');
-                              setTimeout(
-                                () => setCopied((current) => (current === e.id ? '' : current)),
-                                1500,
-                              );
-                            } catch {
-                              setError('Copy the invitation link instead.');
-                            }
-                          }}
-                        >
-                          {copied === e.id ? <State tone="ok">✓ Copied</State> : 'Copy invitation'}
-                        </Button>
-                        {confirmClose === e.id ? (
-                          <div className="scope-confirm">
-                            <Effect target={e.name}>
-                              Permanently closes this event and stops all connected agents.
-                            </Effect>
-                            <Button
-                              className="btn"
-                              disabled={!!closing}
-                              onClick={() => setConfirmClose('')}
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              className="btn scope-final"
-                              disabled={!!closing}
-                              onClick={async () => {
-                                setClosing(e.id);
-                                setError('');
-                                try {
-                                  value(
-                                    await platformWrite(
-                                      '/events/' + e.id + '/close',
-                                      'organization',
-                                    ),
-                                  );
-                                  setConfirmClose('');
-                                  await load();
-                                } catch (err) {
-                                  setError(errorText(err));
-                                } finally {
-                                  setClosing('');
-                                }
-                              }}
-                            >
-                              {closing ? 'Closing…' : 'Confirm closure'}
-                            </Button>
-                          </div>
-                        ) : (
+                      {canManage && (
+                        <details className="scope-controls">
+                          <summary>More actions</summary>
                           <Button
-                            className="btn danger"
-                            disabled={!!closing}
-                            onClick={() => setConfirmClose(e.id)}
+                            className="btn"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(
+                                  window.location.origin + '/platform/connect?event=' + e.id,
+                                );
+                                setCopied(e.id);
+                                setError('');
+                                setTimeout(
+                                  () => setCopied((current) => (current === e.id ? '' : current)),
+                                  1500,
+                                );
+                              } catch {
+                                setError('Copy the invitation link instead.');
+                              }
+                            }}
                           >
-                            Close event
+                            {copied === e.id ? (
+                              <State tone="ok">✓ Copied</State>
+                            ) : (
+                              'Copy invitation'
+                            )}
                           </Button>
-                        )}
-                      </details>
+                          {confirmClose === e.id ? (
+                            <div className="scope-confirm">
+                              <Effect target={e.name}>
+                                Permanently closes this event and stops all connected agents.
+                              </Effect>
+                              <Button
+                                className="btn"
+                                disabled={!!closing}
+                                onClick={() => setConfirmClose('')}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                className="btn scope-final"
+                                disabled={!!closing}
+                                onClick={async () => {
+                                  setClosing(e.id);
+                                  setError('');
+                                  try {
+                                    value(
+                                      await platformWrite(
+                                        '/events/' + e.id + '/close',
+                                        'organization',
+                                      ),
+                                    );
+                                    setConfirmClose('');
+                                    await load();
+                                  } catch (err) {
+                                    setError(errorText(err));
+                                  } finally {
+                                    setClosing('');
+                                  }
+                                }}
+                              >
+                                {closing ? 'Closing…' : 'Confirm closure'}
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              className="btn danger"
+                              disabled={!!closing}
+                              onClick={() => setConfirmClose(e.id)}
+                            >
+                              Close event
+                            </Button>
+                          )}
+                        </details>
+                      )}
                     </>
                   ) : (
                     <span>Closed or expired</span>
                   )}
                 </div>
-                <IntegrationKit event={e} api={apiOrigin} />
+                {canManage && <IntegrationKit event={e} api={apiOrigin} />}
               </article>
             ))}
           </div>
         )}
-        <Dialog title="Create event" open={creating} onClose={() => setCreating(false)}>
-          <CreateEvent
-            done={async () => {
-              setCreating(false);
-              await load();
-            }}
-          />
-        </Dialog>
+        {canManage && (
+          <Dialog
+            key={workspace.organization_id}
+            title="Create event"
+            open={creating === workspace.organization_id}
+            onClose={() => setCreating('')}
+          >
+            <CreateEvent
+              workspaceId={workspace.organization_id}
+              done={async () => {
+                setCreating('');
+                await load();
+              }}
+            />
+          </Dialog>
+        )}
       </section>
-      <Connections items={connections} audience="organization" refresh={load} />
-      <Activity items={activity} />
+      {canManage && <Connections items={connections} audience="organization" refresh={load} />}
+      {canManage && <Activity items={activity} />}
     </>
   );
 }
-function CreateEvent({ done }: { done: () => Promise<void> }) {
+function CreateEvent({ done, workspaceId }: { done: () => Promise<void>; workspaceId: string }) {
   const [dirty, setDirty] = useState(false);
   const [preset, setPreset] = useState<'read' | 'research'>('read'),
     [roles, setRoles] = useState([
@@ -856,21 +901,27 @@ function CreateEvent({ done }: { done: () => Promise<void> }) {
     setError('');
     try {
       value(
-        await platformWrite('/events', 'organization', {
-          name: f.get('name'),
-          description: f.get('description'),
-          kind: f.get('kind'),
-          resource: f.get('resource'),
-          expires_at: new Date(String(f.get('expires_at'))).toISOString(),
-          ...(f.get('redirect_uri') ? { redirect_uri: f.get('redirect_uri') } : {}),
-          roles: roles.map((r) => ({
-            ...r,
-            permissions: r.permissions
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean),
-          })),
-        }),
+        await platformWrite(
+          '/events',
+          'organization',
+          {
+            name: f.get('name'),
+            description: f.get('description'),
+            kind: f.get('kind'),
+            resource: f.get('resource'),
+            expires_at: new Date(String(f.get('expires_at'))).toISOString(),
+            ...(f.get('redirect_uri') ? { redirect_uri: f.get('redirect_uri') } : {}),
+            roles: roles.map((r) => ({
+              ...r,
+              permissions: r.permissions
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            })),
+          },
+          undefined,
+          workspaceId,
+        ),
       );
       form.reset();
       await done();

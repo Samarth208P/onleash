@@ -1,3 +1,4 @@
+import { dispatchCommand } from '../src/dispatch-command.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -8,6 +9,7 @@ import {
   sha256,
   type Database,
 } from '../src/database.js';
+import { runAction } from '../src/services/actions/index.js';
 import { runPlatformJobOnce } from '../src/platform-worker.js';
 import type { PlatformRuntime } from '../src/services/platform-runtime.js';
 import type { CheckOutcome } from '@leash/shared';
@@ -59,6 +61,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     permissions = ['research:run'],
     resource = 'github:Samarth208P/Leash',
     existingAgent?: string,
+    workspace = org,
   ) {
     const agent = existingAgent
       ? { id: existingAgent }
@@ -67,7 +70,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         ).json();
     expect(agent.id).toBeDefined();
     const event = (
-      await post('/events', org.api_key, {
+      await post('/events', workspace.api_key, {
         name: 'Research sprint',
         description: 'Research public source',
         kind: 'task',
@@ -89,6 +92,161 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       .access_token as string;
     return { id, agent_id: agent.id as string, token };
   }
+  it('resolves workspace installations for API and MCP and cancels stale dispatch', async () => {
+    vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+      .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+      .stubEnv(
+        'ONLEASH_GITHUB_PRIVATE_KEY',
+        generateKeyPairSync('rsa', { modulusLength: 2048 })
+          .privateKey.export({ format: 'pem', type: 'pkcs8' })
+          .toString(),
+      );
+    const paths: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (url.endsWith('/access_tokens')) {
+        paths.push(new URL(url).pathname + ':' + JSON.parse(String(init.body)).repositories[0]);
+        return Response.json({ token: 'scoped' });
+      }
+      return Response.json({
+        id: 1,
+        archived: false,
+        disabled: false,
+        has_issues: true,
+        full_name: url.split('/repos/')[1],
+        description: null,
+      });
+    });
+    try {
+      const a = await connected(5, ['github:repo'], 'github:acme/first');
+      const b = await connected(5, ['github:repo'], 'github:acme/second', a.agent_id, other);
+      const proposal = {
+        connection_id: a.id,
+        access_token: a.token,
+        action: 'github:repo',
+        repo: 'acme/first',
+      };
+      const submit = () => post('/actions', org.api_key, proposal, randomUUID());
+      expect((await submit()).statusCode).toBe(403);
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'acme/first',1,true,true),(${other.organization_id},123,22,'acme/second',1,true,true)`;
+      expect((await post('/actions', other.api_key, proposal, randomUUID())).statusCode).toBe(403);
+      expect((await submit()).statusCode).toBe(202);
+      const { code } = (await post('/owner/connections/' + b.id + '/mcp-pair', ownerToken)).json();
+      const { access_token } = (await post('/mcp/exchange', ownerToken, { code })).json();
+      const paired = await post(
+        '/mcp/actions',
+        access_token,
+        { ...proposal, connection_id: b.id, access_token, repo: 'acme/second' },
+        randomUUID(),
+      );
+      expect(paired.statusCode, paired.body).toBe(202);
+      await runAction(sql);
+      await runAction(sql);
+      expect(paths.sort()).toEqual([
+        '/app/installations/11/access_tokens:first',
+        '/app/installations/22/access_tokens:second',
+      ]);
+      const stale = (await submit()).json();
+      await sql`UPDATE platform_github_bindings SET revoked_at=now() WHERE installation_id=11`;
+      await expect(
+        sql`UPDATE platform_github_bindings SET revoked_at=NULL WHERE installation_id=11`,
+      ).rejects.toMatchObject({ code: '23514' });
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'acme/first',1,true,true)`;
+      await runAction(sql);
+      expect((await sql`SELECT state FROM platform_actions WHERE id=${stale.id}`)[0]?.state).toBe(
+        'cancelled',
+      );
+      expect(paths).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('serializes competing workspace and installation bindings', async () => {
+    const bind = (workspace: string, id: number) =>
+      sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${workspace},123,${id},'acme/first',1,true,true)`;
+    for (const competing of [bind(other.organization_id, 11), bind(org.organization_id, 22)]) {
+      const outcomes = await Promise.allSettled([bind(org.organization_id, 11), competing]);
+      expect(outcomes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+      expect(outcomes.find((x) => x.status === 'rejected')?.reason).toMatchObject({
+        code: '23505',
+      });
+      await sql`UPDATE platform_github_bindings SET revoked_at=now() WHERE revoked_at IS NULL`;
+    }
+  });
+  it('stops only the requested workspace, honors overlapping stops and requires the latest reviewed stop', async () => {
+    vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+      .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+      .stubEnv(
+        'ONLEASH_GITHUB_PRIVATE_KEY',
+        generateKeyPairSync('rsa', { modulusLength: 2048 })
+          .privateKey.export({ format: 'pem', type: 'pkcs8' })
+          .toString(),
+      );
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('/access_tokens')) {
+        calls.push(url);
+        return Response.json({ token: 'scoped' });
+      }
+      return Response.json({
+        id: 1,
+        archived: false,
+        disabled: false,
+        has_issues: true,
+        full_name: 'acme/docs',
+        description: null,
+      });
+    });
+    try {
+      for (const [workspace, installation] of [
+        [org, 11],
+        [other, 22],
+      ] as const) {
+        const c = await connected(5, ['github:repo'], 'github:acme/docs', undefined, workspace);
+        await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id) VALUES (${workspace.organization_id},123,${installation},'acme/docs',1)`;
+        expect(
+          (
+            await post(
+              '/actions',
+              workspace.api_key,
+              {
+                connection_id: c.id,
+                access_token: c.token,
+                action: 'github:repo',
+                repo: 'acme/docs',
+              },
+              randomUUID(),
+            )
+          ).statusCode,
+        ).toBe(202);
+      }
+      const scope = org.organization_id;
+      const stop = await dispatchCommand(sql, ['stop', scope]);
+      await runAction(sql);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toContain('/22/');
+      expect(await runAction(sql)).toBe(false);
+      const all = await dispatchCommand(sql, ['stop', 'global']);
+      await expect(dispatchCommand(sql, ['resume', scope, stop.id!])).rejects.toThrow();
+      await expect(
+        dispatchCommand(sql, ['resume', scope, randomUUID(), '--reviewed']),
+      ).rejects.toThrow();
+      await dispatchCommand(sql, ['resume', scope, stop.id!, '--reviewed']);
+      expect(await runAction(sql)).toBe(false);
+      expect((await dispatchCommand(sql, ['status', scope])).blocked).toBe(true);
+      const results = await Promise.allSettled(
+        [1, 2].map(() => dispatchCommand(sql, ['resume', 'global', all.id!, '--reviewed'])),
+      );
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(await runAction(sql)).toBe(true);
+      expect(calls[1]).toContain('/11/');
+      expect(await sql`SELECT id FROM platform_dispatch_events`).toHaveLength(4);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
   const enqueue = (c: { id: string; token: string }, key = randomUUID()) =>
     post('/jobs', org.api_key, { connection_id: c.id, access_token: c.token }, key);
   beforeAll(async () => {
@@ -107,8 +265,10 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     for (const [token, subject] of [
       [ownerToken, owner],
       [strangerToken, stranger],
-    ] as const)
+    ] as const) {
+      await sql`INSERT INTO platform_accounts(subject) VALUES (${subject}) ON CONFLICT DO NOTHING`;
       await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${subject},now()+interval '1 hour')`;
+    }
     vi.mocked(runtime.provision).mockClear();
     vi.mocked(runtime.execute)
       .mockReset()
@@ -318,19 +478,279 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect((await post(path + '/resume', ownerToken)).statusCode).toBe(200);
     expect((await enqueue(c)).statusCode).toBe(202);
   });
-  it('creates one owned organization, isolates sessions and supports credential recovery', async () => {
-    const responses = await Promise.all([
-      post('/organizations', ownerToken, { name: 'New org' }),
-      post('/organizations', ownerToken, { name: 'Other org' }),
+
+  it('binds invitations to an account and workspace and revokes access on removal', async () => {
+    const { organization_id: id, api_key } = (
+      await post('/organizations', ownerToken, { name: 'Team' })
+    ).json();
+    const path = '/organizations/' + id + '/team';
+    const account = (await get('/organizations', strangerToken)).json().account_id;
+    const creator = (await get('/organizations', ownerToken)).json().account_id;
+    const invite = async () =>
+      (await post(path, ownerToken, { action: 'invite', account, role: 'admin' })).json().token;
+    expect((await get(path, api_key)).statusCode).toBe(401);
+    const expired = await invite();
+    expect(expired).toHaveLength(43);
+    const listing = await get(path, ownerToken);
+    expect(listing.body).not.toContain(expired);
+    expect(listing.body).not.toContain(sha256(expired));
+    await sql`UPDATE platform_invitations SET expires_at=now() WHERE token_hash=${sha256(expired)}`;
+    const accept = (token: string, who = strangerToken, url = path) =>
+      post(url, who, { action: 'accept', token });
+    expect((await accept(expired)).statusCode).toBe(404);
+    const cancelled = await invite();
+    const invitation = (await get(path, ownerToken)).json().invitations[0].id;
+    expect((await post(path, ownerToken, { action: 'cancel', invitation })).statusCode).toBe(200);
+    expect((await accept(cancelled)).statusCode).toBe(404);
+    const token = await invite();
+    expect((await accept(token, ownerToken)).statusCode).toBe(404);
+    expect(
+      (await accept(token, strangerToken, '/organizations/' + other.organization_id + '/team'))
+        .statusCode,
+    ).toBe(404);
+    expect((await post(path, strangerToken, { action: 'preview', token })).json()).toMatchObject({
+      name: 'Team',
+      role: 'admin',
+    });
+    expect(
+      (await Promise.all([accept(token), accept(token)])).map((r) => r.statusCode).sort(),
+    ).toEqual([200, 404]);
+    const session = (await post('/organizations/' + id + '/session', strangerToken)).json().token;
+    const remove = { action: 'remove', account: creator };
+    const attempts = await Promise.all([
+      post(path, strangerToken, remove),
+      post(path, ownerToken, remove),
+      post(path, ownerToken, { ...remove, action: 'change', role: 'member' }),
+      post(path, strangerToken, { action: 'remove', account }),
     ]);
-    expect(responses.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(attempts.map((r) => r.statusCode)).toEqual([403, 403, 403, 403]);
+    expect(
+      (await post(path, ownerToken, { action: 'change', account, role: 'member' })).statusCode,
+    ).toBe(200);
+    expect((await get(path, strangerToken)).statusCode).toBe(404);
+    expect((await get('/organization/activity', session)).statusCode).toBe(403);
+    expect((await post(path, ownerToken, { action: 'remove', account })).statusCode).toBe(200);
+    expect((await accept(token)).statusCode).toBe(404);
+    expect((await accept(await invite())).statusCode).toBe(200);
+    expect((await get('/events', session)).statusCode).toBe(401);
+    expect(await sql`SELECT allowed FROM platform_team_history WHERE NOT allowed`).toHaveLength(4);
+    expect(
+      await sql`SELECT allowed FROM platform_team_history WHERE operation='remove' AND allowed`,
+    ).toHaveLength(1);
+  });
+
+  it('limits delegated admins to ordinary teammates and cancels their invitations on demotion', async () => {
+    const { organization_id: id } = (
+      await post('/organizations', ownerToken, { name: 'Delegation' })
+    ).json();
+    const path = '/organizations/' + id + '/team';
+    const adminId = (await get('/organizations', strangerToken)).json().account_id;
+    await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${stranger},'admin')`;
+    const guest = randomUUID(),
+      session = randomBytes(32).toString('base64url');
+    const [acct] = await sql`INSERT INTO platform_accounts(subject) VALUES (${guest}) RETURNING id`;
+    await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(session)},${guest},now()+interval '1 hour')`;
+    const account = acct!.id;
+    const invite = { action: 'invite', account, role: 'member' };
+    expect((await post(path, strangerToken, { ...invite, role: 'admin' })).statusCode).toBe(403);
+    const token = (await post(path, strangerToken, invite)).json().token;
+    expect((await post(path, session, { action: 'accept', token })).statusCode).toBe(200);
+    expect(
+      (await post(path, strangerToken, { action: 'change', account, role: 'admin' })).statusCode,
+    ).toBe(403);
+    expect((await post(path, strangerToken, { action: 'remove', account })).statusCode).toBe(200);
+    const stale = (await post(path, strangerToken, invite)).json().token;
+    for (const role of ['member', 'admin']) {
+      expect(
+        (await post(path, ownerToken, { action: 'change', account: adminId, role })).statusCode,
+      ).toBe(200);
+    }
+    expect((await post(path, session, { action: 'accept', token: stale })).statusCode).toBe(404);
+    expect((await get(path, ownerToken)).json().invitations).toHaveLength(0);
+  });
+  it('reserves only four additional seats during concurrent team invitations', async () => {
+    const { organization_id: id } = (
+      await post('/organizations', ownerToken, { name: 'Seats' })
+    ).json();
+    const accounts =
+      await sql`INSERT INTO platform_accounts(subject) SELECT gen_random_uuid()::text FROM generate_series(1,5) RETURNING id`;
+    const responses = await Promise.all(
+      accounts.map((a) =>
+        post('/organizations/' + id + '/team', ownerToken, {
+          action: 'invite',
+          account: a.id,
+          role: 'member',
+        }),
+      ),
+    );
+    expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 200, 200, 200, 409]);
+  });
+
+  async function handover() {
+    const { organization_id: id, api_key } = (
+      await post('/organizations', ownerToken, { name: 'Transfer' })
+    ).json();
+    const account = (await get('/organizations', strangerToken)).json().account_id;
+    await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${stranger},'member')`;
+    const path = '/organizations/' + id;
+    const offer = () => post(path + '/transfer', ownerToken, { action: 'offer', account });
+    const act = (action: string, transfer: string, who = strangerToken) =>
+      post(path + '/transfer', who, { action, id: transfer });
+    const stale = async (token: string, minutes: number) => {
+      await sql`UPDATE platform_sessions SET created_at=clock_timestamp()-${minutes}*interval '1 minute' WHERE token_hash=${sha256(token)}`;
+    };
+    return { id, path, api_key, offer, act, stale, account };
+  }
+  it('requires two fresh proofs and consumes an ownership offer once, cutting all old credentials', async () => {
+    const { id, path, api_key, offer, act, stale, account } = await handover();
+    const keySession = (await post('/organization/session', api_key)).json().token;
+    const human = (await post(path + '/session', ownerToken)).json().token;
+    expect(
+      (await post(path + '/transfer', strangerToken, { action: 'offer', account })).statusCode,
+    ).toBe(404);
+    await stale(ownerToken, 5);
+    expect((await offer()).statusCode).toBe(403);
+    expect((await post(path + '/key', ownerToken)).statusCode).toBe(403);
+    expect((await post(path + '/key', ownerToken, { action: 'revoke' })).statusCode).toBe(403);
+    expect((await get('/events', api_key)).statusCode).toBe(200);
+    await stale(ownerToken, 0);
+    const transfer = (await offer()).json().id;
+    expect(transfer).toBeTruthy();
+    expect((await offer()).statusCode).toBe(409);
+    expect((await get('/organizations', strangerToken)).json().transfers[0].id).toBe(transfer);
+    expect((await act('accept', transfer, ownerToken)).statusCode).toBe(404);
+    expect((await act('accept', transfer, keySession)).statusCode).toBe(401);
+    await stale(strangerToken, 6);
+    expect((await act('accept', transfer)).statusCode).toBe(403);
+    await stale(strangerToken, 0);
+    const pair = await Promise.all([act('accept', transfer), act('accept', transfer)]);
+    expect(pair.map((r) => r.statusCode).sort()).toEqual([200, 404]);
+    expect(
+      await sql`SELECT subject,role FROM platform_memberships WHERE organization_id=${id} ORDER BY role`,
+    ).toEqual([
+      { subject: owner, role: 'member' },
+      { subject: stranger, role: 'owner' },
+    ]);
+    for (const token of [api_key, human, keySession])
+      expect((await get('/events', token)).statusCode).toBe(401);
+    expect((await post(path + '/key', ownerToken)).statusCode).toBe(404);
+    const key = (await post(path + '/key', strangerToken)).json().api_key;
+    expect((await get('/events', key)).statusCode).toBe(200);
+    const session = (await post('/organization/session', key)).json().token;
+    const revoked = await post(path + '/key', strangerToken, { action: 'revoke' });
+    expect(revoked.json()).toEqual({ revoked: true });
+    expect((await get('/events', key)).statusCode).toBe(401);
+    expect((await get('/events', session)).statusCode).toBe(401);
+    const history = await get(path + '/team', strangerToken);
+    expect(history.body).not.toContain(key);
+    expect(history.body).toContain('transfer_accept');
+  });
+  it('invalidates cancelled, declined, expired and removed-recipient offers', async () => {
+    const { id, path, act, offer, account } = await handover();
+    for (const action of ['cancel', 'decline', 'expire', 'remove']) {
+      const transfer = (await offer()).json().id;
+      expect(transfer).toBeTruthy();
+      if (action === 'expire')
+        await sql`UPDATE platform_transfers SET expires_at=now() WHERE id=${transfer}`;
+      else if (action === 'remove')
+        expect((await post(path + '/team', ownerToken, { action, account })).statusCode).toBe(200);
+      else
+        expect(
+          (await act(action, transfer, action === 'cancel' ? ownerToken : strangerToken))
+            .statusCode,
+        ).toBe(200);
+      expect((await act('accept', transfer)).statusCode).toBe(404);
+      expect(
+        await sql`SELECT subject FROM platform_memberships WHERE role='owner' AND organization_id=${id}`,
+      ).toEqual([{ subject: owner }]);
+    }
+  });
+  it('serializes ownership acceptance with creation at the three-workspace limit', async () => {
+    const { offer, act } = await handover();
+    for (const name of ['First', 'Second'])
+      expect((await post('/organizations', strangerToken, { name })).statusCode).toBe(201);
+    const transfer = (await offer()).json().id;
+    const responses = await Promise.all([
+      act('accept', transfer),
+      post('/organizations', strangerToken, { name: 'Third' }),
+    ]);
+    expect(responses.filter((r) => r.statusCode === 409)).toHaveLength(1);
+    expect(
+      await sql`SELECT organization_id FROM platform_memberships WHERE subject=${stranger} AND role='owner'`,
+    ).toHaveLength(3);
+  });
+
+  it('archives only a confirmed workspace, blocks grants and dispatch, and preserves owner-only history', async () => {
+    await teamFixture();
+    const path = '/organizations/' + org.organization_id;
+    const c = await connected();
+    const job = (await enqueue(c)).json();
+    const session = (await post(path + '/session', strangerToken)).json().token;
+    const settings = path + '/settings';
+    const rename = { action: 'rename', name: 'Renamed' };
+    expect((await post(settings, ownerToken, rename)).statusCode).toBe(404);
+    expect((await post(settings, strangerToken, rename)).statusCode).toBe(200);
+    expect(
+      (await post(settings, strangerToken, { action: 'archive', name: 'Organizer' })).statusCode,
+    ).toBe(409);
+    expect((await get('/organization/context', session)).json().name).toBe('Renamed');
+    expect(
+      (await post(settings, strangerToken, { action: 'archive', name: 'Renamed' })).statusCode,
+    ).toBe(200);
+    expect((await get('/events', session)).statusCode).toBe(401);
+    expect((await get('/events', org.api_key)).statusCode).toBe(401);
+    expect((await get('/events', other.api_key)).statusCode).toBe(200);
+    expect((await post(path + '/session', strangerToken)).statusCode).toBe(404);
+    expect((await post('/owner/connections/' + c.id + '/token', ownerToken)).statusCode).toBe(404);
+    await runPlatformJobOnce(sql, runtime);
+    expect(runtime.execute).not.toHaveBeenCalled();
+    expect(await sql`SELECT state FROM platform_jobs WHERE id=${job.id}`).toEqual([
+      { state: 'cancelled' },
+    ]);
+    expect((await get('/organizations', strangerToken)).json()).toMatchObject({
+      items: [],
+      archived: [{ name: 'Renamed' }],
+    });
+    expect((await get(path + '/team', ownerToken)).statusCode).toBe(404);
+    expect((await get(path + '/team', strangerToken)).json()).toMatchObject({
+      archived: true,
+      members: [],
+      invitations: [],
+      history: { items: [{ operation: 'workspace_archive' }, { operation: 'workspace_rename' }] },
+    });
+  });
+  it('serializes creation at three owned workspaces and isolates keys and sessions', async () => {
+    const responses = await Promise.all(
+      ['One', 'Two', 'Three', 'Four'].map((name) => post('/organizations', ownerToken, { name })),
+    );
+    expect(responses.map((r) => r.statusCode).sort()).toEqual([201, 201, 201, 409]);
+    const listed = (await get('/organizations', ownerToken)).json().items;
+    expect(listed).toHaveLength(3);
+    for (const r of responses.filter((r) => r.statusCode === 201)) {
+      const { organization_id, name } = r.json();
+      expect(listed).toContainEqual({ organization_id, name, role: 'owner' });
+    }
     const created = responses.find((r) => r.statusCode === 201)!.json();
+    await expect(
+      sql`INSERT INTO platform_memberships(organization_id,subject,role)
+          VALUES (${created.organization_id},${owner},'admin')`,
+    ).rejects.toMatchObject({ code: '23505' });
+    await expect(
+      sql`INSERT INTO platform_memberships(organization_id,subject,role)
+          VALUES (${created.organization_id},${stranger},'unknown')`,
+    ).rejects.toMatchObject({ code: '23514' });
     expect((await get('/organizations', strangerToken)).json().items).toEqual([]);
     expect(
       (await post(`/organizations/${created.organization_id}/session`, strangerToken)).statusCode,
     ).toBe(404);
     const session = (
       await post(`/organizations/${created.organization_id}/session`, ownerToken)
+    ).json();
+    const second = listed.find(
+      (row: { organization_id: string }) => row.organization_id !== created.organization_id,
+    );
+    const sibling = (
+      await post(`/organizations/${second.organization_id}/session`, ownerToken)
     ).json();
     expect((await get('/events', session.token)).statusCode).toBe(200);
     const rotated = (
@@ -340,9 +760,96 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect((await get('/events', created.api_key)).statusCode).toBe(401);
     expect((await get('/events', session.token)).statusCode).toBe(401);
     expect((await get('/events', rotated.api_key)).statusCode).toBe(200);
+    expect((await get('/events', sibling.token)).statusCode).toBe(200);
+    await sql`UPDATE platform_memberships SET role='member' WHERE organization_id=${second.organization_id}`;
+    expect((await get('/events', sibling.token)).statusCode).toBe(200);
+    expect((await get('/organization/activity', sibling.token)).statusCode).toBe(403);
+    expect(
+      (await post(`/organizations/${second.organization_id}/key`, ownerToken)).statusCode,
+    ).toBe(404);
     expect(
       (await post(`/organizations/${created.organization_id}/key`, strangerToken)).statusCode,
     ).toBe(404);
+  });
+  it.each(['owner', 'admin', 'member'] as const)(
+    'enforces %s permissions on every workspace request',
+    async (role) => {
+      const id = org.organization_id;
+      const c = await connected(5, ['github:comment']);
+      await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${stranger},${role})`;
+      expect((await get('/organizations', strangerToken)).json().items).toEqual([
+        { organization_id: id, name: 'Organizer', role },
+      ]);
+      const { token } = (await post(`/organizations/${id}/session`, strangerToken)).json();
+      expect(token).toBeTruthy();
+      expect((await get('/organization/context', token)).json()).toMatchObject({
+        organization_id: id,
+        role,
+      });
+      const events = (await get('/events', token)).json().items;
+      expect(events).toHaveLength(1);
+      const manager = role !== 'member';
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${id},123,11,'Samarth208P/Leash',1,true,true)`;
+      vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+        .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+        .stubEnv('LEASH_EXTERNAL_WORKER', 'true');
+      try {
+        const proposal = await post(
+          '/actions',
+          org.api_key,
+          {
+            action: 'github:comment',
+            repo: 'Samarth208P/Leash',
+            issue: 7,
+            body: 'Fixture only',
+            connection_id: c.id,
+            access_token: c.token,
+          },
+          randomUUID(),
+        );
+        expect(proposal.statusCode, proposal.body).toBe(202);
+        const { id: action, digest } = proposal.json();
+        expect((await get('/actions/' + action, token)).statusCode).toBe(manager ? 200 : 403);
+        const approve = '/owner/actions/' + action + '/approve';
+        expect((await post(approve, token, { digest })).statusCode).toBe(401);
+        expect((await post(approve, strangerToken, { digest })).statusCode).toBe(404);
+        expect((await post(approve, ownerToken, { digest })).statusCode).toBe(200);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+      for (const path of ['/jobs', '/organization/connections', '/organization/activity']) {
+        expect((await get(path, token)).statusCode).toBe(manager ? 200 : 403);
+      }
+      expect(
+        (await app.inject({ method: 'GET', url: '/v1/agent-requests', headers: headers(token) }))
+          .statusCode,
+      ).toBe(manager ? 200 : 403);
+      expect((await post('/connect-sessions', token)).statusCode).toBe(401);
+      expect((await post('/events', token, {})).statusCode).toBe(manager ? 400 : 403);
+      expect((await post(`/organization/connections/${c.id}/revoke`, token)).statusCode).toBe(
+        manager ? 200 : 403,
+      );
+      expect((await post(`/events/${events[0].id}/close`, token)).statusCode).toBe(
+        manager ? 200 : 403,
+      );
+      expect(
+        (await post(`/organizations/${other.organization_id}/session`, strangerToken)).statusCode,
+      ).toBe(404);
+      expect((await post(`/organizations/${id}/key`, strangerToken)).statusCode).toBe(
+        role === 'owner' ? 200 : 404,
+      );
+      await sql`DELETE FROM platform_memberships WHERE organization_id=${id} AND subject=${stranger}`;
+      expect((await get('/events', token)).statusCode).toBe(401);
+    },
+  );
+  it('binds a human dashboard session to its originating sign-in', async () => {
+    const { organization_id } = (
+      await post('/organizations', ownerToken, { name: 'Fixture' })
+    ).json();
+    const { token } = (await post(`/organizations/${organization_id}/session`, ownerToken)).json();
+    expect((await get('/events', token)).statusCode).toBe(200);
+    await sql`DELETE FROM platform_sessions WHERE token_hash=${sha256(ownerToken)}`;
+    expect((await get('/events', token)).statusCode).toBe(401);
   });
   it('proves a managed key once for concurrent idempotent registration and rejects changed details', async () => {
     const key = randomUUID(),
@@ -407,6 +914,184 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     const responses = await Promise.all([enqueue(c), enqueue(c)]);
     expect(responses.map((r) => r.statusCode).sort()).toEqual([202, 403]);
     expect(runtime.execute).not.toHaveBeenCalled();
+  });
+
+  async function teamFixture() {
+    const id = org.organization_id;
+    await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${owner},'member'),(${id},${stranger},'owner')`;
+    const account = (await get('/organizations', ownerToken)).json().account_id;
+    const path = '/organizations/' + id + '/team';
+    const remove = async () =>
+      expect((await post(path, strangerToken, { action: 'remove', account })).statusCode).toBe(200);
+    return { account, path, remove };
+  }
+  it('isolates revocation to one workspace and requires a new grant after rejoining', async () => {
+    const { path, account, remove } = await teamFixture();
+    const c = await connected();
+    const job = (await enqueue(c)).json();
+    const create = async (key: string) =>
+      (
+        await post('/events', key, {
+          name: 'New event',
+          description: 'Test resource',
+          kind: 'task',
+          resource: 'github:Samarth208P/Leash',
+          expires_at: new Date(Date.now() + 3600000).toISOString(),
+          roles: [{ name: 'Reader', permissions: ['research:run'], max_calls: 2 }],
+        })
+      ).json().id;
+    const connect = (event_id: string) =>
+      post('/connections', ownerToken, {
+        agent_id: c.agent_id,
+        event_id,
+        role: 'Reader',
+        max_calls: 1,
+        consent: true,
+      });
+    const next = await create(org.api_key);
+    const sibling = await connect(await create(other.api_key));
+    expect(sibling.statusCode).toBe(201);
+    const concurrent = await create(org.api_key);
+    const [race] = await Promise.all([connect(concurrent), remove()]);
+    expect([201, 403]).toContain(race.statusCode);
+    expect(
+      await sql`SELECT c.id FROM platform_connections c JOIN platform_events e ON e.id=c.event_id WHERE e.organization_id=${org.organization_id} AND c.revoked_at IS NULL`,
+    ).toHaveLength(0);
+    expect((await connect(next)).statusCode).toBe(403);
+    expect(
+      (await post('/owner/connections/' + sibling.json().connection_id + '/token', ownerToken))
+        .statusCode,
+    ).toBe(200);
+    const { token } = (
+      await post(path, strangerToken, { action: 'invite', role: 'member', account })
+    ).json();
+    expect((await post(path, ownerToken, { action: 'accept', token })).statusCode).toBe(200);
+    expect((await connect(next)).statusCode).toBe(201);
+    expect((await enqueue(c)).statusCode).toBe(403);
+    await runPlatformJobOnce(sql, runtime);
+    expect(runtime.execute).not.toHaveBeenCalled();
+    expect((await get('/jobs/' + job.id, org.api_key)).json().state).toBe('cancelled');
+  });
+
+  it.each(['queued', 'preflight', 'read', 'rebind', 'stop', 'pause', 'policy', 'revoked'])(
+    'blocks stale GitHub work during %s',
+    async (phase) => {
+      const { remove } = await teamFixture();
+      const action = phase === 'read' ? 'github:repo' : 'github:comment';
+      const c = await connected(5, [action]);
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'Samarth208P/Leash',1,true,true)`;
+      vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+        .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+        .stubEnv(
+          'ONLEASH_GITHUB_PRIVATE_KEY',
+          generateKeyPairSync('rsa', { modulusLength: 2048 })
+            .privateKey.export({ format: 'pem', type: 'pkcs8' })
+            .toString(),
+        );
+      const calls: string[] = [];
+      vi.stubGlobal('fetch', async (url: string) => {
+        calls.push(url);
+        if (url.endsWith('/access_tokens')) return Response.json({ token: 'fixture' });
+        if (url.endsWith('/Leash')) {
+          if (phase === 'read') await remove();
+          return Response.json({
+            id: 1,
+            archived: false,
+            disabled: false,
+            has_issues: true,
+            full_name: 'Samarth208P/Leash',
+            description: 'fixture',
+          });
+        }
+        if (url.endsWith('/issues/7')) {
+          if (phase === 'stop') await dispatchCommand(sql, ['stop', org.organization_id]);
+          else if (phase === 'rebind') {
+            await sql`UPDATE platform_github_bindings SET revoked_at=now() WHERE organization_id=${org.organization_id}`;
+            await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'Samarth208P/Leash',1,true,true)`;
+          } else if (phase === 'pause')
+            await sql`UPDATE platform_agents SET paused_at=now() WHERE id=${c.agent_id}`;
+          else if (phase === 'policy')
+            await sql`UPDATE platform_connections SET policy_version=policy_version+1 WHERE id=${c.id}`;
+          else if (phase === 'revoked')
+            await sql`UPDATE platform_connections SET revoked_at=now() WHERE id=${c.id}`;
+          else await remove();
+          return Response.json({ id: 2, number: 7, title: 'fixture' });
+        }
+        throw Error('Unexpected provider request');
+      });
+      try {
+        const proposal = await post(
+          '/actions',
+          org.api_key,
+          {
+            action,
+            repo: 'Samarth208P/Leash',
+            connection_id: c.id,
+            access_token: c.token,
+            ...(phase === 'read' ? {} : { issue: 7, body: 'Test' }),
+          },
+          randomUUID(),
+        );
+        expect(proposal.statusCode, proposal.body).toBe(202);
+        const { id, digest } = proposal.json();
+        if (phase === 'read') expect(proposal.json().state).toBe('approved');
+        else
+          expect(
+            (await post('/owner/actions/' + id + '/approve', ownerToken, { digest })).statusCode,
+          ).toBe(200);
+        if (phase === 'queued') await remove();
+        await runAction(sql);
+        expect(calls).toHaveLength(phase === 'queued' ? 0 : phase === 'read' ? 2 : 3);
+        expect(await sql`SELECT state FROM platform_actions WHERE id=${id}`).toEqual([
+          { state: 'cancelled' },
+        ]);
+        expect(
+          await sql`SELECT action_id FROM platform_action_receipts WHERE action_id=${id}`,
+        ).toHaveLength(0);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+  it('discards late research when the agent owner loses membership', async () => {
+    const { remove } = await teamFixture();
+    const c = await connected(),
+      job = (await enqueue(c)).json();
+    vi.mocked(runtime.execute).mockImplementationOnce(async () => {
+      await remove();
+      return result();
+    });
+    await runPlatformJobOnce(sql, runtime);
+    expect(runtime.execute).toHaveBeenCalledOnce();
+    expect(await sql`SELECT state,result FROM platform_jobs WHERE id=${job.id}`).toEqual([
+      { state: 'cancelled', result: null },
+    ]);
+  });
+  it('pages team history only for current managers and rejects foreign cursors', async () => {
+    const { path, account } = await teamFixture();
+    const foreign = randomUUID();
+    await sql`INSERT INTO platform_team_history(id,organization_id,actor,operation,target,allowed) VALUES (${foreign},${other.organization_id},${owner},'remove',${account},true)`;
+    await sql`INSERT INTO platform_team_history(organization_id,actor,operation,target,allowed,created_at) SELECT ${org.organization_id},${owner},'change_admin',${account},false,now() FROM generate_series(1,11)`;
+    expect((await get(path, ownerToken)).statusCode).toBe(404);
+    expect((await get(path, org.api_key)).statusCode).toBe(401);
+    const history = async (cursor = '') => (await get(path + cursor, strangerToken)).json().history;
+    const first = await history();
+    expect(first.items).toHaveLength(10);
+    expect(first.items[0]).toMatchObject({
+      actor: account,
+      target: account,
+      operation: 'change_admin',
+      allowed: false,
+      created_at: expect.any(String),
+    });
+    const last = await history('?cursor=' + first.next_cursor);
+    expect(last.items).toHaveLength(1);
+    expect(first.items).not.toContainEqual(last.items[0]);
+    expect(last.next_cursor).toBeNull();
+    expect((await history('?cursor=' + foreign)).items).toEqual([]);
+    await sql`UPDATE platform_memberships SET role='member' WHERE organization_id=${org.organization_id} AND subject=${stranger}`;
+    expect((await get(path + '?cursor=' + first.next_cursor, strangerToken)).statusCode).toBe(404);
   });
   it('cancels queued work on revocation and denies replay and result access', async () => {
     const c = await connected(),

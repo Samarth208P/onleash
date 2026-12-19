@@ -181,7 +181,8 @@ export function registerAgents(
  (SELECT count(*)::int FROM platform_jobs WHERE agent_id=${id} AND state IN ('failed','succeeded','cancelled') AND finished_at IS NULL) AS undated_jobs,
  (SELECT count(*)::int FROM platform_jobs j WHERE j.agent_id=${id} AND j.state='succeeded' AND j.result->>'method'='repo_summary_readback' AND j.finished_at>=${from} AND j.finished_at<${to}) verified_research,
  (SELECT count(*)::int FROM platform_action_receipts r JOIN platform_actions a ON a.id=r.action_id WHERE a.agent_id=${id} AND r.created_at>=${from} AND r.created_at<${to}) verified_github,
- (SELECT count(*)::int FROM platform_actions a WHERE a.agent_id=${id} AND a.state IN ('manual_review','unknown')) unresolved,succeeded::float8/nullif(succeeded+failed,0) success_rate,
+ (SELECT count(*)::int FROM platform_actions a WHERE a.agent_id=${id} AND a.state IN ('manual_review','unknown')
+   AND NOT EXISTS (SELECT 1 FROM platform_action_reviews r WHERE r.action_id=a.id AND r.outcome<>'inconclusive')) unresolved,succeeded::float8/nullif(succeeded+failed,0) success_rate,
  (SELECT count(*)::int FROM platform_connections c JOIN platform_events e ON c.event_id=e.id JOIN organizations o ON o.id=e.organization_id
  WHERE c.agent_id=${id} AND c.revoked_at IS NULL AND c.expires_at>now() AND e.closed_at IS NULL AND NOT o.disabled AND c.used_calls<c.max_calls AND ${!agent.paused_at && !agent.disabled_at}) active_connections FROM totals,decisions`;
     return { ...metrics, from, to, cost_usd: null };

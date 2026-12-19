@@ -1,3 +1,4 @@
+import { deviceLabel } from './device.js';
 import {
   generateRegistrationOptions,
   generateAuthenticationOptions,
@@ -19,6 +20,7 @@ export function registerPasskeys(
   url: string,
   session: typeof bearer,
   fresh: typeof freshAccount,
+  githubEnabled: boolean,
 ) {
   const { origin, hostname: rpID } = new URL(url);
   const base = '/v1/platform/auth/passkeys/';
@@ -32,8 +34,23 @@ export function registerPasskeys(
   });
   app.post(base + 'remove', async (req) => {
     const input = z.object({ credential_id: z.string() }).parse(req.body);
-    const a = await account(req.headers.authorization);
-    await sql`DELETE FROM platform_passkeys WHERE credential_id=${input.credential_id} AND account_id=${a.id}`;
+    await sql.begin(async (tx) => {
+      const a = await fresh(tx, sha256(session(req.headers.authorization)));
+      // Serialize removals even when different sessions target different keys.
+      await tx`SELECT id FROM platform_accounts WHERE id=${a.id} FOR UPDATE`;
+      const removed =
+        await tx`DELETE FROM platform_passkeys WHERE credential_id=${input.credential_id} AND account_id=${a.id} RETURNING credential_id`;
+      if (!removed.length) return;
+      const remaining = await tx`SELECT 1 FROM platform_identities WHERE account_id=${a.id}
+        AND (provider='wallet' OR (provider='github' AND ${githubEnabled}))
+        UNION ALL SELECT 1 FROM platform_passkeys WHERE account_id=${a.id} LIMIT 1`;
+      if (!remaining.length)
+        throw new ApiError(
+          409,
+          'conflict',
+          'Add another sign-in method before removing your last passkey.',
+        );
+    });
     return { ok: true };
   });
   for (const op of ['login', 'enroll'] as const) {
@@ -109,7 +126,7 @@ export function registerPasskeys(
         if (!result.verified) throw invalid();
         await tx`UPDATE platform_passkeys SET counter=${result.authenticationInfo.newCounter} WHERE credential_id=${k.credential_id}`;
         const token = randomBytes(32).toString('base64url');
-        await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${k.subject},now()+interval '1 hour')`;
+        await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,device_label) VALUES (${sha256(token)},${k.subject},now()+interval '1 hour',${deviceLabel(req.headers['user-agent'])})`;
         return { token, owner: k.subject };
       });
     });

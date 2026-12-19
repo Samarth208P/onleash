@@ -8,7 +8,7 @@ work(queue, due_at, leased, review) AS (
     CASE WHEN state IN ('approved','unknown') THEN created_at
          WHEN state='running' THEN lease_until END,
     state='running' AND lease_token IS NOT NULL,
-    state='manual_review'
+    state='manual_review' AND NOT EXISTS (SELECT 1 FROM platform_action_reviews r WHERE r.action_id=platform_actions.id AND r.outcome<>'inconclusive')
   FROM platform_actions WHERE state IN ('approved','running','unknown','manual_review')
   UNION ALL
   SELECT 'research', CASE WHEN state='queued' THEN available_at ELSE lease_until END,

@@ -1,3 +1,4 @@
+import type { DashboardAuth } from '../../workspace-policy.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { TransactionSql } from 'postgres';
@@ -5,6 +6,7 @@ import { z } from 'zod';
 import { isResearchResource } from '@leash/shared';
 import { sha256, rateLimit, jsonValue, type Database } from '../../database.js';
 import { ApiError } from '../../errors.js';
+import { installationBudget } from './budget.js';
 import { configuration, executeGithub, TransientGithubError, type Target } from './github.js';
 
 const uuid = z.string().uuid();
@@ -68,35 +70,44 @@ const denied = () =>
 const conflict = () =>
   new ApiError(409, 'conflict', 'The proposal has changed, expired or already been decided');
 
-async function grant(tx: TransactionSql, id: string, org: string, token: string) {
+async function grant(tx: TransactionSql, id: string, org: string | null, token: string) {
+  const cfg = configuration();
+  if (!cfg) return;
   const [g] = await tx<
     {
       agent_id: string;
+      organization_id: string;
+      binding: string;
+      allow_issues: boolean;
+      allow_comments: boolean;
       permissions: string[];
       resource: string;
       policy_version: number;
       available: boolean;
       expiry: Date;
     }[]
-  >`SELECT c.agent_id,c.permissions,c.resource,c.policy_version,c.used_calls<c.max_calls AS available,
+  >`SELECT e.organization_id,b.app_id::text || ':' || b.installation_id::text || ':' || b.id::text || ':' || b.repository_id::text AS binding,b.allow_issues,b.allow_comments,
+ c.agent_id,c.permissions,c.resource,c.policy_version,c.used_calls<c.max_calls AS available,
  least(t.expires_at,c.expires_at,e.expires_at) AS expiry
  FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id
  JOIN organizations o ON o.id=e.organization_id JOIN platform_tokens t ON t.connection_id=c.id
- WHERE c.id=${id} AND e.organization_id=${org} AND t.token_hash=${token}
+ JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
+ WHERE c.id=${id} AND (${org}::uuid IS NULL OR e.organization_id=${org}) AND t.token_hash=${token}
  AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled
- FOR UPDATE OF c FOR SHARE OF a,e,o,t`;
+ FOR UPDATE OF c FOR SHARE OF a,e,o,t,b`;
   return g;
 }
 function active(a: Action, g: Awaited<ReturnType<typeof grant>>, reserve = false) {
-  const cfg = configuration();
   return (
     !!g &&
-    cfg?.org === a.organization_id &&
-    cfg.binding === a.installation &&
+    g.organization_id === a.organization_id &&
+    g.binding === a.installation &&
     g.agent_id === a.agent_id &&
     g.policy_version === a.policy_version &&
     g.resource === 'github:' + a.repo &&
     g.permissions.includes(a.action) &&
+    (a.action === 'github:repo' ||
+      (g.allow_issues && (a.action === 'github:issue' || g.allow_comments))) &&
     g.expiry > new Date() &&
     (!reserve || g.available) &&
     digest(a) === a.digest
@@ -106,7 +117,7 @@ type Auth = (header?: string) => Promise<string>;
 export function registerActions(
   app: FastifyInstance,
   sql: Database,
-  auth: { owner: Auth; integration: Auth; organization: Auth },
+  auth: { owner: Auth; integration: Auth; organization: DashboardAuth },
 ) {
   const base = '/v1/platform';
   const view = sql`SELECT p.id,p.connection_id,p.agent_id,CASE WHEN p.token_hash LIKE 'mcp:%' THEN 'paired_mcp' ELSE 'integration' END AS initiator,a.name AS agent_name,o.name AS organization_name,p.action,p.repo,p.issue,p.body,p.digest,p.policy_version,p.created_at,p.expires_at,
@@ -125,7 +136,8 @@ export function registerActions(
     const [row] = await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
  SELECT ${'pair:' + sha256(code)},c.id,least(c.expires_at,e.expires_at,now()+interval '60 seconds')
  FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
- WHERE c.id=${id} AND a.owner=${owner} AND e.organization_id=${cfg.org} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
+ JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
+ WHERE c.id=${id} AND a.owner=${owner} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
  RETURNING connection_id,expires_at`;
     if (!row) throw missing();
     return { ...row, code };
@@ -140,7 +152,8 @@ export function registerActions(
  INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
  SELECT ${'mcp:' + sha256(access_token)},c.id,least(c.expires_at,e.expires_at,now()+interval '1 hour')
  FROM consumed JOIN platform_connections c ON c.id=consumed.connection_id JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
- WHERE e.organization_id=${cfg.org} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
+ JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
+ WHERE NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
  RETURNING connection_id,expires_at`;
     if (!row) throw denied();
     return { ...row, access_token };
@@ -160,10 +173,10 @@ export function registerActions(
   });
   for (const mcp of [true, false])
     app.post(base + (mcp ? '/mcp/actions' : '/actions'), async (req, reply) => {
-      const org = mcp ? configuration()?.org : await auth.integration(req.headers.authorization);
+      const org = mcp ? null : await auth.integration(req.headers.authorization);
       const cfg = configuration();
       if (!cfg) throw new ApiError(503, 'unavailable', 'GitHub actions are disabled');
-      if (!org || cfg.org !== org) throw denied();
+      if (!mcp && !org) throw denied();
       const input = proposal.parse(req.body);
       if (mcp && tokenHash(req.headers.authorization) !== 'mcp:' + sha256(input.access_token))
         throw denied();
@@ -182,11 +195,11 @@ export function registerActions(
         >`SELECT * FROM platform_actions WHERE connection_id=${input.connection_id} AND idempotency_key=${key}`;
         const data = {
           id: prior?.id ?? randomUUID(),
-          organization_id: org,
+          organization_id: g.organization_id,
           connection_id: input.connection_id,
           agent_id: g.agent_id,
           token_hash: token,
-          installation: cfg.binding,
+          installation: g.binding,
           policy_version: g.policy_version,
           action: input.action,
           repo: input.repo,
@@ -309,7 +322,7 @@ export function registerActions(
     );
   }
   app.get<{ Params: { id: string } }>(base + '/actions/:id', async (req) => {
-    const org = await auth.organization(req.headers.authorization),
+    const org = await auth.organization(req.headers.authorization, 'activity.read'),
       id = uuid.parse(req.params.id);
     const [row] = await sql`${view} WHERE p.id=${id} AND p.organization_id=${org}`;
     if (!row) throw missing();
@@ -325,6 +338,19 @@ export function registerActions(
   });
 }
 
+// Expiry never consumes a dispatch slot. Locked proposals belong to another
+// cleaner or an owner decision and can safely wait for the next sweep.
+export async function expirePendingActions(sql: Database): Promise<number> {
+  if (!configuration()?.key) return 0;
+  const rows = await sql`WITH expired AS (
+    SELECT id FROM platform_actions WHERE state='pending' AND expires_at<=now()
+    ORDER BY created_at,id LIMIT 50 FOR UPDATE SKIP LOCKED
+  )
+  UPDATE platform_actions p SET state='expired'
+  FROM expired WHERE p.id=expired.id RETURNING p.id`;
+  return rows.length;
+}
+
 export async function runAction(
   sql: Database,
   onDeferred?: (delayMs: number) => void,
@@ -333,12 +359,37 @@ export async function runAction(
   if (!cfg?.key) return false;
   const lease = randomUUID();
   const claim = await sql.begin(async (tx) => {
-    const [p] = await tx<
-      (Action & { lease_token: string | null })[]
-    >`SELECT * FROM platform_actions WHERE organization_id=${cfg.org} AND
- (state IN ('approved','unknown') OR (state='pending' AND expires_at<=now()) OR (state='running' AND lease_until<=now()))
- ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`;
+    // All workers advance the same round-robin position inside the claim.
+    // The transaction commits before any provider call. Two ordered index
+    // scans allow wrapping without sorting every eligible action.
+    const [cursor] = await tx<
+      { last_organization_id: string | null }[]
+    >`SELECT last_organization_id FROM platform_action_cursor WHERE singleton FOR UPDATE`;
+    if (!cursor) throw Error('Missing action scheduler cursor');
+    const last = cursor.last_organization_id;
+    const next = async (wrap: boolean) => {
+      const [row] = await tx<
+        (Action & { lease_token: string | null })[]
+      >`SELECT * FROM platform_actions WHERE
+          (state IN ('approved','unknown') OR (state='running' AND lease_until<=now()))
+          AND (state='unknown' OR (state='running' AND lease_token IS NOT NULL)
+            OR expires_at<=now() OR NOT EXISTS (
+              SELECT FROM (SELECT DISTINCT ON (scope) stopped FROM platform_dispatch_events
+                WHERE scope IN ('global',platform_actions.organization_id::text)
+                ORDER BY scope,sequence DESC) controls WHERE stopped
+            ))
+          AND NOT EXISTS (
+            SELECT 1 FROM platform_github_budgets b
+            WHERE b.installation_id=split_part(platform_actions.installation,':',2)
+              AND (b.blocked_until>now() OR (b.requests>=60 AND b.window_start>now()-interval '1 minute'))
+          )
+          ${last ? (wrap ? tx`AND organization_id<=${last}` : tx`AND organization_id>${last}`) : tx``}
+          ORDER BY organization_id,expires_at,created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`;
+      return row;
+    };
+    const p = (await next(false)) ?? (last ? await next(true) : undefined);
     if (!p) return null;
+    await tx`UPDATE platform_action_cursor SET last_organization_id=${p.organization_id} WHERE singleton`;
     // An expired worker lease alone never authorizes a second dispatch.
     const retry = p.state === 'running' && p.lease_token === null;
     const reconcile = !retry && (p.state === 'running' || p.state === 'unknown');
@@ -353,8 +404,9 @@ export async function runAction(
       ordinal = prior.ordinal + 1;
     }
     const g = await grant(tx, p.connection_id, p.organization_id, p.token_hash);
-    if (!active(p, g, p.state === 'approved') || (!reconcile && p.expires_at <= new Date())) {
-      await tx`UPDATE platform_actions SET lease_token=NULL,lease_until=NULL,state=${reconcile ? 'manual_review' : p.expires_at <= new Date() ? 'expired' : 'cancelled'} WHERE id=${p.id}`;
+    const expired = p.expires_at <= new Date();
+    if (!active(p, g, p.state === 'approved') || (!reconcile && expired)) {
+      await tx`UPDATE platform_actions SET lease_token=NULL,lease_until=NULL,state=${reconcile ? 'manual_review' : expired ? 'expired' : 'cancelled'} WHERE id=${p.id}`;
       return false;
     }
     const attempts =
@@ -365,7 +417,7 @@ export async function runAction(
     }
     if (p.state === 'approved')
       await tx`UPDATE platform_connections SET used_calls=used_calls+1 WHERE id=${p.connection_id}`;
-    await tx`UPDATE platform_actions SET state='running',lease_token=${lease},lease_until=now()+interval '60 seconds' WHERE id=${p.id}`;
+    await tx`UPDATE platform_actions SET state='running',lease_token=${lease},lease_until=clock_timestamp()+interval '60 seconds' WHERE id=${p.id}`;
     return { p, reconcile, ordinal };
   });
   if (!claim) return claim === false;
@@ -374,23 +426,35 @@ export async function runAction(
     receipt: Awaited<ReturnType<typeof executeGithub>> | undefined,
     posting = false;
   try {
-    receipt = await executeGithub(p, reconcile, async () => {
-      posting = await sql.begin(async (tx) => {
-        const [locked] =
-          await tx`SELECT id FROM platform_actions WHERE id=${p.id} AND lease_token=${lease} FOR UPDATE`;
-        if (
-          !locked ||
-          !active(p, await grant(tx, p.connection_id, p.organization_id, p.token_hash))
-        )
-          return false;
-        return (
-          (
-            await tx`SELECT id FROM platform_actions WHERE id=${p.id} AND least(expires_at,lease_until)>clock_timestamp()`
-          ).length === 1
-        );
-      });
-      return posting;
-    });
+    receipt = await executeGithub(
+      p,
+      reconcile,
+      async () => {
+        posting = await sql.begin(async (tx) => {
+          const cursor =
+            await tx`SELECT singleton FROM platform_action_cursor WHERE singleton FOR SHARE`;
+          if (!cursor.length) return false;
+          const stopped =
+            await tx`SELECT FROM (SELECT DISTINCT ON (scope) stopped FROM platform_dispatch_events
+            WHERE scope IN ('global',${p.organization_id}) ORDER BY scope,sequence DESC) controls WHERE stopped`;
+          if (stopped.length) return false;
+          const [locked] =
+            await tx`SELECT id FROM platform_actions WHERE id=${p.id} AND lease_token=${lease} FOR UPDATE`;
+          if (
+            !locked ||
+            !active(p, await grant(tx, p.connection_id, p.organization_id, p.token_hash))
+          )
+            return false;
+          return (
+            (
+              await tx`SELECT id FROM platform_actions WHERE id=${p.id} AND least(expires_at,lease_until)>clock_timestamp()`
+            ).length === 1
+          );
+        });
+        return posting;
+      },
+      installationBudget(sql, p.installation.split(':')[1]!),
+    );
     if (!receipt) state = 'cancelled';
   } catch (error) {
     if (!posting && !reconcile && ordinal < 3 && error instanceof TransientGithubError) {
@@ -427,6 +491,17 @@ export async function runAction(
     } else state = reconcile ? 'manual_review' : posting ? 'unknown' : 'failed';
   }
   await sql.begin(async (tx) => {
+    // A read that finished after removal must not publish its result. Preserve
+    // evidence for writes that may already have reached the provider.
+    if (receipt && p.action !== 'github:comment') {
+      const [locked] =
+        await tx`SELECT id FROM platform_actions WHERE id=${p.id} AND lease_token=${lease} FOR UPDATE`;
+      if (!locked) return;
+      if (!active(p, await grant(tx, p.connection_id, p.organization_id, p.token_hash))) {
+        state = 'cancelled';
+        receipt = undefined;
+      }
+    }
     const rows =
       await tx`UPDATE platform_actions SET state=${state},lease_token=NULL,lease_until=NULL WHERE id=${p.id} AND lease_token=${lease} RETURNING id`;
     if (rows.length && receipt)

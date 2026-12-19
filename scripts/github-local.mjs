@@ -71,10 +71,67 @@ async function verify(app) {
     throw Error('Wrong scope');
   const issue = await api('/repos/' + fixture + '/issues/1', scoped.token);
   if (issue.number !== 1 || issue.pull_request) throw Error('Wrong issue');
-  return id;
+  return { id, repositoryId: repos.repositories[0].id };
+}
+// Only the isolated local fixture uses the Compose database administrator.
+function fixtureBinding(app, { id: installation, repositoryId }, create) {
+  const { organization_id: org } = JSON.parse(readFileSync('.leash/fixture-org.json', 'utf8'));
+  if (
+    !/^[a-f0-9-]{36}$/.test(org) ||
+    ![app.id, installation, repositoryId].every((id) => /^[1-9]\d*$/.test(String(id)))
+  )
+    throw Error('Invalid fixture binding');
+  const match = `organization_id='${org}' AND app_id=${app.id} AND installation_id=${installation} AND repository_id=${repositoryId} AND repository='${fixture}'`;
+  const insert = create
+    ? `INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments)
+    SELECT '${org}',${app.id},${installation},'${fixture}',${repositoryId},true,true
+    WHERE NOT EXISTS (SELECT 1 FROM platform_github_bindings WHERE ${match})
+    ON CONFLICT DO NOTHING;`
+    : '';
+  const result = execFileSync(
+    'docker',
+    [
+      'compose',
+      '-p',
+      'onleash-owner',
+      '-f',
+      'compose.yaml',
+      '-f',
+      'compose.local.yaml',
+      'exec',
+      '-T',
+      'postgres',
+      'psql',
+      '-XqAt',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'leash',
+      '-d',
+      'leash',
+    ],
+    {
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      input:
+        insert + `SELECT 1 FROM platform_github_bindings WHERE ${match} AND revoked_at IS NULL;`,
+    },
+  );
+  if (result.trim() !== '1') throw Error('Missing or conflicting fixture binding');
+}
+function checkApp(app) {
+  if (
+    !readFileSync(env, 'utf8')
+      .split(/\r?\n/)
+      .includes('ONLEASH_GITHUB_APP_ID=' + app.id)
+  )
+    throw Error('Unexpected GitHub App');
 }
 function configure(app, installation) {
-  if (existsSync(env)) return;
+  if (existsSync(env)) {
+    checkApp(app);
+    return fixtureBinding(app, installation, true);
+  }
   const orgFile = '.leash/fixture-org.json';
   if (!existsSync(orgFile)) {
     const result = execFileSync(
@@ -98,8 +155,7 @@ function configure(app, installation) {
     );
     save(orgFile, result);
   }
-  const org = JSON.parse(readFileSync(orgFile, 'utf8'));
-  if (!/^[a-f0-9-]{36}$/.test(org.organization_id)) throw Error('Invalid fixture organization');
+  fixtureBinding(app, installation, true);
   save(
     env,
     [
@@ -107,8 +163,6 @@ function configure(app, installation) {
       'GITHUB_LOGIN_CLIENT_SECRET=' + app.client_secret,
       'ONLEASH_ACTIONS_ENABLED=true',
       'ONLEASH_GITHUB_APP_ID=' + app.id,
-      'ONLEASH_GITHUB_INSTALLATION_ID=' + installation,
-      'ONLEASH_GITHUB_ORGANIZATION_ID=' + org.organization_id,
       "ONLEASH_GITHUB_PRIVATE_KEY='" + app.pem.replaceAll('\n', '\\n') + "'",
       '',
     ].join('\n'),
@@ -119,12 +173,8 @@ if (process.argv[3] === '--check') {
   const app = JSON.parse(readFileSync(file, 'utf8'));
   if (app.owner !== owner) throw Error('Wrong owner');
   const installation = await verify(app);
-  if (
-    !readFileSync(env, 'utf8')
-      .split(/\r?\n/)
-      .includes('ONLEASH_GITHUB_INSTALLATION_ID=' + installation)
-  )
-    throw Error('Unexpected installation');
+  checkApp(app);
+  fixtureBinding(app, installation, false);
   process.stdout.write('Verified one private repository and issue #1.\n');
   process.exit(0);
 }

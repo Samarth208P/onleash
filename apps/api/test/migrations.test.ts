@@ -15,9 +15,11 @@ describe('migration ledger compatibility', () => {
     { version: 2, checksum: 'b' },
   ];
 
-  it('ships 0001 through 0011 in order with stable checksums', () => {
+  it('ships 0001 through 0026 in order with stable checksums', () => {
     const migrations = bundledMigrations();
-    expect(migrations.map((item) => item.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(migrations.map((item) => item.version)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+    ]);
     expect(migrations.every((item) => /^[0-9a-f]{64}$/.test(item.checksum))).toBe(true);
     expect(bundledMigrations()).toBe(migrations);
   });
@@ -50,6 +52,43 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
     await admin?.end({ timeout: 1 });
   });
 
+  it('backfills previous removals without blocking a rejoined user or revoking a fresh grant', async () => {
+    const rollback = new Error('discard upgrade fixture');
+    await expect(
+      sql.begin(async (tx) => {
+        const migrations = bundledMigrations();
+        for (const m of migrations.slice(0, 13)) await tx.unsafe(m.migration);
+        const org = randomUUID(),
+          event = randomUUID();
+        await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (${org},'Test','test')`;
+        await tx`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES (${event},${org},'{}',now()+interval '1 hour')`;
+        for (const subject of ['removed', 'rejoined', 'unrelated']) {
+          const account = randomUUID();
+          await tx`INSERT INTO platform_accounts(id,subject) VALUES (${account},${subject})`;
+          if (subject === 'rejoined')
+            await tx`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${org},${subject},'member')`;
+          await tx`INSERT INTO platform_team_history(organization_id,actor,operation,target,allowed,created_at) VALUES (${org},${subject},'remove',${account},${subject !== 'unrelated'},now()-interval '1 hour')`;
+          for (const age of [0, 2]) {
+            const agent = randomUUID();
+            await tx`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key) VALUES (${agent},${subject},'Test','','',${agent})`;
+            await tx`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at,created_at)
+ VALUES (gen_random_uuid(),${agent},${event},'read','[]','test',1,now()+interval '1 day',now()-${age}*interval '1 hour')`;
+          }
+        }
+        await tx.unsafe(migrations[13]!.migration);
+        expect(await tx`SELECT subject FROM platform_removed_members`).toEqual([
+          { subject: 'removed' },
+        ]);
+        expect(
+          await tx`SELECT a.owner,count(*)::int AS active FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id WHERE c.revoked_at IS NULL GROUP BY a.owner ORDER BY a.owner`,
+        ).toEqual([
+          { owner: 'rejoined', active: 1 },
+          { owner: 'unrelated', active: 2 },
+        ]);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+  });
   it('upgrades a database that only has 0001 and then reports ready', async () => {
     const [first] = bundledMigrations();
     await sql.begin(async (tx) => {

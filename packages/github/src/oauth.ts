@@ -17,7 +17,7 @@ type Options = { fetch?: Fetch; signal?: AbortSignal };
 type AuthorizationCode = { code: string; codeVerifier?: string; redirectUri?: string };
 
 /** OAuth tokens live only for this lookup and are revoked even when inspection fails. */
-async function withUserToken<T>(
+export async function withUserToken<T>(
   input: AuthorizationCode,
   client: OauthClient,
   options: Options,

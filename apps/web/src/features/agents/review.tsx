@@ -20,7 +20,8 @@ const descriptions: Record<string, string> = {
   approved: 'Approved once. Waiting for execution.',
   running: 'The app is working on this request.',
   unknown: 'Outcome unknown. Check the provider before taking further action.',
-  manual_review: 'Outcome unknown. A manual check is needed to avoid duplicate work.',
+  manual_review:
+    'Automatic verification stopped. Check open and closed execution reviews under Approvals before taking further action.',
   failed: 'Execution failed. Review the activity before trying again.',
   verified: 'The result was verified.',
 };

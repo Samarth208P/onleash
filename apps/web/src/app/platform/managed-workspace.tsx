@@ -1,4 +1,5 @@
 'use client';
+import { Team, JoinTeam } from './team';
 import { Effect, State } from '../../features/agents/status';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlatformCapabilities, PlatformJob } from '@leash/shared';
@@ -144,8 +145,19 @@ export function ManagedAgent({
   );
 }
 
-type Organization = { organization_id: string; name: string };
+type Transfer = {
+  organization_id: string;
+  id: string;
+  sender: string;
+  recipient: string;
+  expires_at: string;
+};
+type Organization = { organization_id: string; name: string; role: 'owner' | 'admin' | 'member' };
 export function OwnedOrganizations() {
+  const [account, setAccount] = useState('');
+  const [archived, setArchived] = useState<{ organization_id: string; name: string }[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [notice, setNotice] = useState('');
   const [rotate, setRotate] = useState('');
   const [items, setItems] = useState<Organization[]>([]),
     [created, setCreated] = useState<
@@ -155,12 +167,68 @@ export function OwnedOrganizations() {
     [error, setError] = useState('');
   const load = useCallback(async () => {
     const r = await platformRead('/organizations', 'owner');
-    if (r.ok) setItems((r.data as { items: Organization[] }).items);
-    else setError(r.error);
+    if (r.ok) {
+      const data = r.data as {
+        items: Organization[];
+        account_id: string;
+        transfers: Transfer[];
+        archived: typeof archived;
+      };
+      setArchived(data.archived ?? []);
+      setTransfers(data.transfers ?? []);
+      setItems(data.items);
+      setAccount(data.account_id);
+    } else setError(r.error);
   }, []);
   useEffect(() => {
     void load();
   }, [load]);
+  async function manage(
+    org: Organization,
+    action: 'offer' | 'accept' | 'cancel' | 'decline' | 'revoke' | 'rename' | 'archive',
+    value?: string,
+  ) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const r = await platformWrite(
+        '/organizations/' +
+          org.organization_id +
+          '/' +
+          (action === 'archive' || action === 'rename'
+            ? 'settings'
+            : action === 'revoke'
+              ? 'key'
+              : 'transfer'),
+        'owner',
+        action === 'archive' || action === 'rename'
+          ? { action, name: value }
+          : action === 'offer'
+            ? { action, account: value }
+            : action === 'revoke'
+              ? { action }
+              : { action, id: value },
+      );
+      if (!r.ok) throw Error(r.error);
+      setNotice(
+        {
+          archive: 'Workspace archived. Its team history remains available below.',
+          rename: 'Workspace renamed.',
+          offer: 'Ownership offered. Ask the recipient to refresh their organizations.',
+          accept: 'Ownership accepted. Rotate the integration key to reconnect integrations.',
+          cancel: 'Offer cancelled.',
+          decline: 'Offer declined.',
+          revoke: 'Key revoked. Rotate the key to reconnect integrations.',
+        }[action],
+      );
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  }
   const open = async (id: string) => {
     setBusy(true);
     setError('');
@@ -168,6 +236,11 @@ export function OwnedOrganizations() {
       const r = await openOwnedOrganization(id);
       if (!r.ok) throw Error(r.error);
       // Reload the organization page's client session after switching organizations.
+      try {
+        localStorage.setItem('onleash.workspace.changed', crypto.randomUUID());
+      } catch {
+        // Storage can be disabled. Mutations still check the server-side session.
+      }
       window.location.assign('/platform/organizations');
     } catch (e) {
       setError(message(e));
@@ -177,6 +250,15 @@ export function OwnedOrganizations() {
   return (
     <section className="platform-section">
       <h2>Your organizations</h2>
+      <JoinTeam account={account} reload={load} />
+      <p className="platform-muted">
+        Key changes and ownership transfers require a sign-in within five minutes.
+      </p>
+      <button className="btn small" disabled={busy} onClick={() => void load()}>
+        Refresh organizations
+      </button>
+      {notice && <p role="status">{notice}</p>}
+      <p>You can own up to three workspaces. Each has its own access rules and integration key.</p>
 
       {created && (
         <div className="platform-note">
@@ -195,60 +277,194 @@ export function OwnedOrganizations() {
           </button>
         </div>
       )}
+      {archived.length > 0 && (
+        <details>
+          <summary>Archived workspaces ({archived.length})</summary>
+          {archived.map((a) => (
+            <Team key={a.organization_id} id={a.organization_id} name={a.name} archived />
+          ))}
+        </details>
+      )}
       {items.map((org) => (
         <div className="platform-row" key={org.organization_id}>
-          <strong>{org.name}</strong>
+          <strong>
+            {org.name} · {org.role}
+          </strong>
           <div className="platform-actions">
             <button
               className="btn black"
-              disabled={busy}
+              disabled={busy || !!created}
               onClick={() => void open(org.organization_id)}
             >
               Open {org.name}
             </button>
-            {rotate === org.organization_id ? (
-              <div className="scope-confirm">
-                <Effect target={org.name}>
-                  Invalidates existing integrations and ends organization sessions.
-                </Effect>
-                <button className="btn" disabled={busy} onClick={() => setRotate('')}>
-                  Cancel
-                </button>
+            {org.role === 'owner' &&
+              (rotate === org.organization_id ? (
+                <div className="scope-confirm">
+                  <Effect target={org.name}>
+                    Invalidates existing integrations and ends organization sessions.
+                  </Effect>
+                  <button className="btn" disabled={busy} onClick={() => setRotate('')}>
+                    Cancel
+                  </button>
+                  <button
+                    className="btn scope-final"
+                    disabled={busy || !!created}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError('');
+                      try {
+                        const r = await platformWrite(
+                          `/organizations/${org.organization_id}/key`,
+                          'owner',
+                        );
+                        if (!r.ok) throw Error(r.error);
+                        setRotate('');
+                        setCreated({ ...org, ...(r.data as { api_key: string }), rotated: true });
+                      } catch (e) {
+                        setError(message(e));
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {busy ? 'Rotating…' : 'Confirm rotation'}
+                  </button>
+                </div>
+              ) : (
                 <button
-                  className="btn scope-final"
+                  className="btn danger"
                   disabled={busy || !!created}
-                  onClick={async () => {
-                    setBusy(true);
-                    setError('');
-                    try {
-                      const r = await platformWrite(
-                        `/organizations/${org.organization_id}/key`,
-                        'owner',
-                      );
-                      if (!r.ok) throw Error(r.error);
-                      setRotate('');
-                      setCreated({ ...org, ...(r.data as { api_key: string }), rotated: true });
-                    } catch (e) {
-                      setError(message(e));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  title={created ? 'Save the displayed key first' : undefined}
+                  onClick={() => setRotate(org.organization_id)}
                 >
-                  {busy ? 'Rotating…' : 'Confirm rotation'}
+                  Rotate integration key
                 </button>
-              </div>
-            ) : (
+              ))}
+          </div>
+          {org.role === 'owner' && rotate !== org.organization_id && (
+            <button
+              className="btn danger"
+              disabled={busy || !!created}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Revoke the integration key for ' +
+                      org.name +
+                      ' and end workspace sessions? Integrations will stop until you rotate the key.',
+                  )
+                )
+                  void manage(org, 'revoke');
+              }}
+            >
+              Revoke integration key
+            </button>
+          )}
+          {org.role === 'owner' && (
+            <details key={org.name}>
+              <summary>Workspace settings for {org.name}</summary>
+              <form
+                className="platform-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void manage(
+                    org,
+                    'rename',
+                    String(new FormData(event.currentTarget).get('name')).trim(),
+                  );
+                }}
+              >
+                <label>
+                  Workspace name
+                  <input name="name" defaultValue={org.name} required maxLength={120} />
+                </label>
+                <button className="btn" disabled={busy || !!created}>
+                  Rename workspace
+                </button>
+              </form>
+              <p>
+                Archiving ends sessions, disables integrations and stops new work. You can still
+                read team history. There is no restore option.
+              </p>
               <button
                 className="btn danger"
                 disabled={busy || !!created}
-                title={created ? 'Save the displayed key first' : undefined}
-                onClick={() => setRotate(org.organization_id)}
+                onClick={() => {
+                  if (window.prompt('Type the workspace name to archive ' + org.name) === org.name)
+                    void manage(org, 'archive', org.name);
+                }}
               >
-                Rotate integration key
+                Archive workspace
               </button>
-            )}
-          </div>
+            </details>
+          )}
+          {transfers
+            .filter((t) => t.organization_id === org.organization_id)
+            .map((t) => (
+              <div className="platform-note" key={t.id}>
+                <h3>Ownership transfer</h3>
+                <p>
+                  {t.sender === account ? 'Offered to ' : 'Offered by '}
+                  <code style={{ overflowWrap: 'anywhere' }}>
+                    {t.sender === account ? t.recipient : t.sender}
+                  </code>{' '}
+                  · Expires {new Date(t.expires_at).toLocaleString()}
+                </p>
+                {t.sender === account ? (
+                  <button
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void manage(org, 'cancel', t.id)}
+                  >
+                    Cancel transfer
+                  </button>
+                ) : (
+                  <>
+                    <p>
+                      Accepting makes you the owner and the previous owner a member. It cancels
+                      their outstanding invitations and revokes the integration key and workspace
+                      sessions.
+                    </p>
+                    <button
+                      className="btn black"
+                      disabled={busy || !!created}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            'Accept ownership of ' +
+                              org.name +
+                              ' and revoke its current integration key?',
+                          )
+                        )
+                          void manage(org, 'accept', t.id);
+                      }}
+                    >
+                      Accept ownership
+                    </button>
+                    <button
+                      className="btn"
+                      disabled={busy}
+                      onClick={() => void manage(org, 'decline', t.id)}
+                    >
+                      Decline transfer
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
+          {org.role !== 'member' && (
+            <Team
+              key={org.role}
+              id={org.organization_id}
+              name={org.name}
+              {...(!busy &&
+              !created &&
+              org.role === 'owner' &&
+              !transfers.some((t) => t.organization_id === org.organization_id)
+                ? { offer: (target: string) => manage(org, 'offer', target) }
+                : {})}
+            />
+          )}
         </div>
       ))}
       <form
@@ -277,7 +493,12 @@ export function OwnedOrganizations() {
           New organization name
           <input name="name" required minLength={2} maxLength={120} />
         </label>
-        <button className="btn black" disabled={busy || Boolean(created)}>
+        <button
+          className="btn black"
+          disabled={
+            busy || Boolean(created) || items.filter((org) => org.role === 'owner').length >= 3
+          }
+        >
           {busy ? 'Working…' : 'Create organization'}
         </button>
       </form>

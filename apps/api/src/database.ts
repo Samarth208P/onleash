@@ -80,6 +80,21 @@ const migrationFiles = [
   '0009_action_retries.sql',
   '0010_agent_lifecycle.sql',
   '0011_decision_history.sql',
+  '0012_workspace_memberships.sql',
+  '0013_workspace_teams.sql',
+  '0014_workspace_revocations.sql',
+  '0015_workspace_transfers.sql',
+  '0016_tenant_boundaries.sql',
+  '0017_github_bindings.sql',
+  '0018_github_setup.sql',
+  '0019_action_scheduling.sql',
+  '0020_device_sessions.sql',
+  '0021_github_consent.sql',
+  '0022_github_budgets.sql',
+  '0023_github_deliveries.sql',
+  '0024_dispatch_controls.sql',
+  '0025_action_reviews.sql',
+  '0026_webhook_recovery.sql',
 ] as const;
 interface BundledMigration {
   version: number;
@@ -179,6 +194,7 @@ export async function rateLimit(sql: Database, subject: string, limit: number) {
 export async function pruneExpired(sql: Database, batch = 1000) {
   const grace = sql`now() - interval '1 hour'`;
   const counts = [
+    await sql`DELETE FROM platform_github_setup WHERE state_hash IN (SELECT state_hash FROM platform_github_setup WHERE expires_at < ${grace} LIMIT ${batch})`,
     await sql`DELETE FROM platform_challenges WHERE id IN (SELECT id FROM platform_challenges WHERE expires_at < ${grace} LIMIT ${batch})`,
     await sql`DELETE FROM platform_sessions WHERE token_hash IN (SELECT token_hash FROM platform_sessions WHERE expires_at < ${grace} LIMIT ${batch})`,
     await sql`DELETE FROM platform_tokens WHERE token_hash IN (SELECT token_hash FROM platform_tokens WHERE expires_at < ${grace} LIMIT ${batch})`,
@@ -226,7 +242,7 @@ async function readView(sql: TransactionSql, row: RequestRow): Promise<RequestVi
   if (row.latest_run_id) {
     const [run] = await sql<
       { checks: CheckName[]; state: string; created_at: Date }[]
-    >`SELECT checks, state, created_at FROM check_runs WHERE id = ${row.latest_run_id}`;
+    >`SELECT checks, state, created_at FROM check_runs WHERE id = ${row.latest_run_id} AND request_id=${row.id}`;
     if (run && ['queued', 'running'].includes(run.state)) {
       const finished = await sql<
         { name: CheckName }[]

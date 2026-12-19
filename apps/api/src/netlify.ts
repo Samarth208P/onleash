@@ -8,7 +8,7 @@ import { createAdapters } from './integrations.js';
 import { deliverOnce } from './outbox.js';
 import { runPlatformJobOnce } from './platform-worker.js';
 import { readinessTimeoutMs } from './readiness.js';
-import { runAction } from './services/actions/index.js';
+import { expirePendingActions, runAction } from './services/actions/index.js';
 import { createPlatformRuntime } from './services/platform-runtime.js';
 import { runOnce } from './worker.js';
 
@@ -136,6 +136,7 @@ export async function drainQueues(request: Request) {
         await new Promise((resolve) => setTimeout(resolve, Math.max(0, next - Date.now())));
       }
     }
+    await expirePendingActions(sql);
     await pruneExpired(sql);
     if (failed) throw Error('Queue processing failed');
   } finally {

@@ -10,11 +10,7 @@ const address = z.string().regex(/^0x[0-9A-Fa-f]{40}$/);
 export async function loadConfig(env = process.env) {
   if (env.ONLEASH_ACTIONS_ENABLED === 'true') {
     const validId = /^[1-9]\d*$/;
-    if (
-      !validId.test(env.ONLEASH_GITHUB_APP_ID ?? '') ||
-      !validId.test(env.ONLEASH_GITHUB_INSTALLATION_ID ?? '') ||
-      !z.string().uuid().safeParse(env.ONLEASH_GITHUB_ORGANIZATION_ID).success
-    )
+    if (!validId.test(env.ONLEASH_GITHUB_APP_ID ?? ''))
       throw Error('Incomplete GitHub action binding');
     if (env.LEASH_EXTERNAL_WORKER !== 'true') {
       try {
