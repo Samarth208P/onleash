@@ -4,7 +4,7 @@ Use the [Docker preview](owner-preview.md) commands from the owner checkout. The
 
 ## Start and check
 
-The init service runs migrations with administrator access and configures the restricted login before API startup. The runtime shares its network namespace to keep the runtime port private. The worker waits for both services, shares that namespace and polls every five seconds. Stop the worker before replacing the API. Recreate both the worker and runtime when replacing the API.
+The init service runs migrations with administrator access and configures the restricted login before API startup. The runtime shares its network namespace to keep the runtime port private. The worker waits for both services, shares that namespace and polls GitHub actions every second. Other queues poll every five seconds. Stop the worker before replacing the API. Recreate both the worker and runtime when replacing the API.
 
 ```powershell
 docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml ps
@@ -15,8 +15,18 @@ The report runs a read-only snapshot with a five-second statement timeout. Use t
 
 - The API readiness probe verifies the migration ledger. Runtime and web probes check HTTP responses. The worker heartbeat checks the database ledger from its maintenance loop. An unhealthy Docker container needs investigation. A failed health check alone does not restart it.
 - `pending_owner` counts unexpired proposals awaiting approval. `ready` includes expired leases. `deferred` counts work waiting for a retry window. `leased` counts unexpired leases, including an uncertain write waiting for read-back. `needs_review` includes unresolved manual actions and dead webhooks.
-- Investigate repeated expired leases, an increasing queue age or any manual review. For the five-minute approval lifetime, start investigating at one minute of outstanding approved work. Action age uses creation time and can include time waiting for the owner.
+- Investigate repeated expired leases, an increasing queue age or any manual review. For the five-minute approval lifetime, start investigating at one minute of outstanding approved work. The local check alerts after 60 seconds in approved state even if API readiness stays healthy. Pending owner decisions have a separate age and never trigger this alert.
+
+The actions report counts distinct first claims, verifications, failures and manual reviews over the last 15 minutes. A retry of an earlier claim adds no new claim. For first claims it reports the 95th percentile of owner wait for comments and of approval-to-claim time, plus minimum lifetime left at claim, all in milliseconds. Missing samples return null. Shortest remaining time for queued approvals is in seconds and can be negative.
 - If the worker is down, check database health and review worker logs, then run `docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build --wait worker`. Verify that due work drains. Never reset leases or resubmit an uncertain comment to force progress.
+
+## Recover a missed wake
+
+The dedicated worker polls PostgreSQL independently of enqueue notifications. An idle worker checks GitHub actions every second. A failed tick leaves the timer running. If the previous batch is still active the worker skips that tick. An unavailable database, a stopped worker, provider backoff or sustained saturation can still delay claims beyond a deadline.
+
+The [local regression](../apps/api/test/actions.test.ts) uses the dedicated worker's timer settings, PostgreSQL 17 and a mocked GitHub provider. No enqueue wake ran and the first action poll was suppressed. With 60 expired proposals ahead of one fresh approval, the next poll claimed the approval in 2,053 ms with 297,900 ms remaining. One quota charge and one mock comment resulted. This single local observation covers the roadmap backlog fixture. Staging capacity, external latency and recovery during a process outage remain unverified.
+
+The legacy Netlify prototype still has a separate fifteen-minute scheduled wake. It can miss five-minute approvals and is outside this drill. Use the dedicated worker for deadline-sensitive dispatch.
 
 ## Stop and resume GitHub dispatch
 

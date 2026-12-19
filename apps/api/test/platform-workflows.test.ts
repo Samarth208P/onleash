@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { dispatchCommand } from '../src/dispatch-command.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -246,6 +247,52 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
+  });
+  it('separates owner wait from stalled dispatch and reports progress without private data', async () => {
+    const c = await connected(5, ['github:comment']);
+    const query = readFileSync(
+      new URL('../../../scripts/queue-status.sql', import.meta.url),
+      'utf8',
+    );
+    const snapshot = async () => {
+      const [row] = await sql.unsafe(
+        query.slice(query.indexOf('WITH queues'), query.lastIndexOf('COMMIT;')),
+      );
+      return row!.json_build_object;
+    };
+    const id = randomUUID();
+    await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
+      VALUES (${id},${c.agent_id},${org.organization_id},${c.id},'private-token','123:11','private-key','github:comment','private/repo',1,'private-body','digest','pending',now()-interval '3 minutes',now()+interval '2 minutes',1)`;
+    const pending = await snapshot();
+    expect(pending.pending_owner).toBe(1);
+    expect(pending.actions.oldest_owner_wait_seconds).toBeGreaterThanOrEqual(180);
+    expect(pending.actions.stalled).toBe(false);
+    await sql`UPDATE platform_actions SET state='approved' WHERE id=${id}`;
+    const approved = await snapshot();
+    expect(approved.actions.stalled).toBe(false);
+    expect(
+      approved.queues.find((q: { name: string }) => q.name === 'actions').oldest_due_seconds,
+    ).toBeLessThan(30);
+    await sql`UPDATE platform_action_transitions SET created_at=now()-interval '75 seconds' WHERE action_id=${id} AND state='approved'`;
+    const delayed = await snapshot();
+    expect(delayed.actions.stalled).toBe(true);
+    expect(delayed.actions.shortest_remaining_seconds).toBeGreaterThan(0);
+    expect((await app.inject({ method: 'GET', url: '/ready' })).statusCode).toBe(200);
+    await sql`UPDATE platform_actions SET state='running' WHERE id=${id}`;
+    await sql`UPDATE platform_actions SET state='failed' WHERE id=${id}`;
+    const report = await snapshot();
+    expect(report.actions).toMatchObject({ stalled: false, claimed: 1, failed: 1, verified: 0 });
+    expect(report.actions.approval_to_claim_p95_ms).toBeGreaterThanOrEqual(75000);
+    expect(report.actions.owner_wait_p95_ms).toBeGreaterThanOrEqual(100000);
+    expect(report.actions.remaining_at_claim_min_ms).toBeGreaterThan(0);
+    expect(JSON.stringify(report)).not.toContain('private');
+    await sql`UPDATE platform_action_transitions SET created_at=now()-interval '20 minutes' WHERE action_id=${id} AND state='running'`;
+    await sql`INSERT INTO platform_action_transitions(action_id,state) VALUES (${id},'running')`;
+    expect((await snapshot()).actions).toMatchObject({
+      claimed: 0,
+      approval_to_claim_p95_ms: null,
+      remaining_at_claim_min_ms: null,
+    });
   });
   const enqueue = (c: { id: string; token: string }, key = randomUUID()) =>
     post('/jobs', org.api_key, { connection_id: c.id, access_token: c.token }, key);
