@@ -6,11 +6,11 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 
 | Class and purpose | Clock and target | Removal |
 | --- | --- | --- |
-| Request logs, queue measurements, delivery diagnostics, rate and installation budgets, execution usage and dispatch events for troubleshooting and capacity | **14 days** from observation, or sooner when the counter window ends and reconciliation is complete | Delete raw entries and expired buckets. Retain only anonymous totals within the reporting window. |
+| Request logs, queue measurements, delivery diagnostics, rate and installation budgets, execution usage and dispatch measurements for troubleshooting and capacity | **14 days** from observation, or sooner when the counter window ends and reconciliation is complete | Delete raw entries and expired buckets. Retain only anonymous totals within the reporting window. |
 | Completed research, check steps, adapter output, outbox payloads, webhook bodies and provider responses for delivery and support | **14 days** from terminal status or receipt for incoming data | Delete content and transport metadata. Split out minimal audit facts before removing dependent rows. Avoid collecting provider bodies when normalized facts suffice. |
 | Account identifiers, agent profiles, organization settings, team memberships, GitHub bindings, event and connection configuration for active service | While required for active service, then **14 days** from closure, removal or disconnection | Revoke immediately. Delete personal fields and unused links, preserving only references required by unexpired evidence. Archiving disables use and starts the clock for obsolete configuration. |
 | Challenges, setup nonces, invites, transfers, codes, tokens, sessions, private credentials and passkeys for authentication | Enforce expiry or revocation immediately. Remove disposable proofs within **14 days** of expiry at the latest. Remove retired private credentials as soon as the operation ends. | Invalidate derived access first. Remove token and code rows before their parent. Clear browser sessions on sign-out. Never include secret material in export or audit output. |
-| Consent, withdrawals, recovery and team history, key versions, decisions, proposals, action attempts, transitions, receipts, reviews, verification results and qualification evidence for accountability | **30 days** from the recorded event, or final resolution for outstanding work | Remove evidence and dependent references in order. Use only necessary IDs, public key versions, outcomes, timestamps and digests. Remove operational content on its shorter schedule. |
+| Consent, withdrawals, recovery, dispatch stop and resume records, team history, key versions, decisions, proposals, action attempts, transitions, receipts, reviews, verification results and qualification evidence for accountability | **30 days** from the recorded event, or final resolution for outstanding work | Remove evidence and dependent references in order. Use only necessary IDs, public key versions, outcomes, timestamps and digests. Remove operational content on its shorter schedule. |
 | Backup archives, snapshots, recovery copies and associated per-copy recovery material for restoration | **7 days** from backup creation, including copies made later | Expire all copies and their individual recovery material. Do not destroy shared live keys. Record expiry confirmation without key values. |
 
 ## Exceptions and restoration
@@ -20,6 +20,12 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 - On a verified deletion request, revoke access and stop optional processing immediately. Delete scoped records within the applicable limit. Record exceptions and remaining backup expiry. Never cascade through another workspace's records.
 - Backup expiry can lag live deletion by up to seven days. Restore into isolation with dispatch disabled. Reapply revocations, deletion requests and expired deadlines before restoring access. Check counts and unresolved operations using the [restore procedure](local-operations.md). Keep a minimal deletion record until every affected backup has expired.
 - Downloaded files, public chain records and GitHub posts are outside database cleanup. Explain their separate control to the owner. Never promise removal of public history.
+
+## Workspace maintenance rehearsal
+
+The [team retention batch](../apps/api/src/team-retention.ts) defaults to a count-only preview. It considers invitations and transfers 336 hours after expiry and team history 720 hours after creation. Each transaction targets one workspace, at most 100 invitations and 100 history entries by default, plus one transfer. The maximum per collection is 500. An apply call requires explicit confirmation that no hold applies. Locked candidates are skipped. Repeat the preview after outstanding transactions finish.
+
+The [disposable test](../apps/api/test/platform-workflows.test.ts) checks a second workspace, active and expired records, rollback on a foreign-key conflict and preservation of membership and revocation state. No scheduler or public endpoint invokes this function. Hold review and restricted maintenance credentials must be in place before live use. Other data classes remain pending.
 
 ## Verification status
 

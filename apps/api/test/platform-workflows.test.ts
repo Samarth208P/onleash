@@ -1,3 +1,4 @@
+import { teamRetention } from '../src/team-retention.js';
 import { readFileSync } from 'node:fs';
 import { dispatchCommand } from '../src/dispatch-command.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
@@ -404,6 +405,57 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       workflows: { runtime },
       organizationRateLimit: 1000,
     });
+  });
+
+  it('previews and expires team records in isolated batches without removing access controls', async () => {
+    await sql`INSERT INTO platform_accounts(subject) VALUES ('former') ON CONFLICT DO NOTHING`;
+    for (const { organization_id: id } of [org, other]) {
+      await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${owner},'owner'),(${id},${stranger},'admin')`;
+      await sql`INSERT INTO platform_removed_members(organization_id,subject) VALUES(${id},'former')`;
+      await sql`INSERT INTO platform_transfers(organization_id,sender,recipient,expires_at) VALUES (${id},${owner},${stranger},now()-interval '15 days')`;
+      await sql`INSERT INTO platform_invitations(organization_id,issuer,recipient,role,token_hash,expires_at)
+ SELECT ${id},${owner},id,'member',gen_random_uuid()::text,now()-age_days*interval '1 day'
+ FROM platform_accounts CROSS JOIN unnest(ARRAY[16,15,13,-1]) AS age_days WHERE subject=${stranger}`;
+      await sql`INSERT INTO platform_team_history(organization_id,actor,operation,target,allowed,created_at)
+ SELECT ${id},${owner},'invite',id,true,now()-age_days*interval '1 day'
+ FROM platform_accounts CROSS JOIN unnest(ARRAY[32,31,29]) AS age_days WHERE subject=${stranger}`;
+    }
+    const id = org.organization_id;
+    const run = () => teamRetention(sql, id, { mode: 'apply', hold: false, batch: 1 });
+    expect(await teamRetention(sql, id)).toEqual({
+      applied: false,
+      invitations: 2,
+      transfers: 1,
+      history: 2,
+    });
+    await expect(teamRetention(sql, id, { mode: 'apply' })).rejects.toThrow('hold');
+    await expect(teamRetention(sql, id, { batch: 0 })).rejects.toThrow('batch');
+    // A later FK failure must roll back removals in the earlier tables too.
+    await sql`CREATE TABLE retention_guard (id uuid PRIMARY KEY REFERENCES platform_team_history(id))`;
+    await sql`INSERT INTO retention_guard SELECT id FROM platform_team_history WHERE organization_id=${id} ORDER BY created_at,id LIMIT 1`;
+    await expect(run()).rejects.toMatchObject({ code: '23503' });
+    await sql`DROP TABLE retention_guard`;
+    expect(await run()).toEqual({ applied: true, invitations: 1, transfers: 1, history: 1 });
+    expect(await run()).toEqual({ applied: true, invitations: 1, transfers: 0, history: 1 });
+    expect(await run()).toEqual({ applied: true, invitations: 0, transfers: 0, history: 0 });
+    expect(await teamRetention(sql, other.organization_id)).toEqual({
+      applied: false,
+      invitations: 2,
+      transfers: 1,
+      history: 2,
+    });
+    expect(await sql`SELECT id FROM platform_invitations WHERE organization_id=${id}`).toHaveLength(
+      2,
+    );
+    expect(
+      await sql`SELECT id FROM platform_team_history WHERE organization_id=${id}`,
+    ).toHaveLength(1);
+    expect(
+      await sql`SELECT subject FROM platform_memberships WHERE organization_id=${id}`,
+    ).toHaveLength(2);
+    expect(
+      await sql`SELECT subject FROM platform_removed_members WHERE organization_id=${id}`,
+    ).toHaveLength(1);
   });
   afterAll(async () => {
     await app?.close();
