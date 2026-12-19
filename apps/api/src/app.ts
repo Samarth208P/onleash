@@ -10,7 +10,7 @@ import { approvalTypedData } from '@leash/identity';
 import { verifyConsentSignature } from '@leash/operator';
 import { createReadinessCheck } from './readiness.js';
 import { createHmac, randomUUID } from 'node:crypto';
-import Fastify, { LogController } from 'fastify';
+import Fastify, { LogController, type FastifyReply } from 'fastify';
 import rateLimitPlugin from '@fastify/rate-limit';
 import { z, ZodError } from 'zod';
 import {
@@ -127,7 +127,26 @@ export function buildApp(options: AppOptions) {
   const signer = createResultSigner(options.signingKey);
   const tokenFor = (id: string) =>
     createHmac('sha256', options.setupSecret).update(`leash.setup.v1:${id}`).digest('base64url');
+  function responseHeaders(reply: FastifyReply, requestId: string) {
+    reply
+      .header('X-Request-Id', requestId)
+      .header('Cache-Control', 'no-store')
+      .header('Referrer-Policy', 'no-referrer')
+      .header('X-Content-Type-Options', 'nosniff');
+  }
   const app = Fastify({
+    // Router errors bypass onSend and the normal error handler. Never echo capability paths.
+    frameworkErrors(error, request, reply: FastifyReply) {
+      const status = error.statusCode ?? 500;
+      responseHeaders(reply, request.id);
+      reply.code(status).send({
+        error:
+          status >= 500
+            ? { code: 'internal_error', message: 'Request could not be processed' }
+            : { code: 'invalid_request', message: 'Invalid request' },
+        request_id: request.id,
+      });
+    },
     requestIdHeader: false,
     genReqId: () => randomUUID(),
     bodyLimit: 32_768,
@@ -167,11 +186,7 @@ export function buildApp(options: AppOptions) {
     else app.log.info(entry, 'Request completed');
   });
   app.addHook('onSend', async (request, reply) => {
-    reply
-      .header('X-Request-Id', request.id)
-      .header('Cache-Control', 'no-store')
-      .header('Referrer-Policy', 'no-referrer')
-      .header('X-Content-Type-Options', 'nosniff');
+    responseHeaders(reply, request.id);
   });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError)
