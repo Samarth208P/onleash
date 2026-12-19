@@ -2,6 +2,8 @@
 
 Start the [Docker preview](../owner-preview.md) to run the web app, API, local worker, managed runtime and PostgreSQL. The [demo](../../apps/web/src/app/demo/) keeps its sample state in the browser.
 
+The [threat model](threat-model.md) maps each workflow to its protected data, authorization checks and remaining release risks.
+
 ## From sign-in to receipt
 
 1. [Accounts](../../apps/api/src/accounts.ts) associate provider identities with owners. [Passkeys](../../apps/api/src/passkeys.ts) provide another sign-in method. Signing in does not authorize repository access.
