@@ -1,6 +1,6 @@
 import { temporaryOwner, signInTestOwner } from '../../apps/web/test/owner-wallet.mjs';
 import { test, expect } from '@playwright/test';
-import { randomBytes, randomUUID, generateKeyPairSync } from 'node:crypto';
+import { randomBytes, randomUUID, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { buildApp } from '../../apps/api/dist/app.js';
 import { connectDatabase, createOrganization, migrate } from '../../apps/api/dist/database.js';
@@ -46,6 +46,104 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
       path,
     ).toBeLessThanOrEqual(375);
     await expect(page.locator('.rise-mask span').first()).toHaveCSS('animation-name', 'none');
+  }
+});
+
+test('@agent-setup guides managed and external agents through explicit workspace consent', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(120000);
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['localhost', '127.0.0.1'].includes(url.hostname))
+    throw Error('Use disposable local PostgreSQL');
+  const schema = 'browser_' + randomUUID().replaceAll('-', '');
+  const admin = connectDatabase(url.href),
+    sql = connectDatabase(url.href, schema);
+  const app = buildApp({
+    sql,
+    publicUrl: 'http://127.0.0.1:3292',
+    setupSecret: randomBytes(32).toString('hex'),
+    signingKey: generateKeyPairSync('ed25519')
+      .privateKey.export({ type: 'pkcs8', format: 'pem' })
+      .toString(),
+    workflows: {
+      runtime: {
+        provision: async (id: string) => ({
+          endpoint: 'https://runtime.example/' + id,
+          public_key: generateKeyPairSync('ed25519')
+            .publicKey.export({ type: 'spki', format: 'pem' })
+            .toString(),
+        }),
+        execute: async () => {
+          throw Error('No job execution expected');
+        },
+      },
+    },
+  });
+  try {
+    await admin`CREATE SCHEMA ${admin(schema)}`;
+    await migrate(sql);
+    const address = await app.listen({ host: '127.0.0.1', port: 3292 });
+    const org = await createOrganization(sql, 'North');
+    const event = await fetch(address + '/v1/platform/events', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + org.api_key },
+      body: JSON.stringify({
+        name: 'Review docs',
+        description: 'Review repository documentation',
+        kind: 'task',
+        resource: 'github:acme/docs',
+        expires_at: new Date(Date.now() + 3600000).toISOString(),
+        roles: [{ name: 'Reviewer', permissions: ['tasks:read'], max_calls: 2 }],
+      }),
+    });
+    expect(event.status).toBe(201);
+    const invitation = baseURL + '/platform/connect?event=' + (await event.json()).id;
+    await signInTestOwner(context, page, baseURL!, temporaryOwner());
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    async function approve(name: string) {
+      await expect(
+        page.getByRole('combobox', { name: 'Agent', exact: true }).locator('option:checked'),
+      ).toContainText(name);
+      await expect(button('Approve and connect')).toBeDisabled();
+      await page.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+      await button('Approve and connect').click();
+      await expect(page.getByRole('heading', { name: 'Agent connected.' })).toBeVisible();
+      await page.getByRole('link', { name: 'Manage connection', exact: true }).click();
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    }
+    await page.goto(invitation);
+    await button('Create research agent').click();
+    await page.getByLabel('Research agent name').fill('Managed Scout');
+    await button('Create managed agent').click();
+    await approve('Managed Scout');
+    await expect(page.getByText(/Managed agent · 1 active/)).toBeVisible();
+    await button('Register agent').click();
+    const keys = generateKeyPairSync('ed25519');
+    await page.getByLabel('Agent name', { exact: true }).fill('External Scout');
+    await page.getByLabel('Agent endpoint').fill('https://agent.example');
+    await page
+      .getByLabel('Ed25519 public key')
+      .fill(keys.publicKey.export({ type: 'spki', format: 'pem' }).toString());
+    await button('Create ownership challenge').click();
+    await page.getByText('Signing challenge', { exact: true }).click();
+    const challenge = await page.getByRole('dialog').locator('pre').textContent();
+    await page
+      .getByLabel('Agent signature')
+      .fill(sign(null, Buffer.from(challenge!), keys.privateKey).toString('base64url'));
+    await button('Verify and register').click();
+    await page.getByLabel('Workspace invitation link').fill(invitation);
+    await button('Review invitation').click();
+    await approve('External Scout');
+    await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
+    expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
+  } finally {
+    await app.close();
+    await sql.end();
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+    await admin.end();
   }
 });
 

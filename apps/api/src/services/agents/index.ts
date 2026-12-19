@@ -11,6 +11,16 @@ import { ApiError } from '../../errors.js';
 
 const params = z.object({ id: z.string().uuid() });
 const missing = () => new ApiError(404, 'not_found', 'Agent unavailable');
+// Both registration paths verify key control. A paired assistant instead holds a
+// connection credential, which says nothing about who holds the signing key.
+export function agentAssurance(sql: Database) {
+  return sql`CASE WHEN a.managed THEN 'managed_runtime' ELSE 'external_key_proof' END AS key_control,
+    EXISTS (SELECT 1 FROM platform_connections c JOIN platform_events e ON e.id=c.event_id
+      JOIN organizations o ON o.id=e.organization_id JOIN platform_tokens t ON t.connection_id=c.id
+      WHERE c.agent_id=a.id AND t.token_hash LIKE 'mcp:%' AND NOT o.disabled
+      AND a.disabled_at IS NULL AND a.paused_at IS NULL AND c.revoked_at IS NULL AND e.closed_at IS NULL
+      AND least(c.expires_at,e.expires_at,t.expires_at)>now()) AS paired_assistant`;
+}
 export function registerAgents(
   app: FastifyInstance,
   sql: Database,
@@ -22,7 +32,8 @@ export function registerAgents(
     const who = await owner(header, bucket);
     const { id } = params.parse(input);
     const [agent] =
-      await sql`SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at,paused_at FROM platform_agents WHERE id=${id} AND owner=${who}`;
+      await sql`SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at,paused_at,
+        ${agentAssurance(sql)} FROM platform_agents a WHERE id=${id} AND owner=${who}`;
     if (!agent) throw missing();
     return { agent, id, who };
   }

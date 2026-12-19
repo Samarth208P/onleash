@@ -14,6 +14,7 @@ import {
 import { ApiError } from './errors.js';
 import { jsonValue, rateLimit, sha256, type Database } from './database.js';
 import { registerRotation } from './services/agents/rotation.js';
+import { agentAssurance } from './services/agents/index.js';
 import { registerPlatformWorkflows, type WorkflowOptions } from './platform-workflows.js';
 
 const uuid = z.string().uuid();
@@ -223,7 +224,8 @@ export function registerPlatform(
   app.get(prefix + '/agents', async (request) => {
     const who = await owner(request.headers.authorization);
     return pageOf(
-      await sql`WITH visible AS NOT MATERIALIZED (SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at,paused_at FROM platform_agents WHERE owner=${who}) ${pageOrder(sql, request.query, 200)}`,
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT id,name,description,endpoint,public_key,managed,created_at,disabled_at,paused_at,
+        ${agentAssurance(sql)} FROM platform_agents a WHERE owner=${who}) ${pageOrder(sql, request.query, 200)}`,
       200,
     );
   });

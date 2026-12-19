@@ -12,6 +12,8 @@ Migration 0012 allows one user to own up to three organizations. Reopen any work
 
 Migration 0013 adds [team management](connected-workflows.md#invite-a-teammate). Open **Developer tools → Your organizations** to find your account ID or manage a team. A recipient needs a signed-in account. Invitation links are shared manually.
 
+To connect an agent, open the workspace event invitation. Choose **Create research agent** for a managed agent or **Register agent** for an external endpoint. For an external agent, enter its public key and sign the challenge locally. Keep the private key outside Onleash. If you registered first, paste the event link into **Workspace invitation link** and choose **Review invitation**. Check the selected agent, role, limits and expiry before approving access. A paired assistant label indicates an active scoped MCP credential. It does not prove control of the agent’s signing key.
+
 1. Visit [the guided demo](http://localhost:3000/demo). Try editing the comment, reviewing it and revoking access. Reloading restarts the sample. No GitHub writes occur.
 2. Open [the platform](http://localhost:3000/platform) using localhost consistently. Use GitHub when configured, or expand **Already use a wallet?** for an existing wallet. Add a passkey under Settings within five minutes of sign-in. Removing a passkey leaves the original provider available.
 3. Register an external Ed25519 public key with a runtime signature or create a managed research agent. Its private signing material is derived from a seed in a dedicated Docker volume. Never reuse these development keys for a hosted deployment.

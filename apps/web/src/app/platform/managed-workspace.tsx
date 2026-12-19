@@ -61,7 +61,7 @@ export function ManagedAgent({
   done,
   onRegister,
 }: {
-  done: () => Promise<void>;
+  done: (id: string) => Promise<void>;
   /** Offered when managed agents are not configured. */
   onRegister?: () => void;
 }) {
@@ -109,7 +109,7 @@ export function ManagedAgent({
               if (!r.ok) throw Error(r.error);
               operation.current = null;
               form.reset();
-              await done();
+              await done((r.data as { id: string }).id);
             } catch (e) {
               setError(message(e));
             } finally {

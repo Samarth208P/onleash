@@ -201,6 +201,9 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
   });
   it('requires agent key proof, prevents reuse and keeps the registry owner-private', async () => {
     const a = await agent();
+    const assurance = { key_control: 'external_key_proof', paired_assistant: false };
+    expect((await get('/agents/' + a.id, ownerToken)).json()).toMatchObject(assurance);
+    expect((await get('/agents', ownerToken)).json().items).toMatchObject([assurance]);
     expect((await post('/agents', ownerToken, a.proof)).statusCode).toBe(403);
     expect((await get('/agents', strangerToken)).json().items).toEqual([]);
     expect((await post(`/agents/${a.id}/disable`, strangerToken, {})).statusCode).toBe(404);

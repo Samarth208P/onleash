@@ -132,7 +132,19 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       expect((await post('/actions', other.api_key, proposal, randomUUID())).statusCode).toBe(403);
       expect((await submit()).statusCode).toBe(202);
       const { code } = (await post('/owner/connections/' + b.id + '/mcp-pair', ownerToken)).json();
+      const profile = async () => (await get('/agents/' + b.agent_id, ownerToken)).json();
+      expect(await profile()).toMatchObject({
+        key_control: 'managed_runtime',
+        paired_assistant: false,
+      });
       const { access_token } = (await post('/mcp/exchange', ownerToken, { code })).json();
+      expect(await profile()).toMatchObject({
+        key_control: 'managed_runtime',
+        paired_assistant: true,
+      });
+      expect((await get('/agents', ownerToken)).json().items).toMatchObject([
+        { paired_assistant: true },
+      ]);
       const paired = await post(
         '/mcp/actions',
         access_token,
@@ -157,6 +169,8 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         'cancelled',
       );
       expect(paths).toHaveLength(2);
+      await post('/mcp/revoke', access_token);
+      expect(await profile()).toMatchObject({ paired_assistant: false });
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();

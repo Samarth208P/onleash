@@ -9,5 +9,5 @@ it('flags missing, skipped and expected-failure journeys independently of export
     { title: 'Optional', tags: [], passed: false, skipped: true },
   ]);
   expect(report.skipped).toEqual(['Passkey', 'Optional']);
-  expect(report.unverified).toEqual(['@workspace', '@archive', '@passkey']);
+  expect(report.unverified).toEqual(['@agent-setup', '@workspace', '@archive', '@passkey']);
 });

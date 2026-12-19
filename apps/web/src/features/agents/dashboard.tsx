@@ -871,7 +871,11 @@ export function AgentProfile({
   connections,
   refresh,
 }: {
-  agent: PlatformAgent & { paused_at?: string | null };
+  agent: PlatformAgent & {
+    paused_at?: string | null;
+    key_control?: 'managed_runtime' | 'external_key_proof';
+    paired_assistant?: boolean;
+  };
   connections: PlatformConnection[];
   refresh: () => Promise<void>;
 }) {
@@ -930,9 +934,14 @@ export function AgentProfile({
         )}
       </div>
       <p>
-        {agent.managed ? 'Managed' : 'External'} · {count} active{' '}
-        {count === 1 ? 'connection' : 'connections'}
+        {agent.managed
+          ? 'Managed agent'
+          : agent.key_control === 'external_key_proof'
+            ? 'External agent · Key proof verified'
+            : 'External agent'}{' '}
+        · {count} active {count === 1 ? 'connection' : 'connections'}
       </p>
+      {agent.paired_assistant && <p>Paired assistant · Scoped MCP credential</p>}
       <div className="owner-area">
         <div className="owner-tools">
           <button
@@ -1004,8 +1013,14 @@ export function AgentProfile({
               <p>
                 {agent.managed
                   ? 'Signing key held by onleash'
-                  : 'Key proven · Endpoint self-reported'}
+                  : 'The endpoint is self-reported. A signature proves control of the key only.'}
               </p>
+              {agent.paired_assistant && (
+                <p>
+                  Pairing authorizes a client through a connection. Its identity and signing key are
+                  unverified.
+                </p>
+              )}
               <code>{agent.id}</code>
             </details>
             {!agent.managed && !agent.disabled_at && (

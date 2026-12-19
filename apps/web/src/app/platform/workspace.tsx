@@ -9,6 +9,7 @@ import { AccountSecurity, SignInStatus } from '../auth/account-security';
 import { Effect, State, walletError } from '../../features/agents/status';
 import { EmergencyPause, PairingGuide } from '../../features/agents/controls';
 import { ConnectionCard } from '../../features/agents/connection-card';
+import { invitationPath } from '../../features/agents/invitation';
 import { Inbox, AgentProfile } from '../../features/agents/dashboard';
 import { ActionReviews } from '../../features/agents/action-reviews';
 import { DeskBar, Scene } from '../../features/agents/desk';
@@ -315,6 +316,7 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
 const sections = ['Home', 'Agents', 'Approvals', 'Activity', 'Settings', 'Developer tools'];
 const routes = ['owner-home', 'agents', 'approvals', 'activity', 'settings', 'developers'];
 function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Promise<void> }) {
+  const [created, setCreated] = useState('');
   const [agents, setAgents] = useState<PlatformAgent[]>([]),
     [connections, setConnections] = useState<PlatformConnection[]>([]),
     [error, setError] = useState(''),
@@ -353,6 +355,12 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
     return () => window.removeEventListener('hashchange', navigate);
   }, []);
   const home = view === 0;
+  async function registered(id: string) {
+    setDialog(null);
+    setCreated(id);
+    await load();
+    window.location.hash = 'agents';
+  }
   return (
     <div className="desk-body">
       <nav className="desk-nav" aria-label="Owner workspace">
@@ -421,14 +429,27 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                   </button>
                 </div>
               </div>
-              {view === 1 && <PairingGuide />}
+              {view === 1 && (
+                <>
+                  {created && agents.some((a) => a.id === created) && (
+                    <InvitationEntry
+                      agent={agents.find((a) => a.id === created)!}
+                      dismiss={() => setCreated('')}
+                    />
+                  )}
+                  <PairingGuide />
+                </>
+              )}
               {loading && !agents.length ? (
                 <p role="status">Loading agents…</p>
               ) : !agents.length ? (
                 <div className="platform-empty">
                   <img src="/art/pass.webp" alt="" width="76" height="92" />
                   <h3>No agents yet</h3>
-                  <p>Connect an assistant or create one.</p>
+                  <p>
+                    Create a managed research agent or register an external agent with a signing
+                    key. Then open a workspace invitation to choose its permissions.
+                  </p>
                   <a className="desk-inline" href={home ? '#agents' : '/demo'}>
                     {home ? 'See pairing instructions' : 'Try the guided demo'} ↗
                   </a>
@@ -452,27 +473,14 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                 open={dialog === 'managed'}
                 onClose={() => setDialog(null)}
               >
-                <ManagedAgent
-                  onRegister={() => setDialog('register')}
-                  done={async () => {
-                    setDialog(null);
-                    await load();
-                    window.location.hash = 'agents';
-                  }}
-                />
+                <ManagedAgent onRegister={() => setDialog('register')} done={registered} />
               </Dialog>
               <Dialog
                 title="Register external agent"
                 open={dialog === 'register'}
                 onClose={() => setDialog(null)}
               >
-                <RegisterAgent
-                  done={async () => {
-                    setDialog(null);
-                    await load();
-                    window.location.hash = 'agents';
-                  }}
-                />
+                <RegisterAgent done={registered} />
               </Dialog>
             </section>
           </>
@@ -495,7 +503,45 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
     </div>
   );
 }
-function RegisterAgent({ done }: { done: () => Promise<void> }) {
+function InvitationEntry({ agent, dismiss }: { agent: PlatformAgent; dismiss: () => void }) {
+  const [error, setError] = useState('');
+  return (
+    <form
+      className="platform-panel platform-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const link = String(new FormData(e.currentTarget).get('invitation') ?? '');
+        const path = invitationPath(link, window.location.origin, agent.id);
+        if (path) window.location.assign(path);
+        else setError('Enter a connection invitation from this Onleash site.');
+      }}
+    >
+      <h3>Connect {agent.name} to a workspace</h3>
+      <p>
+        Your agent is registered. Ask the workspace manager for an event invitation. You’ll review
+        access before connecting.
+      </p>
+      <label>
+        Workspace invitation link
+        <input
+          type="url"
+          required
+          name="invitation"
+          autoComplete="off"
+          placeholder="https://…/platform/connect?event=…"
+        />
+      </label>
+      <Notice text={error} error />
+      <div className="platform-actions">
+        <button className="btn black">Review invitation</button>
+        <button type="button" className="btn" onClick={dismiss}>
+          Connect later
+        </button>
+      </div>
+    </form>
+  );
+}
+function RegisterAgent({ done }: { done: (id: string) => Promise<void> }) {
   const [challenge, setChallenge] = useState<{ challenge_id: string; message: string } | null>(
       null,
     ),
@@ -559,7 +605,7 @@ function RegisterAgent({ done }: { done: () => Promise<void> }) {
             setBusy(true);
             setError('');
             try {
-              value(
+              const registered = value<{ id: string }>(
                 await platformWrite('/agents', 'owner', {
                   challenge_id: challenge.challenge_id,
                   signature: signature.trim(),
@@ -567,7 +613,7 @@ function RegisterAgent({ done }: { done: () => Promise<void> }) {
               );
               setChallenge(null);
               setSignature('');
-              await done();
+              await done(registered.id);
             } catch (e) {
               setError(errorText(e));
             } finally {
@@ -1288,8 +1334,10 @@ function Consent({
         ? 'Enter a valid call limit'
         : '';
 
-  const loadAgents = useCallback(async () => {
+  const [create, setCreate] = useState<'managed' | 'external' | null>(null);
+  const loadAgents = useCallback(async (newId?: string) => {
     setLoadingAgents(true);
+    setAgreed(false);
     setError('');
     try {
       const r = await platformRead('/agents', 'owner');
@@ -1297,7 +1345,13 @@ function Consent({
         (a) => !a.disabled_at && !('paused_at' in a && a.paused_at),
       );
       setAgents(a);
-      setAgent(a[0]?.id ?? '');
+      const requested = newId ?? /^#agent=([a-f0-9-]{36})$/.exec(window.location.hash)?.[1];
+      const match = requested ? a.find((item) => item.id === requested) : a[0];
+      setAgent(match?.id ?? '');
+      if (requested && !match)
+        setError(
+          'This agent is unavailable. Select an active agent or resume it in your workspace.',
+        );
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -1307,6 +1361,10 @@ function Consent({
   useEffect(() => {
     void loadAgents();
   }, [loadAgents]);
+  async function created(id: string) {
+    setCreate(null);
+    await loadAgents(id);
+  }
   if (complete)
     return (
       <div className="platform-panel">
@@ -1321,13 +1379,45 @@ function Consent({
     <section className="invite-review">
       <h2 className="sr-only">Review access</h2>
       <Notice text={error} error />
+      {!loadingAgents && !busy && (
+        <>
+          {!agents.length && (
+            <p>
+              First, create a managed research agent or prove ownership of your external agent’s
+              signing key. You’ll review this invitation before granting access.
+            </p>
+          )}
+          <div className="platform-actions">
+            <button type="button" className="btn" onClick={() => setCreate('managed')}>
+              Create research agent
+            </button>
+            <button type="button" className="btn" onClick={() => setCreate('external')}>
+              Register external agent
+            </button>
+          </div>
+        </>
+      )}
+      <Dialog
+        title="New research agent"
+        open={create === 'managed'}
+        onClose={() => setCreate(null)}
+      >
+        <ManagedAgent onRegister={() => setCreate('external')} done={created} />
+      </Dialog>
+      <Dialog
+        title="Register external agent"
+        open={create === 'external'}
+        onClose={() => setCreate(null)}
+      >
+        <RegisterAgent done={created} />
+      </Dialog>
       {loadingAgents ? (
         <p role="status">Loading your agents…</p>
       ) : !agents.length && error ? (
         <Button onClick={() => void loadAgents()}>Retry</Button>
       ) : !agents.length ? (
         <p>
-          <Link href="/platform#agents">Register or resume an agent</Link> before granting access.
+          Already registered? <Link href="/platform#agents">Manage or resume an agent</Link>.
         </p>
       ) : (
         <form
@@ -1375,6 +1465,7 @@ function Consent({
                 setAgent(e.target.value);
               }}
             >
+              {!agent && <option value="">Select an agent</option>}
               {agents.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} · {a.id.slice(0, 6)}…{a.id.slice(-4)}
