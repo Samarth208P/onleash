@@ -229,3 +229,49 @@ test('launcher finds root configuration from a package cwd and preserves argumen
     });
   });
 });
+test('the boundary inventory rejects missing, shared and unsafe deployment metadata without echoing it', async () => {
+  const checker = join(repo, 'scripts/check-environments.mjs');
+  const sample = JSON.parse(await readFile(join(repo, 'docs/environments.example.json'), 'utf8'));
+  await fixture(async (root) => {
+    const inventory = join(root, 'inventory.json');
+    const run = async (input) => {
+      await writeFile(inventory, JSON.stringify(input));
+      return execute(process.execPath, [checker, inventory]);
+    };
+    assert.match((await run(sample)).stdout, /distinct/);
+    for (const change of [
+      (x) => delete x.staging,
+      (x) => (x.production.secrets.workerDb = x.production.secrets.apiDb),
+      (x) => (x.staging.secrets.setup = 'ref:production/staging-setup'),
+      (x) => (x.staging.web = 'https://PRODUCTION.example.invalid.'),
+      (x) => (x.preview.api = 'http://127.0.0.1:3000'),
+      (x) => (x.production.api = x.staging.web.toUpperCase() + ':443/'),
+      (x) => (x.production.web = 'http://localhost:3000'),
+      (x) => (x.staging.web = 'https://secret-canary@example.test'),
+      (x) => (x.production.api = 'https://example.test/?secret-canary'),
+      (x) => (x.production.database = x.preview.database),
+      (x) => (x.staging.database = 'postgres://secret-canary@example.test/app'),
+      (x) => (x.preview.secrets.workerDb = x.production.secrets.signing),
+      (x) => (x.preview.secrets.setup = 'secret-canary'),
+      (x) => delete x.staging.secrets.githubLogin,
+      (x) => (x.staging.secrets['secret-canary'] = 'unexpected'),
+      (x) => (x.production.secrets = null),
+    ]) {
+      const input = globalThis.structuredClone(sample);
+      change(input);
+      await assert.rejects(
+        run(input),
+        (error) =>
+          error.code === 1 &&
+          error.stdout === '' &&
+          !error.stderr.includes('secret-canary') &&
+          /inventory/.test(error.stderr),
+      );
+    }
+    await writeFile(inventory, '{secret-canary');
+    await assert.rejects(
+      execute(process.execPath, [checker, inventory]),
+      (error) => error.code === 1 && !error.stderr.includes('secret-canary'),
+    );
+  });
+});

@@ -1,6 +1,6 @@
 # Owner platform preview
 
-Use Docker Desktop with Linux containers. Run these commands from the checkout containing this file. Ports 3000, 3002 and 5432 bind to loopback. The Compose project has its own PostgreSQL 17 volume. The one-shot init service applies migrations to this database only. The API and worker use a restricted database login. A separate worker starts after the API and managed runtime are healthy. See [worker operations](worker-operations.md) for checks and recovery.
+Use Docker Desktop with Linux containers. Run these commands from the checkout containing this file. Ports 3000, 3002 and 5432 bind to loopback. The Compose project has its own PostgreSQL 17 volume. The one-shot init service applies migrations to this database only. The API and worker use a restricted database login. A separate worker starts after the API and managed runtime are healthy. See [worker operations](worker-operations.md) for checks and recovery. Review the [environment inventory](environment-boundaries.md) before connecting any hosted service.
 
 ```sh
 node scripts/local-up.mjs --build

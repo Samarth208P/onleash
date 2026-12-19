@@ -1,0 +1,56 @@
+{
+  "preview": {
+    "web": "http://localhost:3000",
+    "api": "http://localhost:3002",
+    "database": "db:onleash-preview",
+    "secrets": {
+      "migrationDb": "ref:preview/migrationdb",
+      "apiDb": "ref:preview/apidb",
+      "workerDb": "ref:preview/apidb",
+      "signing": "ref:preview/signing",
+      "setup": "ref:preview/setup",
+      "runtime": "ref:preview/runtime",
+      "agentSeed": "ref:preview/agentseed",
+      "githubLogin": "ref:preview/githublogin",
+      "githubInstall": "ref:preview/githubinstall",
+      "githubWebhook": "ref:preview/githubwebhook",
+      "githubSigning": "ref:preview/githubsigning"
+    }
+  },
+  "staging": {
+    "web": "https://staging.example.invalid",
+    "api": "https://api.staging.example.invalid",
+    "database": "db:onleash-staging",
+    "secrets": {
+      "migrationDb": "ref:staging/migrationdb",
+      "apiDb": "ref:staging/apidb",
+      "workerDb": "ref:staging/workerdb",
+      "signing": "ref:staging/signing",
+      "setup": "ref:staging/setup",
+      "runtime": "ref:staging/runtime",
+      "agentSeed": "ref:staging/agentseed",
+      "githubLogin": "ref:staging/githublogin",
+      "githubInstall": "ref:staging/githubinstall",
+      "githubWebhook": "ref:staging/githubwebhook",
+      "githubSigning": "ref:staging/githubsigning"
+    }
+  },
+  "production": {
+    "web": "https://production.example.invalid",
+    "api": "https://api.production.example.invalid",
+    "database": "db:onleash-production",
+    "secrets": {
+      "migrationDb": "ref:production/migrationdb",
+      "apiDb": "ref:production/apidb",
+      "workerDb": "ref:production/workerdb",
+      "signing": "ref:production/signing",
+      "setup": "ref:production/setup",
+      "runtime": "ref:production/runtime",
+      "agentSeed": "ref:production/agentseed",
+      "githubLogin": "ref:production/githublogin",
+      "githubInstall": "ref:production/githubinstall",
+      "githubWebhook": "ref:production/githubwebhook",
+      "githubSigning": "ref:production/githubsigning"
+    }
+  }
+}
