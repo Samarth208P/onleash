@@ -2,25 +2,24 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 88 of 219 tasks complete.** 131 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 95 of 219 tasks complete.** 124 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 88 | 99 |
-| P1 · Production improvements | 15 | 0 | 15 |
+| P0 · Required for launch | 187 | 94 | 93 |
+| P1 · Production improvements | 15 | 1 | 14 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · OPS-009** — Measure local service and provider headroom.
+**Current focus · SEC-009** — Define retention and backup expiry targets.
 
 | Next eligible work | First action |
 | --- | --- |
-| SEC-009 | Define data lifetimes and deletion. |
-| SAAS-009 | Explain blocked operations and safe retry options. |
-| UX-001 | Inventory web entry routes. |
-| INT-001 | Review API contracts against positive and negative fixtures. |
+| INT-001 | Verify API boundary fixtures. |
+| SAAS-010 | Scope operator suspension and recovery. |
+| DATA-008 | Separate wait and execution times. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
 
@@ -232,7 +231,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · d1f54ff · [Stalled dispatch](../apps/api/test/platform-workflows.test.ts) detected after 75 seconds with healthy readiness.
 - [x] OPS-008 · P0 · Done · OPS-007, WORK-012 — Monitor queues → Show oldest approved work, expired leases, dead deliveries and unresolved reviews.
   - Codex · 19 December 2026 · 268f48f · [Queue snapshots](../apps/api/test/platform-workflows.test.ts) cover oldest approval, expired lease, dead delivery and review resolution.
-- [ ] OPS-009 · P0 · Ready · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
+- [x] OPS-009 · P0 · Done · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
+  - Codex · 19 December 2026 · 8399f35 · [Local operations](local-operations.md) report API errors and latency, database pressure, storage and installation headroom. Checked on disposable PostgreSQL 17.
 - [ ] OPS-010 · P0 · Blocked · OPS-008, OPS-009, OPS-003 — Exercise operational alerts → Needs monitored destination. Stalled dispatch alerts a named contact within 60 seconds.
 - [ ] OPS-011 · P0 · Ready · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
 - [ ] OPS-012 · P0 · Ready · OPS-011 — Protect recovery material → Restore signing keys, seeds, roles and secrets from separately protected copies.
@@ -260,16 +260,20 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 5888e73 · [Workspace journey](../tests/e2e/owner.spec.ts) checked remaining allowance. [API checks](../apps/api/test/plan.test.ts) verified UTC reset.
 - [x] SAAS-007 · P0 · Done · SAAS-003, WORK-004 — Isolate capacity → Saturate one tenant while a second continues making progress.
   - Codex · 19 December 2026 · 0ef9306 · [Capacity checks](../apps/api/test/plan.test.ts) admitted work in a second workspace after the first reached both daily ceilings.
-- [ ] SAAS-008 · P0 · Ready · SAAS-003, SAAS-012 — Apply infrastructure thresholds → Exercise 50, 75 and 90 percent responses with synthetic readings.
-- [ ] SAAS-009 · P0 · Ready · SAAS-006 — Explain blocked operations → Show actionable quota, service outage and retry states without exposing tenant data.
+- [x] SAAS-008 · P0 · Done · SAAS-003, SAAS-012 — Apply infrastructure thresholds → Exercise 50, 75 and 90 percent responses with synthetic readings.
+  - Codex · 19 December 2026 · 0cf12d7 · [Admission tests](../apps/api/test/platform-workflows.test.ts) exercise 50%, 75% and 90%, replay, revocation and new registrations.
+- [x] SAAS-009 · P0 · Done · SAAS-006 — Explain blocked operations → Show actionable quota, service outage and retry states without exposing tenant data.
+  - Codex · 19 December 2026 · 0cf12d7 · [Web recovery tests](../apps/web/test/action-reviews.test.ts) replace raw outage and limit responses with safe guidance. Chromium exercised cancellation and recovery.
 - [ ] SAAS-010 · P0 · Ready · ORG-015 — Suspend and reactivate workspaces → Only authorized service operators can act, with reason, actor, time and review trail.
 - [ ] SAAS-011 · P0 · Verification · SAAS-008, SAAS-010 — Preserve safety controls → Users can sign in, revoke and export permitted records while new work is capped.
-- [ ] SAAS-012 · P0 · Ready · OPS-009 — Forecast costs → Project monthly consumption per limited resource and flag missing measurements.
+- [x] SAAS-012 · P0 · Done · OPS-009 — Forecast costs → Project monthly consumption per limited resource and flag missing measurements.
+  - Codex · 19 December 2026 · 7225031 · [Capacity forecast](capacity.md) covers seven resources, missing readings and projected overages with synthetic measurements.
 - [ ] SAAS-013 · P1 · Ready · SAAS-002 — Plan future paid migration → Document entitlements and grandfathering without adding payment collection.
 
 ## 9 · Design and usability
 
-- [ ] UX-001 · P0 · Ready · BASE-008 — Map entry routes → Inventory links, stale redirects, demo, legacy portal and current workspace destinations.
+- [x] UX-001 · P0 · Done · BASE-008 — Map entry routes → Inventory links, stale redirects, demo, legacy portal and current workspace destinations.
+  - Codex · 19 December 2026 · c90483f · [Entry map](entry-routes.md) covers 24 pages and handlers. The documentation check rejects stale or missing routes.
 - [ ] UX-002 · P1 · Ready · UX-001 — Unify interface components → Review forms, dialogs, type, spacing, status labels and interaction feedback across core routes.
 - [ ] UX-003 · P0 · Ready · UX-001 — Clarify landing page → One primary path leads to real onboarding with legacy experiences clearly identified.
 - [ ] UX-004 · P0 · Verification · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
@@ -296,8 +300,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 81f07be · [Metrics reconciliation](../apps/api/test/metrics-reconciliation.test.ts) covered 120 jobs, two workspaces, retries, cancellations and missing timestamps.
 - [ ] DATA-002 · P1 · Ready · DATA-001 — Version evaluation fixtures → Store task, evaluator and runtime versions with repeatable expected results.
 - [ ] DATA-003 · P1 · Ready · DATA-002 — Distinguish execution and verification → Report completion, policy compliance and provider proof separately, including unknowns.
-- [ ] DATA-004 · P0 · Verification · DATA-001 — Exercise large exports → Record peak memory, cancellation, retry and 20,007 distinct rows over two files.
-- [ ] DATA-005 · P1 · Ready · DATA-004 — Define snapshot guarantees → Document page consistency and require stable membership for evidence-grade exports.
+- [x] DATA-004 · P0 · Done · DATA-001 — Exercise large exports → Record peak memory, cancellation, retry and 20,007 distinct rows over two files.
+  - Codex · 19 December 2026 · e75b6f7 · [Chromium export](../tests/e2e/owner.spec.ts) reconciled 20,000 and seven distinct IDs against PostgreSQL after cancellation and retry. Sampled JS heap grew from 22,740,136 to a peak of 30,242,844 bytes at 100 ms intervals. Native allocations and intervening spikes are excluded.
+- [x] DATA-005 · P1 · Done · DATA-004 — Define snapshot guarantees → Document page consistency and require stable membership for evidence-grade exports.
+  - Codex · 19 December 2026 · c90483f · [Export consistency](../apps/api/src/services/agents/README.md#export-consistency) requires independent reconciliation against a stable source.
 - [ ] DATA-006 · P0 · Verification · AGENT-006 — Validate key history → Independent verifier identifies issuing key and affected compromise periods.
 - [ ] DATA-007 · P1 · Ready · SEC-009 — Measure onboarding → Track aggregate completion and drop-off using approved fields and retention.
 - [ ] DATA-008 · P1 · Ready · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.

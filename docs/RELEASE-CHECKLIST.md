@@ -16,6 +16,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Local progress on 19 December 2026
 
+Local capacity, export and entry routes · 585 Vitest tests and seven Chromium journeys passed. [Capacity thresholds](capacity.md) used synthetic inputs. The [export journey](../tests/e2e/owner.spec.ts) reconciled 20,007 decision IDs in two files. Hosted metering, recovery and operator controls remain open.
+
 The [approval race](../tests/e2e/owner.spec.ts) at `9a36319` passed in isolated Chromium sessions. The build, 566 Vitest cases and all seven browser tests passed. The [release guard](../scripts/check-release.mjs) at `a5cdcbd` passed all three local checks. These checks do not establish live provider behavior.
 
 At `5888e73` the production build, type checks, lint, compiled smoke, 565 Vitest cases and six Chromium journeys passed locally. The [usage migration](../apps/api/migrations/0028_execution_usage.sql) requires updated grants and a staging backfill rehearsal. Launch settings still require capacity measurements.
