@@ -747,6 +747,7 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
       </>
     );
   const canManage = workspace.role !== 'member';
+  const usage = workspace.usage;
   return (
     <>
       <div className="platform-account">
@@ -787,6 +788,43 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
         </div>
       </div>
       <Notice text={error} error />
+      {canManage && usage && (
+        <section className="platform-section">
+          <h2>Workspace usage</h2>
+          <p>
+            {usage.remaining_executions} of {usage.limits.dailyExecutions} executions left today ·{' '}
+            {usage.executions} used
+          </p>
+          <p>
+            {usage.remaining_comments} of {usage.limits.dailyComments} comments left today ·{' '}
+            {usage.comments} used
+          </p>
+          <p>
+            Each comment also uses one execution. Both limits reset on{' '}
+            <time dateTime={usage.resets_at}>{usage.resets_at.slice(0, 10)} at 00:00 UTC</time>.
+          </p>
+          {usage.remaining_executions === 0 ? (
+            <p role="status">
+              Daily execution limit reached. Wait for the reset before requesting new work.
+            </p>
+          ) : usage.remaining_comments === 0 ? (
+            <p role="status">Daily comment limit reached. Reads can still run.</p>
+          ) : null}
+          <details>
+            <summary>Workspace limits</summary>
+            <p>
+              {usage.members} of {usage.limits.members} members · {usage.agents} of{' '}
+              {usage.limits.connectedAgents} connected agents · {usage.installations} of{' '}
+              {usage.limits.installations} GitHub installations
+            </p>
+            <p>
+              Paused agents keep their seat. Each connection allows up to{' '}
+              {usage.limits.outstandingProposals} open proposals, subject to remaining calls. These
+              limits do not reset daily.
+            </p>
+          </details>
+        </section>
+      )}
       <section className="platform-section">
         <div className="platform-section-head">
           <h2>Your events and tasks</h2>

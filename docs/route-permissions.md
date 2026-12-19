@@ -34,7 +34,7 @@ The [route tests](../apps/api/test/route-permissions.test.ts) compare this table
 | `GET /v1/platform/capabilities` | Public | Service metadata or public keys | public |
 | `GET /v1/platform/connect-sessions/:id` | Invitation holder | Event or live handoff preview by ID | unknown-id |
 | `GET /v1/platform/events/:id` | Invitation holder | Event or live handoff preview by ID | unknown-id |
-| `GET /v1/platform/events` | Reader | Current workspace and its events | anonymous |
+| `GET /v1/platform/events` | Reader | Workspace context, usage limited to managers and integrations | anonymous |
 | `GET /v1/platform/jobs/:id` | Manager | Workspace jobs | anonymous |
 | `GET /v1/platform/jobs` | Manager | Workspace jobs | anonymous |
 | `GET /v1/platform/mcp/actions/:id` | MCP client | Own token or matching action | mcp |

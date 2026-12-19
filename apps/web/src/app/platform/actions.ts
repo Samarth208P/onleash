@@ -145,7 +145,28 @@ export async function platformRead(
     data = result.data;
   }
 }
+const count = z.number().int().nonnegative();
 const workspaceSchema = z.object({
+  usage: z
+    .object({
+      executions: count,
+      comments: count,
+      remaining_executions: count,
+      remaining_comments: count,
+      resets_at: z.string().datetime(),
+      members: count,
+      agents: count,
+      installations: count,
+      limits: z.object({
+        dailyExecutions: count,
+        dailyComments: count,
+        members: count,
+        connectedAgents: count,
+        installations: count,
+        outstandingProposals: count,
+      }),
+    })
+    .optional(),
   organization_id: z.string().uuid(),
   name: z.string(),
   role: z.enum(['owner', 'admin', 'member', 'integration']),

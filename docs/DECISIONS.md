@@ -52,6 +52,16 @@ Removing a member also revokes that account's agent connections in the workspace
 | External comments | 10 | Subset of daily actions per workspace |
 | Outstanding proposals | 20 | Per connection, subject to remaining grant capacity |
 
+### Accounting rules · 19 December 2026
+
+The [server plan](../apps/api/src/plan.ts) supplies launch values. The database additionally enforces one active GitHub installation. Change that invariant only with a corresponding migration. A paused agent retains its seat because resuming restores access. Multiple live grants for the same agent share one seat. When all its grants are expired, closed, exhausted or revoked, a new agent can use that seat.
+
+[Migration 0028](../apps/api/migrations/0028_execution_usage.sql) records the first dispatch of a GitHub read or comment and the first claim of a research job. It imports earlier first attempts and known job starts. Pause workers during migration, refresh grants and restart only compatible builds. Measure the backfill against staging history before rollout.
+
+Each claim and daily charge commit together. Jobs and comments compete for the same execution allowance. Comment capacity is the lower of remaining executions and remaining comments. A queued research job still uses its separate connection allowance when accepted. Each retry of an existing operation retains its original day. An exhausted daily allowance cancels new work at claim without a provider call. An operation already sent may still require reconciliation after a reset.
+
+Owners, admins and integration principals can refresh Workspace usage to see counters, seat use and the UTC reset. Ordinary member sessions exclude these aggregates. Counts are snapshots. A pending proposal does not guarantee capacity. See [concurrency checks](../apps/api/test/plan.test.ts) and [browser role checks](../tests/e2e/owner.spec.ts).
+
 Enforce whichever applicable limit is tighter. Reserve execution authority once at claim time. Retry and read-back for the same logical operation must not double charge. Pending requests, rejected proposals and status checks do not reserve executions. Keep counters server-side, display reset times in the UI and verify them against concurrent database fixtures. These are proposed rollout settings awaiting OPS-018 and OPS-019.
 
 | Infrastructure allowance used | Response |

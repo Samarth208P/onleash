@@ -292,6 +292,13 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
       await expect(page.getByRole('heading', { name: name + ' only' })).toBeVisible();
       await expect(page.getByRole('heading', { name: / only$/ })).toHaveCount(1);
       await expect(button('Create event')).toHaveCount(role === 'member' ? 0 : 1);
+      await expect(page.getByRole('heading', { name: 'Workspace usage' })).toHaveCount(
+        role === 'member' ? 0 : 1,
+      );
+      if (role === 'admin') {
+        await expect(page.getByText(/50 of 50 executions left/)).toBeVisible();
+        await expect(page.getByText(/10 of 10 comments left/)).toBeVisible();
+      }
       await expect(page.getByRole('link', { name: 'Qualification requests' })).toHaveCount(
         role === 'member' ? 0 : 1,
       );

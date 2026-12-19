@@ -925,6 +925,17 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       const events = (await get('/events', token)).json().items;
       expect(events).toHaveLength(1);
       const manager = role !== 'member';
+      const { usage } = (await get('/organization/context', token)).json();
+      if (manager)
+        expect(usage).toMatchObject({
+          executions: 0,
+          comments: 0,
+          remaining_executions: 50,
+          remaining_comments: 10,
+          agents: 1,
+          members: 1,
+        });
+      else expect(usage).toBeUndefined();
       await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${id},123,11,'Samarth208P/Leash',1,true,true)`;
       vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
         .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
@@ -1259,6 +1270,23 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(view.state).toBe('cancelled');
     expect(view.result).toBeNull();
   });
+  it('cancels over-budget research before contacting the runtime', async () => {
+    const c = await connected();
+    const job = (await enqueue(c)).json();
+    await sql`INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
+      SELECT ${org.organization_id},gen_random_uuid(),'read',now() FROM generate_series(1,50)`;
+    await runPlatformJobOnce(sql, runtime);
+    expect(runtime.execute).not.toHaveBeenCalled();
+    expect(await sql`SELECT state,error FROM platform_jobs WHERE id=${job.id}`).toMatchObject([
+      { state: 'cancelled', error: 'daily_limit' },
+    ]);
+    expect((await get('/organization/context', org.api_key)).json().usage).toMatchObject({
+      executions: 50,
+      comments: 0,
+      remaining_executions: 0,
+      remaining_comments: 0,
+    });
+  });
   it('bounds retry count and keeps provider secrets out of errors', async () => {
     const c = await connected(),
       job = (await enqueue(c)).json();
@@ -1269,6 +1297,9 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     }
     const view = (await get('/jobs/' + job.id, org.api_key)).json();
     expect(view.state).toBe('failed');
+    expect(await sql`SELECT operation_id FROM platform_execution_usage`).toEqual([
+      { operation_id: job.id },
+    ]);
     expect(JSON.stringify(view)).not.toContain('secret-provider-value');
     expect(
       (await sql`SELECT used_calls FROM platform_connections WHERE id=${c.id}`)[0]!.used_calls,

@@ -1,3 +1,4 @@
+import { planSnapshot } from './plan.js';
 import { registerGithubWebhook } from './github-webhook.js';
 import { deadDeliveries, retryDelivery } from './outbox.js';
 import { workspaceAccess } from './workspace-policy.js';
@@ -239,7 +240,12 @@ export function buildApp(options: AppOptions) {
   );
   app.get('/v1/platform/organization/context', async (request) => {
     const { id, name, role } = await authorize(request.headers.authorization, 'events.read');
-    return { organization_id: id, name, role };
+    return {
+      organization_id: id,
+      name,
+      role,
+      usage: role === 'member' ? undefined : await planSnapshot(sql, id),
+    };
   });
   registerPlatform(app, sql, publicUrl.origin, authenticate, {
     authenticateDashboard,
