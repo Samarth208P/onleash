@@ -28,7 +28,7 @@ type Case = {
 };
 type Page = { items: Case[]; next_cursor: string | null };
 
-function ReviewCase({
+export function ReviewCase({
   item,
   closed,
   onSaved,
@@ -37,6 +37,8 @@ function ReviewCase({
   closed: boolean;
   onSaved: () => void;
 }) {
+  const resolution = item.reviews.find((review) => review.outcome !== 'inconclusive')?.outcome;
+  const [needsRefresh, setNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
@@ -65,6 +67,22 @@ function ReviewCase({
           {item.issue ? ' #' + item.issue : ''} ↗
         </a>
       </h3>
+      <small>
+        Request ID <code>{item.id}</code>
+      </small>
+      {closed && (
+        <p role="status">
+          This owner observation closed the review without retrying the action. It does not create a
+          verified receipt.{' '}
+          {resolution === 'confirmed'
+            ? item.marker
+              ? 'The owner found the comment. Do not repost.'
+              : 'The owner confirmed the result.'
+            : resolution === 'not_found'
+              ? 'The owner found no match. If the work is still needed, check GitHub again before asking for a new request.'
+              : 'Check the recorded evidence before acting.'}
+        </p>
+      )}
       {item.body && <blockquote dir="auto">{item.body}</blockquote>}
       {item.marker && <code>{item.marker}</code>}
       <h4>Execution attempts</h4>
@@ -101,7 +119,7 @@ function ReviewCase({
             className="platform-form"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (busy) return;
+              if (busy || needsRefresh) return;
               const form = new FormData(e.currentTarget);
               setBusy(true);
               setError('');
@@ -111,11 +129,19 @@ function ReviewCase({
                   evidence: form.get('evidence'),
                 });
                 if (!r.ok) {
-                  setError(r.error);
+                  setNeedsRefresh(!!(r.conflict || r.unconfirmed));
+                  setError(
+                    r.conflict
+                      ? 'This case changed. Refresh reviews and check closed cases before recording another observation.'
+                      : r.unconfirmed
+                        ? 'Refresh reviews to check whether this observation was saved.'
+                        : r.error,
+                  );
                   return;
                 }
                 onSaved();
               } catch {
+                setNeedsRefresh(true);
                 setError('Refresh the list to check whether this observation was saved.');
               } finally {
                 setBusy(false);
@@ -149,7 +175,7 @@ function ReviewCase({
               />
             </label>
             {error && <p role="alert">{error}</p>}
-            <button className="btn black" disabled={busy}>
+            <button className="btn black" disabled={busy || needsRefresh}>
               {busy ? 'Saving…' : 'Record review'}
             </button>
           </form>

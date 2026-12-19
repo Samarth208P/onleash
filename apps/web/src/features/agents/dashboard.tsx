@@ -136,14 +136,24 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
         decision,
         digest: request.digest,
       });
-      if (!result.ok) throw Error(result.error);
+      if (!result.ok) {
+        setFailure(request.id);
+        setError(
+          result.conflict
+            ? 'This request changed, expired or was already decided. Refresh the inbox to see its latest state.'
+            : result.unconfirmed
+              ? 'Decision unconfirmed. Refresh the inbox before taking further action.'
+              : result.error,
+        );
+        return;
+      }
       setItems((previous) =>
         previous.map((item) => (item.id === request.id ? (result.data as Proposal) : item)),
       );
       setHistory(true);
-    } catch (error) {
+    } catch {
       setFailure(request.id);
-      setError(message(error) + ' Refresh before retrying.');
+      setError('Decision unconfirmed. Refresh the inbox before taking further action.');
     } finally {
       setDeciding(undefined);
       setBusy(false);
@@ -222,7 +232,7 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
             reload((n) => n + 1);
           }}
         >
-          {error ? 'Retry' : 'Refresh inbox'}
+          Refresh inbox
         </button>
       </section>
     </>

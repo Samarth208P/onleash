@@ -15,14 +15,16 @@ export function useClock() {
 
 const descriptions: Record<string, string> = {
   expired: 'Time ran out. Ask the app for a new request.',
-  cancelled: 'Cancelled before completion.',
+  cancelled: 'Cancelled. Check the connection and permissions before requesting new work.',
   rejected: 'You rejected this request.',
   approved: 'Approved once. Waiting for execution.',
   running: 'The app is working on this request.',
-  unknown: 'Outcome unknown. Check the provider before taking further action.',
+  unknown:
+    'GitHub may have received this request. Wait for the worker to check the result. Do not resubmit.',
   manual_review:
-    'Automatic verification stopped. Check open and closed execution reviews under Approvals before taking further action.',
-  failed: 'Execution failed. Review the activity before trying again.',
+    'Automatic checks stopped. Match this request ID in Execution reviews under Approvals. Check open and closed cases before acting.',
+  failed:
+    'Execution failed. Check access and recent GitHub activity before asking for a new request.',
   verified: 'The result was verified.',
 };
 
@@ -104,7 +106,11 @@ export function Review({
       )}
       {state === 'pending' ? (
         <div className="owner-tools">
-          {failed && <span role="alert">Refresh to verify this decision.</span>}
+          {failed && (
+            <span role="alert">
+              Check All outcomes for the latest decision before acting again.
+            </span>
+          )}
           <button
             title={reason || undefined}
             disabled={!!reason}
@@ -114,8 +120,8 @@ export function Review({
             {pending === 'approve' ? <State tone="busy">Approving…</State> : 'Approve once'}
           </button>
           <button
-            title={busy || !now ? reason : undefined}
-            disabled={busy || !now}
+            title={failed || busy || !now ? reason : undefined}
+            disabled={failed || busy || !now}
             onClick={() => onDecision('reject')}
           >
             {pending === 'reject' ? <State tone="busy">Rejecting…</State> : 'Reject'}
@@ -124,6 +130,11 @@ export function Review({
         </div>
       ) : (
         <p role="status">{descriptions[state] ?? 'Status unavailable. Refresh for updates.'}</p>
+      )}
+      {(state === 'manual_review' || state === 'unknown') && (
+        <small>
+          Request ID <code>{request.id}</code>
+        </small>
       )}
       {state === 'verified' && receipt && /^https:\/\/github\.com\//i.test(receipt.url) && (
         <a href={receipt.url} target="_blank" rel="noreferrer">

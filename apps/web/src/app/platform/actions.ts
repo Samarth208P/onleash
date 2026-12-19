@@ -16,7 +16,9 @@ const cookieOptions = {
   path: '/platform',
   maxAge: 3600,
 };
-type Reply = { ok: true; data: unknown } | { ok: false; error: string; rateLimited?: boolean };
+type Reply =
+  | { ok: true; data: unknown }
+  | { ok: false; error: string; rateLimited?: boolean; conflict?: boolean; unconfirmed?: boolean };
 async function call(
   path: string,
   method: 'GET' | 'POST',
@@ -49,6 +51,7 @@ async function call(
       return {
         ok: false,
         rateLimited: response.status === 429,
+        conflict: response.status === 409,
         error: error.success ? error.data.error.message : 'This action could not be completed.',
       };
     }
@@ -56,6 +59,7 @@ async function call(
   } catch {
     return {
       ok: false,
+      unconfirmed: true,
       error:
         'The Leash API is unavailable. Your changes have not been confirmed. Retry when it reconnects.',
     };

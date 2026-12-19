@@ -1,0 +1,94 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it, vi } from 'vitest';
+import { sample } from '../src/features/agents/owner';
+import { Review } from '../src/features/agents/review';
+import { ReviewCase } from '../src/features/agents/action-reviews';
+import { platformWrite } from '../src/app/platform/actions';
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: () => ({ value: 'owner-session' }) }),
+}));
+
+const now = Date.now();
+const request = sample(now);
+function card(state: string, failed = false) {
+  return renderToStaticMarkup(
+    createElement(Review, {
+      request: { ...request, state },
+      now,
+      busy: false,
+      failed,
+      onDecision: () => {},
+    }),
+  );
+}
+
+it('blocks both choices on an unconfirmed decision until a fresh read', () => {
+  const html = card('pending', true);
+  expect(html.match(/<button[^>]*disabled/g)).toHaveLength(2);
+  expect(html).toContain('All outcomes');
+});
+it('distinguishes failed and unknown outcomes without offering an unsafe retry', () => {
+  expect(card('expired')).toContain('new request');
+  expect(card('failed')).toContain('Check access');
+  expect(card('unknown')).toContain('Do not resubmit');
+  expect(card('manual_review')).toContain('closed cases');
+  for (const state of ['expired', 'failed', 'unknown', 'manual_review'])
+    expect(card(state)).not.toContain('<button');
+});
+function observation(outcome: 'confirmed' | 'not_found' | 'inconclusive') {
+  return renderToStaticMarkup(
+    createElement(ReviewCase, {
+      closed: outcome !== 'inconclusive',
+      onSaved: () => {},
+      item: {
+        ...request,
+        state: 'manual_review',
+        marker: 'hidden',
+        attempts: [],
+        reviews: [
+          { outcome, reviewer: 'owner', evidence: 'observed', created_at: request.expires_at },
+        ],
+      },
+    }),
+  );
+}
+it('distinguishes final observations from receipts and keeps inconclusive cases open', () => {
+  for (const outcome of ['confirmed', 'not_found'] as const) {
+    const html = observation(outcome);
+    expect(html).toContain('owner observation');
+    expect(html).not.toContain('Record review');
+  }
+  expect(observation('not_found')).toContain('new request');
+  expect(observation('confirmed')).toContain('Do not repost');
+  expect(observation('inconclusive')).toContain('Record review');
+});
+it('identifies a stale decision from the API conflict status', async ({ onTestFinished }) => {
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ error: { message: 'Changed' } }, { status: 409 })),
+  );
+  expect(
+    await platformWrite('/actions/323b111e-262a-4f5c-9a2f-3097d9e3368d/decision', 'owner', {
+      decision: 'approve',
+      digest: '0'.repeat(64),
+    }),
+  ).toMatchObject({ ok: false, conflict: true });
+});
+
+it('flags interrupted review saves so a fresh read is required', async ({ onTestFinished }) => {
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network failure')));
+  expect(
+    await platformWrite('/owner/action-reviews/323b111e-262a-4f5c-9a2f-3097d9e3368d', 'owner', {
+      outcome: 'inconclusive',
+      evidence: 'No match',
+    }),
+  ).toMatchObject({ ok: false, unconfirmed: true });
+});
