@@ -2,26 +2,26 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 69 of 219 tasks complete.** 150 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 73 of 219 tasks complete.** 146 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 69 | 118 |
+| P0 · Required for launch | 187 | 73 | 114 |
 | P1 · Production improvements | 15 | 0 | 15 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · AUTH-004** — Require enrolled proof and audit recovery while preserving account and workspace isolation.
+**Current focus · AGENT-009** — Revoke a single grant while preserving access in another workspace.
 
 | Next eligible work | First action |
 | --- | --- |
-| SEC-002 | Map each protected operation to a role and a denial test. |
-| SEC-007 | Exercise origin, cookie and browser session controls. |
-| SEC-008 | Check synthetic canaries across logs, exports and responses. |
+| AGENT-008 | Exercise pause and disable across agents. |
+| AGENT-014 | Explain uncertain outcomes and review. |
+| DATA-001 | Reconcile usage across tenants and retries. |
+| SAAS-002 | Centralize launch limits and reset rules. |
 | SEC-009 | Define retention and deletion for each data class. |
-| OPS-009 | Measure service and provider headroom. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
 
@@ -83,7 +83,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] AUTH-002 · P0 · Verification · OPS-003 — Verify callback configuration → Registered origins complete login, mismatched redirects and stale state fail.
 - [x] AUTH-003 · P0 · Done · ORG-002 — Rehearse identity linking → Existing wallet owner retains two grants, history and agents after proving both identities.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account tests](../apps/api/test/accounts.test.ts) preserved two grants, agent and activity after wallet proof and mocked GitHub OAuth.
-- [ ] AUTH-004 · P0 · Ready · AUTH-008 — Recover lost credentials → Require an enrolled recovery proof, suspend unprovable claims and audit recovery.
+- [x] AUTH-004 · P0 · Done · AUTH-008 — Recover lost credentials → Require an enrolled recovery proof, suspend unprovable claims and audit recovery.
+  - Codex · 19 December 2026 · 2e55d3e · [Recovery](account-recovery.md) requires a separate fresh proof and records suspended and completed claims.
 - [x] AUTH-005 · P0 · Done · AUTH-008 — Exercise passkey lifecycle → Enroll, authenticate, remove and recover while retaining a valid method.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Chromium virtual authenticator](../tests/e2e/passkeys.spec.ts) covered enrollment, sign-in, replay denial, removal and wallet recovery. Physical devices remain open.
 - [x] AUTH-006 · P0 · Done · ORG-006 — Improve session management → List active devices and times, identify current session and revoke another device.
@@ -93,9 +94,11 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] AUTH-008 · P0 · Done · BASE-010 — Enforce fresh proof → Sensitive identity, key and ownership changes require authentication within five minutes.
 - [ ] AUTH-009 · P0 · Blocked · AUTH-003 — Test physical wallets → Record mobile pairing, rejection and retry on real devices. Requires devices.
 - [ ] AUTH-010 · P0 · Ready · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
-- [ ] AUTH-011 · P0 · Ready · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
+- [ ] AUTH-011 · P0 · Verification · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
+  - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
 - [ ] AUTH-012 · P0 · Ready · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
-- [ ] AUTH-013 · P0 · Verification · AUTH-004, ORG-018 — Prove recovery isolation → No recovery case changes another user's agents or elevates workspace permissions.
+- [x] AUTH-013 · P0 · Done · AUTH-004, ORG-018 — Prove recovery isolation → No recovery case changes another user's agents or elevates workspace permissions.
+  - Codex · 19 December 2026 · 2e55d3e · [Concurrent recovery](../apps/api/test/recovery.test.ts) preserved both tenants’ agents and memberships and ended only the recovered owner’s sessions.
 
 ## 3 · GitHub installations
 
@@ -190,13 +193,16 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [x] SEC-001 · P0 · Done · BASE-010 — Model threats and trust → Document actors, protected data, authority boundaries and abuse controls for each workflow.
   - Codex · 19 December 2026 · 06826e1 · [Threat model](architecture/threat-model.md) maps data, actors, controls and residual risks.
-- [ ] SEC-002 · P0 · Ready · SEC-001, ORG-017 — Review endpoint permissions → Map every protected route to an explicit role, resource and negative test.
+- [x] SEC-002 · P0 · Done · SEC-001, ORG-017 — Review endpoint permissions → Map every protected route to an explicit role, resource and negative test.
+  - Codex · 19 December 2026 · 99f7aae · [Route inventory](route-permissions.md) checked 112 operations with 107 denied probes and five public operations.
 - [ ] SEC-003 · P0 · Blocked · OPS-003, ORG-020 — Verify deployed runtime grants → Needs staging roles. Check effective permissions, ledger protection and restricted data access.
 - [ ] SEC-004 · P0 · Ready · BASE-009 — Separate database credentials → Migration, API and worker roles have distinct minimum grants tested with real queries.
 - [ ] SEC-005 · P0 · Ready · BASE-009 — Manage production secrets → Inventory custodians, access, rotation and revocation without storing secret values in Git.
 - [ ] SEC-006 · P0 · Verification · OPS-003 — Verify ingress policy → Check HTTPS, effective headers, proxy address handling, shared-IP budgets and callback origins.
-- [ ] SEC-007 · P0 · Ready · SEC-001 — Review browser request controls → Verify cookie flags, origin validation, session expiry and server-action authorization.
+- [x] SEC-007 · P0 · Done · SEC-001 — Review browser request controls → Verify cookie flags, origin validation, session expiry and server-action authorization.
+  - Codex · 19 December 2026 · cf971f8 · [Browser controls](browser-request-controls.md) reject missing and cross-site origins and unknown audiences. Hosted ingress remains under SEC-006.
 - [ ] SEC-008 · P0 · Verification · ORG-018 — Check redaction → Synthetic canaries do not appear in logs, analytics, unauthorized exports or error responses.
+  - Codex · 19 December 2026 · 661cb2f · [Redaction canaries](redaction.md) covered API logs, router errors, metrics and exports. Browser analytics and hosted logs remain unverified.
 - [ ] SEC-009 · P0 · Ready · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
 - [ ] SEC-010 · P0 · Ready · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
