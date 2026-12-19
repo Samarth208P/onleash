@@ -1,3 +1,4 @@
+import { platformFixtures } from '../../../packages/shared/test/platform-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { platformRead, platformWrite } from '../src/app/platform/actions';
 vi.mock('next/headers', () => ({
@@ -52,3 +53,29 @@ it.each([
   expect(response).toMatchObject({ ok: false, error: expect.stringContaining(hint) });
   expect(JSON.stringify(response)).not.toContain('other tenant details');
 });
+
+it.each(platformFixtures)(
+  'keeps $contract on its intended credential boundary',
+  async ({ contract, path, valid }) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({})),
+    );
+    expect((await platformWrite(path, 'organization', valid)).ok).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+    const owner = await platformWrite(path, 'owner', valid);
+    if (contract === 'proposal') {
+      expect(owner.ok).toBe(false);
+      expect(fetch).not.toHaveBeenCalled();
+    } else {
+      expect(owner.ok).toBe(true);
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining(path),
+        expect.objectContaining({
+          body: JSON.stringify(valid),
+          headers: expect.objectContaining({ authorization: 'Bearer owner-session' }),
+        }),
+      );
+    }
+  },
+);

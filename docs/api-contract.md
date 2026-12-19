@@ -105,6 +105,20 @@ Webhook delivery allows public HTTPS hostnames on port 443 only. Every DNS addre
 
 The additive `/v1/platform` contract is specified in [agent platform](agent-platform.md). It introduces owner sessions, reusable agent registrations, event role policies, consent grants, PKCE connection handoffs and authorization usage. Existing onboarding results do not automatically create platform grants or vice versa.
 
+### Workspace and action boundaries
+
+All paths below are relative to `/v1/platform`. Use a bearer credential appropriate to the operation. The [shared examples](../packages/shared/test/platform-fixtures.ts) supply synthetic valid and invalid bodies to [API parser tests](../apps/api/test/platform-contract.test.ts). The [web tests](../apps/web/test/action-reviews.test.ts) also check the forwarding audience. A valid body alone gives no permission.
+
+| POST path | Authority and body | Effect |
+| --- | --- | --- |
+| `/organizations` | Fresh personal session, name only | 201 returns organization ID, name and one-time key. Store the key securely. The creator becomes owner. |
+| `/organizations/:id/github/activate` | Authorized owner or admin, review UUID, numeric repository ID and explicit issues and comments flags | Binds one verified repository. Comments require issue access. The callback records setup only. Verification and review must precede selection by the same actor in the same workspace. |
+| `/actions` | Integration credential, connection ID and access token, repo and action. Issue reads need an issue number. Comments also need exact text. | 202 returns an action. Permitted reads start approved. Comments await the agent owner's decision. A proposal alone never proves publication. |
+| `/actions/:id/decision` | Personal session of the agent owner, current digest and approve or reject | Decides one pending proposal. A stale digest or competing decision returns 409. Refresh the action before continuing. |
+| `/owner/action-reviews/:id` | Agent owner, outcome and 1–1,000 characters of trimmed evidence | Records a manual review for that action. Inconclusive keeps the review open. Confirmed and not_found close it. Recording evidence never dispatches another comment. |
+
+Send an `Idempotency-Key` of 8–128 letters, digits, dots, underscores, colons or hyphens with each proposal. Reuse the original key and exact inputs after a lost response. Changed inputs conflict. The paired MCP endpoint requires its own matching credential. The browser owner proxy accepts decisions and reviews but refuses integration proposals. Check active grants and installation permissions again at dispatch. For 429 pending limits, resolve outstanding work first. For a capacity pause, wait before submitting new work. Review uncertain outcomes through `GET /owner/action-reviews` before taking any further action.
+
 ## Request-bound team roster
 
 New requests with `team_membership` require `roster: { members: ["0x…"] }`; supplying a roster without that check is rejected. Accept 1–500 syntactically valid Ethereum addresses, reject duplicates case-insensitively, normalize to lowercase and sort before the immutable input digest. The 32 KB request limit remains. Consent binds the roster through that digest. Refresh uses current request-bound consent and the same roster; revoked, expired or foreign consent cannot pass. Results contain the consenting operator and `roster_sha256` (SHA-256 of JSON of the sorted lowercase list), never the member list. Existing stored requests without rosters remain readable and return unavailable for membership.

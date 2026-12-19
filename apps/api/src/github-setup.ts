@@ -15,7 +15,7 @@ const stale = () =>
 const denied = () =>
   new ApiError(403, 'denied', 'GitHub installation or repository access could not be verified.');
 const reviewBody = z.object({ review: z.string().uuid() }).strict();
-const selection = reviewBody.extend({
+export const installationSelection = reviewBody.extend({
   repository_id: z.number().int().positive().safe(),
   issues: z.boolean(),
   comments: z.boolean(),
@@ -216,7 +216,7 @@ export function registerGithubSetup(
   app.post<Route>(path + '/activate', async (request) => {
     const actor = await authenticate(request.headers.authorization);
     const org = z.string().uuid().parse(request.params.id).toLowerCase();
-    const { review, repository_id, issues, comments } = selection.parse(request.body);
+    const { review, repository_id, issues, comments } = installationSelection.parse(request.body);
     return sql.begin(async (tx) => {
       const { verified, app_id, installation_id } = await readReview(tx, org, actor, review);
       const repo = verified.repositories.find((r) => r.id === repository_id);

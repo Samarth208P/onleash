@@ -12,6 +12,13 @@ import { installationBudget } from './budget.js';
 import { configuration, executeGithub, TransientGithubError, type Target } from './github.js';
 
 const uuid = z.string().uuid();
+export const actionDecision = (decision: 'approve' | 'reject' | null) =>
+  z
+    .object({
+      digest: z.string().length(64),
+      decision: decision ? z.literal(decision).optional() : z.enum(['approve', 'reject']),
+    })
+    .strict();
 const common = {
   connection_id: uuid,
   access_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
@@ -298,13 +305,7 @@ export function registerActions(
       async (req) => {
         const owner = await auth.owner(req.headers.authorization),
           id = uuid.parse(req.params.id);
-        const input = z
-          .object({
-            digest: z.string().length(64),
-            decision: decision ? z.literal(decision).optional() : z.enum(['approve', 'reject']),
-          })
-          .strict()
-          .parse(req.body);
+        const input = actionDecision(decision).parse(req.body);
         return sql.begin(async (tx) => {
           const [p] = await tx<
             Action[]

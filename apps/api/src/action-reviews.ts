@@ -8,7 +8,7 @@ const path = '/v1/platform/owner/action-reviews';
 const query = z
   .object({ cursor: z.string().uuid().optional(), closed: z.literal('true').optional() })
   .strict();
-const decision = z
+export const reviewDecision = z
   .object({
     outcome: z.enum(['confirmed', 'not_found', 'inconclusive']),
     evidence: z
@@ -49,7 +49,7 @@ export function registerActionReviews(
   app.post<{ Params: { id: string } }>(path + '/:id', async (request) => {
     const owner = await authenticate(request.headers.authorization);
     const id = z.string().uuid().parse(request.params.id);
-    const { outcome, evidence } = decision.parse(request.body);
+    const { outcome, evidence } = reviewDecision.parse(request.body);
     return sql.begin(async (tx) => {
       // Serialize all decisions and check the latest history after acquiring the action lock.
       const [action] =
