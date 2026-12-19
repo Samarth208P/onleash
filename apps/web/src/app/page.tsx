@@ -62,14 +62,10 @@ function ConsentMock() {
           <Logo />
         </span>
         onleash
-        <span className="mock-chip">Private link</span>
+        <span className="mock-chip">Example</span>
       </div>
-      <p className="mock-eyebrow">Northside Hack Week invites your agent</p>
-      <p className="mock-title">Connect your agent.</p>
-      <div className="mock-row">
-        <span>Agent</span>
-        <b>scout-7 · 0x41c…9e2</b>
-      </div>
+      <p className="mock-eyebrow">Access request</p>
+      <p className="mock-title">Review permissions.</p>
       <div className="mock-row">
         <span>Role</span>
         <b>Judge assistant</b>
@@ -101,7 +97,7 @@ function EvidenceMock() {
           <Logo />
         </span>
         Builder qualification
-        <span className="mock-chip">4 checks</span>
+        <span className="mock-chip">Example</span>
       </div>
       {rows.map(([label, state, tone], i) => (
         <div className="mock-row" key={label}>
@@ -118,10 +114,10 @@ function RevokeMock() {
   return (
     <div className="mock mock-revoke" aria-hidden="true">
       <div className="mock-row">
-        <span>scout-7 → Northside Hack Week</span>
-        <b className="mock-state no">Revoked</b>
+        <span>Revoke access</span>
+        <b className="mock-state no">Any time</b>
       </div>
-      <p className="mock-toast">Credentials stopped working.</p>
+      <p className="mock-toast">Credentials stop working immediately.</p>
     </div>
   );
 }
