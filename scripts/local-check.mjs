@@ -38,7 +38,8 @@ for (const name of ['api', 'runtime', 'worker', 'web', 'postgres']) {
     alerts.push(name + ' is not healthy');
 }
 const report = JSON.parse(db(readFileSync('scripts/queue-status.sql', 'utf8')));
-if (report.actions.stalled) alerts.push('GitHub actions waiting at least 60 seconds after approval');
+if (report.actions.stalled)
+  alerts.push('GitHub actions waiting at least 60 seconds after approval');
 for (const q of report.queues) {
   if (q.needs_review > 0 || q.expired_leases > 0 || q.oldest_due_seconds >= 60)
     alerts.push(q.name + ' queue needs attention');
