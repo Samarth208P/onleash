@@ -1,3 +1,4 @@
+import { plan } from './plan.js';
 import { githubSetupEnabled } from './github-setup.js';
 import { pageOrder, pageOf } from './paging.js';
 import { randomBytes } from 'node:crypto';
@@ -28,7 +29,7 @@ const unavailable = () =>
     'Workspace or invitation unavailable. Check the account and link.',
   );
 const path = '/v1/platform/organizations/:id/team';
-const limit = 5;
+const limit = plan.members;
 type Route = { Params: { id: string } };
 type Membership = { subject: string; role: WorkspaceRole; account: string };
 

@@ -1,3 +1,4 @@
+import { plan } from './plan.js';
 import { organizationInput } from '@leash/shared';
 import type { FastifyInstance } from 'fastify';
 import type { TransactionSql } from 'postgres';
@@ -24,13 +25,13 @@ export async function reserveOwnership(tx: TransactionSql, subject: string) {
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'organization:' + subject},0))`;
   if (
     (
-      await tx`SELECT 1 FROM platform_memberships m JOIN organizations o ON o.id=m.organization_id WHERE o.archived_at IS NULL AND subject=${subject} AND role='owner' LIMIT 1 OFFSET 2`
+      await tx`SELECT 1 FROM platform_memberships m JOIN organizations o ON o.id=m.organization_id WHERE o.archived_at IS NULL AND subject=${subject} AND role='owner' LIMIT 1 OFFSET ${plan.ownedWorkspaces - 1}`
     ).length
   )
     throw new ApiError(
       409,
       'organization_limit',
-      'You can own up to three workspaces. Open an existing workspace.',
+      'You can own up to ' + plan.ownedWorkspaces + ' workspaces. Open an existing workspace.',
     );
 }
 

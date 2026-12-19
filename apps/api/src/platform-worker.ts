@@ -1,3 +1,4 @@
+import { reserveExecution } from './plan.js';
 import { randomUUID } from 'node:crypto';
 import { qualifiedDigest, type CheckOutcome } from '@leash/shared';
 import { bounded } from './adapters.js';
@@ -26,6 +27,10 @@ export async function runPlatformJobOnce(sql: Database, runtime?: PlatformRuntim
       (await researchTokenActive(tx, row.connection_id, row.token_hash));
     if (!active || row.attempts >= 3 || !runtime) {
       await tx`UPDATE platform_jobs SET state=${!active ? 'cancelled' : 'failed'},error=${!active ? 'authorization_expired' : !runtime ? 'runtime_unavailable' : 'attempt_limit'},result=NULL,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=${row.id}`;
+      return null;
+    }
+    if (!(await reserveExecution(tx, row.organization_id, row.id, 'research'))) {
+      await tx`UPDATE platform_jobs SET state='cancelled',error='daily_limit',result=NULL,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=${row.id}`;
       return null;
     }
     const lease = randomUUID();

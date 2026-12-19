@@ -1,3 +1,4 @@
+import { plan, reserveExecution } from '../../plan.js';
 import type { DashboardAuth } from '../../workspace-policy.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -84,10 +85,11 @@ async function grant(tx: TransactionSql, id: string, org: string | null, token: 
       resource: string;
       policy_version: number;
       available: boolean;
+      remaining: number;
       expiry: Date;
     }[]
   >`SELECT e.organization_id,b.app_id::text || ':' || b.installation_id::text || ':' || b.id::text || ':' || b.repository_id::text AS binding,b.allow_issues,b.allow_comments,
- c.agent_id,c.permissions,c.resource,c.policy_version,c.used_calls<c.max_calls AS available,
+ c.agent_id,c.permissions,c.resource,c.policy_version,c.used_calls<c.max_calls AS available,c.max_calls-c.used_calls AS remaining,
  least(t.expires_at,c.expires_at,e.expires_at) AS expiry
  FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id
  JOIN organizations o ON o.id=e.organization_id JOIN platform_tokens t ON t.connection_id=c.id
@@ -219,7 +221,8 @@ export function registerActions(
         if (!prior) {
           const [full] =
             await tx`SELECT 1 FROM platform_actions WHERE connection_id=${input.connection_id}
-            AND state IN ('pending','approved','running','unknown') AND expires_at>now() OFFSET 19 LIMIT 1`;
+            AND state IN ('pending','approved','running','unknown') AND expires_at>now()
+            HAVING count(*)>=${plan.outstandingProposals} OR count(*) FILTER (WHERE state IN ('pending','approved'))>=${g.remaining}`;
           if (full)
             throw new ApiError(
               429,
@@ -407,6 +410,18 @@ export async function runAction(
     const expired = p.expires_at <= new Date();
     if (!active(p, g, p.state === 'approved') || (!reconcile && expired)) {
       await tx`UPDATE platform_actions SET lease_token=NULL,lease_until=NULL,state=${reconcile ? 'manual_review' : expired ? 'expired' : 'cancelled'} WHERE id=${p.id}`;
+      return false;
+    }
+    if (
+      p.state === 'approved' &&
+      !(await reserveExecution(
+        tx,
+        p.organization_id,
+        p.id,
+        p.action === 'github:comment' ? 'comment' : 'read',
+      ))
+    ) {
+      await tx`UPDATE platform_actions SET state='cancelled' WHERE id=${p.id}`;
       return false;
     }
     const attempts =

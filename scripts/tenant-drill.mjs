@@ -93,7 +93,7 @@ try {
       process.stdout.write(
         'Schema ' +
           version +
-          ' to 27 passed. Previous build rejected, compatible reader and candidate matched. Dispatch stayed off.\n',
+          ' to 28 passed. Previous build rejected, compatible reader and candidate matched. Dispatch stayed off.\n',
       );
     } finally {
       docker(['rm', '-f', db]);

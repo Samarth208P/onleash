@@ -98,7 +98,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
     });
   });
   beforeEach(async () => {
-    await sql`TRUNCATE platform_github_budgets`;
+    await sql`TRUNCATE platform_github_budgets,platform_execution_usage`;
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
@@ -334,6 +334,9 @@ describe.skipIf(!url)('Action review and recovery', () => {
     await runAction(sql);
     expect((await state()).receipt.id).toBe(45);
     expect(writes).toBe(1);
+    expect(await sql`SELECT 1 FROM platform_execution_usage WHERE operation_id=${id}`).toHaveLength(
+      1,
+    );
     expect((await sql`SELECT used_calls FROM platform_connections`)[0]?.used_calls).toBe(1);
   });
   it('allows only exact granted reads and stops expired tokens before dispatch', async () => {
@@ -861,14 +864,40 @@ describe.skipIf(!url)('Action review and recovery', () => {
       }
     },
   );
+  it('limits pending proposals to remaining calls without charging pending work', async () => {
+    await sql`UPDATE platform_connections SET max_calls=used_calls+1,permissions='["github:comment"]' WHERE id=${connection_id}`;
+    const race = await Promise.all([post('', comment), post('', comment)]);
+    expect(race.map((r) => r.statusCode).sort()).toEqual([202, 429]);
+    await sql`UPDATE platform_actions SET state='cancelled' WHERE state='pending'`;
+    expect((await post('', comment)).statusCode).toBe(202);
+    await sql`UPDATE platform_actions SET state='cancelled' WHERE state='pending'`;
+  });
   it('limits open proposals per connection while allowing identical retries', async () => {
-    await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
+    await sql`UPDATE platform_connections SET max_calls=used_calls+30, permissions='["github:comment"]'`;
     const key = randomUUID();
     const first = (await post('', comment, key)).json();
     const burst = await Promise.all(Array.from({ length: 21 }, () => post('', comment)));
     expect(burst.filter((r) => r.statusCode === 429)).toHaveLength(2);
     expect((await post('', comment, key)).json().id).toBe(first.id);
     await sql`UPDATE platform_actions SET state='cancelled' WHERE state='pending'`;
+  });
+  it('denies dispatch when daily comments are exhausted without consuming another call', async () => {
+    const request = (await post('', comment)).json();
+    await post('/' + request.id + '/decision', { decision: 'approve', digest: request.digest });
+    const used = async () =>
+      (await sql`SELECT used_calls FROM platform_connections WHERE id=${connection_id}`)[0]!
+        .used_calls;
+    const before = await used();
+    await sql`INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
+      SELECT organization_id,gen_random_uuid(),'comment',now() FROM platform_events CROSS JOIN generate_series(1,10) WHERE id=${event}`;
+    await runAction(sql);
+    expect(await used()).toBe(before);
+    expect(await sql`SELECT state FROM platform_actions WHERE id=${request.id}`).toEqual([
+      { state: 'cancelled' },
+    ]);
+    expect(
+      await sql`SELECT 1 FROM platform_action_attempts WHERE action_id=${request.id}`,
+    ).toHaveLength(0);
   });
   it('stops approved work on pause and revocation', async () => {
     await sql`UPDATE platform_connections SET max_calls=30`;

@@ -90,6 +90,29 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     expect(credential.statusCode, credential.body).toBe(200);
     return { id, a, e, token: credential.json().access_token as string };
   }
+  it('serializes the last connected-agent seat and reuses a seat across events', async () => {
+    const grants = [];
+    for (let i = 0; i < 4; i++) grants.push(await connected());
+    const extra = await connected(ownerToken, org, grants[0]!.a);
+    const candidates = await Promise.all([agent(), agent()]);
+    const target = await event();
+    const connect = (id: string) =>
+      post('/connections', ownerToken, {
+        agent_id: id,
+        event_id: target.id,
+        role: 'Researcher',
+        max_calls: 2,
+        consent: true,
+      });
+    const race = await Promise.all(candidates.map((a) => connect(a.id)));
+    expect(race.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    const blocked = candidates[race.findIndex((r) => r.statusCode === 409)]!;
+    await sql`UPDATE platform_connections SET revoked_at=now() WHERE id=${extra.id}`;
+    expect((await connect(blocked.id)).statusCode).toBe(409);
+    await sql`UPDATE platform_connections SET revoked_at=now() WHERE id=${grants[0]!.id}`;
+    expect((await connect(blocked.id)).statusCode).toBe(201);
+  });
+
   const authorize = (
     c: { id: string; token: string },
     key: string,

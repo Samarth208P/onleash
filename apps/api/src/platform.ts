@@ -1,3 +1,4 @@
+import { reserveAgentSeat } from './plan.js';
 import type { DashboardAuth } from './workspace-policy.js';
 import { pageOrder, pageOf } from './paging.js';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
@@ -419,6 +420,7 @@ export function registerPlatform(
         throw invalid(
           'This agent already has a connection. Reconnection must keep its active role and cannot increase its limit. Manage it in your workspace.',
         );
+      if (!existing) await reserveAgentSeat(tx, e.organization_id, a.id);
       const id = existing?.id ?? randomUUID();
       if (existing)
         await tx`UPDATE platform_connections SET max_calls=${input.max_calls} WHERE id=${id}`;
