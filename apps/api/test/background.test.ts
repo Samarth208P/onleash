@@ -86,6 +86,27 @@ describe('background workers', () => {
     expect(webhooks).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('recovers from a dropped action poll without speeding up unrelated queues', async () => {
+    const actions = vi.fn(async () => false).mockRejectedValueOnce(Error('missed poll'));
+    const checks = vi.fn(async () => {});
+    const errors = vi.fn();
+    const workers = startBackgroundWorkers(
+      { actions, checks, webhooks: async () => {} },
+      errors,
+      5000,
+    );
+    try {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(actions).toHaveBeenCalledTimes(2);
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(checks).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(checks).toHaveBeenCalledTimes(1);
+      expect(actions).toHaveBeenCalledTimes(5);
+    } finally {
+      await workers.stop();
+    }
+  });
   it('drains actions to the count budget and yields until the next tick', async () => {
     vi.stubEnv('ONLEASH_ACTION_BATCH_COUNT', '3');
     const actions = vi.fn(async () => true);

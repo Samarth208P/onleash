@@ -28,6 +28,9 @@ export function startBackgroundWorkers(
     const task = tasks[name]!;
     let active: Promise<void> | undefined;
     let failures = 0;
+    // Action deadlines are short. Keep polling independently of enqueue
+    // notifications and leave maintenance and other queues at their own cadence.
+    const cadence = name === 'actions' ? Math.min(1000, pollIntervalMs) : pollIntervalMs;
     const interval = setInterval(() => {
       if (active) return;
       active = (async () => {
@@ -54,7 +57,7 @@ export function startBackgroundWorkers(
       })().finally(() => {
         active = undefined;
       });
-    }, pollIntervalMs);
+    }, cadence);
     return {
       cancel: () => clearInterval(interval),
       drain: () => active,

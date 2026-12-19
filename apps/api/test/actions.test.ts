@@ -1,3 +1,4 @@
+import { startBackgroundWorkers } from '../src/background.js';
 import { dispatchCommand } from '../src/dispatch-command.js';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
@@ -483,7 +484,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
       );
     }
   });
-  it('dispatches a fresh approval ahead of 60 expired proposals and cleans independently', async () => {
+  it('recovers a missed wake ahead of 60 expired proposals and cleans independently', async () => {
     await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
     const seed = (await post('', comment)).json();
     await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
@@ -517,7 +518,53 @@ describe.skipIf(!url)('Action review and recovery', () => {
         body,
       });
     });
-    await runAction(sql);
+    const before = (
+      await sql`SELECT used_calls FROM platform_connections WHERE id=${connection_id}`
+    )[0]!.used_calls;
+    // Suppress the enqueue wake and lose the first scheduled tick as well.
+    let missed = false;
+    const errors = vi.fn();
+    const worker = startBackgroundWorkers(
+      {
+        checks: async () => {},
+        webhooks: async () => {},
+        actions: async () => {
+          if (!missed) {
+            missed = true;
+            return false;
+          }
+          return runAction(sql);
+        },
+      },
+      errors,
+      5000,
+    );
+    try {
+      await vi.waitFor(
+        async () => {
+          expect(
+            (await sql`SELECT state FROM platform_actions WHERE id=${seed.id}`)[0]?.state,
+          ).toBe('verified');
+        },
+        { timeout: 8000, interval: 100 },
+      );
+    } finally {
+      await worker.stop();
+    }
+    expect(errors).not.toHaveBeenCalled();
+    const [timing] =
+      await sql`SELECT round(1000 * extract(epoch FROM d.created_at-a.created_at))::int AS claim_ms,
+      round(1000 * extract(epoch FROM p.expires_at-d.created_at))::int AS remaining_ms
+      FROM platform_actions p JOIN platform_action_transitions a ON a.action_id=p.id AND a.state='approved'
+      JOIN platform_action_transitions d ON d.action_id=p.id AND d.state='running'
+      WHERE p.id=${seed.id}`;
+    expect(timing?.claim_ms).toBeLessThan(8000);
+    expect(timing?.remaining_ms).toBeGreaterThan(0);
+    console.info('Dropped-wake drill', timing);
+    expect(
+      (await sql`SELECT used_calls FROM platform_connections WHERE id=${connection_id}`)[0]
+        ?.used_calls,
+    ).toBe(before + 1);
     expect(calls.filter((url) => url.endsWith('/comments'))).toHaveLength(1);
     expect(
       await sql`SELECT id FROM platform_action_attempts WHERE action_id=${seed.id} AND created_at<(SELECT expires_at FROM platform_actions WHERE id=${seed.id})`,
@@ -532,7 +579,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
     expect(await backlog()).toHaveLength(10);
     expect(await expirePendingActions(sql)).toBe(10);
     expect(await backlog()).toHaveLength(0);
-  });
+  }, 15000);
   it('claims earlier deadlines first and breaks ties by creation then ID', async () => {
     await sql`UPDATE platform_connections SET max_calls=30,permissions='["github:repo"]'`;
     const submit = async () =>
