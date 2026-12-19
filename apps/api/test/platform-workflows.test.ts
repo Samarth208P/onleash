@@ -1036,7 +1036,22 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         const approve = '/owner/actions/' + action + '/approve';
         expect((await post(approve, token, { digest })).statusCode).toBe(401);
         expect((await post(approve, strangerToken, { digest })).statusCode).toBe(404);
+        const decide = '/actions/' + action + '/decision';
+        for (const decision of ['approve', 'reject']) {
+          const input = { digest, decision };
+          for (const credential of [token, org.api_key])
+            expect((await post(decide, credential, input)).statusCode).toBe(401);
+          const denied = await post(decide, strangerToken, input);
+          expect(denied.statusCode).toBe(404);
+          expect(denied.body).not.toContain(digest);
+        }
+        expect(await sql`SELECT state FROM platform_actions WHERE id=${action}`).toMatchObject([
+          { state: 'pending' },
+        ]);
         expect((await post(approve, ownerToken, { digest })).statusCode).toBe(200);
+        expect((await post(decide, ownerToken, { digest, decision: 'reject' })).statusCode).toBe(
+          409,
+        );
       } finally {
         vi.unstubAllEnvs();
       }
