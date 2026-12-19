@@ -86,7 +86,8 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
     await post('logout', {}, account.token);
     const signedIn = await authenticate();
     expect(signedIn.status).toBe(200);
-    const { owner: signedOwner, token } = await signedIn.json();
+    const { owner: signedOwner, token: initialToken } = await signedIn.json();
+    let token = initialToken;
     expect(signedOwner).toBe(account.owner);
     const list = async () => (await (await post('passkeys/list', {}, token)).json()).items;
     expect(await list()).toEqual([expect.objectContaining({ credential_id: response.id })]);
@@ -96,7 +97,18 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
     expect((await remove()).status).toBe(409);
     expect(await list()).toHaveLength(1);
     await sql`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES (${account.owner_id},'wallet',${account.owner})`;
+    // Exercise recovery with the live passkey. A disabled provider cannot count as a fallback.
+    await sql`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES (${account.owner_id},'github','42')`;
+    const recover = (lost: string) =>
+      post('recovery', { lost, expected_account: account.owner_id }, token);
+    expect((await recover('github')).status).toBe(200);
+    expect((await post('passkeys/list', {}, token)).status).toBe(403);
+    token = (await (await authenticate()).json()).token;
+    await sql`DELETE FROM platform_identities WHERE account_id=${account.owner_id} AND provider='wallet'`;
+    expect((await remove()).status).toBe(409);
+    await sql`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES (${account.owner_id},'wallet',${account.owner})`;
     expect((await remove()).status).toBe(200);
+    expect((await recover('wallet')).status).toBe(403);
     expect(await list()).toEqual([]);
     await post('logout', {}, token);
     expect((await authenticate()).status).toBe(403);

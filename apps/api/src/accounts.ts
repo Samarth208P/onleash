@@ -1,3 +1,4 @@
+import { lockSessionAccount, recoverAccount, recoveryInput } from './recovery.js';
 import { deviceLabel } from './device.js';
 import { pageOrder, pageOf } from './paging.js';
 import { registerPasskeys } from './passkeys.js';
@@ -56,8 +57,18 @@ export async function authenticateIdentity(
   >`SELECT a.id,a.subject FROM platform_accounts a JOIN platform_identities i ON a.id=i.account_id WHERE i.provider=${provider} AND i.provider_id=${providerId}`;
   let account = existing;
   if (linkHash) {
+    await lockSessionAccount(tx, linkHash);
     account = await freshAccount(tx, linkHash);
     if (existing && existing.id !== account.id) throw conflict();
+  }
+  if (existing) {
+    await tx`SELECT id FROM platform_accounts WHERE id=${existing.id} FOR NO KEY UPDATE`;
+    if (
+      (
+        await tx`SELECT 1 FROM platform_recovery_events WHERE account_id=${existing.id} AND lost=${provider} AND outcome='disabled'`
+      ).length
+    )
+      throw invalid();
   }
   if (!account) {
     const id = randomUUID();
@@ -72,7 +83,7 @@ export async function authenticateIdentity(
   const token = secret(),
     expires = new Date(Date.now() + 3600000);
   if (linkHash) await tx`DELETE FROM platform_sessions WHERE token_hash=${linkHash}`;
-  await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,device_label) VALUES (${sha256(token)},${account.subject},${expires},${deviceLabel(agent)})`;
+  await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,device_label,login_method) VALUES (${sha256(token)},${account.subject},${expires},${deviceLabel(agent)},${linkHash ? null : provider})`;
   return { token, owner: account.subject, owner_id: account.id, expires_at: expires };
 }
 
@@ -177,13 +188,23 @@ export function registerAccounts(
       authenticateIdentity(tx, 'github', id, flow.hash ?? undefined, request.headers['user-agent']),
     );
   });
+  app.post(prefix + '/auth/recovery', async (request) => {
+    const hash = sha256(bearer(request.headers.authorization));
+    const input = recoveryInput.parse(request.body);
+    const subject = await owner(request.headers.authorization);
+    await rateLimit(sql, 'recovery:' + sha256(subject), 10);
+    return recoverAccount(sql, hash, input, freshAccount, !!config);
+  });
   app.get(prefix + '/me', async (request) => {
     const subject = await owner(request.headers.authorization);
     const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${subject}`;
     const identities = account
       ? await sql`SELECT provider,provider_id FROM platform_identities WHERE account_id=${account.id}`
       : [];
-    return { owner: subject, owner_id: account?.id, identities };
+    const disabled = account
+      ? await sql`SELECT lost,created_at FROM platform_recovery_events WHERE account_id=${account.id} AND outcome='disabled'`
+      : [];
+    return { owner: subject, owner_id: account?.id, identities, disabled_methods: disabled };
   });
   app.get(prefix + '/auth/sessions', async (request) => {
     const subject = await owner(request.headers.authorization);

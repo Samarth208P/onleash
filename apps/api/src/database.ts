@@ -95,6 +95,7 @@ const migrationFiles = [
   '0024_dispatch_controls.sql',
   '0025_action_reviews.sql',
   '0026_webhook_recovery.sql',
+  '0027_account_recovery.sql',
 ] as const;
 interface BundledMigration {
   version: number;

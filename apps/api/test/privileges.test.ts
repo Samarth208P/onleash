@@ -70,6 +70,7 @@ it.skipIf(!local)(
                   'leash_migrations',
                   'platform_dispatch_events',
                   'platform_action_reviews',
+                  'platform_recovery_events',
                   'platform_organization_owners',
                   'platform_github_bindings',
                   'platform_github_deliveries',

@@ -1,3 +1,4 @@
+import { lockSessionAccount } from './recovery.js';
 import { deviceLabel } from './device.js';
 import {
   generateRegistrationOptions,
@@ -35,13 +36,14 @@ export function registerPasskeys(
   app.post(base + 'remove', async (req) => {
     const input = z.object({ credential_id: z.string() }).parse(req.body);
     await sql.begin(async (tx) => {
-      const a = await fresh(tx, sha256(session(req.headers.authorization)));
-      // Serialize removals even when different sessions target different keys.
-      await tx`SELECT id FROM platform_accounts WHERE id=${a.id} FOR UPDATE`;
+      const hash = sha256(session(req.headers.authorization));
+      await lockSessionAccount(tx, hash);
+      const a = await fresh(tx, hash);
       const removed =
         await tx`DELETE FROM platform_passkeys WHERE credential_id=${input.credential_id} AND account_id=${a.id} RETURNING credential_id`;
       if (!removed.length) return;
-      const remaining = await tx`SELECT 1 FROM platform_identities WHERE account_id=${a.id}
+      const remaining = await tx`SELECT 1 FROM platform_identities i WHERE account_id=${a.id}
+        AND NOT EXISTS (SELECT 1 FROM platform_recovery_events e WHERE e.account_id=i.account_id AND e.lost=i.provider AND e.outcome='disabled')
         AND (provider='wallet' OR (provider='github' AND ${githubEnabled}))
         UNION ALL SELECT 1 FROM platform_passkeys WHERE account_id=${a.id} LIMIT 1`;
       if (!remaining.length)
@@ -106,6 +108,7 @@ export function registerPasskeys(
         return { ok: true };
       }
       return sql.begin(async (tx) => {
+        await tx`SELECT a.id FROM platform_accounts a JOIN platform_passkeys k ON k.account_id=a.id WHERE k.credential_id=${response.id} FOR NO KEY UPDATE OF a`;
         const [k] =
           await tx`SELECT k.*,a.subject FROM platform_passkeys k JOIN platform_accounts a ON k.account_id=a.id WHERE k.credential_id=${response.id} FOR UPDATE OF k`;
         if (!k) throw invalid();
@@ -126,7 +129,7 @@ export function registerPasskeys(
         if (!result.verified) throw invalid();
         await tx`UPDATE platform_passkeys SET counter=${result.authenticationInfo.newCounter} WHERE credential_id=${k.credential_id}`;
         const token = randomBytes(32).toString('base64url');
-        await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,device_label) VALUES (${sha256(token)},${k.subject},now()+interval '1 hour',${deviceLabel(req.headers['user-agent'])})`;
+        await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,device_label,login_method,login_passkey) VALUES (${sha256(token)},${k.subject},now()+interval '1 hour',${deviceLabel(req.headers['user-agent'])},'passkey',${k.credential_id})`;
         return { token, owner: k.subject };
       });
     });

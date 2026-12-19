@@ -10,6 +10,7 @@ import {
   sessions,
   revokeSession,
   revokeAll,
+  disableLostMethod,
   revokeOthers,
   walletLink,
   verifyLink,
@@ -41,6 +42,8 @@ export function SignInStatus() {
 }
 
 export function AccountSecurity() {
+  const [account, setAccount] = useState('');
+  const [disabled, setDisabled] = useState<string[]>([]);
   const [methods, setMethods] = useState<{ provider: string; provider_id: string }[]>([]);
   const [active, setActive] = useState<Awaited<ReturnType<typeof sessions>>>([]);
   const [message, setMessage] = useState('');
@@ -52,7 +55,14 @@ export function AccountSecurity() {
   async function refresh() {
     const [me, items] = await Promise.all([platformRead('/me', 'owner'), sessions()]);
     if (!me.ok) throw Error();
-    setMethods((me.data as { identities: typeof methods }).identities);
+    const profile = me.data as {
+      owner_id: string;
+      identities: typeof methods;
+      disabled_methods?: { lost: string }[];
+    };
+    setMethods(profile.identities);
+    setAccount(profile.owner_id);
+    setDisabled(profile.disabled_methods?.map((item) => item.lost) ?? []);
     setActive(items);
   }
   useEffect(() => {
@@ -82,12 +92,45 @@ export function AccountSecurity() {
       <Passkey />
       <p>
         Add a backup sign-in method within five minutes of signing in. If you lose a device, sign in
-        another way and revoke its session.
+        with another enrolled method. Disable the lost sign-in below within five minutes. If you
+        have no remaining proof, access cannot be restored.
       </p>
       {methods.map((m) => (
-        <p key={m.provider}>
+        <div key={m.provider}>
           {m.provider === 'github' ? 'GitHub ID' : 'Wallet'} <code>{m.provider_id}</code>
-        </p>
+          {disabled.includes(m.provider) ? (
+            <span> · Sign-in disabled</span>
+          ) : (
+            <button
+              type="button"
+              className="btn small"
+              disabled={busy || !account}
+              onClick={async () => {
+                const name = m.provider === 'github' ? 'GitHub' : 'wallet';
+                if (
+                  !window.confirm(
+                    'Permanently disable ' +
+                      name +
+                      ' sign-in for this account? You will be signed out everywhere. Sign back in with your other method.',
+                  )
+                )
+                  return;
+                setBusy(true);
+                try {
+                  await disableLostMethod(m.provider, account);
+                  window.location.replace('/platform');
+                } catch {
+                  setMessage(
+                    'Could not confirm recovery. Sign in with a different enrolled method and check your settings.',
+                  );
+                  setBusy(false);
+                }
+              }}
+            >
+              Disable lost {m.provider === 'github' ? 'GitHub' : 'wallet'} sign-in
+            </button>
+          )}
+        </div>
       ))}
       {methods.length === 1 &&
         (methods[0]?.provider === 'wallet' ? (

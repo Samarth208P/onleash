@@ -55,6 +55,16 @@ export async function revokeSession(id: string) {
 }
 export async function revokeAll() {
   await api('sessions/revoke-all', {});
+  await clearOwnerCookie();
+}
+export async function disableLostMethod(lost: string, expectedAccount: string) {
+  await api('recovery', {
+    lost: z.enum(['wallet', 'github']).parse(lost),
+    expected_account: z.string().uuid().parse(expectedAccount),
+  });
+  await clearOwnerCookie();
+}
+async function clearOwnerCookie() {
   (await cookies()).set('leash-platform-owner', '', {
     path: '/platform',
     maxAge: 0,
