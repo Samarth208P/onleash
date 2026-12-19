@@ -82,7 +82,11 @@ Do not rely on the fifteen-minute recovery schedule for five-minute proposals. K
 | --- | --- | --- |
 | Which hosting configuration is sustainable? | OPS-001, OPS-018 | Date the terms review and cost projection. Flag any paid gap. |
 | Who handles outages and support? | OPS-017 | Name a primary and backup before release. |
-| What recovery and retention promises are feasible? | OPS-013, SEC-009 | Agree targets before the drill, then record observed results. |
+| What recovery promises are feasible? | OPS-013 | Agree targets before the drill, then record observed results. |
 | Which external clients are supported? | INT-003, INT-006 | Document tested versions and independent integration evidence. |
 
 Do not infer team assignments from draft planning documents.
+
+## Owner preview retention · 19 December 2026
+
+The owner selected [14 days for operational records, 30 days for audit evidence and seven days for backups](retention.md). SEC-010 covers enforcement. Hosted backup expiry and recovery still need verification.
