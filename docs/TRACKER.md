@@ -2,18 +2,18 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 98 of 219 tasks complete.** 121 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 100 of 219 tasks complete.** 119 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 97 | 90 |
+| P0 · Required for launch | 187 | 99 | 88 |
 | P1 · Production improvements | 15 | 1 | 14 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · SEC-010** — Test bounded cleanup on disposable records and preserve required evidence.
+**Current focus · SEC-010** — Extend tested team cleanup to additional operational data classes and verify restricted maintenance access.
 
 | Next eligible work | First action |
 | --- | --- |
@@ -192,7 +192,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] AGENT-015 · P1 · Ready · AGENT-014 — Provide in-app notifications → Pending requests and unresolved actions link to authorized detail and clear on resolution.
 - [x] AGENT-016 · P0 · Done · AGENT-009 — Explain access boundaries → Pairing and revocation identify permissions controlled by Onleash and any independent access.
   - Codex · 19 December 2026 · 0124f9e · [Connection card](../apps/web/test/connection-card.test.ts) identifies the scope and independent access.
-- [ ] AGENT-017 · P0 · Verification · ORG-018, AGENT-010 — Prove owner-only approval → An organization owner or admin cannot approve another person's action.
+- [x] AGENT-017 · P0 · Done · ORG-018, AGENT-010 — Prove owner-only approval → An organization owner or admin cannot approve another person's action.
+  - Codex · 19 December 2026 · b5e87e1 · [Workspace permission tests](../apps/api/test/platform-workflows.test.ts) keep another agent owner's action pending after approval and rejection attempts by all three workspace roles, delegated sessions and integration keys.
 
 ## 6 · Security and privacy
 
@@ -211,6 +212,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
 - [ ] SEC-010 · P0 · Ready · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - Partial · d2894cb · [Team batch](retention.md#workspace-maintenance-rehearsal) verified on disposable PostgreSQL. Other classes and operator permissions remain open.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [ ] SEC-012 · P0 · Verification · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
 - [ ] SEC-013 · P0 · Verification · SEC-002, SEC-004 — Test defensive tenant fixtures → Negative tests cover mixed roles, sessions, keys, reports, receipts and queued operations.
@@ -339,7 +341,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] QA-009 · P0 · Ready · QA-003, ORG-018 — Automate tenant isolation → Parallel browser contexts cannot read unrelated resources or use stale workspace data.
 - [ ] QA-010 · P0 · Ready · SAAS-003 — Race quotas → Race workspace creation against ownership transfer, simultaneous invitation acceptance and parallel action claims at each cap. Reserve exactly the permitted quantity.
 - [ ] QA-011 · P0 · Ready · WORK-008, WORK-009, WORK-017 — Automate resilience → Provider outage, lost acknowledgement, restart and expired backlog preserve safe outcomes.
-- [ ] QA-012 · P0 · Ready · ORG-019 — Test upgrades → Supported starting versions migrate with expected counts and ownership.
+- [x] QA-012 · P0 · Done · ORG-019 — Test upgrades → Supported starting versions migrate with expected counts and ownership.
+  - Codex · 19 December 2026 · 05ec433 · [Migration tests](../apps/api/test/migrations.test.ts) cover initial version 1 and populated versions 11, 15, 16 and 27 through 28. Replaying startup preserves owner mappings, existing member roles and per-workspace event counts.
 - [ ] QA-013 · P0 · Ready · QA-005, UX-011 — Add browser coverage → Core journeys pass in Chromium, Firefox and WebKit including a mobile viewport.
 - [ ] QA-014 · P0 · Ready · UX-012, UX-014 — Add accessibility tests → Automate focus, labels and common accessibility regressions alongside manual checks.
 - [ ] QA-015 · P0 · Verification · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.

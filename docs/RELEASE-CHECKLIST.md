@@ -16,6 +16,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Local progress on 19 December 2026
 
+Workspace controls · PostgreSQL fixtures verified both action decision paths and migration replay from four populated baselines. [Team retention](retention.md#workspace-maintenance-rehearsal) demonstrated rollback and isolation on disposable data. No live cleanup was enabled.
+
 Owner preview retention and integrations · [Retention targets](retention.md) recorded. 595 Vitest tests passed with disposable PostgreSQL. The [packed SDK](sdk-release.md) passed an isolated consumer rehearsal. Published terms, hosted expiry and independent integration remain open.
 
 Local capacity, export and entry routes · 585 Vitest tests and seven Chromium journeys passed. [Capacity thresholds](capacity.md) used synthetic inputs. The [export journey](../tests/e2e/owner.spec.ts) reconciled 20,007 decision IDs in two files. Hosted metering, recovery and operator controls remain open.
