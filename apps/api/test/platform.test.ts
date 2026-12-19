@@ -37,7 +37,7 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     expect(response.statusCode, response.body).toBe(200);
     return response.json().token as string;
   }
-  async function agent() {
+  async function agent(session = ownerToken) {
     const keys = generateKeyPairSync('ed25519');
     const input = {
       name: 'Research agent',
@@ -45,16 +45,16 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
       endpoint: 'https://agent.example',
       public_key: keys.publicKey.export({ format: 'pem', type: 'spki' }).toString(),
     };
-    const c = (await post('/agents/challenge', ownerToken, input)).json();
+    const c = (await post('/agents/challenge', session, input)).json();
     const proof = {
       challenge_id: c.challenge_id,
       signature: sign(null, Buffer.from(c.message), keys.privateKey).toString('base64url'),
     };
-    const response = await post('/agents', ownerToken, proof);
+    const response = await post('/agents', session, proof);
     expect(response.statusCode, response.body).toBe(201);
     return { id: response.json().id as string, proof, input, keys };
   }
-  async function event() {
+  async function event(workspace = org) {
     const input = {
       name: 'Agent hackathon',
       description: 'Research the approved repository',
@@ -66,14 +66,18 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
         { name: 'Researcher', permissions: ['tasks:read', 'submissions:write'], max_calls: 2 },
       ],
     };
-    const response = await post('/events', org.api_key, input);
+    const response = await post('/events', workspace.api_key, input);
     expect(response.statusCode, response.body).toBe(201);
     return response.json();
   }
-  async function connected() {
-    const a = await agent(),
-      e = await event();
-    const response = await post('/connections', ownerToken, {
+  async function connected(
+    session = ownerToken,
+    workspace = org,
+    existing?: Awaited<ReturnType<typeof agent>>,
+  ) {
+    const a = existing ?? (await agent(session)),
+      e = await event(workspace);
+    const response = await post('/connections', session, {
       agent_id: a.id,
       event_id: e.id,
       role: 'Researcher',
@@ -82,14 +86,19 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     });
     expect(response.statusCode, response.body).toBe(201);
     const id = response.json().connection_id as string;
-    const credential = await post(`/owner/connections/${id}/token`, ownerToken, {});
+    const credential = await post(`/owner/connections/${id}/token`, session, {});
     expect(credential.statusCode, credential.body).toBe(200);
     return { id, a, e, token: credential.json().access_token as string };
   }
-  const authorize = (c: { id: string; token: string }, key: string, extra: object = {}) =>
+  const authorize = (
+    c: { id: string; token: string },
+    key: string,
+    extra: object = {},
+    workspace = org,
+  ) =>
     post(
       '/authorize',
-      org.api_key,
+      workspace.api_key,
       {
         connection_id: c.id,
         access_token: c.token,
@@ -162,6 +171,54 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     ).toBe(403);
     await post('/auth/logout', ownerToken, {});
     expect((await get('/agents', ownerToken)).statusCode).toBe(401);
+  });
+  it('preserves individual pauses across emergency stops and resumes only the selected agent', async () => {
+    const [paused, active, disabled, unrelated] = await Promise.all([
+      connected(),
+      connected(),
+      connected(),
+      connected(strangerToken),
+    ]);
+    type Grant = Awaited<ReturnType<typeof connected>>;
+    const profile = async (grant: Grant) => (await get('/agents/' + grant.a.id, ownerToken)).json();
+    const change = async (grant: Grant, operation: string, status = 200, token = ownerToken) => {
+      const response = await post('/agents/' + grant.a.id + '/' + operation, token, {});
+      expect(response.statusCode, response.body).toBe(status);
+    };
+    async function expectStopped(grant: Grant) {
+      expect((await authorize(grant, randomUUID())).json()).toMatchObject({
+        allowed: false,
+        reason: 'inactive',
+      });
+      expect(
+        (await post('/owner/connections/' + grant.id + '/token', ownerToken, {})).statusCode,
+      ).toBe(404);
+    }
+    await change(paused, 'pause');
+    const pausedAt = (await profile(paused)).paused_at;
+    expect(pausedAt).toEqual(expect.any(String));
+    await change(paused, 'resume', 404, strangerToken);
+    await change(active, 'pause', 404, strangerToken);
+    await expectStopped(paused);
+    expect((await authorize(active, randomUUID())).json().allowed).toBe(true);
+    await change(disabled, 'disable');
+    const disabledAt = (await profile(disabled)).disabled_at;
+    expect(disabledAt).toEqual(expect.any(String));
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect((await post('/owner/pause', ownerToken, {})).statusCode).toBe(200);
+      expect((await profile(paused)).paused_at).toBe(pausedAt);
+      expect(await profile(disabled)).toMatchObject({ paused_at: null, disabled_at: disabledAt });
+      await Promise.all([paused, active, disabled].map(expectStopped));
+      expect((await authorize(unrelated, randomUUID())).json().allowed).toBe(true);
+    }
+    await change(active, 'resume');
+    expect((await authorize(active, randomUUID())).json().allowed).toBe(true);
+    await expectStopped(paused);
+    await change(disabled, 'resume', 404);
+    await expectStopped(disabled);
+    await change(paused, 'resume');
+    expect((await authorize(paused, randomUUID())).json().allowed).toBe(true);
   });
   it('pauses every owned agent and rotates an external key only with both proofs', async () => {
     const c = await connected();
@@ -412,6 +469,41 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     ).toBe(404);
     expect((await get('/owner/connections', ownerToken)).json().items[0].used_calls).toBe(0);
   });
+  it('distinguishes same-name workspaces and revokes only the selected agent grant', async () => {
+    await sql`UPDATE organizations SET name='Hackathon organizer' WHERE id=${other.organization_id}`;
+    const east = await connected();
+    const west = await connected(ownerToken, other, east.a);
+    const list = async () => (await get('/owner/connections', ownerToken)).json().items;
+    const expected = (id: string, organization_id: string, active: boolean) =>
+      expect.objectContaining({
+        id,
+        organization_id,
+        organization_name: 'Hackathon organizer',
+        agent_id: east.a.id,
+        active,
+      });
+    expect(await list()).toEqual(
+      expect.arrayContaining([
+        expected(east.id, org.organization_id, true),
+        expected(west.id, other.organization_id, true),
+      ]),
+    );
+    expect((await get('/organization/connections', other.api_key)).json().items).toEqual([
+      expected(west.id, other.organization_id, true),
+    ]);
+    const path = '/owner/connections/' + east.id + '/revoke';
+    expect((await post(path, strangerToken, {})).statusCode).toBe(404);
+    expect((await post(path, ownerToken, {})).statusCode).toBe(200);
+    expect((await authorize(east, randomUUID())).json().allowed).toBe(false);
+    expect((await authorize(west, randomUUID(), {}, other)).json().allowed).toBe(true);
+    expect(await list()).toEqual(
+      expect.arrayContaining([
+        expected(east.id, org.organization_id, false),
+        expected(west.id, other.organization_id, true),
+      ]),
+    );
+  });
+
   it('lets only the owner reduce limits and rejects future work after either party revokes', async () => {
     const c = await connected();
     expect(

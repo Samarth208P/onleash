@@ -40,6 +40,7 @@ export function ConnectionCard({
     return () => clearTimeout(timer);
   }, [credential]);
   const busy = !!task;
+  const workspace = c.organization_name + ' · ' + c.organization_id.slice(0, 8);
   const owner = audience === 'owner';
   const dirty = limit !== String(c.max_calls);
   const valid = Number.isInteger(Number(limit)) && Number(limit) > 0 && Number(limit) < c.max_calls;
@@ -87,7 +88,7 @@ export function ConnectionCard({
   return (
     <article className="platform-row agent-card scope-card">
       <div className="scope-tools">
-        <h3>
+        <h3 id={'grant-name-' + c.id}>
           {c.agent_name} / {c.event_name}
         </h3>
         <State
@@ -102,8 +103,8 @@ export function ConnectionCard({
           {state}
         </State>
       </div>
-      <p>
-        {c.organization_name} · {c.role}
+      <p id={'grant-workspace-' + c.id}>
+        Workspace {workspace} · {c.role}
       </p>
       <p>{c.resource}</p>
       <ul className="platform-permissions">
@@ -131,7 +132,10 @@ export function ConnectionCard({
       >
         <summary>{c.revoked_at ? 'Connection details' : 'Manage access'}</summary>
         <details>
-          <summary>Connection ID</summary>
+          <summary>Workspace and connection IDs</summary>
+          <p>Workspace</p>
+          <code>{c.organization_id}</code>
+          <p>Connection</p>
           <code>{c.id}</code>
         </details>
         <small>Calls count reservations, including unfinished work.</small>
@@ -196,6 +200,12 @@ export function ConnectionCard({
             {canPair(c) && (
               <details>
                 <summary>Pair MCP</summary>
+                <p>
+                  Pairing lets an assistant use{' '}
+                  {c.permissions.filter((p) => p.startsWith('github:')).join(', ')} on {c.resource}{' '}
+                  within this connection’s limits. Onleash checks each request. Comments still need
+                  owner approval. Pairing does not change independent GitHub access.
+                </p>
                 <PairCode id={c.id} />
               </details>
             )}
@@ -231,8 +241,10 @@ export function ConnectionCard({
         {!c.revoked_at &&
           (confirm ? (
             <div className="scope-confirm">
-              <Effect target={c.agent_name + ' / ' + c.event_name}>
-                Stops future access permanently. Completed work and independent access remain.
+              <Effect target={workspace + ' / ' + c.agent_name + ' / ' + c.event_name}>
+                Revoking this connection permanently stops new Onleash requests for {c.resource}{' '}
+                through this grant, including paired assistants. Other connections, independent
+                access and completed work remain unchanged.
               </Effect>
               <div className="platform-actions">
                 <button className="btn" disabled={busy} onClick={() => setConfirm(false)}>
@@ -240,6 +252,7 @@ export function ConnectionCard({
                 </button>
                 <button
                   className="btn scope-final"
+                  aria-describedby={'grant-name-' + c.id + ' grant-workspace-' + c.id}
                   disabled={busy}
                   onClick={() => void act('revoke')}
                 >
@@ -252,7 +265,12 @@ export function ConnectionCard({
               </div>
             </div>
           ) : (
-            <button className="btn small danger" disabled={busy} onClick={() => setConfirm(true)}>
+            <button
+              className="btn small danger"
+              aria-describedby={'grant-name-' + c.id + ' grant-workspace-' + c.id}
+              disabled={busy}
+              onClick={() => setConfirm(true)}
+            >
               Revoke connection
             </button>
           ))}

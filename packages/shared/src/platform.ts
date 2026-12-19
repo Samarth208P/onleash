@@ -129,6 +129,7 @@ export interface PlatformConnection {
   agent_name: string;
   event_id: string;
   event_name: string;
+  organization_id: string;
   organization_name: string;
   role: string;
   permissions: string[];
