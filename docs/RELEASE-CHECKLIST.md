@@ -16,6 +16,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Local progress on 19 December 2026
 
+At `81f07be`, an isolated checkout passed 560 Vitest tests in 72 files, the production build and six Chromium journeys. The [metrics fixture](../apps/api/test/metrics-reconciliation.test.ts) reconciled 120 jobs and checked tenant separation. Browser and agent tests used simulated providers.
+
 The recovery and route review batch through `99f7aae` passed 551 Vitest cases in 69 files, six Chromium journeys, production build and compiled API smoke locally. [Recovery verification](account-recovery.md) used a virtual passkey and simulated provider. Apply migration 0027 and updated grants before startup. [Route probes](route-permissions.md) exercise the outer access checks. Hosted access controls and [downstream redaction](redaction.md) remain unverified.
 
 At `8a92827`, 543 Vitest cases passed in 65 files with disposable PostgreSQL 17. The compiled API smoke check, type checks, lint and clean LF formatting passed. [GitHub CI](https://github.com/Samarth208P/onleash/actions/runs/50498490675) at `f55ff4f` passed the build and six Chromium cases including managed and external setup. [Worker evidence](worker-operations.md) covers a missing wake and queue age with healthy readiness. The [trust review](architecture/threat-model.md) records open verification work. The [environment inventory](environment-boundaries.md) used synthetic data. No hosted isolation or live provider claim follows from these checks.

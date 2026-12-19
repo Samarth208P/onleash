@@ -2,26 +2,25 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 73 of 219 tasks complete.** 146 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 78 of 219 tasks complete.** 141 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 73 | 114 |
+| P0 · Required for launch | 187 | 78 | 109 |
 | P1 · Production improvements | 15 | 0 | 15 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · AGENT-009** — Revoke a single grant while preserving access in another workspace.
+**Current focus · SAAS-002** — Centralize free-plan limits and UTC reset rules.
 
 | Next eligible work | First action |
 | --- | --- |
-| AGENT-008 | Exercise pause and disable across agents. |
-| AGENT-014 | Explain uncertain outcomes and review. |
-| DATA-001 | Reconcile usage across tenants and retries. |
-| SAAS-002 | Centralize launch limits and reset rules. |
-| SEC-009 | Define retention and deletion for each data class. |
+| SAAS-004 | Reserve workspace execution capacity at claim time. |
+| AGENT-010 | Show the origin and limits of a comment proposal. |
+| SEC-009 | Define retention and deletion by data class. |
+| OPS-009 | Measure pool and provider headroom. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
 
@@ -178,15 +177,19 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] AGENT-005 · P0 · Blocked · AGENT-001 — Rotate external signing key → Independent client proves old and new keys, verifies continuity and reconnects with fresh consent.
 - [ ] AGENT-006 · P0 · Verification · AGENT-005 — Verify historical receipts → Old public key verifies a pre-rotation receipt but cannot authorize new work.
 - [ ] AGENT-007 · P0 · Ready · SEC-005 — Define signing recovery → Separate lost-key recovery from compromised seed recovery and test on disposable agents.
-- [ ] AGENT-008 · P0 · Verification · ORG-013 — Exercise lifecycle controls → Pause, resume, disable and emergency pause preserve individual pause state and deny new work appropriately.
-- [ ] AGENT-009 · P0 · Ready · ORG-007 — Show cross-workspace access → Owner can identify and revoke one grant without affecting another workspace.
+- [x] AGENT-008 · P0 · Done · ORG-013 — Exercise lifecycle controls → Pause, resume, disable and emergency pause preserve individual pause state and deny new work appropriately.
+  - Codex · 19 December 2026 · 0124f9e · [Lifecycle tests](../apps/api/test/platform.test.ts) preserved individual pauses and isolated emergency controls.
+- [x] AGENT-009 · P0 · Done · ORG-007 — Show cross-workspace access → Owner can identify and revoke one grant without affecting another workspace.
+  - Codex · 19 December 2026 · 0124f9e · [Two workspaces](../apps/api/test/platform.test.ts) with identical names retained independent grants after revocation.
 - [ ] AGENT-010 · P0 · Ready · GH-005, AGENT-009 — Explain approval origin → Display workspace, initiator, repository, issue, exact body, limits and expiry.
 - [ ] AGENT-011 · P1 · Ready · AGENT-010 — Revise a comment safely → Editing requires a fresh proposal and digest. Old approval never authorizes new text.
 - [ ] AGENT-012 · P0 · Verification · AGENT-010 — Race decisions in two browsers → Only one decision commits and both sessions converge on the outcome.
 - [ ] AGENT-013 · P0 · Verification · AGENT-010, WORK-018 — Test changed conditions → Expiry, payload mismatch or revoked access prevents stale approval or dispatch.
-- [ ] AGENT-014 · P0 · Ready · WORK-012 — Explain unresolved outcomes → Distinguish stale, failed, unknown and reviewed cases with safe recovery guidance.
+- [x] AGENT-014 · P0 · Done · WORK-012 — Explain unresolved outcomes → Distinguish stale, failed, unknown and reviewed cases with safe recovery guidance.
+  - Codex · 19 December 2026 · 639aef5 · [Approval guidance](../apps/web/test/approval-guidance.test.ts) distinguishes uncertain outcomes from verified receipts.
 - [ ] AGENT-015 · P1 · Ready · AGENT-014 — Provide in-app notifications → Pending requests and unresolved actions link to authorized detail and clear on resolution.
-- [ ] AGENT-016 · P0 · Ready · AGENT-009 — Explain access boundaries → Pairing and revocation identify permissions controlled by Onleash and any independent access.
+- [x] AGENT-016 · P0 · Done · AGENT-009 — Explain access boundaries → Pairing and revocation identify permissions controlled by Onleash and any independent access.
+  - Codex · 19 December 2026 · 0124f9e · [Connection card](../apps/web/test/connection-card.test.ts) identifies the scope and independent access.
 - [ ] AGENT-017 · P0 · Verification · ORG-018, AGENT-010 — Prove owner-only approval → An organization owner or admin cannot approve another person's action.
 
 ## 6 · Security and privacy
@@ -279,7 +282,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 ## 10a · Evidence and analytics
 
-- [ ] DATA-001 · P0 · Verification · ORG-018 — Reconcile metrics → Compare two workspaces, multiple connections, over 100 jobs, cancellations, retries and missing times.
+- [x] DATA-001 · P0 · Done · ORG-018 — Reconcile metrics → Compare two workspaces, multiple connections, over 100 jobs, cancellations, retries and missing times.
+  - Codex · 19 December 2026 · 81f07be · [Metrics reconciliation](../apps/api/test/metrics-reconciliation.test.ts) covered 120 jobs, two workspaces, retries, cancellations and missing timestamps.
 - [ ] DATA-002 · P1 · Ready · DATA-001 — Version evaluation fixtures → Store task, evaluator and runtime versions with repeatable expected results.
 - [ ] DATA-003 · P1 · Ready · DATA-002 — Distinguish execution and verification → Report completion, policy compliance and provider proof separately, including unknowns.
 - [ ] DATA-004 · P0 · Verification · DATA-001 — Exercise large exports → Record peak memory, cancellation, retry and 20,007 distinct rows over two files.
