@@ -2,6 +2,12 @@
 
 Start Docker Desktop and run `node scripts/local-up.mjs --build` from the repository root after changing application code. On subsequent starts use `node scripts/local-up.mjs` to reuse the built image. Include `--github` to load the private test configuration. Startup briefly stops the worker and runtime, waits for service health, then runs the local checks. See the [Docker guide](owner-preview.md) for individual commands. Local scripts are test or administration clients. All application services and PostgreSQL run in Docker. No public deployment is required.
 
+## API request logs
+
+For a completed request, use the server-generated `X-Request-Id` response header to find the matching `requestId` in the API log. Each completion records the method and route template in `operation`, HTTP `statusCode`, rounded `latencyMs` and a fixed outcome (success, redirect, rejected or error). Unknown routes use `unmatched`. An error response can include the same ID as `request_id`. This ID identifies one HTTP exchange. It is separate from an onboarding request or worker lease.
+
+Share only the ID and time when investigating a request. Never paste an actual participant URL, header set, provider response or request body. The application log excludes them. Separately check proxy and hosting logs before release.
+
 ## Health and alerts
 
 Run `node scripts/local-check.mjs` to check all five containers, API readiness, selected database privileges and queue counts. A nonzero exit indicates a failure, expired lease, an item needing review or a queue due for at least 60 seconds. Run `node scripts/local-check.mjs --load` for 60 readiness probes at concurrency four. This measures HTTP and database readiness only. It does not establish capacity for agent work. See [worker operations](worker-operations.md) before retrying uncertain actions.

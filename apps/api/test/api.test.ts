@@ -86,6 +86,62 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
       await admin.end();
     }
   });
+  it('correlates safe operation logs without recording client or provider content', async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const info = vi.spyOn(app.log, 'info');
+    const errors = vi.spyOn(app.log, 'error');
+    app.post('/fixture/:secret', async () => {
+      throw new Error('CANARY_provider');
+    });
+    const ok = await app.inject({ method: 'GET', url: '/health' });
+    const missing = await app.inject({ method: 'GET', url: '/CANARY_missing?secret=CANARY_query' });
+    const failure = await app.inject({
+      method: 'POST',
+      url: '/fixture/CANARY_path?code=CANARY_code',
+      headers: {
+        authorization: 'Bearer CANARY_auth',
+        'request-id': 'CANARY_id',
+        'x-request-id': 'CANARY_id',
+      },
+      payload: { secret: 'CANARY_body' },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(missing.statusCode).toBe(404);
+    expect(failure.statusCode).toBe(500);
+    const id = failure.headers['x-request-id'];
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(failure.json().request_id).toBe(id);
+    expect(info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'GET /health',
+        outcome: 'success',
+        requestId: ok.headers['x-request-id'],
+      }),
+      'Request completed',
+    );
+    expect(info).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'unmatched', outcome: 'rejected' }),
+      'Request completed',
+    );
+    expect(errors).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'POST /fixture/:secret',
+        outcome: 'error',
+        requestId: id,
+        statusCode: 500,
+        latencyMs: expect.any(Number),
+      }),
+      'Request completed',
+    );
+    expect(
+      JSON.stringify([info.mock.calls, errors.mock.calls, missing.body, failure.body]),
+    ).not.toContain('CANARY');
+  });
+
   const headers = () => ({
     authorization: `Bearer ${org.api_key}`,
     'idempotency-key': randomUUID(),

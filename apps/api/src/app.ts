@@ -128,6 +128,8 @@ export function buildApp(options: AppOptions) {
   const tokenFor = (id: string) =>
     createHmac('sha256', options.setupSecret).update(`leash.setup.v1:${id}`).digest('base64url');
   const app = Fastify({
+    requestIdHeader: false,
+    genReqId: () => randomUUID(),
     bodyLimit: 32_768,
     requestTimeout: 30_000,
     connectionTimeout: 10_000,
@@ -138,8 +140,35 @@ export function buildApp(options: AppOptions) {
       : false,
   });
   void app.register(rateLimitPlugin, { max: 120, timeWindow: '1 minute' });
-  app.addHook('onSend', async (_request, reply) => {
+  app.setNotFoundHandler((request, reply) =>
     reply
+      .code(404)
+      .send({ error: { code: 'not_found', message: 'Route unavailable' }, request_id: request.id }),
+  );
+  app.addHook('onResponse', async (request, reply) => {
+    // Use only registered templates. Raw paths can contain setup capabilities.
+    const route = request.routeOptions.url;
+    const statusCode = reply.statusCode;
+    const entry = {
+      requestId: request.id,
+      operation: route ? request.method + ' ' + route : 'unmatched',
+      statusCode,
+      latencyMs: Math.round(reply.elapsedTime),
+      outcome:
+        statusCode >= 500
+          ? 'error'
+          : statusCode >= 400
+            ? 'rejected'
+            : statusCode >= 300
+              ? 'redirect'
+              : 'success',
+    };
+    if (statusCode >= 500) app.log.error(entry, 'Request completed');
+    else app.log.info(entry, 'Request completed');
+  });
+  app.addHook('onSend', async (request, reply) => {
+    reply
+      .header('X-Request-Id', request.id)
       .header('Cache-Control', 'no-store')
       .header('Referrer-Policy', 'no-referrer')
       .header('X-Content-Type-Options', 'nosniff');
@@ -165,7 +194,6 @@ export function buildApp(options: AppOptions) {
         ? Number(error.statusCode)
         : 500;
     // Do not log SQL parameters, capability URLs, provider messages or body data.
-    if (status >= 500) app.log.error({ requestId: request.id }, 'Request failed');
     return reply.code(status >= 400 && status < 500 ? status : 500).send({
       error: {
         code: status === 429 ? 'rate_limited' : status < 500 ? 'invalid_request' : 'internal_error',
