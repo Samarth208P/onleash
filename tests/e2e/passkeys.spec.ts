@@ -24,25 +24,28 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
       .privateKey.export({ format: 'pem', type: 'pkcs8' })
       .toString(),
   });
+  let address: string;
   const post = (path: string, payload: object = {}, token = '') =>
-    app.inject({
+    fetch(address + '/v1/platform/auth/' + path, {
       method: 'POST',
-      url: '/v1/platform/auth/' + path,
-      payload,
-      headers: token ? { authorization: 'Bearer ' + token } : {},
+      body: JSON.stringify(payload),
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: 'Bearer ' + token } : {}),
+      },
     });
   const owner = temporaryOwner();
   async function login() {
-    const challenge = (await post('challenge', { address: owner.address })).json();
+    const challenge = await (await post('challenge', { address: owner.address })).json();
     const result = await post('verify', {
       challenge_id: challenge.challenge_id,
       signature: await owner.signMessage({ message: challenge.message }),
     });
-    expect(result.statusCode).toBe(200);
+    expect(result.status).toBe(200);
     return result.json();
   }
   async function authenticate() {
-    const { id, options } = (await post('passkeys/login/start')).json();
+    const { id, options } = await (await post('passkeys/login/start')).json();
     const response = await page.evaluate(async (input) => {
       const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(input);
       const key = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential;
@@ -53,6 +56,7 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
   try {
     await admin.unsafe('CREATE SCHEMA ' + schema);
     await migrate(sql);
+    address = await app.listen({ host: '127.0.0.1', port: 0 });
     await page.route('**/*', (route) =>
       route.fulfill({ contentType: 'text/html', body: '<title>Local passkey test</title>' }),
     );
@@ -70,32 +74,32 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
       },
     });
     const account = await login();
-    const { id, options } = (await post('passkeys/enroll/start', {}, account.token)).json();
+    const { id, options } = await (await post('passkeys/enroll/start', {}, account.token)).json();
     const response = await page.evaluate(async (input) => {
       const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(input);
       const key = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential;
       return key.toJSON();
     }, options);
     const enroll = () => post('passkeys/enroll/finish', { id, response }, account.token);
-    expect((await enroll()).statusCode).toBe(200);
-    expect((await enroll()).statusCode).toBe(403);
+    expect((await enroll()).status).toBe(200);
+    expect((await enroll()).status).toBe(403);
     await post('logout', {}, account.token);
     const signedIn = await authenticate();
-    expect(signedIn.statusCode).toBe(200);
-    expect(signedIn.json().owner).toBe(account.owner);
-    const token = signedIn.json().token;
-    const list = async () => (await post('passkeys/list', {}, token)).json().items;
+    expect(signedIn.status).toBe(200);
+    const { owner: signedOwner, token } = await signedIn.json();
+    expect(signedOwner).toBe(account.owner);
+    const list = async () => (await (await post('passkeys/list', {}, token)).json()).items;
     expect(await list()).toEqual([expect.objectContaining({ credential_id: response.id })]);
     const remove = () => post('passkeys/remove', { credential_id: response.id }, token);
     // Simulate a legacy account without any remaining linked provider.
     await sql`DELETE FROM platform_identities WHERE account_id=${account.owner_id}`;
-    expect((await remove()).statusCode).toBe(409);
+    expect((await remove()).status).toBe(409);
     expect(await list()).toHaveLength(1);
     await sql`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES (${account.owner_id},'wallet',${account.owner})`;
-    expect((await remove()).statusCode).toBe(200);
+    expect((await remove()).status).toBe(200);
     expect(await list()).toEqual([]);
     await post('logout', {}, token);
-    expect((await authenticate()).statusCode).toBe(403);
+    expect((await authenticate()).status).toBe(403);
     expect((await login()).owner_id).toBe(account.owner_id);
   } finally {
     await app.close();
