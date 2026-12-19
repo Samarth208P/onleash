@@ -2,26 +2,26 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 61 of 219 tasks complete.** 158 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 69 of 219 tasks complete.** 150 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 61 | 126 |
+| P0 · Required for launch | 187 | 69 | 118 |
 | P1 · Production improvements | 15 | 0 | 15 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · WORK-015** — Separate time waiting for owner approval from worker delays, remaining lifetime and outcomes.
+**Current focus · AUTH-004** — Require enrolled proof and audit recovery while preserving account and workspace isolation.
 
 | Next eligible work | First action |
 | --- | --- |
-| OPS-007 | Alert when dispatch stops advancing despite a healthy API. |
-| AUTH-004 | Define account recovery using a previously enrolled proof. |
-| BASE-009 | Inventory environment boundaries without recording credentials. |
-| WORK-006 | Verify progress when a wake is missed. |
-| AGENT-001 | Guide owners through agent creation and connection. |
+| SEC-002 | Map each protected operation to a role and a denial test. |
+| SEC-007 | Exercise origin, cookie and browser session controls. |
+| SEC-008 | Check synthetic canaries across logs, exports and responses. |
+| SEC-009 | Define retention and deletion for each data class. |
+| OPS-009 | Measure service and provider headroom. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
 
@@ -47,7 +47,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-007 · P0 · Done · BASE-002 — Isolate generated framework files → Both apps run type generation before checking. Dev startup and production build leave generated declarations ignored.
 - [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
-- [ ] BASE-009 · P0 · Ready · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+- [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+  - Codex · 19 December 2026 · 4190974 · [Inventory checks](environment-boundaries.md) passed with synthetic inputs. Verify actual hosted origins, databases and credential namespaces before closing.
 - [x] BASE-010 · P0 · Done · BASE-001 — Document architecture and gates → [Architecture](architecture/README.md), [roadmap](ROADMAP.md) and [release gates](RELEASE-CHECKLIST.md) trace consent through dispatch, evidence and release.
 - [ ] BASE-011 · P1 · Ready · BASE-001 — Review deprecated dependencies → Trace seven connector warnings, document upgrade path and test wallet compatibility.
 - [x] BASE-012 · P0 · Done · BASE-001 — Set update and migration process → Assign review cadence, exception expiry, upgrade tests and rollback owner.
@@ -137,7 +138,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Concurrent claims](../apps/api/test/actions.test.ts) alternated workspaces across three rounds using a shared cursor.
 - [x] WORK-005 · P0 · Done · GH-007, WORK-004 — Enforce shared provider backoff → Persist delay per installation across processes and isolate unaffected tenants.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Backoff tests](../apps/api/test/actions.test.ts) cover shared delays after throttling and exhaustion without stopping a second installation.
-- [ ] WORK-006 · P0 · Ready · WORK-002 — Replace slow fallback → A dropped wake still schedules eligible work before its deadline under target load.
+- [x] WORK-006 · P0 · Done · WORK-002 — Replace slow fallback → A dropped wake still schedules eligible work before its deadline under target load.
+  - Codex · 19 December 2026 · a9367e4 · [Missed wake](worker-operations.md) drained the 60-expiry fixture with one mock write. Staging performance remains unmeasured.
 - [ ] WORK-007 · P0 · Ready · WORK-006, OPS-001 — Supervise the worker → Restart failed workers automatically and drain leases on clean shutdown.
 - [ ] WORK-008 · P0 · Verification · WORK-007 — Rehearse process crash → Kill worker before and after dispatch in a fixture, then verify safe recovery.
 - [x] WORK-009 · P0 · Done · WORK-002 — Exercise late responses → Abandoned leases permit read-back only and stale workers cannot overwrite a newer outcome.
@@ -152,7 +154,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Webhook recovery tests](../apps/api/test/api.test.ts) covered cross-tenant denial, one manual retry, original signed bytes, consent checks and abandoned leases.
 - [x] WORK-014 · P0 · Done · ORG-005 — Add dispatch stop controls → Stop globally or per workspace, reconcile leases and require explicit safe resumption.
   - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Operator controls](worker-operations.md) and [workspace tests](../apps/api/test/platform-workflows.test.ts) covered overlapping scopes and concurrent resumption. [Lease tests](../apps/api/test/actions.test.ts) verified read-back under a stop.
-- [ ] WORK-015 · P0 · Ready · WORK-001 — Measure execution progress → Separate owner wait, approval-to-claim, remaining lifetime, throughput and failures.
+- [x] WORK-015 · P0 · Done · WORK-001 — Measure execution progress → Separate owner wait, approval-to-claim, remaining lifetime, throughput and failures.
+  - Codex · 19 December 2026 · d1f54ff · [PostgreSQL checks](../apps/api/test/platform-workflows.test.ts) separate owner wait from worker latency and exclude retries across windows.
 - [x] WORK-016 · P0 · Done · WORK-004, WORK-005 — Exercise parallel workers → Concurrent claimers reserve quota once and never duplicate provider effects.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Multiple database pools](../apps/api/test/actions.test.ts) exercised quota reservation and a single simulated publication during takeover.
 - [x] WORK-017 · P0 · Done · WORK-001, WORK-002 — Regress expiry starvation → Seed 60 expired proposals followed by a fresh approval. Fresh work starts before expiry.
@@ -162,8 +165,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 ## 5 · Agent and approval experience
 
-- [ ] AGENT-001 · P0 · Ready · ORG-007 — Guide agent creation → New users can register external or managed agents, then connect to a workspace.
-- [ ] AGENT-002 · P0 · Ready · AGENT-001 — Label identity assurance → Profiles distinguish paired assistants, managed agents and proof-verified external agents.
+- [x] AGENT-001 · P0 · Done · ORG-007 — Guide agent creation → New users can register external or managed agents, then connect to a workspace.
+  - Codex · 19 December 2026 · 76b2763 · [Chromium](../tests/e2e/owner.spec.ts) connected managed and external agents with explicit consent using a local runtime fixture.
+- [x] AGENT-002 · P0 · Done · AGENT-001 — Label identity assurance → Profiles distinguish paired assistants, managed agents and proof-verified external agents.
+  - Codex · 19 December 2026 · 76b2763 · [Profile tests](../apps/api/test/platform-workflows.test.ts) distinguish managed custody and live pairing. [Registration](../apps/api/test/platform.test.ts) verifies external proof.
 - [ ] AGENT-003 · P0 · Blocked · AGENT-001, GH-010 — Pair a real MCP client → Record client version, successful pairing, permitted read and revocation. Needs compatible client.
 - [x] AGENT-004 · P0 · Done · GH-001 — Verify pairing limits → Expired or reused codes and cross-workspace exchanges fail.
   - Codex · 19 December 2026 · Working tree based on 13d9f74 · [MCP tests](../apps/api/test/mcp-pairing.test.ts) covered expired, reused and competing exchanges, revoked bindings and mixed workspace tokens.
@@ -183,7 +188,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 ## 6 · Security and privacy
 
-- [ ] SEC-001 · P0 · Ready · BASE-010 — Model threats and trust → Document actors, protected data, authority boundaries and abuse controls for each workflow.
+- [x] SEC-001 · P0 · Done · BASE-010 — Model threats and trust → Document actors, protected data, authority boundaries and abuse controls for each workflow.
+  - Codex · 19 December 2026 · 06826e1 · [Threat model](architecture/threat-model.md) maps data, actors, controls and residual risks.
 - [ ] SEC-002 · P0 · Ready · SEC-001, ORG-017 — Review endpoint permissions → Map every protected route to an explicit role, resource and negative test.
 - [ ] SEC-003 · P0 · Blocked · OPS-003, ORG-020 — Verify deployed runtime grants → Needs staging roles. Check effective permissions, ledger protection and restricted data access.
 - [ ] SEC-004 · P0 · Ready · BASE-009 — Separate database credentials → Migration, API and worker roles have distinct minimum grants tested with real queries.
@@ -207,9 +213,12 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
 - [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.
 - [ ] OPS-005 · P0 · Blocked · OPS-003, GH-003 — Validate hosted integrations → Needs registered provider apps. Exercise OAuth, passkey origin and installation callback.
-- [ ] OPS-006 · P0 · Ready · SEC-001 — Structure operational logs → Emit correlation ID, operation, latency and safe outcome without raw provider content.
-- [ ] OPS-007 · P0 · Ready · WORK-015 — Monitor worker progression → Stalled action dispatch is visible while API and database heartbeat remain healthy.
-- [ ] OPS-008 · P0 · Ready · OPS-007, WORK-012 — Monitor queues → Show oldest approved work, expired leases, dead deliveries and unresolved reviews.
+- [x] OPS-006 · P0 · Done · SEC-001 — Structure operational logs → Emit correlation ID, operation, latency and safe outcome without raw provider content.
+  - Codex · 19 December 2026 · 8a92827 · [API canaries](../apps/api/test/api.test.ts) passed for route templates, latency, outcomes and server-issued IDs.
+- [x] OPS-007 · P0 · Done · WORK-015 — Monitor worker progression → Stalled action dispatch is visible while API and database heartbeat remain healthy.
+  - Codex · 19 December 2026 · d1f54ff · [Stalled dispatch](../apps/api/test/platform-workflows.test.ts) detected after 75 seconds with healthy readiness.
+- [x] OPS-008 · P0 · Done · OPS-007, WORK-012 — Monitor queues → Show oldest approved work, expired leases, dead deliveries and unresolved reviews.
+  - Codex · 19 December 2026 · 268f48f · [Queue snapshots](../apps/api/test/platform-workflows.test.ts) cover oldest approval, expired lease, dead delivery and review resolution.
 - [ ] OPS-009 · P0 · Ready · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
 - [ ] OPS-010 · P0 · Blocked · OPS-008, OPS-009, OPS-003 — Exercise operational alerts → Needs monitored destination. Stalled dispatch alerts a named contact within 60 seconds.
 - [ ] OPS-011 · P0 · Ready · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
