@@ -3,11 +3,14 @@
 Use Docker Desktop with Linux containers. Run these commands from the checkout containing this file. Ports 3000, 3002 and 5432 bind to loopback. The Compose project has its own PostgreSQL 17 volume. The one-shot init service applies migrations to this database only. The API and worker use a restricted database login. A separate worker starts after the API and managed runtime are healthy. See [worker operations](worker-operations.md) for checks and recovery.
 
 ```sh
-docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml build api
-# On upgrades, stop the previous worker before replacing its shared network.
-docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop worker
-docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build --wait --wait-timeout 150
+node scripts/local-up.mjs --build
 ```
+
+Add `--github` when restarting an existing private GitHub fixture. The helper uses the project's configured volumes, stops the worker and runtime before replacing their API network, and checks service health. The five long-running services restart with Docker unless explicitly stopped. The initializer runs during Compose startup. If a service is unhealthy after a Docker restart, rerun the helper with the same fixture option.
+
+Migration 0012 allows one user to own up to three organizations. Reopen any workspace session created before the upgrade. Migration 0017 requires a verified workspace binding for GitHub actions.
+
+Migration 0013 adds [team management](connected-workflows.md#invite-a-teammate). Open **Developer tools → Your organizations** to find your account ID or manage a team. A recipient needs a signed-in account. Invitation links are shared manually.
 
 1. Visit [the guided demo](http://localhost:3000/demo). Try editing the comment, reviewing it and revoking access. Reloading restarts the sample. No GitHub writes occur.
 2. Open [the platform](http://localhost:3000/platform) using localhost consistently. Use GitHub when configured, or expand **Already use a wallet?** for an existing wallet. Add a passkey under Settings within five minutes of sign-in. Removing a passkey leaves the original provider available.
@@ -22,7 +25,7 @@ See the [local operations guide](local-operations.md) for backup verification, a
 
 The root .env is ignored. Set GITHUB_LOGIN_CLIENT_ID and GITHUB_LOGIN_CLIENT_SECRET for a GitHub OAuth application registered with callback `http://localhost:3000/auth/github/callback`. Recreate the API after changing its environment. GitHub login does not grant repository access. Existing wallet users should sign in first and link GitHub from Settings to preserve ownership.
 
-GitHub actions default to disabled. Follow [installation binding](../apps/api/src/services/actions/README.md) and [assistant pairing](../examples/integrations/README.md). A single organization and installation are supported. Use a test repository. Grant only required operations. An organization key belongs only on the receiving server. The local assistant receives a scoped credential. After revocation, already published comments remain on GitHub.
+GitHub actions default to disabled. Follow [installation binding](../apps/api/src/services/actions/README.md) and [assistant pairing](../examples/integrations/README.md). Each workspace can have one active installation. Workspace owners and admins can verify a selected installation and consent to one repository. Live validation remains open. Use a test repository. Grant only required operations. An organization key belongs only on the receiving server. The local assistant receives a scoped credential. After revocation, already published comments remain on GitHub.
 
 ## Local verification
 

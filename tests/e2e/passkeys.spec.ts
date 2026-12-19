@@ -1,0 +1,106 @@
+import { expect, test } from '@playwright/test';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { temporaryOwner } from '../../apps/web/test/owner-wallet.mjs';
+import { buildApp } from '../../apps/api/dist/app.js';
+import { connectDatabase, migrate } from '../../apps/api/dist/database.js';
+
+test('@passkey a verified passkey can sign in, then be retired while preserving wallet recovery', async ({
+  page,
+  context,
+}) => {
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['localhost', '127.0.0.1'].includes(url.hostname))
+    throw Error('Use local disposable PostgreSQL');
+  const schema = 'passkey_' + randomUUID().replaceAll('-', '');
+  const admin = connectDatabase(url.href);
+  const sql = connectDatabase(url.href, schema);
+  const origin = 'https://passkey.example.test';
+  const app = buildApp({
+    sql,
+    publicUrl: origin,
+    githubLogin: { clientId: 'test', clientSecret: 'test', webOrigin: origin },
+    setupSecret: 's'.repeat(40),
+    signingKey: generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'pem', type: 'pkcs8' })
+      .toString(),
+  });
+  const post = (path: string, payload: object = {}, token = '') =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/platform/auth/' + path,
+      payload,
+      headers: token ? { authorization: 'Bearer ' + token } : {},
+    });
+  const owner = temporaryOwner();
+  async function login() {
+    const challenge = (await post('challenge', { address: owner.address })).json();
+    const result = await post('verify', {
+      challenge_id: challenge.challenge_id,
+      signature: await owner.signMessage({ message: challenge.message }),
+    });
+    expect(result.statusCode).toBe(200);
+    return result.json();
+  }
+  async function authenticate() {
+    const { id, options } = (await post('passkeys/login/start')).json();
+    const response = await page.evaluate(async (input) => {
+      const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(input);
+      const key = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential;
+      return key.toJSON();
+    }, options);
+    return post('passkeys/login/finish', { id, response });
+  }
+  try {
+    await admin.unsafe('CREATE SCHEMA ' + schema);
+    await migrate(sql);
+    await page.route('**/*', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>Local passkey test</title>' }),
+    );
+    await page.goto(origin);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    const account = await login();
+    const { id, options } = (await post('passkeys/enroll/start', {}, account.token)).json();
+    const response = await page.evaluate(async (input) => {
+      const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(input);
+      const key = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential;
+      return key.toJSON();
+    }, options);
+    const enroll = () => post('passkeys/enroll/finish', { id, response }, account.token);
+    expect((await enroll()).statusCode).toBe(200);
+    expect((await enroll()).statusCode).toBe(403);
+    await post('logout', {}, account.token);
+    const signedIn = await authenticate();
+    expect(signedIn.statusCode).toBe(200);
+    expect(signedIn.json().owner).toBe(account.owner);
+    const token = signedIn.json().token;
+    const list = async () => (await post('passkeys/list', {}, token)).json().items;
+    expect(await list()).toEqual([expect.objectContaining({ credential_id: response.id })]);
+    const remove = () => post('passkeys/remove', { credential_id: response.id }, token);
+    // Simulate a legacy account without any remaining linked provider.
+    await sql`DELETE FROM platform_identities WHERE account_id=${account.owner_id}`;
+    expect((await remove()).statusCode).toBe(409);
+    expect(await list()).toHaveLength(1);
+    await sql`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES (${account.owner_id},'wallet',${account.owner})`;
+    expect((await remove()).statusCode).toBe(200);
+    expect(await list()).toEqual([]);
+    await post('logout', {}, token);
+    expect((await authenticate()).statusCode).toBe(403);
+    expect((await login()).owner_id).toBe(account.owner_id);
+  } finally {
+    await app.close();
+    await sql.end();
+    await admin.unsafe('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+    await admin.end();
+  }
+});

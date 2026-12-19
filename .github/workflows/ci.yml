@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.repository != 'Samarth208P/onleash' || github.event.repository.private != false
     steps:
-      - run: echo "::warning::Backend CI skipped outside the public upstream repository. Run pnpm check and pnpm test with disposable PostgreSQL."
+      - run: echo "::warning::Backend CI including all browser journeys skipped outside the public upstream repository. Run pnpm check and pnpm test with disposable PostgreSQL."
   backend:
     # Keep compute on the requested public repository and standard free runners.
     if: github.repository == 'Samarth208P/onleash' && github.event.repository.private == false
@@ -59,5 +59,8 @@ jobs:
       - run: pnpm build
       - run: pnpm test:smoke
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - name: Run Chromium workspace, archive, passkey and export journeys
+        env:
+          ONLEASH_REQUIRE_JOURNEYS: '1'
+        run: pnpm test:e2e
       - run: pnpm --filter @leash/contracts test

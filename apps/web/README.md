@@ -1,5 +1,7 @@
 # onleash web
 
+Start the Docker [owner preview](../../docs/owner-preview.md) for `/demo`, `/platform`, `/platform/organizations` and `/platform/connect`. Its API checks the [full ledger](../../docs/change-review.md). The earlier `/dashboard` and `/participant/[token]` flows support qualification. The commands below start the web app separately.
+
 Owner of frontend integration: djay. Scout provides the public landing page, guide, organizer workspace and participant wallet flow. Run `pnpm install --frozen-lockfile` and `pnpm build:packages` from the root, then `pnpm --filter @leash/web dev`. Open http://127.0.0.1:3000. For a production build use `pnpm --filter @leash/web build` followed by `pnpm --filter @leash/web start`.
 
 ## Using the app

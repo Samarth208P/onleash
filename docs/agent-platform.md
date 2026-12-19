@@ -6,7 +6,7 @@ Status: implemented locally; pending final review. Owner: sam; review: djay.
 
 
 
-**Please take note — critical change:** adds owner sessions and organization-scoped agent grants. **Impact:** new authorization boundary and migration 0003. **Action required:** review security tests and apply migrations before starting the new build. Existing onboarding and chain approvals remain separate.
+Migration 0003 introduced the original agent grant protocol described here. Start with the [owner preview](owner-preview.md) for current setup and apply the [entire bundled ledger](change-review.md). Existing onboarding and chain approvals remain separate.
 
 
 

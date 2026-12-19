@@ -10,6 +10,8 @@
 
 # Leash
 
+**Release status · Owner preview.** Public multi-organization signup is planned. Follow the [task tracker](docs/TRACKER.md), [roadmap](docs/ROADMAP.md), [release checklist](docs/RELEASE-CHECKLIST.md) and [decision log](docs/DECISIONS.md).
+
 Start with the [Docker owner preview](docs/owner-preview.md) for the new demo, agent profiles, approvals and receipts. The hosted links above point to the earlier project. See the [architecture](docs/architecture/README.md) and the original [assessment](docs/agent-management-report.md).
 
 AI agents are starting to work across apps, teams and events. Every new destination brings the same questions: **Whose agent is this? What can it do here? How do we cut off access?**
@@ -19,6 +21,8 @@ AI agents are starting to work across apps, teams and events. Every new destinat
 Built by **djay + sam** for **ETHGlobal Agentic Markets**, with **ENS** for discovery and **ParticleCS / Bloxchain** for governed on-chain execution.
 
 ## Local owner preview
+
+Use local `/demo` for the walkthrough, `/platform` for the owner workspace and `/platform/organizations` for organization setup. The hosted links, `/dashboard` qualification flow and separate sample portal below describe earlier demos. The API and worker require the exact bundled ledger. See [change review and rollback](docs/change-review.md).
 
 Open the [Docker guide](docs/owner-preview.md) to run the guided demo, dashboard, API, managed runtime and database on your machine. The [MCP and SDK examples](examples/integrations/README.md) explain how to pair a compatible assistant.
 
@@ -40,7 +44,7 @@ An identity travels with the agent. Permission belongs to a specific connection.
 
 ## Take it for a spin
 
-The **hosted connection demo** is available in the [owner workspace](https://onleash-pearl.vercel.app/platform) and [receiving portal](https://onleash-portal.vercel.app/connect).
+The **earlier hosted connection demo** was demonstrated in the [owner workspace](https://onleash-pearl.vercel.app/platform) and [receiving portal](https://onleash-portal.vercel.app/connect).
 
 1. **Create a research agent** in the owner workspace after wallet sign-in. Leash manages its signing key and bounded runtime. You can also register an existing agent using its own key proof.
 2. **Open the receiving portal** and choose **Connect and run research** to request one public-repository research job. Ordinary **Connect with Leash** grants access without starting work.
@@ -92,7 +96,7 @@ Connection usage counts authorized operations, not model tokens. The protocol is
 
 The hosted workflow supports wallet-owned organization creation, managed agent setup and durable repository research after connection. See [connected workflows](docs/connected-workflows.md). A research result is separate from ENS/ParticleCS qualification; the [qualified agent manifest](docs/deployments/onleash-qualified-agent.json) records that additional path for one agent. The [public policy rejection](docs/deployments/onleash-policy-rejection.json) is recorded separately.
 
-Open [organization setup](https://onleash-pearl.vercel.app/platform/organizations), publish access rules, and copy the generated server configuration. Follow the [organization quickstart](docs/organization-quickstart.md) for the receiving-app starter and an allow/revoke/deny rehearsal. Create an organization with your owner wallet or use an existing provisioned key. Store the one-time integration key on your receiving server; no Leash deployment is needed for hosted integrations.
+In the local preview, open [organization setup](http://localhost:3000/platform/organizations), publish access rules, and copy the generated server configuration. Follow the [organization quickstart](docs/organization-quickstart.md) for the receiving-app starter and an allow/revoke/deny rehearsal. Create an organization with your owner wallet or use an existing provisioned key. Store the one-time integration key on your receiving server; no Leash deployment is needed for hosted integrations.
 
 ## Run it yourself
 

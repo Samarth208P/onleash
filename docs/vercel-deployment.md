@@ -2,7 +2,7 @@
 
 Owner: sam. Verified on 2026-12-05 (Asia/Calcutta). Vercel CLI 68.6.0; Node 22; pnpm 11.9.0. The existing Vercel team remains Hobby and the existing Supabase project remains the private application database. No paid upgrade or chain transaction was made.
 
-**Please take note — significant change:** the reusable agent platform now runs on the public Vercel sites with a separate API and durable worker. **Impact:** hosted migration 0003, production secrets, API configuration and receiver event setup. **Action required:** use these URLs for the platform demo; preserve the signing/setup identity, review worker quota usage and retain human review before merging PR #13.
+This is the historical Vercel deployment record. The 0003 deployment and the URLs below do not establish current readiness. Start the [Docker owner preview](owner-preview.md) for current development. Follow [change review](change-review.md) before any new deployment.
 
 ## Live services
 
@@ -23,7 +23,7 @@ The frontends call the trusted API from server components/actions. SQL credentia
 
 ## Deploy and roll back
 
-The connected-workflow build requires migration **0004**, followed by `supabase/harden.sql`, and compatible API/worker deployments. It adds the research-only `/agents/*` and `/runtime/health` function routes. Configure `LEASH_RUNTIME_URL`, `LEASH_RUNTIME_SECRET` and `LEASH_AGENT_SEED`; never add a receipt-executor seed to this shared API project. See [connected workflows](connected-workflows.md) for custody, queue limits and rollback. Earlier deployment evidence below remains historical.
+Migration **0004** introduced connected workflows. Apply the entire candidate ledger, followed by `supabase/harden.sql`, and compatible API/worker deployments. It adds the research-only `/agents/*` and `/runtime/health` function routes. Configure `LEASH_RUNTIME_URL`, `LEASH_RUNTIME_SECRET` and `LEASH_AGENT_SEED`; never add a receipt-executor seed to this shared API project. See [connected workflows](connected-workflows.md) for custody, queue limits and rollback. Earlier deployment evidence below remains historical.
 
 First run the normal local checks and review the upload/config changes. Apply application migrations using the separate administrator env, then execute `supabase/harden.sql`; do not deploy with an unprotected new table. Use only the restricted runtime DSN in Vercel. See [Supabase operations](supabase-setup.md).
 
@@ -37,7 +37,7 @@ vercel daemons inspect worker --project onleash-api --scope samarth208ps-project
 
 Cloud secret changes require redeployment. Set the API signing key using a literal multiline `LEASH_SIGNING_KEY` secret; omit `LEASH_SIGNING_KEY_FILE` in cloud. Local file loading remains supported, but setting both sources fails validation. GitHub private-key loading follows the same alternative-source rule. Upload secret values through stdin/private tooling, never command-line values, Git, logs or browser JavaScript. Never upload the administrator database URL.
 
-For rollback, promote a previous **migration-0003-compatible** deployment. API rollback also rolls its daemon image; inspect worker health afterward. Do not reset the database, delete grants/history, downgrade the ledger or rotate canonical signing/setup keys as a rollback. Old starter frontend deployments remain in Vercel history but do not implement the platform.
+For rollback, promote only a tested build compatible with the exact deployed ledger. API rollback also rolls its daemon image; inspect worker health afterward. Do not reset the database, delete grants/history, downgrade the ledger or rotate canonical signing/setup keys as a rollback. Old starter frontend deployments remain in Vercel history but do not implement the platform.
 
 ## Production configuration
 

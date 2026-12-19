@@ -1,0 +1,78 @@
+# Product and architecture decisions
+
+[Tracker](TRACKER.md) · [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md)
+
+Recorded 18 December 2026. Accepted product decisions describe the intended release. Implementation defaults can change with evidence. Document a dated replacement and link affected tasks when a decision changes.
+
+## Accepted product decisions
+
+| Decision | Consequence |
+| --- | --- |
+| Launch free self-service SaaS for multiple organizations | No invitation or wallet required to register. Invitations control access to an existing team. Open registration at the first public release once gates pass. |
+| Allow one user in multiple workspaces | Support owner, admin and member. Recheck membership on each operation, including delayed work. |
+| Retain personal agent ownership | Only the agent owner can approve its external writes. Workspace administrators may narrow or revoke workspace access. |
+| Start with GitHub | One installation per workspace. Separate OAuth identity from repository access. Validate two independent installations before release. |
+| Validate within free tiers | No automatic upgrades or paid commitments. Flag unmet requirements and keep the affected release gate open. |
+| Track work in Git | The [Markdown tracker](TRACKER.md) is authoritative. No duplicate GitHub issue queue. |
+| Keep financial authority separate | The core release needs no wallet, cryptocurrency, billing or hosted model account. Future financial milestones require independent approval. |
+
+The invitation-only customer pilot proposed in the [production audit](production-readiness-2026-12-18.md) is superseded. Isolated staging and volunteer trials still verify safety before public signup.
+
+## Workspace permissions
+
+| Operation | Owner | Admin | Member |
+| --- | :---: | :---: | :---: |
+| View resources granted to the user | Yes | Yes | Yes |
+| Connect own agents under policy | Yes | Yes | Yes |
+| Approve own agent writes under a valid grant | Yes | Yes | Yes |
+| Approve another person's write | No | No | No |
+| Restrict access, revoke workspace grants or edit policy | Yes | Yes | No |
+| Manage GitHub installation | Yes | Yes | No |
+| Invite or remove ordinary members | Yes | Yes | No |
+| Manage admins or transfer ownership | Yes | No | No |
+| Rotate organization keys, archive or delete workspace | Yes | No | No |
+
+Roles grant no access to another member's personal credentials. Workspace membership does not itself grant repository permission. Integration keys cannot authorize human-only decisions. Require fresh authentication for sensitive identity, ownership and key changes. Protect the final owner in the database transaction.
+
+Ownership offers last five minutes and name one current teammate. Both the sender and recipient need a personal sign-in less than five minutes old for their respective actions. Acceptance makes the sender an ordinary member and invalidates their pending invitations, the integration key and workspace sessions. Archives are disabled, with read-only team history for the owner. No restore operation is available.
+
+The [dashboard policy](../apps/api/src/workspace-policy.ts) lets members browse events and follow connection links. Admins and owners can also create and close events, inspect organization activity, manage qualification requests and revoke workspace grants. Existing organization keys retain their dashboard permissions. Keys and key-derived sessions cannot perform human-only actions. Team changes require a personal session. [Account-bound invitations](connected-workflows.md#invite-a-teammate) reserve seats for 24 hours. Owners and admins can approve one selected repository. The [installation guide](../apps/api/src/services/actions/README.md) covers provider verification and invalidation. The [role tests](../apps/api/test/workspace-policy.test.ts) document the full matrix.
+
+Removing a member also revokes that account's agent connections in the workspace. The connection endpoint checks removal independently of audit retention. A new membership clears the block for future connections. Existing revoked grants remain inactive. Admin demotion preserves ordinary member access. Owners and admins can review team history, including denied role changes. Personal agent approvals remain private.
+
+## Initial operating defaults
+
+| Limit | Starting value | Accounting unit |
+| --- | ---: | --- |
+| Owned workspaces | 3 | Per account, joined and archived workspaces excluded |
+| Team members | 5 | Per workspace including owners |
+| Connected agents | 5 | Distinct active agents per workspace |
+| GitHub installations | 1 | Active binding per workspace |
+| Executed actions | 50 | Per workspace per UTC day |
+| External comments | 10 | Subset of daily actions per workspace |
+| Outstanding proposals | 20 | Per connection, subject to remaining grant capacity |
+
+Enforce whichever applicable limit is tighter. Reserve execution authority once at claim time. Retry and read-back for the same logical operation must not double charge. Pending requests, rejected proposals and status checks do not reserve executions. Keep counters server-side, display reset times in the UI and verify them against concurrent database fixtures. These are proposed rollout settings awaiting OPS-018 and OPS-019.
+
+| Infrastructure allowance used | Response |
+| --- | --- |
+| 50% | Review projected consumption and identify the limiting resource. |
+| 75% | Reduce optional work and report degraded features. |
+| 90% | Temporarily limit expensive jobs and new registrations. Preserve existing access, denial, review and revocation controls. |
+
+## Engineering defaults
+
+Keep the existing monorepo, Next.js clients, Fastify API, PostgreSQL ledger and supervised worker. Measure capacity before adding a new queue service. Assess the existing Netlify and Supabase configuration under current terms. A supervised existing machine may serve validation when free functions cannot meet deadlines. Public availability still requires measured recovery and an assigned operator.
+
+Do not rely on the fifteen-minute recovery schedule for five-minute proposals. Keep GitHub private signing material in the worker. Store credentials separately from activity evidence and maintain separate recovery custody.
+
+## Decisions still requiring evidence
+
+| Question | Task | Resolution needed |
+| --- | --- | --- |
+| Which hosting configuration is sustainable? | OPS-001, OPS-018 | Date the terms review and cost projection. Flag any paid gap. |
+| Who handles outages and support? | OPS-017 | Name a primary and backup before release. |
+| What recovery and retention promises are feasible? | OPS-013, SEC-009 | Agree targets before the drill, then record observed results. |
+| Which external clients are supported? | INT-003, INT-006 | Document tested versions and independent integration evidence. |
+
+Do not infer team assignments from draft planning documents.

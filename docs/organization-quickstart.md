@@ -4,7 +4,7 @@ Leash hosts agent consent and authorization. Your application enforces each deci
 
 ## 1. Open your workspace
 
-In the connected-workflow review build, wallet owners can create one organization directly, open its workspace and rotate its integration key. Store the initial key securely; a lost response can be recovered by rotating it from the owner workspace. Rotation invalidates the old key and organization sessions. Hosted rollout status and the complete contract are in [connected workflows](connected-workflows.md).
+In the local owner build, sign in and open **Your organizations**. You can own up to three active workspaces. Save the one-time integration key before opening another workspace. Rotating the key invalidates the prior key and that organization's sessions. GitHub execution still requires the configured installation and organization binding. See [connected workflows](connected-workflows.md) for deployment differences. See [ownership and settings](connected-workflows.md#transfer-ownership-or-change-workspace-settings) before a handoff or archive.
 
 Open [organization setup](https://onleash-pearl.vercel.app/platform/organizations). Use your provisioned organization key. It is exchanged for a one-hour workspace session; sign-out invalidates that session. If wallet-owned signup is unavailable in your deployment, ask the Leash administrator for a separate credential. The shared demo key is never public.
 
