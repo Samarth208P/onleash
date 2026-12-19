@@ -2,23 +2,23 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 78 of 219 tasks complete.** 141 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 84 of 219 tasks complete.** 135 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 78 | 109 |
+| P0 · Required for launch | 187 | 84 | 103 |
 | P1 · Production improvements | 15 | 0 | 15 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · SAAS-002** — Centralize free-plan limits and UTC reset rules.
+**Current focus · AGENT-010** — Show comment origin and limits before owner decisions.
 
 | Next eligible work | First action |
 | --- | --- |
-| SAAS-004 | Reserve workspace execution capacity at claim time. |
-| AGENT-010 | Show the origin and limits of a comment proposal. |
+| AGENT-013 | Verify stale approvals and changed conditions. |
+| SAAS-009 | Explain quota and outage states. |
 | SEC-009 | Define retention and deletion by data class. |
 | OPS-009 | Measure pool and provider headroom. |
 
@@ -244,12 +244,18 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 ## 8 · Self-service and usage controls
 
 - [ ] SAAS-001 · P0 · Ready · ORG-007, AUTH-001 — Enable self-service onboarding → A new user creates a workspace without operator approval in a release fixture.
-- [ ] SAAS-002 · P0 · Ready · BASE-010 — Configure plan limits → One server configuration defines all initial limits and reset periods.
-- [ ] SAAS-003 · P0 · Ready · SAAS-002, SAAS-004 — Enforce resource ceilings → Check owned workspace limits at creation and transfer, member limits at invitation acceptance, and agent, installation, proposal, execution and comment limits before effects.
-- [ ] SAAS-004 · P0 · Ready · SAAS-002, ORG-005 — Reserve usage atomically → Concurrent requests at the limit cannot overspend. Retries reuse reservations.
-- [ ] SAAS-005 · P0 · Ready · SAAS-003 — Show workspace usage → Authorized users see consumption matching database counters.
-- [ ] SAAS-006 · P0 · Ready · SAAS-005 — Explain capacity → Display remaining allowance, limiting policy and exact next reset time.
-- [ ] SAAS-007 · P0 · Ready · SAAS-003, WORK-004 — Isolate capacity → Saturate one tenant while a second continues making progress.
+- [x] SAAS-002 · P0 · Done · BASE-010 — Configure plan limits → One server configuration defines all initial limits and reset periods.
+  - Codex · 19 December 2026 · 0ef9306 · [Server limits](../apps/api/src/plan.ts) define seven launch limits and UTC daily accounting.
+- [x] SAAS-003 · P0 · Done · SAAS-002, SAAS-004 — Enforce resource ceilings → Check owned workspace limits at creation and transfer, member limits at invitation acceptance, and agent, installation, proposal, execution and comment limits before effects.
+  - Codex · 19 December 2026 · 0ef9306 · [Seat races](../apps/api/test/platform.test.ts) and [proposal limits](../apps/api/test/actions.test.ts) passed alongside workspace, team and installation tests.
+- [x] SAAS-004 · P0 · Done · SAAS-002, ORG-005 — Reserve usage atomically → Concurrent requests at the limit cannot overspend. Retries reuse reservations.
+  - Codex · 19 December 2026 · 0ef9306 · [Concurrent claims](../apps/api/test/plan.test.ts) capped both daily allowances and reused reservations after midnight.
+- [x] SAAS-005 · P0 · Done · SAAS-003 — Show workspace usage → Authorized users see consumption matching database counters.
+  - Codex · 19 December 2026 · 5888e73 · [Role checks](../apps/api/test/platform-workflows.test.ts) compared counters and excluded ordinary members.
+- [x] SAAS-006 · P0 · Done · SAAS-005 — Explain capacity → Display remaining allowance, limiting policy and exact next reset time.
+  - Codex · 19 December 2026 · 5888e73 · [Workspace journey](../tests/e2e/owner.spec.ts) checked remaining allowance. [API checks](../apps/api/test/plan.test.ts) verified UTC reset.
+- [x] SAAS-007 · P0 · Done · SAAS-003, WORK-004 — Isolate capacity → Saturate one tenant while a second continues making progress.
+  - Codex · 19 December 2026 · 0ef9306 · [Capacity checks](../apps/api/test/plan.test.ts) admitted work in a second workspace after the first reached both daily ceilings.
 - [ ] SAAS-008 · P0 · Ready · SAAS-003, SAAS-012 — Apply infrastructure thresholds → Exercise 50, 75 and 90 percent responses with synthetic readings.
 - [ ] SAAS-009 · P0 · Ready · SAAS-006 — Explain blocked operations → Show actionable quota, service outage and retry states without exposing tenant data.
 - [ ] SAAS-010 · P0 · Ready · ORG-015 — Suspend and reactivate workspaces → Only authorized service operators can act, with reason, actor, time and review trail.

@@ -16,6 +16,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Local progress on 19 December 2026
 
+At `5888e73` the production build, type checks, lint, compiled smoke, 565 Vitest cases and six Chromium journeys passed locally. The [usage migration](../apps/api/migrations/0028_execution_usage.sql) requires updated grants and a staging backfill rehearsal. Launch settings still require capacity measurements.
+
 At `81f07be`, an isolated checkout passed 560 Vitest tests in 72 files, the production build and six Chromium journeys. The [metrics fixture](../apps/api/test/metrics-reconciliation.test.ts) reconciled 120 jobs and checked tenant separation. Browser and agent tests used simulated providers.
 
 The recovery and route review batch through `99f7aae` passed 551 Vitest cases in 69 files, six Chromium journeys, production build and compiled API smoke locally. [Recovery verification](account-recovery.md) used a virtual passkey and simulated provider. Apply migration 0027 and updated grants before startup. [Route probes](route-permissions.md) exercise the outer access checks. Hosted access controls and [downstream redaction](redaction.md) remain unverified.
