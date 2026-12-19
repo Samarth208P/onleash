@@ -43,6 +43,8 @@ progress AS (
     floor(min(extract(epoch FROM expires_at-claimed_at)*1000)) AS remaining_at_claim_min_ms,
     (SELECT coalesce(floor(extract(epoch FROM now()-min(created_at))),0) FROM waiting
       WHERE state='pending' AND expires_at>now()) AS oldest_owner_wait_seconds,
+    (SELECT coalesce(floor(extract(epoch FROM now()-min(since))),0) FROM waiting
+      WHERE state='approved') AS oldest_approved_seconds,
     (SELECT floor(extract(epoch FROM min(expires_at)-now())) FROM waiting
       WHERE state='approved') AS shortest_remaining_seconds,
     EXISTS (SELECT 1 FROM waiting WHERE state='approved' AND since<=now()-interval '60 seconds') AS stalled

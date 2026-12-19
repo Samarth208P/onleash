@@ -262,18 +262,53 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       vi.unstubAllEnvs();
     }
   });
+  const query = readFileSync(new URL('../../../scripts/queue-status.sql', import.meta.url), 'utf8');
+  const snapshot = async () => {
+    const [row] = await sql.unsafe(
+      query.slice(query.indexOf('WITH queues'), query.lastIndexOf('COMMIT;')),
+    );
+    return row!.json_build_object;
+  };
+
+  it('reports expired leases, dead deliveries and only unresolved owner reviews', async () => {
+    const c = await connected(5, ['github:comment']);
+    const id = randomUUID();
+    await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
+      VALUES (${id},${c.agent_id},${org.organization_id},${c.id},'private-token','123:11','private-key','github:comment','private/repo',1,'private-body','digest','pending',now()-interval '3 minutes',now()+interval '2 minutes',1)`;
+    const request = randomUUID();
+    const run = randomUUID();
+    await sql`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+      VALUES (${request},${org.organization_id},'{}','completed','fixture','fixture','fixture',now(),now())`;
+    await sql`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash,state)
+      VALUES (${run},${request},'[]','fixture','fixture','completed')`;
+    await sql`INSERT INTO outbox(id,request_id,run_id,url,envelope,state)
+      VALUES (gen_random_uuid(),${request},${run},'https://private.invalid','{}','dead')`;
+    await sql`UPDATE platform_actions SET state='running',lease_until=now()-interval '2 minutes',lease_token=gen_random_uuid() WHERE id=${id}`;
+    const initial = await snapshot();
+    expect(initial.queues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'actions', expired_leases: 1, ready: 1 }),
+        expect.objectContaining({ name: 'webhooks', needs_review: 1, ready: 0 }),
+      ]),
+    );
+    expect(JSON.stringify(initial)).not.toContain('private');
+    await sql`UPDATE platform_actions SET state='manual_review',lease_until=null,lease_token=null WHERE id=${id}`;
+    for (const outcome of ['inconclusive', 'not_found']) {
+      await sql`INSERT INTO platform_action_reviews(action_id,reviewer,outcome,evidence) VALUES (${id},${owner},${outcome},'private evidence')`;
+      const report = await snapshot();
+      expect(report.queues).toContainEqual(
+        expect.objectContaining({
+          name: 'actions',
+          expired_leases: 0,
+          ready: 0,
+          needs_review: outcome === 'inconclusive' ? 1 : 0,
+        }),
+      );
+      expect(JSON.stringify(report)).not.toContain('private');
+    }
+  });
   it('separates owner wait from stalled dispatch and reports progress without private data', async () => {
     const c = await connected(5, ['github:comment']);
-    const query = readFileSync(
-      new URL('../../../scripts/queue-status.sql', import.meta.url),
-      'utf8',
-    );
-    const snapshot = async () => {
-      const [row] = await sql.unsafe(
-        query.slice(query.indexOf('WITH queues'), query.lastIndexOf('COMMIT;')),
-      );
-      return row!.json_build_object;
-    };
     const id = randomUUID();
     await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
       VALUES (${id},${c.agent_id},${org.organization_id},${c.id},'private-token','123:11','private-key','github:comment','private/repo',1,'private-body','digest','pending',now()-interval '3 minutes',now()+interval '2 minutes',1)`;
@@ -290,6 +325,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     await sql`UPDATE platform_action_transitions SET created_at=now()-interval '75 seconds' WHERE action_id=${id} AND state='approved'`;
     const delayed = await snapshot();
     expect(delayed.actions.stalled).toBe(true);
+    expect(delayed.actions.oldest_approved_seconds).toBeGreaterThanOrEqual(75);
     expect(delayed.actions.shortest_remaining_seconds).toBeGreaterThan(0);
     expect((await app.inject({ method: 'GET', url: '/ready' })).statusCode).toBe(200);
     await sql`UPDATE platform_actions SET state='running' WHERE id=${id}`;
