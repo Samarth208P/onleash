@@ -90,6 +90,55 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
       }),
     ).rejects.toBe(rollback);
   });
+  it.each([11, 15, 16, 27])(
+    'preserves workspace ownership and counts upgrading from %i',
+    async (version) => {
+      const name = 'upgrade_' + randomUUID().replaceAll('-', '');
+      await admin`CREATE SCHEMA ${admin(name)}`;
+      const db = connectDatabase(databaseUrl!, name);
+      const ids = [randomUUID(), randomUUID()];
+      try {
+        await db.begin(async (tx) => {
+          await tx`CREATE TABLE leash_migrations(version integer PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())`;
+          for (const migration of bundledMigrations().slice(0, version)) {
+            await tx.unsafe(migration.migration);
+            await tx`INSERT INTO leash_migrations(version,checksum) VALUES (${migration.version},${migration.checksum})`;
+          }
+          for (const [index, id] of ids.entries()) {
+            const subject = 'owner-' + index;
+            await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (${id},${subject},${randomUUID()})`;
+            await tx`INSERT INTO platform_accounts(subject) VALUES (${subject})`;
+            await tx`INSERT INTO platform_organization_owners(owner,organization_id) VALUES (${subject},${id})`;
+            if (version >= 12)
+              await tx`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${subject},'owner')`;
+            await tx`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES (gen_random_uuid(),${id},'{}',now()+interval '1 hour')`;
+          }
+          if (version >= 12)
+            await tx`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${ids[0]!},'owner-1','member')`;
+        });
+        for (let pass = 0; pass < 2; pass++) {
+          await migrate(db);
+          await assertMigrationReady(db, new AbortController().signal);
+          expect(
+            await db`SELECT organization_id,subject FROM platform_memberships WHERE role='owner' ORDER BY subject`,
+          ).toEqual(ids.map((organization_id, i) => ({ organization_id, subject: 'owner-' + i })));
+          expect(
+            await db`SELECT organization_id,subject,role FROM platform_memberships WHERE role<>'owner'`,
+          ).toEqual(
+            version >= 12 ? [{ organization_id: ids[0], subject: 'owner-1', role: 'member' }] : [],
+          );
+          expect(
+            await db`SELECT o.id,(SELECT count(*)::int FROM platform_events e WHERE e.organization_id=o.id) AS events FROM organizations o ORDER BY name`,
+          ).toEqual(ids.map((id) => ({ id, events: 1 })));
+        }
+      } finally {
+        await db.end({ timeout: 1 });
+        await admin`DROP SCHEMA ${admin(name)} CASCADE`;
+      }
+    },
+    30000,
+  );
+
   it('upgrades a database that only has 0001 and then reports ready', async () => {
     const [first] = bundledMigrations();
     await sql.begin(async (tx) => {
