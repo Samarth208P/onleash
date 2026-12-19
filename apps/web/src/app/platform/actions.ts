@@ -99,6 +99,8 @@ export async function platformRead(
   path: string,
   audience: 'owner' | 'organization' | 'public',
 ): Promise<Reply> {
+  if (typeof path !== 'string' || !['owner', 'organization', 'public'].includes(audience))
+    return { ok: false, error: 'Invalid platform request.' };
   const permitted =
     audience === 'owner'
       ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations(\/[0-9a-f-]{36}\/team(\?cursor=[0-9a-f-]{36})?)?|owner\/(connections|activity|jobs|action-reviews(\?(closed=true(&cursor=[0-9a-f-]{36})?|cursor=[0-9a-f-]{36}))?))$/
@@ -176,6 +178,8 @@ export async function platformWrite(
   idempotencyKey?: string,
   expectedWorkspace?: string,
 ): Promise<Reply> {
+  if (typeof path !== 'string' || !['owner', 'organization'].includes(audience))
+    return { ok: false, error: 'Invalid platform action.' };
   const permitted =
     audience === 'owner'
       ? /^\/(organizations(\/[0-9a-f-]{36}\/(key|team|transfer|settings|github\/(callback|verify|review|activate)))?|agents(\/managed|\/challenge|\/[0-9a-f-]{36}\/(disable|pause|resume|keys\/(challenge|rotate|managed)))?|owner\/pause|owner\/action-reviews\/[0-9a-f-]{36}|actions\/[0-9a-f-]{36}\/decision|connections|owner\/jobs\/[0-9a-f-]{36}\/cancel|owner\/connections\/[0-9a-f-]{36}\/(revoke|limit|token|mcp-pair))$/
