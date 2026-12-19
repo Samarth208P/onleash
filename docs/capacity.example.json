@@ -1,0 +1,36 @@
+{
+  "days": 7,
+  "periodDays": 30,
+  "resources": {
+    "api_requests": {
+      "observed": 700,
+      "allowance": 6000
+    },
+    "worker_seconds": {
+      "observed": 700,
+      "allowance": 4000
+    },
+    "build_minutes": {
+      "observed": 35,
+      "allowance": 300
+    },
+    "database_bytes": {
+      "start": 1000,
+      "observed": 1700,
+      "allowance": 8000
+    },
+    "backup_bytes": {
+      "start": 500,
+      "observed": 400,
+      "allowance": 1000
+    },
+    "transfer_bytes": {
+      "observed": 7000,
+      "allowance": 60000
+    },
+    "provider_requests": {
+      "observed": 700,
+      "allowance": 6000
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # Local operations
 
+See [monthly capacity forecasting](capacity.md) for resource projections and admission thresholds.
+
 Start Docker Desktop and run `node scripts/local-up.mjs --build` from the repository root after changing application code. On subsequent starts use `node scripts/local-up.mjs` to reuse the built image. Include `--github` to load the private test configuration. Startup briefly stops the worker and runtime, waits for service health, then runs the local checks. See the [Docker guide](owner-preview.md) for individual commands. Local scripts are test or administration clients. All application services and PostgreSQL run in Docker. No public deployment is required.
 
 ## API request logs
