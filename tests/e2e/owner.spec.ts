@@ -448,7 +448,8 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     await button('Stop after this page').click();
     mode = 'fail';
     await button('Export period as CSV').click();
-    await expect(page.getByText('Test page unavailable')).toBeVisible();
+    await expect(page.getByText(/Service unavailable. Wait a moment/)).toBeVisible();
+    await expect(page.getByText('Test page unavailable')).toHaveCount(0);
     mode = 'limited';
     await button('Export period as CSV').click();
     await expect(page.getByText(/Export limit reached/)).toBeVisible();
@@ -472,12 +473,47 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason,created_at)
       SELECT gen_random_uuid(),${connection},i::text,'hash','github:repo','private',i%2=0,'sensitive',now()-interval '1 hour' FROM generate_series(506,20007) i`;
     await button('7 days').click();
-    await page.getByRole('combobox', { name: 'File' }).selectOption('1', { timeout: 15000 });
-    const next = page.waitForEvent('download', { timeout: 15000 });
-    await button('Export period as JSON').click();
-    const finalFile = await next;
-    expect(finalFile.suggestedFilename()).toContain('part-2');
-    expect(JSON.parse(await readFile(await finalFile.path(), 'utf8'))).toHaveLength(7);
+    const files = page.getByRole('combobox', { name: 'File' });
+    const session = await page.context().newCDPSession(page);
+    const heap = async () => (await session.send('Runtime.getHeapUsage')).usedSize;
+    const baseline = await heap();
+    let peak = baseline;
+    const ids = new Set<string>();
+    try {
+      for (const part of [0, 1]) {
+        await files.selectOption(String(part), { timeout: 15000 });
+        const next = page.waitForEvent('download', { timeout: 45000 });
+        await button('Export period as JSON').click();
+        let finished = false;
+        const download = await Promise.all([
+          next.finally(() => {
+            finished = true;
+          }),
+          (async () => {
+            while (!finished) {
+              peak = Math.max(peak, await heap());
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+          })(),
+        ]);
+        const file = download[0];
+        expect(file.suggestedFilename()).toContain('part-' + (part + 1));
+        const data = await readFile(await file.path(), 'utf8');
+        expect(data).not.toMatch(/private|sensitive|connection_id/);
+        const records = JSON.parse(data) as { id: string }[];
+        expect(records).toHaveLength(part === 0 ? 20000 : 7);
+        for (const record of records) ids.add(record.id);
+      }
+      expect(ids.size).toBe(20007);
+      const expected = await sql<
+        { id: string }[]
+      >`SELECT id FROM platform_decisions WHERE connection_id=${connection}`;
+      expect(expected).toHaveLength(ids.size);
+      expect(expected.every((row) => ids.has(row.id))).toBe(true);
+      console.log('Export Chromium JS heap bytes', { baseline, peak });
+    } finally {
+      await session.detach();
+    }
   } finally {
     await app.close();
     await sql.end();
