@@ -2,24 +2,24 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 95 of 219 tasks complete.** 124 remain, including 17 future options. These counts measure completion of this backlog.
+**19 December 2026 · Owner preview · 98 of 219 tasks complete.** 121 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 94 | 93 |
+| P0 · Required for launch | 187 | 97 | 90 |
 | P1 · Production improvements | 15 | 1 | 14 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · SEC-009** — Define retention and backup expiry targets.
+**Current focus · SEC-010** — Test bounded cleanup on disposable records and preserve required evidence.
 
 | Next eligible work | First action |
 | --- | --- |
-| INT-001 | Verify API boundary fixtures. |
 | SAAS-010 | Scope operator suspension and recovery. |
 | DATA-008 | Separate wait and execution times. |
+| SEC-004 | Isolate runtime credentials by service. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
 
@@ -208,7 +208,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · cf971f8 · [Browser controls](browser-request-controls.md) reject missing and cross-site origins and unknown audiences. Hosted ingress remains under SEC-006.
 - [ ] SEC-008 · P0 · Verification · ORG-018 — Check redaction → Synthetic canaries do not appear in logs, analytics, unauthorized exports or error responses.
   - Codex · 19 December 2026 · 661cb2f · [Redaction canaries](redaction.md) covered API logs, router errors, metrics and exports. Browser analytics and hosted logs remain unverified.
-- [ ] SEC-009 · P0 · Ready · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
+- [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
+  - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
 - [ ] SEC-010 · P0 · Ready · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [ ] SEC-012 · P0 · Verification · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
@@ -311,8 +312,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 ## 10b · Integrations
 
-- [ ] INT-001 · P0 · Ready · GH-008 — Update API contracts → Document organization, installation, action and review boundaries with shared positive and negative fixtures.
-- [ ] INT-002 · P0 · Ready · INT-001 — Prepare SDK distribution → Verify a packed client in a clean consumer, document versioning and release process.
+- [x] INT-001 · P0 · Done · GH-008 — Update API contracts → Document organization, installation, action and review boundaries with shared positive and negative fixtures.
+  - Codex · 19 December 2026 · a170dea · [API contract](api-contract.md#workspace-and-action-boundaries) covers five operations with shared valid and invalid fixtures and credential boundary tests.
+- [x] INT-002 · P0 · Done · INT-001 — Prepare SDK distribution → Verify a packed client in a clean consumer, document versioning and release process.
+  - Codex · 19 December 2026 · 1b0427d · [SDK release rehearsal](sdk-release.md) installed the private tarball in a temporary client, compiled its declarations and checked a mocked request. No publication.
 - [ ] INT-003 · P0 · Verification · AGENT-003 — Check MCP compatibility → Record supported client versions, pairing, status, denial and disconnect behavior.
 - [ ] INT-004 · P0 · Blocked · INT-001 — Validate signed webhook receiver → Independent receiver accepts valid evidence and rejects altered or expired deliveries.
 - [ ] INT-005 · P0 · Verification · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
