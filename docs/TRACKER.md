@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**21 December 2026 · Owner preview · 105 of 219 tasks complete.** 114 remain, including 17 future options. These counts measure completion of this backlog.
+**21 December 2026 · Owner preview · 107 of 219 tasks complete.** 112 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 101 | 86 |
+| P0 · Required for launch | 187 | 103 | 84 |
 | P1 · Production improvements | 15 | 4 | 11 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -17,7 +17,6 @@
 
 | Next eligible work | First action |
 | --- | --- |
-| SAAS-010 | Scope operator suspension and recovery. |
 | UX-006 | Verify workspace identity across refresh and navigation. |
 | SEC-004 | Isolate runtime credentials by service. |
 
@@ -269,8 +268,9 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 0cf12d7 · [Admission tests](../apps/api/test/platform-workflows.test.ts) exercise 50%, 75% and 90%, replay, revocation and new registrations.
 - [x] SAAS-009 · P0 · Done · SAAS-006 — Explain blocked operations → Show actionable quota, service outage and retry states without exposing tenant data.
   - Codex · 19 December 2026 · 0cf12d7 · [Web recovery tests](../apps/web/test/action-reviews.test.ts) replace raw outage and limit responses with safe guidance. Chromium exercised cancellation and recovery.
-- [ ] SAAS-010 · P0 · Ready · ORG-015 — Suspend and reactivate workspaces → Only authorized service operators can act, with reason, actor, time and review trail.
-- [ ] SAAS-011 · P0 · Verification · SAAS-008, SAAS-010 — Preserve safety controls → Users can sign in, revoke and export permitted records while new work is capped.
+- [x] SAAS-010 · P0 · Done · ORG-015 — Suspend and reactivate workspaces → Only authorized service operators can act, with reason, actor, time and review trail.
+- [x] SAAS-011 · P0 · Done · SAAS-008, SAAS-010 — Preserve safety controls → Users can sign in, revoke and export permitted records while new work is capped.
+  - 21 December 2026 · a54bd89 · [Operator recovery](worker-operations.md) and [PostgreSQL tests](../apps/api/test/platform-workflows.test.ts) cover reviewed resumption, concurrent reviewers, separate dispatch stops, quota preservation and owner export and revocation at 90% capacity. [Account tests](../apps/api/test/accounts.test.ts) cover sign-in at the same threshold.
 - [x] SAAS-012 · P0 · Done · OPS-009 — Forecast costs → Project monthly consumption per limited resource and flag missing measurements.
   - Codex · 19 December 2026 · 7225031 · [Capacity forecast](capacity.md) covers seven resources, missing readings and projected overages with synthetic measurements.
 - [ ] SAAS-013 · P1 · Ready · SAAS-002 — Plan future paid migration → Document entitlements and grandfathering without adding payment collection.

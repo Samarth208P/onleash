@@ -16,6 +16,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Local progress on 21 December 2026
 
+Workspace suspension · Migration 0029 and local runtime grants passed the upgrade and privilege tests. The [operator drill](worker-operations.md) covers a workspace hold, independent dispatch controls and reviewed recovery. Owners retained access to permitted exports and revocation under capacity restrictions. Hosted migration and operator access checks remain open.
+
 Approval priority and privacy · A 102-request fixture verified earliest-expiry paging after cancellation. Synthetic historical labels are excluded from comparison metadata while aggregate outcomes remain counted. [Privacy checks](../apps/api/test/redaction.test.ts) cover local logs, errors, analytics and exports. Verify downstream log collection separately.
 
 Owner notifications · All seven Chromium journeys passed locally, including notification resolution in two sessions and an execution review with zero dispatch attempts. [Review tests](../apps/api/test/action-reviews.test.ts) verified owner isolation, rejection of workspace credentials and a separate polling allowance. The [timing and quota run](https://github.com/Samarth208P/onleash/actions/runs/50853650962) also passed upstream.
