@@ -1,3 +1,4 @@
+import { checkDemo } from '../../apps/web/test/check-demo.mjs';
 import { temporaryOwner, signInTestOwner } from '../../apps/web/test/owner-wallet.mjs';
 import {
   test,
@@ -20,7 +21,20 @@ import {
 test('platform motion respects pointer and reduced-motion changes', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/platform');
+  await page.goto('/');
+  const hero = page.locator('.h-hero');
+  const start = hero.getByRole('link', { name: 'Get started', exact: true });
+  await expect(hero.locator('a.btn.black')).toHaveCount(1);
+  await expect(start).toHaveAttribute('href', '/platform');
+  await expect(hero.getByRole('link', { name: 'Try with sample data' })).toHaveAttribute(
+    'href',
+    '/demo',
+  );
+  await expect(hero.locator('a[href="/setup"]')).toHaveCount(0);
+  await expect(
+    page.locator('a[href^="/dashboard"],a[href="/setup"]').filter({ hasNotText: /legacy/i }),
+  ).toHaveCount(0);
+  await start.click();
   const piece = page.locator('.desk-poster .desk-bot');
   await expect(piece).toBeVisible();
   await expect(piece.locator('img')).toHaveCSS('animation-name', 'sticker-pop, sticker-float');
@@ -715,6 +729,12 @@ async function approvalRace(
       await expect(
         tab.getByText(/Revoking access later leaves the comment in place/),
       ).toBeVisible();
+    }
+    if (!touch) {
+      await checkDemo(context, baseURL!);
+      expect(statuses).toEqual([]);
+      await expect(page.getByText('Review this exact text.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Approve once', exact: true })).toBeEnabled();
     }
     const accept = page.getByRole('button', { name: 'Approve once', exact: true });
     const reject = second.getByRole('button', { name: 'Reject', exact: true });

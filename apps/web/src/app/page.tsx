@@ -137,10 +137,10 @@ const features = [
   },
   {
     tone: 'mint',
-    title: 'Qualify with evidence',
+    title: 'Legacy qualification',
     text: 'Ask participants for GitHub and onchain checks. Every result carries its source and its timestamp.',
     href: '/dashboard/new',
-    cta: 'Create a request',
+    cta: 'Create a legacy request',
     mock: <EvidenceMock />,
     art: [['shield', 'f-shield']],
   },
@@ -172,7 +172,7 @@ const sides = [
     title: 'Ask. Verify. Decide.',
     text: 'Create a request, choose the checks and review verified evidence for every participant.',
     href: '/dashboard',
-    cta: 'Open qualification',
+    cta: 'Open legacy qualification',
   },
   {
     tone: 'lav',
@@ -181,7 +181,7 @@ const sides = [
     title: 'Sign only what you agree to.',
     text: 'Open your private link, review the request and approve the access you are comfortable with.',
     href: '/setup',
-    cta: 'Agent setup',
+    cta: 'Legacy participant setup',
   },
 ] as const;
 
@@ -219,14 +219,11 @@ export default function Home() {
           </p>
           <div className="actions">
             <Link href="/platform" className="btn black go">
-              Open platform
+              Get started
             </Link>
             <a href="/demo" className="btn">
-              Try the demo
+              Try with sample data
             </a>
-            <Link href="/setup" className="btn">
-              Set up an agent
-            </Link>
           </div>
         </div>
         <span className="h-scroll" aria-hidden="true">

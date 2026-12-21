@@ -4,7 +4,7 @@ Use `/platform` for owner onboarding and `/platform/organizations` for workspace
 
 | App | Path | Entry and destination |
 | --- | --- | --- |
-| web | `/` | Landing page. Primary action opens the platform. Other links include the demo, participant setup, qualification dashboard, new request and guide. |
+| web | `/` | Get started opens owner sign-in. Try with sample data opens the isolated demo. The legacy links lead to participant setup, the qualification dashboard and new requests. |
 | web | `/platform` | Owner workspace. Sections are owner-home, agents, approvals, activity, settings and developers. The reviews fragment opens Approvals with execution reviews first. An unknown fragment shows home. The invite fragment opens developers. |
 | web | `/platform/organizations` | Organization onboarding and access. The qualification link deliberately enters the older dashboard. |
 | web | `/platform/connect` | Review an event or session before granting access. Use the original invitation for the correct context. |

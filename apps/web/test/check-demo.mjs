@@ -10,7 +10,7 @@ export async function checkDemo(context, webOrigin) {
       new URL(request.url()).origin !== webOrigin ||
       request.url().includes('/v1/')
     )
-      unexpected.push(request.url());
+      unexpected.push([request.method(), new URL(request.url()).origin]);
   });
   await demo.setViewportSize({ width: 390, height: 844 });
   await demo.goto(webOrigin + '/demo');
@@ -28,6 +28,8 @@ export async function checkDemo(context, webOrigin) {
   await demoButton('Revoke access').click();
   await expect(demo.getByText('Access revoked. Future requests are blocked.')).toBeVisible();
   await demoButton('Restart demo').click();
+  await expect(demo.getByText('Use the current runtime.', { exact: true })).toHaveCount(0);
+  await expect(demoButton('Open sample receipt')).toHaveCount(0);
   await demoButton('Reject').click();
   await expect(demo.getByText('You rejected this request.')).toBeVisible();
   await demoButton('Restart demo').click();

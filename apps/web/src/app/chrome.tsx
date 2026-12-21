@@ -59,8 +59,8 @@ const links = [
   ['/', 'Home'],
   ['/platform', 'Agent platform'],
   ['/platform/organizations', 'For organizations'],
-  ['/dashboard', 'Qualification'],
-  ['/setup', 'Agent setup'],
+  ['/dashboard', 'Legacy qualification'],
+  ['/setup', 'Legacy participant setup'],
   ['/evidence', 'Evidence'],
   ['/guide', 'Guide'],
 ] as const;
@@ -173,11 +173,11 @@ function Footer() {
         <i aria-hidden>↗</i>
       </Link>
       <Link className="foot-tile mint" href="/dashboard">
-        <span>Qualification</span>
+        <span>Legacy qualification</span>
         <i aria-hidden>↗</i>
       </Link>
       <Link className="foot-tile lav" href="/setup">
-        <span>Agent setup</span>
+        <span>Legacy participant setup</span>
         <i aria-hidden>↗</i>
       </Link>
       <Link className="foot-tile white" href="/guide">
