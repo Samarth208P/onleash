@@ -43,7 +43,7 @@ it.skipIf(!url)(
       await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason,created_at)
       VALUES (${decision},${connection},${marker},${marker},'research:run',${marker},true,${marker},'2026-12-01T12:00:00Z')`;
       await sql`INSERT INTO platform_jobs(id,organization_id,agent_id,connection_id,decision_id,token_hash,idempotency_key,repo,state,expires_at,finished_at,error,result)
-      VALUES (gen_random_uuid(),${org},${agent},${connection},${decision},${sha256(token)},${marker},${marker},'failed',now(),'2026-12-01T12:01:00Z',${marker},${sql.json({ detail: { message: marker } })})`;
+      VALUES (gen_random_uuid(),${org},${agent},${connection},${decision},${sha256(token)},${marker},${marker},'failed',now(),'2026-12-01T12:01:00Z',${marker},${sql.json({ result: 'failed', method: 'repo_summary_readback', detail: { message: marker, reason: 'summary_differs_from_source', evaluation: { task: 'repo-summary-v1', evaluator: 'readback-v1', runtime: marker } } })})`;
       return { agent, token, decision, marker };
     }
     try {
@@ -76,7 +76,13 @@ it.skipIf(!url)(
           expect(result.body).not.toContain('CANARY_');
           expect(result.body).not.toContain(other.decision);
           if (path === 'metrics')
-            expect(result.json()).toMatchObject({ allowed: 1, denied: 0, failed: 1 });
+            expect(result.json()).toMatchObject({
+              allowed: 1,
+              denied: 0,
+              failed: 1,
+              evaluations: [],
+              failure_counts: { mismatch: 1 },
+            });
           else if (path === 'export')
             expect(result.json().items).toEqual([
               {
@@ -95,6 +101,28 @@ it.skipIf(!url)(
         const invalid = await get(own.token, 'CANARY_bad_id', 'export', 400);
         expect(invalid.body).not.toContain('CANARY_');
       }
+      for (const field of ['task', 'evaluator', 'runtime']) {
+        const evaluation = {
+          task: 'repo-summary-v1',
+          evaluator: 'readback-v1',
+          runtime: '1.2.3',
+          [field]: a.marker,
+        };
+        await sql`UPDATE platform_jobs SET result=jsonb_set(result,'{detail,evaluation}',${sql.json(evaluation)}) WHERE decision_id=${a.decision}`;
+        const report = await get(a.token, a.agent, 'metrics', 200);
+        expect(report.body).not.toContain('CANARY_');
+        expect(report.json()).toMatchObject({ failed: 1, evaluations: [] });
+      }
+      await sql`UPDATE platform_jobs SET result=jsonb_set(result,'{detail,evaluation,runtime}','"unknown"'::jsonb) WHERE decision_id=${a.decision}`;
+      expect((await get(a.token, a.agent, 'metrics', 200)).json().evaluations).toEqual([
+        {
+          task: 'repo-summary-v1',
+          evaluator: 'readback-v1',
+          runtime: 'unknown',
+          passed: 0,
+          failed: 1,
+        },
+      ]);
       expect(info).toHaveBeenCalledTimes(calls);
       const malformed = await app.inject({
         method: 'GET',

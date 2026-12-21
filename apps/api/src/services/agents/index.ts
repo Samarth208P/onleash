@@ -223,9 +223,10 @@ export function registerAgents(
     count(*) FILTER(WHERE state='failed')::int AS failed
   FROM platform_jobs WHERE agent_id=${id} AND finished_at>=${from} AND finished_at<${to}
     AND result->>'method'='repo_summary_readback'
-    AND result #>> '{detail,evaluation,task}' IS NOT NULL
-    AND result #>> '{detail,evaluation,evaluator}' IS NOT NULL
-    AND result #>> '{detail,evaluation,runtime}' IS NOT NULL
+    -- Historical rows may predate runtime validation. Never group by arbitrary result text.
+    AND result #>> '{detail,evaluation,task}' = 'repo-summary-v1'
+    AND result #>> '{detail,evaluation,evaluator}' = 'readback-v1'
+    AND result #>> '{detail,evaluation,runtime}' ~ '^(unknown|[0-9]{1,4}[.][0-9]{1,4}([.][0-9]{1,4})?)$'
     AND ((state='succeeded' AND result->>'result'='passed')
       OR (state='failed' AND result->>'result'='failed' AND result #>> '{detail,reason}'='summary_differs_from_source'))
   GROUP BY 1,2,3
