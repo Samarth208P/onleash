@@ -57,7 +57,7 @@ export async function retryDelivery(
       FROM agent_requests r JOIN organizations o ON o.id=r.organization_id
       JOIN consent_records c ON c.request_id=r.id AND c.organization_id=o.id
       WHERE b.id=${id} AND b.state='dead' AND b.retried_at IS NULL AND r.id=b.request_id AND o.id=${org}
-      AND NOT o.disabled AND c.revoked_at IS NULL AND r.latest_run_id=b.run_id AND b.url=r.input->>'webhook_url'
+      AND NOT o.disabled AND NOT workspace_suspended(o.id) AND c.revoked_at IS NULL AND r.latest_run_id=b.run_id AND b.url=r.input->>'webhook_url'
       AND least(c.expires_at,r.deadline,${expiry}::timestamptz)>clock_timestamp()
       RETURNING b.id`;
     if (!queued.length) throw denied();
@@ -76,8 +76,10 @@ export async function deliverOnce(sql: Database, send = postWebhook, random = Ma
     }[]
   >`UPDATE outbox
     SET state = 'delivering', lease_token = ${lease}, lease_until = now() + interval '30 seconds', attempts = attempts + 1
-    WHERE id = (SELECT id FROM outbox WHERE (state = 'pending' AND next_attempt_at <= now()) OR (state = 'delivering' AND lease_until < now())
-      ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`;
+    WHERE id = (SELECT b.id FROM outbox b JOIN agent_requests r ON r.id=b.request_id
+      WHERE ((b.state = 'pending' AND b.next_attempt_at <= now()) OR (b.state = 'delivering' AND b.lease_until < now()))
+      AND NOT workspace_suspended(r.organization_id)
+      ORDER BY b.next_attempt_at FOR UPDATE OF b SKIP LOCKED LIMIT 1) RETURNING *`;
   if (!delivery) return false;
   let status = 0;
   try {

@@ -1,3 +1,4 @@
+import { workspaceControl } from '../src/workspace-control.js';
 import { teamRetention } from '../src/team-retention.js';
 import { readFileSync } from 'node:fs';
 import { dispatchCommand } from '../src/dispatch-command.js';
@@ -243,6 +244,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       expect(calls).toHaveLength(1);
       expect(calls[0]).toContain('/22/');
       expect(await runAction(sql)).toBe(false);
+      const hold = await workspaceControl(sql, ['suspend', scope, 'abuse', 'CASE-1']);
       const all = await dispatchCommand(sql, ['stop', 'global']);
       await expect(dispatchCommand(sql, ['resume', scope, stop.id!])).rejects.toThrow();
       await expect(
@@ -255,6 +257,8 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         [1, 2].map(() => dispatchCommand(sql, ['resume', 'global', all.id!, '--reviewed'])),
       );
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(await runAction(sql)).toBe(false);
+      await workspaceControl(sql, ['resume', scope, hold.event!.id, 'CASE-2', '--reviewed']);
       expect(await runAction(sql)).toBe(true);
       expect(calls[1]).toContain('/11/');
       expect(await sql`SELECT id FROM platform_dispatch_events`).toHaveLength(4);
@@ -1423,6 +1427,89 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     const view = (await get('/jobs/' + job.id, org.api_key)).json();
     expect(view.state).toBe('cancelled');
     expect(view.result).toBeNull();
+  });
+  it('holds one workspace until a reviewed resume and preserves owner safety controls', async () => {
+    const c = await connected();
+    const sibling = await connected(5, ['research:run'], undefined, c.agent_id, other);
+    const key = randomUUID();
+    const job = (await enqueue(c, key)).json();
+    const scope = org.organization_id;
+    const stop = ['suspend', scope, 'capacity', 'CASE-123'];
+    await expect(workspaceControl(sql, ['status', randomUUID()])).rejects.toThrow(
+      'Unknown workspace',
+    );
+    await expect(workspaceControl(sql, [...stop.slice(0, 3), 'personal details'])).rejects.toThrow(
+      'Expected workspace',
+    );
+    const held = await workspaceControl(sql, stop);
+    const [actor] = await sql`SELECT session_user AS name`;
+    expect(held).toMatchObject({
+      suspended: true,
+      disabled: false,
+      event: {
+        reason: 'capacity',
+        actor: actor!.name,
+        case_ref: 'CASE-123',
+        created_at: expect.any(Date),
+      },
+    });
+    expect(await workspaceControl(sql, stop)).toEqual(held);
+    const context = await get('/organization/context', org.api_key);
+    expect(context.json().usage).toMatchObject({ suspended: true });
+    expect(context.body).not.toContain('CASE-123');
+    await expect(sql`DELETE FROM platform_workspace_controls`).rejects.toThrow();
+    const denied = await enqueue(c);
+    expect(denied.statusCode, denied.body).toBe(403);
+    expect(denied.json().error.code).toBe('workspace_suspended');
+    expect((await enqueue(c, key)).json().id).toBe(job.id);
+    expect((await post('/owner/connections/' + c.id + '/token', ownerToken)).statusCode).toBe(403);
+    expect(await runPlatformJobOnce(sql, runtime)).toBe(false);
+    expect(
+      (
+        await post(
+          '/jobs',
+          other.api_key,
+          { connection_id: sibling.id, access_token: sibling.token },
+          randomUUID(),
+        )
+      ).statusCode,
+    ).toBe(202);
+    expect(await runPlatformJobOnce(sql, runtime)).toBe(true);
+    expect(
+      await sql`SELECT state,used_calls FROM platform_jobs j JOIN platform_connections c ON c.id=j.connection_id WHERE j.id=${job.id}`,
+    ).toEqual([{ state: 'queued', used_calls: 1 }]);
+    vi.stubEnv('ONLEASH_CAPACITY_PERCENT', '90');
+    try {
+      const path =
+        '/agents/' +
+        c.agent_id +
+        '/export?from=' +
+        new Date(Date.now() - 60000).toISOString() +
+        '&to=' +
+        new Date().toISOString();
+      expect((await get(path, strangerToken)).statusCode).toBe(404);
+      expect((await get(path, ownerToken)).json().items.length).toBeGreaterThan(0);
+      expect((await get('/owner/connections', ownerToken)).statusCode).toBe(200);
+      expect((await post('/owner/connections/' + c.id + '/revoke', ownerToken)).statusCode).toBe(
+        200,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const resume = ['resume', scope, held.event!.id, 'CASE-124'];
+    await expect(workspaceControl(sql, resume)).rejects.toThrow('Expected workspace');
+    await expect(
+      workspaceControl(sql, ['resume', scope, randomUUID(), 'CASE-124', '--reviewed']),
+    ).rejects.toThrow('Suspension changed');
+    const attempts = await Promise.allSettled(
+      [1, 2].map(() => workspaceControl(sql, [...resume, '--reviewed'])),
+    );
+    expect(attempts.filter((a) => a.status === 'fulfilled')).toHaveLength(1);
+    expect(await workspaceControl(sql, ['status', scope])).toMatchObject({
+      suspended: false,
+      event: { reviewed_id: held.event!.id },
+    });
+    expect((await enqueue(c)).statusCode).toBe(403);
   });
   it('throttles new work in stages and preserves existing access and idempotent retrieval', async () => {
     const c = await connected(5);

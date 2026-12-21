@@ -69,6 +69,7 @@ it.skipIf(!local)(
                   'unrelated',
                   'leash_migrations',
                   'platform_dispatch_events',
+                  'platform_workspace_controls',
                   'platform_action_reviews',
                   'platform_recovery_events',
                   'platform_execution_usage',
@@ -94,6 +95,14 @@ it.skipIf(!local)(
                 await tx`SELECT has_table_privilege(current_user,'platform_dispatch_events','INSERT') AS allowed`
               )[0]?.allowed,
             ).toBe(false);
+            expect(
+              (
+                await tx`SELECT has_table_privilege(current_user,'platform_workspace_controls','INSERT') AS allowed`
+              )[0]?.allowed,
+            ).toBe(false);
+            expect((await tx`SELECT workspace_suspended(gen_random_uuid()) AS held`)[0]?.held).toBe(
+              false,
+            );
             const columns = await tx`SELECT column_name FROM information_schema.column_privileges
               WHERE table_schema=${schema} AND table_name='platform_github_bindings'
                 AND grantee=current_user AND privilege_type='UPDATE'`;

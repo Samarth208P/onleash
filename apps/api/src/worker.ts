@@ -19,7 +19,10 @@ export async function claimRun(sql: Database): Promise<RunRow | undefined> {
   const [run] = await sql<
     RunRow[]
   >`UPDATE check_runs SET state = 'running', lease_token = ${token}, lease_until = now() + interval '60 seconds', attempts = attempts + 1
-    WHERE id = (SELECT id FROM check_runs WHERE state = 'queued' OR (state = 'running' AND lease_until < now()) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`;
+    WHERE id = (SELECT c.id FROM check_runs c JOIN agent_requests r ON r.id=c.request_id
+      WHERE (c.state = 'queued' OR (c.state = 'running' AND c.lease_until < now()))
+      AND NOT workspace_suspended(r.organization_id)
+      ORDER BY c.created_at FOR UPDATE OF c SKIP LOCKED LIMIT 1) RETURNING *`;
   return run;
 }
 export async function processRun(

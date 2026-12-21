@@ -18,7 +18,12 @@ if (command === 'keygen') {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
   const sql = connectDatabase(process.env.DATABASE_URL, process.env.DATABASE_SCHEMA ?? 'public');
   try {
-    if (command === 'dispatch') {
+    if (command === 'workspace') {
+      const { workspaceControl } = await import('./workspace-control.js');
+      process.stdout.write(
+        JSON.stringify(await workspaceControl(sql, process.argv.slice(3))) + '\n',
+      );
+    } else if (command === 'dispatch') {
       const { dispatchCommand } = await import('./dispatch-command.js');
       process.stdout.write(
         JSON.stringify(await dispatchCommand(sql, process.argv.slice(3))) + '\n',
@@ -62,7 +67,7 @@ if (command === 'keygen') {
       );
     else
       throw new Error(
-        'Commands: dispatch status|stop|resume, migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
+        'Commands: workspace status|suspend|resume, dispatch status|stop|resume, migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
       );
   } finally {
     await sql.end();

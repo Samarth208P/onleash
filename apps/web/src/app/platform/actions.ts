@@ -180,6 +180,7 @@ const workspaceSchema = z.object({
     .object({
       executions: count,
       comments: count,
+      suspended: z.boolean().optional(),
       remaining_executions: count,
       remaining_comments: count,
       resets_at: z.string().datetime(),

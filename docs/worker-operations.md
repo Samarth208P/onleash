@@ -28,6 +28,15 @@ The [local regression](../apps/api/test/actions.test.ts) uses the dedicated work
 
 The legacy Netlify prototype still has a separate fifteen-minute scheduled wake. It can miss five-minute approvals and is outside this drill. Use the dedicated worker for deadline-sensitive dispatch.
 
+## Suspend one workspace
+
+Apply migration 0029 and the runtime grants before starting the upgraded API and workers. Use a named operator database connection. Only the operator may append a status event. The API and worker can read the ledger. Managers see the suspension flag in workspace usage without the operator identity or case reference.
+
+1. Run `node apps/api/dist/cli.js workspace status <workspace-uuid>` and verify the workspace and archival state.
+2. Run `node apps/api/dist/cli.js workspace suspend <workspace-uuid> security CASE-123`. Choose one of `security`, `abuse`, `capacity` or `maintenance`. Use a numeric incident reference and keep incident details outside the ledger. Record the returned event ID. Repeating a suspension returns the current event.
+3. Check outstanding leases and uncertain deliveries. Work already authorized may finish. Suspension blocks new grants, proposals, approvals and jobs, holds queued dispatch and allows reconciliation. Sign-in, permitted history, export and revocation remain available. Use the separate dispatch stop below when handling a publication incident.
+4. Review the case, queued operations and current status before releasing the hold. Run `node apps/api/dist/cli.js workspace resume <workspace-uuid> <suspension-uuid> CASE-124 --reviewed`. A stale review fails. Eligible queued work may resume. Existing revocations, expiry, archival and independent dispatch stops remain in force.
+
 ## Stop and resume GitHub dispatch
 
 Use the compiled CLI with a database operator connection. The runtime role can inspect dispatch events and cannot append them. Run `node apps/api/dist/cli.js dispatch stop global` or replace `global` with one workspace UUID. Record the returned stop ID. Use `dispatch status <scope>` to check local and effective state. A global stop overrides any workspace resumption.

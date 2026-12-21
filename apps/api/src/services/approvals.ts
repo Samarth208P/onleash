@@ -20,7 +20,7 @@ async function eligible(tx: TransactionSql, scope: ApprovalScope) {
      JOIN consent_records consent ON consent.request_id=r.id AND consent.organization_id=o.id
      WHERE consent.revoked_at IS NULL AND consent.expires_at>clock_timestamp()
        AND lower(consent.operator)=${scope.operator.toLowerCase()}
-       AND r.id=${scope.requestId} AND o.id=${scope.organizationId} AND NOT o.disabled
+       AND r.id=${scope.requestId} AND o.id=${scope.organizationId} AND NOT o.disabled AND NOT workspace_suspended(o.id)
        AND r.input->'checks' ? ${scope.purpose === 'publication' ? 'ens_binding' : 'account_policy'}
        AND COALESCE(c.outcome->'detail'->>'mock','false') <> 'true'
        AND r.deadline>clock_timestamp() AND r.setup_expires_at>clock_timestamp()

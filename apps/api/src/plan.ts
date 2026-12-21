@@ -75,6 +75,7 @@ export async function planSnapshot(sql: Database, org: string) {
   const [usage, [resources]] = await Promise.all([
     workspaceUsage(sql, org),
     sql`SELECT
+ workspace_suspended(${org}) AS suspended,
  (SELECT count(*)::int FROM platform_memberships WHERE organization_id=${org}) AS members,
  (SELECT count(*)::int FROM platform_github_bindings WHERE organization_id=${org} AND revoked_at IS NULL) AS installations,
  (SELECT count(DISTINCT c.agent_id)::int FROM platform_connections c JOIN platform_events e ON e.id=c.event_id JOIN platform_agents a ON a.id=c.agent_id

@@ -386,11 +386,11 @@ export async function runAction(
       >`SELECT * FROM platform_actions WHERE
           (state IN ('approved','unknown') OR (state='running' AND lease_until<=now()))
           AND (state='unknown' OR (state='running' AND lease_token IS NOT NULL)
-            OR expires_at<=now() OR NOT EXISTS (
+            OR expires_at<=now() OR (NOT workspace_suspended(organization_id) AND NOT EXISTS (
               SELECT FROM (SELECT DISTINCT ON (scope) stopped FROM platform_dispatch_events
                 WHERE scope IN ('global',platform_actions.organization_id::text)
                 ORDER BY scope,sequence DESC) controls WHERE stopped
-            ))
+            )))
           AND NOT EXISTS (
             SELECT 1 FROM platform_github_budgets b
             WHERE b.installation_id=split_part(platform_actions.installation,':',2)
@@ -462,7 +462,11 @@ export async function runAction(
           const stopped =
             await tx`SELECT FROM (SELECT DISTINCT ON (scope) stopped FROM platform_dispatch_events
             WHERE scope IN ('global',${p.organization_id}) ORDER BY scope,sequence DESC) controls WHERE stopped`;
-          if (stopped.length) return false;
+          if (
+            stopped.length ||
+            (await tx`SELECT 1 WHERE workspace_suspended(${p.organization_id})`).length
+          )
+            return false;
           const [locked] =
             await tx`SELECT id FROM platform_actions WHERE id=${p.id} AND lease_token=${lease} FOR UPDATE`;
           if (

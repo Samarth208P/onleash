@@ -131,7 +131,7 @@ export function registerPlatform(
   const connections = async (subject: string, organization: boolean, query: unknown) => {
     const rows =
       await sql`WITH visible AS NOT MATERIALIZED (SELECT c.*, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, COALESCE(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at,
-      e.organization_id, e.input->>'name' AS event_name, o.name AS organization_name, o.disabled AS organization_disabled
+      e.organization_id, e.input->>'name' AS event_name, o.name AS organization_name, (o.disabled OR workspace_suspended(o.id)) AS organization_disabled
       FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id
       JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
       WHERE ${organization ? sql`e.organization_id=${subject}` : sql`a.owner=${subject}`}

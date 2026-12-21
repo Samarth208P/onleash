@@ -17,7 +17,7 @@ interface JobRow extends ResearchJobContext {
 export async function runPlatformJobOnce(sql: Database, runtime?: PlatformRuntime) {
   const job = await sql.begin(async (tx) => {
     const [row] = await tx<JobRow[]>`SELECT * FROM platform_jobs
-      WHERE (state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())
+      WHERE ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())) AND NOT workspace_suspended(organization_id)
       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1`;
     if (!row) return null;
     const grant = await researchGrant(tx, row.connection_id, row.organization_id);

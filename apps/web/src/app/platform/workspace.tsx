@@ -877,7 +877,12 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
             Each comment also uses one execution. Both limits reset on{' '}
             <time dateTime={usage.resets_at}>{usage.resets_at.slice(0, 10)} at 00:00 UTC</time>.
           </p>
-          {usage.remaining_executions === 0 ? (
+          {usage.suspended ? (
+            <p role="status">
+              New work is suspended. You can still review history, export permitted records and
+              revoke access. Contact support for a review.
+            </p>
+          ) : usage.remaining_executions === 0 ? (
             <p role="status">
               Daily execution limit reached. Wait for the reset before requesting new work.
             </p>

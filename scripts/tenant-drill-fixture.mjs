@@ -37,7 +37,7 @@ const snapshot = async () =>
   );
 try {
   if (upgrade) {
-    assert.equal(bundledMigrations().length, 28);
+    assert.equal(bundledMigrations().length, 29);
     await sql.begin(async (tx) => {
       await tx`CREATE TABLE leash_migrations(version integer PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz DEFAULT now())`;
       for (const m of bundledMigrations().slice(0, Number(start))) {

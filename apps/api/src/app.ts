@@ -190,6 +190,15 @@ export function buildApp(options: AppOptions) {
     responseHeaders(reply, request.id);
   });
   app.setErrorHandler((error, request, reply) => {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'PWS01')
+      return reply.code(403).send({
+        error: {
+          code: 'workspace_suspended',
+          message:
+            'This workspace is temporarily suspended. You can review history and revoke access.',
+        },
+        request_id: request.id,
+      });
     if (error instanceof ZodError)
       return reply.code(400).send({
         error: {
