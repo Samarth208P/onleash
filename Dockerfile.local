@@ -11,7 +11,7 @@ COPY packages/shared/package.json ./packages/shared/
 COPY packages/github/package.json ./packages/github/
 COPY packages/identity/package.json ./packages/identity/
 COPY packages/operator/package.json ./packages/operator/
-RUN --mount=type=cache,target=/pnpm/store pnpm install --store-dir=/pnpm/store --frozen-lockfile --filter @leash/api... --filter @leash/web... --filter leash
+RUN --mount=type=cache,target=/pnpm/store pnpm install --store-dir=/pnpm/store --frozen-lockfile --filter @leash/api... --filter @leash/web... --filter onleash
 COPY packages ./packages
 COPY apps ./apps
 COPY scripts ./scripts
