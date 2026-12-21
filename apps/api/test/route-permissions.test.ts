@@ -77,6 +77,8 @@ const denials: Record<string, number> = {
 const token = 'a'.repeat(43);
 function body(path: string, id: string) {
   switch (path) {
+    case '/v1/platform/auth/profile-export':
+      return { expected_account: randomUUID() };
     case '/v1/platform/auth/recovery':
       return { lost: 'wallet', expected_account: randomUUID() };
     case '/v1/platform/auth/challenge':
