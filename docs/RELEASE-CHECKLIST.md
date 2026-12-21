@@ -14,6 +14,10 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 | Test artifacts, skipped checks and exception owners | Pending |
 | On-call primary, backup and go/no-go decision | Pending |
 
+## Local progress on 21 December 2026
+
+Quota and metrics checks · [Quota CI](https://github.com/Samarth208P/onleash/actions/runs/50852499429) passed on the upstream branch. [Agent timing](../apps/api/src/services/agents/README.md) now reports approval wait, execution percentiles, sample counts and failure groups. Synthetic data verifies different approval and completion periods.
+
 ## Local progress on 19 December 2026
 
 Workspace controls · PostgreSQL fixtures verified both action decision paths and migration replay from four populated baselines. [Team retention](retention.md#workspace-maintenance-rehearsal) demonstrated rollback and isolation on disposable data. No live cleanup was enabled.

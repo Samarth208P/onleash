@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**19 December 2026 · Owner preview · 100 of 219 tasks complete.** 119 remain, including 17 future options. These counts measure completion of this backlog.
+**21 December 2026 · Owner preview · 102 of 219 tasks complete.** 117 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 99 | 88 |
-| P1 · Production improvements | 15 | 1 | 14 |
+| P0 · Required for launch | 187 | 100 | 87 |
+| P1 · Production improvements | 15 | 2 | 13 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -18,7 +18,7 @@
 | Next eligible work | First action |
 | --- | --- |
 | SAAS-010 | Scope operator suspension and recovery. |
-| DATA-008 | Separate wait and execution times. |
+| AGENT-015 | Surface pending approvals and unresolved work. |
 | SEC-004 | Isolate runtime credentials by service. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
@@ -309,7 +309,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · c90483f · [Export consistency](../apps/api/src/services/agents/README.md#export-consistency) requires independent reconciliation against a stable source.
 - [ ] DATA-006 · P0 · Verification · AGENT-006 — Validate key history → Independent verifier identifies issuing key and affected compromise periods.
 - [ ] DATA-007 · P1 · Ready · SEC-009 — Measure onboarding → Track aggregate completion and drop-off using approved fields and retention.
-- [ ] DATA-008 · P1 · Ready · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
+- [x] DATA-008 · P1 · Done · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
+  - Codex · 21 December 2026 · ed93eaf · [Timing reconciliation](../apps/api/test/metrics-reconciliation.test.ts) separates approval and completion windows, counts retries once and checks four failure categories.
 - [ ] DATA-009 · P0 · Verification · OPS-018 — Reconcile usage → Compare provider measurements with internal counters and explain discrepancies.
 
 ## 10b · Integrations
@@ -339,7 +340,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] QA-007 · P0 · Ready · QA-006, AGENT-008 — Automate revocation → New work is denied after pause, revocation or disablement.
 - [ ] QA-008 · P0 · Ready · QA-002, AUTH-013, AGENT-007 — Automate recovery → Recover credentials and rotate a disposable key while preserving evidence.
 - [ ] QA-009 · P0 · Ready · QA-003, ORG-018 — Automate tenant isolation → Parallel browser contexts cannot read unrelated resources or use stale workspace data.
-- [ ] QA-010 · P0 · Ready · SAAS-003 — Race quotas → Race workspace creation against ownership transfer, simultaneous invitation acceptance and parallel action claims at each cap. Reserve exactly the permitted quantity.
+- [x] QA-010 · P0 · Done · SAAS-003 — Race quotas → Race workspace creation against ownership transfer, simultaneous invitation acceptance and parallel action claims at each cap. Reserve exactly the permitted quantity.
+  - Codex · 21 December 2026 · 0a238c8 · [Concurrent reservations](../apps/api/test/platform-workflows.test.ts) cover creation versus transfer, duplicate invitation acceptance and proposal caps. [Daily slots](../apps/api/test/plan.test.ts) cover competing execution claims and idempotent retries.
 - [ ] QA-011 · P0 · Ready · WORK-008, WORK-009, WORK-017 — Automate resilience → Provider outage, lost acknowledgement, restart and expired backlog preserve safe outcomes.
 - [x] QA-012 · P0 · Done · ORG-019 — Test upgrades → Supported starting versions migrate with expected counts and ownership.
   - Codex · 19 December 2026 · 05ec433 · [Migration tests](../apps/api/test/migrations.test.ts) cover initial version 1 and populated versions 11, 15, 16 and 27 through 28. Replaying startup preserves owner mappings, existing member roles and per-workspace event counts.
