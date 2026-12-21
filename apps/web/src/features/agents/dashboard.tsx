@@ -270,6 +270,14 @@ const metricsSchema = z
       .default([]),
     verified_research: countSchema,
     verified_github: countSchema,
+    success_evidence: z
+      .object({
+        policy_matched: countSchema,
+        policy_unknown: countSchema,
+        proof_present: countSchema,
+        proof_unknown: countSchema,
+      })
+      .optional(),
     unresolved: countSchema,
     allowed: countSchema,
     denied: countSchema,
@@ -705,8 +713,30 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
             across {metrics.succeeded + metrics.failed} resolved executions.
           </p>
           <p>
-            Verified in this period: {metrics.verified_research} repository checks and{' '}
-            {metrics.verified_github} GitHub receipts. Currently unresolved: {metrics.unresolved}.
+            {metrics.verified_research} verified research results · {metrics.verified_github} GitHub
+            receipts recorded in this period · {metrics.unresolved} currently unresolved
+          </p>
+          <p>
+            <strong>Evidence for successful executions</strong>
+          </p>
+          {metrics.success_evidence ? (
+            <>
+              <p>
+                Policy records · {metrics.success_evidence.policy_matched} matched ·{' '}
+                {metrics.success_evidence.policy_unknown} unknown
+              </p>
+              <p>
+                Provider evidence · {metrics.success_evidence.proof_present} recorded ·{' '}
+                {metrics.success_evidence.proof_unknown} unknown
+              </p>
+            </>
+          ) : (
+            <p>Policy and provider evidence unavailable.</p>
+          )}
+          <p className="platform-muted">
+            A policy match requires a scoped research grant or recorded approval before GitHub
+            dispatch. Provider evidence requires a repository readback or GitHub receipt. Missing
+            evidence stays unknown.
           </p>
           <p>
             Timed executions: {metrics.timed_count} · Median{' '}

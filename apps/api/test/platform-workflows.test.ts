@@ -1477,6 +1477,12 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       new Date().toISOString();
     const before = (await get(path, ownerToken)).json();
     expect(before.verified_research).toBe(3);
+    expect(before.success_evidence).toEqual({
+      policy_matched: 3,
+      policy_unknown: 0,
+      proof_present: 3,
+      proof_unknown: 0,
+    });
     expect(await researchRetention(sql, scope)).toEqual({
       applied: false,
       results: 1,
@@ -1499,6 +1505,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     ]);
     expect((await get(path, ownerToken)).json()).toMatchObject({
       verified_research: before.verified_research,
+      success_evidence: before.success_evidence,
       evaluations: before.evaluations,
     });
     await sql`UPDATE platform_jobs SET finished_at=now()-interval '720 hours' WHERE id IN (${old},${fresh})`;

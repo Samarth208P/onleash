@@ -174,7 +174,7 @@ export function registerAgents(
           )[0]!.cutoff;
     const from = 'from' in q ? new Date(q.from) : new Date(+to - Number(q.days) * 86400000);
     const [metrics] = await sql`WITH action_times AS (
- SELECT a.state,a.action,a.created_at,
+ SELECT a.id,a.state,a.action,a.created_at,
    min(t.created_at) FILTER(WHERE t.state='approved') approved_at,
    min(t.created_at) FILTER(WHERE t.state='running') started_at,
    max(t.created_at) FILTER(WHERE t.state IN ('verified','failed','cancelled')) finished_at
@@ -188,20 +188,33 @@ export function registerAgents(
    AND approved_at>=${from} AND approved_at<${to}
  ), research AS (
  SELECT j.state,j.started_at,j.finished_at,
+   EXISTS (SELECT FROM platform_decisions d WHERE d.id=j.decision_id AND d.connection_id=j.connection_id
+     AND d.action='research:run' AND d.resource='github:'||j.repo AND d.allowed) AS policy_matched,
    coalesce(e.verified,f.verified) AS verified,coalesce(e.category,f.category) AS category,
    CASE WHEN e.job_id IS NULL THEN f.runtime ELSE e.runtime END AS runtime
  FROM platform_jobs j LEFT JOIN platform_research_evidence e ON e.job_id=j.id
  CROSS JOIN LATERAL research_facts(j.state,j.result,j.error) f
  WHERE j.agent_id=${id} AND j.finished_at>=${from} AND j.finished_at<${to}
  ), outcomes AS (
- SELECT state,finished_at,started_at,category FROM research
- UNION ALL SELECT state,finished_at,started_at,'github' FROM action_times
+ SELECT state,finished_at,started_at,category,policy_matched,verified AS proof_present FROM research
+ UNION ALL SELECT state,finished_at,started_at,'github',
+   coalesce(approved_at>=created_at AND approved_at<=started_at AND started_at<=finished_at,false),
+   EXISTS (SELECT FROM platform_action_receipts r WHERE r.action_id=action_times.id
+     AND jsonb_typeof(r.receipt->'id')='number' AND r.receipt->>'id' ~ '^[1-9][0-9]*$')
+ FROM action_times
  ), samples AS (
- SELECT state,category,CASE WHEN state IN ('verified','succeeded','failed') AND started_at<=finished_at
+ SELECT state,category,policy_matched,proof_present,CASE WHEN state IN ('verified','succeeded','failed') AND started_at<=finished_at
    THEN extract(epoch FROM finished_at-started_at)*1000 END AS elapsed
  FROM outcomes WHERE finished_at>=${from} AND finished_at<${to}
  ), totals AS (
  SELECT count(elapsed)::int timed_count,
+ -- Match evidence to the same successful operations, even when decisions and receipts span windows.
+ json_build_object(
+   'policy_matched', count(*) FILTER(WHERE state IN ('succeeded','verified') AND policy_matched),
+   'policy_unknown', count(*) FILTER(WHERE state IN ('succeeded','verified') AND NOT policy_matched),
+   'proof_present', count(*) FILTER(WHERE state IN ('succeeded','verified') AND proof_present),
+   'proof_unknown', count(*) FILTER(WHERE state IN ('succeeded','verified') AND NOT proof_present)
+ ) AS success_evidence,
  count(*) FILTER(WHERE state IN ('succeeded','verified'))::int succeeded,
  count(*) FILTER(WHERE state='failed')::int failed,count(*) FILTER(WHERE state='cancelled')::int cancelled,
  json_build_object(

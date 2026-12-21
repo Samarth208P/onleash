@@ -88,6 +88,12 @@ it.skipIf(!url)(
         allowed: 120,
         denied: 1,
         succeeded: 101,
+        success_evidence: {
+          policy_matched: 101,
+          policy_unknown: 0,
+          proof_present: 0,
+          proof_unknown: 101,
+        },
         failed: 10,
         cancelled: 5,
         undated_jobs: 2,
@@ -161,11 +167,40 @@ it.skipIf(!url)(
       const isolated = await metrics(main.agent, main.token, end, '2026-12-02T00:00:02.000Z');
       expect(isolated).toMatchObject({
         approval_count: 0,
+        success_evidence: {
+          policy_matched: 1,
+          policy_unknown: 0,
+          proof_present: 0,
+          proof_unknown: 1,
+        },
         timed_count: 2,
         p50_ms: (86398000 + 120) / 2,
         failure_counts: { github: 1 },
       });
       expect(JSON.stringify(isolated)).not.toContain('sensitive');
+      // No approval or receipt can be inferred from a historical verified state alone.
+      const missing = randomUUID();
+      await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
+        VALUES (${missing},${main.agent},${west.organization_id},${second},'fixture','123:11','missing','github:comment','example/demo',1,'sensitive','digest','verified','2026-12-01T12:00:00Z','2026-12-01T12:03:00Z',1)`;
+      await sql`UPDATE platform_action_transitions SET created_at='2026-12-01T12:00:02Z' WHERE action_id=${missing}`;
+      expect((await read()).success_evidence).toEqual({
+        policy_matched: 102,
+        policy_unknown: 1,
+        proof_present: 0,
+        proof_unknown: 103,
+      });
+      await sql`INSERT INTO platform_action_transitions(action_id,state,created_at) VALUES
+        (${missing},'approved','2026-12-01T12:00:00Z'),(${missing},'running','2026-12-01T12:00:01Z')`;
+      await sql`INSERT INTO platform_action_receipts(action_id,receipt,created_at) VALUES (${missing},'{"id":41,"url":"https://github.com/example/demo/issues/1#issuecomment-41"}','2026-12-02T00:00:03Z')`;
+      expect(await read()).toMatchObject({
+        verified_github: 0,
+        success_evidence: {
+          policy_matched: 103,
+          policy_unknown: 0,
+          proof_present: 1,
+          proof_unknown: 102,
+        },
+      });
     } finally {
       await app.close();
       await sql`DROP SCHEMA IF EXISTS ${sql(schema)} CASCADE`;
