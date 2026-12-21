@@ -131,7 +131,7 @@ export function Review({
             <small>
               {sample
                 ? 'Sample only · Nothing will be published.'
-                : 'Offchain · Publishes once with a hidden duplicate-prevention ID.'}
+                : 'Approval allows one GitHub post with a hidden duplicate-prevention ID. Revoking access later leaves the comment in place. Rejecting closes this request.'}
             </small>
           )}
         </>

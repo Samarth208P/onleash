@@ -1637,7 +1637,21 @@ function Consent({
                 <span key={p}>{p}</span>
               ))}
             </div>
-            <div>Until {date(event.expires_at)} · No wallet access</div>
+            {selected && !blocked && (
+              <p>
+                {event.organization_name} can request up to {limit} {limit === 1 ? 'call' : 'calls'}{' '}
+                from {selected.name}.
+              </p>
+            )}
+            <div>
+              Expires{' '}
+              <time dateTime={event.expires_at}>{new Date(event.expires_at).toUTCString()}</time> ·
+              No wallet access
+            </div>
+            <p>
+              Revoking access stops new requests. It leaves completed work and posted comments in
+              place.
+            </p>
             {callback && <div>Return to {callback}</div>}
             {policy?.permissions.some((p) => p === 'github:repo' || p === 'github:issue') && (
               <p>Granted GitHub reads run automatically.</p>

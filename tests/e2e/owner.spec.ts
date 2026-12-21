@@ -113,7 +113,20 @@ test('@agent-setup guides managed and external agents through explicit workspace
         page.getByRole('combobox', { name: 'Agent', exact: true }).locator('option:checked'),
       ).toContainText(name);
       await expect(button('Approve and connect')).toBeDisabled();
-      await page.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
+      const approval = page.getByRole('checkbox', { name: 'I approve exactly this access' });
+      await expect(
+        page.getByText('North can request up to 2 calls from ' + name + '.'),
+      ).toBeVisible();
+      await expect(page.locator('.invite-scope time')).toHaveText(/GMT$/);
+      await expect(page.getByText(/Revoking access stops new requests/)).toBeVisible();
+      await approval.check();
+      await page.getByLabel('Call limit').fill('1');
+      await expect(approval).not.toBeChecked();
+      await expect(button('Approve and connect')).toBeDisabled();
+      await expect(
+        page.getByText('North can request up to 1 call from ' + name + '.'),
+      ).toBeVisible();
+      await approval.check();
       await button('Approve and connect').click();
       await expect(page.getByRole('heading', { name: 'Agent connected.' })).toBeVisible();
       await page.getByRole('link', { name: 'Manage connection', exact: true }).click();
@@ -621,6 +634,10 @@ test('@approval-race two isolated sessions converge after competing decisions', 
       await expect(tab.getByText('Review this exact text.', { exact: true })).toBeVisible();
       await expect(tab.getByText(/Workspace integration · Workspace/)).toBeVisible();
       await expect(tab.getByText(/4 of 4 calls left/)).toBeVisible();
+      await expect(tab.getByText('GitHub · acme/docs #42', { exact: true })).toBeVisible();
+      await expect(
+        tab.getByText(/Revoking access later leaves the comment in place/),
+      ).toBeVisible();
     }
     await Promise.all([
       page.getByRole('button', { name: 'Approve once', exact: true }).click(),
