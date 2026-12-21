@@ -8,13 +8,32 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 | --- | --- |
 | Release, commit and image digests | Pending |
 | Schema version, rollback build and migration owner | Pending |
+| Rollout owner, canary cohort, stop conditions and observed result | Pending |
 | Environment, allowed origins and release contact | Pending |
 | Measured capacity and configured free limits | Pending |
 | Agreed recovery time and data-loss objectives | Pending |
 | Test artifacts, skipped checks and exception owners | Pending |
 | On-call primary, backup and go/no-go decision | Pending |
 
+## Release records
+
+Keep a dated entry for each rollout, including aborted attempts. Pin candidate and fallback revisions and compare both ordered migration ledgers before starting. Record the person running the rollout and the decision to continue or stop. For hosted attempts, attach the completed candidate checklist, image digests, traffic cohort, observation interval, monitoring links and actual rollback outcome if used.
+
+### 21 December 2026 · Local owner preview
+
+| Field | Record |
+| --- | --- |
+| Candidate | `8e8a53014ac27a841cf171aad67a08920d936dd7` |
+| Rollout owner and scope | Codex ran the local rehearsal on loopback with disposable PostgreSQL. No hosted traffic. |
+| Schema | Both revisions require the exact ledger 0001–0030. The migrations directory has the same Git tree `ae6b8db49d5244f6934168b07e642aebd82dcde0` and the database loader is unchanged. |
+| Canary | Two Chromium sessions in the [workspace journey](../tests/e2e/owner.spec.ts) exercised invitation acceptance, role changes, removal and switching during a delayed refresh. Stop on unexpected throttling, stale identity or access after removal. |
+| Result | The initial rehearsal exposed a shared request limit. With roster reads isolated, all seven journeys passed without skips. The [API regression](../apps/api/test/platform-workflows.test.ts) also verified navigation after throttling. |
+| Fallback | Rebuild API, web and worker together at `27b580a07fed545e081c09b1094dba4a341f6a4c`. Keep schema 0030. Verify readiness and workspace access before reopening traffic. The earlier build shares the roster limit. No rollback executed. |
+| Decision | Local checks passed. Hosted release remains on hold pending the production gates below. |
+
 ## Local progress on 21 December 2026
+
+Research retention · [Migration 0030](../apps/api/migrations/0030_research_evidence.sql) and [maintenance tests](../apps/api/test/platform-workflows.test.ts) cover 14-day content removal, 30-day evidence expiry, separate tenant and hold checks, and preserved metrics during the audit window. Other classes and backup verification remain open. The [future plan proposal](capacity.md#proposed-migration-from-owner-preview) preserves preview assignments without enabling billing.
 
 Workspace suspension · Migration 0029 and local runtime grants passed the upgrade and privilege tests. The [operator drill](worker-operations.md) covers a workspace hold, independent dispatch controls and reviewed recovery. Owners retained access to permitted exports and revocation under capacity restrictions. Hosted migration and operator access checks remain open.
 

@@ -2,23 +2,23 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**21 December 2026 · Owner preview · 107 of 219 tasks complete.** 112 remain, including 17 future options. These counts measure completion of this backlog.
+**21 December 2026 · Owner preview · 111 of 219 tasks complete.** 108 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 103 | 84 |
-| P1 · Production improvements | 15 | 4 | 11 |
+| P0 · Required for launch | 187 | 106 | 81 |
+| P1 · Production improvements | 15 | 5 | 10 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · SEC-010** — Extend tested team cleanup to additional operational data classes and verify restricted maintenance access.
+**Current focus · SEC-010** — Extend tested team and research cleanup to the remaining operational data and audit classes.
 
 | Next eligible work | First action |
 | --- | --- |
-| UX-006 | Verify workspace identity across refresh and navigation. |
-| SEC-004 | Isolate runtime credentials by service. |
+| AUTH-010 | Inventory portable account data and last-owner constraints. |
+| BASE-009 | Verify environment separation before splitting runtime grants. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
 
@@ -212,8 +212,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 661cb2f · [Redaction canaries](redaction.md) covered API logs, router errors, metrics and exports. Browser analytics and hosted logs remain unverified.
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
-- [ ] SEC-010 · P0 · Ready · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
-  - Partial · d2894cb · [Team batch](retention.md#workspace-maintenance-rehearsal) verified on disposable PostgreSQL. Other classes and operator permissions remain open.
+- [ ] SEC-010 · P0 · In progress · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - Partial · d2894cb · [Team batch](retention.md#workspace-maintenance-rehearsal) verified on disposable PostgreSQL. Codex · 21 December 2026 · 27b580a · [Research maintenance](retention.md#research-result-maintenance) passed aged fixtures, concurrent cleanup and privilege checks. Other classes and backup expiry remain open.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [ ] SEC-012 · P0 · Verification · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
 - [ ] SEC-013 · P0 · Verification · SEC-002, SEC-004 — Test defensive tenant fixtures → Negative tests cover mixed roles, sessions, keys, reports, receipts and queued operations.
@@ -243,7 +243,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] OPS-013 · P0 · Verification · OPS-012, OPS-003 — Restore isolated staging → Keep dispatch disabled, compare checksums and counts and record recovery time and data loss.
 - [ ] OPS-014 · P0 · Verification · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.
 - [ ] OPS-015 · P0 · Verification · OPS-014 — Rehearse rollback → Compatible prior build reads history, grants survive and resumed workers do not replay writes.
-- [ ] OPS-016 · P0 · Ready · BASE-010 — Track releases → Record revision, schema compatibility, rollout owner, canary and rollback target.
+- [x] OPS-016 · P0 · Done · BASE-010 — Track releases → Record revision, schema compatibility, rollout owner, canary and rollback target.
+  - Codex · 21 December 2026 · 8e8a530 · [Local release record](RELEASE-CHECKLIST.md#release-records) pins the canary, owner and fallback with a matching migration tree. Production gates remain open.
 - [ ] OPS-017 · P0 · Ready · SEC-012 — Assign incident ownership → Document responsible contact, escalation, containment, recovery and post-incident review.
 - [ ] OPS-018 · P0 · Blocked · OPS-003, OPS-009, SAAS-012 — Meter seven consecutive days → Requires staging traffic. Record daily usage, monthly projection and remaining headroom.
 - [ ] OPS-019 · P0 · Verification · OPS-003, WORK-016, SAAS-007 — Measure realistic capacity → Exercise mixed tenants, bursts, provider delays and backlog recovery at declared peak.
@@ -273,7 +274,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - 21 December 2026 · a54bd89 · [Operator recovery](worker-operations.md) and [PostgreSQL tests](../apps/api/test/platform-workflows.test.ts) cover reviewed resumption, concurrent reviewers, separate dispatch stops, quota preservation and owner export and revocation at 90% capacity. [Account tests](../apps/api/test/accounts.test.ts) cover sign-in at the same threshold.
 - [x] SAAS-012 · P0 · Done · OPS-009 — Forecast costs → Project monthly consumption per limited resource and flag missing measurements.
   - Codex · 19 December 2026 · 7225031 · [Capacity forecast](capacity.md) covers seven resources, missing readings and projected overages with synthetic measurements.
-- [ ] SAAS-013 · P1 · Ready · SAAS-002 — Plan future paid migration → Document entitlements and grandfathering without adding payment collection.
+- [x] SAAS-013 · P1 · Done · SAAS-002 — Plan future paid migration → Document entitlements and grandfathering without adding payment collection.
+  - Codex · 21 December 2026 · eae4b72 · [Migration proposal](capacity.md#proposed-migration-from-owner-preview) maps preview entitlements, grandfathering, opt-in changes and rollback. No billing enabled.
 
 ## 9 · Design and usability
 
@@ -283,8 +285,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] UX-003 · P0 · Ready · UX-001 — Clarify landing page → One primary path leads to real onboarding with legacy experiences clearly identified.
 - [ ] UX-004 · P0 · Verification · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
 - [ ] UX-005 · P0 · Ready · SAAS-001 — Guide first login → Owner sees setup progress and can return to an interrupted connection.
-- [ ] UX-006 · P0 · Ready · ORG-007 — Clarify workspace context → Switcher and action screens always identify the active organization, including after refresh.
-- [ ] UX-007 · P0 · Ready · ORG-009, UX-006 — Improve team settings → Members understand role limits, invitation status and removal consequences.
+- [x] UX-006 · P0 · Done · ORG-007 — Clarify workspace context → Switcher and action screens always identify the active organization, including after refresh.
+  - Codex · 21 December 2026 · ad86c5e · [Browser checks](../tests/e2e/owner.spec.ts) covered cross-tab switching, reloading and the event dialog.
+- [x] UX-007 · P0 · Done · ORG-009, UX-006 — Improve team settings → Members understand role limits, invitation status and removal consequences.
+  - Codex · 21 December 2026 · 8e8a530 · [Team journey](../tests/e2e/owner.spec.ts) verified role guidance and pending status before and after acceptance. Roster limits leave navigation available.
 - [x] UX-008 · P1 · Done · AGENT-010 — Prioritize pending work → Dashboard lists urgent decisions and unresolved actions with counts and links.
   - Codex · 21 December 2026 · dc6fcd9 · [Pending page tests](../apps/api/test/actions.test.ts) place imminent expirations first across 102 requests, including a cancelled cursor. [Owner notices](api-contract.md#owner-notifications) link to pending and unresolved lists.
 - [ ] UX-009 · P0 · Ready · AGENT-010 — Improve consent clarity → Users can identify effect, destination, expiry and destructive consequences before submitting.
