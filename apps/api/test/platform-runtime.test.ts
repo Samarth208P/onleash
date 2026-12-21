@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { publicKey, summarize } from '@leash/agent';
+import { researchFixture as fixture } from './research-fixture-v1.js';
+import { publicKey } from '@leash/agent';
 import { createRuntime } from '../../../packages/agent/src/server.js';
 import {
   createPlatformRuntime,
@@ -11,11 +12,7 @@ import {
 } from '../src/services/platform-runtime.js';
 
 const actualFetch = globalThis.fetch;
-const commit = 'a'.repeat(40);
-const repository = 'owner/project';
-const source = '# Repository research\n\nThis project reads an approved public repository.';
-const alteredSource =
-  '# Different repository\n\nThis result differs from the independently read source.';
+const { commit, repository, source, evaluation, expected } = fixture;
 afterEach(() => vi.unstubAllGlobals());
 
 /** Only GitHub is replaced; cards, HMAC jobs and signed replies cross a real HTTP listener. */
@@ -26,7 +23,7 @@ async function withRuntime(
     fetcher: ReturnType<typeof githubFixture>;
     rotateIdentity: () => void;
   }) => Promise<void>,
-  mismatchSource = false,
+  agentSource: string = source,
 ) {
   const options = {
     origin: 'http://127.0.0.1',
@@ -37,7 +34,7 @@ async function withRuntime(
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   options.origin += ':' + (server.address() as AddressInfo).port;
-  const fetcher = githubFixture(options.origin, mismatchSource);
+  const fetcher = githubFixture(options.origin, agentSource);
   vi.stubGlobal('fetch', fetcher);
   try {
     const runtime = createPlatformRuntime({
@@ -72,7 +69,7 @@ async function withRuntime(
   }
 }
 
-function githubFixture(origin: string, mismatchSource: boolean) {
+function githubFixture(origin: string, agentSource: string) {
   let readmeReads = 0;
   return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -80,7 +77,7 @@ function githubFixture(origin: string, mismatchSource: boolean) {
       return new Response(commit);
     if (url === `https://api.github.com/repos/${repository}/readme?ref=${commit}`) {
       readmeReads++;
-      return new Response(mismatchSource && readmeReads === 1 ? alteredSource : source);
+      return new Response(readmeReads === 1 ? agentSource : source);
     }
     if (new URL(url).origin !== origin) throw new Error('Unexpected upstream destination');
     return actualFetch(input, init);
@@ -92,14 +89,14 @@ describe('managed platform runtime over HTTP', () => {
     await withRuntime(async ({ runtime, job, fetcher }) => {
       const outcome = await runtime.execute(job, AbortSignal.timeout(5000));
       expect(outcome).toMatchObject({
-        result: 'passed',
-        method: 'repo_summary_readback',
+        result: expected.result,
+        method: expected.method,
         detail: {
           rubric: 'repo-summary-v1',
-          evaluation: { task: 'repo-summary-v1', evaluator: 'readback-v1', runtime: '1.0' },
+          evaluation,
           proof: {
             job: { request_id: job.agent_id, repo: repository, commit },
-            summary: summarize(commit, source),
+            summary: expected.summary,
           },
         },
       });
@@ -143,16 +140,11 @@ describe('managed platform runtime over HTTP', () => {
     });
   });
 
-  it('rejects an authentic signed report that differs from the independent source', async () => {
+  it.each(fixture.mismatches)('rejects a signed result with $name', async ({ agentSource }) => {
     await withRuntime(async ({ runtime, job }) => {
-      expect(await runtime.execute(job, AbortSignal.timeout(5000))).toMatchObject({
-        result: 'failed',
-        method: 'repo_summary_readback',
-        detail: {
-          reason: 'summary_differs_from_source',
-          evaluation: { task: 'repo-summary-v1', evaluator: 'readback-v1', runtime: '1.0' },
-        },
-      });
-    }, true);
+      const outcome = await runtime.execute(job, AbortSignal.timeout(5000));
+      expect(outcome).toMatchObject(fixture.rejected);
+      expect(outcome.detail).toEqual({ ...fixture.rejected.detail, evaluation });
+    }, agentSource);
   });
 });
