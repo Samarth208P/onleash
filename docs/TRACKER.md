@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**21 December 2026 · Owner preview · 114 of 219 tasks complete.** 105 remain, including 17 future options. These counts measure completion of this backlog.
+**21 December 2026 · Owner preview · 118 of 219 tasks complete.** 101 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 109 | 78 |
-| P1 · Production improvements | 15 | 5 | 10 |
+| P0 · Required for launch | 187 | 111 | 76 |
+| P1 · Production improvements | 15 | 7 | 8 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -282,8 +282,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] UX-001 · P0 · Done · BASE-008 — Map entry routes → Inventory links, stale redirects, demo, legacy portal and current workspace destinations.
   - Codex · 19 December 2026 · c90483f · [Entry map](entry-routes.md) covers 24 pages and handlers. The documentation check rejects stale or missing routes.
 - [ ] UX-002 · P1 · Ready · UX-001 — Unify interface components → Review forms, dialogs, type, spacing, status labels and interaction feedback across core routes.
-- [ ] UX-003 · P0 · Ready · UX-001 — Clarify landing page → One primary path leads to real onboarding with legacy experiences clearly identified.
-- [ ] UX-004 · P0 · Verification · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
+- [x] UX-003 · P0 · Done · UX-001 — Clarify landing page → One primary path leads to real onboarding with legacy experiences clearly identified.
+  - Codex · 21 December 2026 · 7aa57e1 · [Chromium](../tests/e2e/owner.spec.ts) followed the primary link to sign-in and checked legacy labels.
+- [x] UX-004 · P0 · Done · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
+  - Codex · 21 December 2026 · 7aa57e1 · [Sample edits, decisions, receipts, resets and revocation](../apps/web/test/check-demo.mjs) stayed local while an authenticated session retained its pending approval.
 - [ ] UX-005 · P0 · Ready · SAAS-001 — Guide first login → Owner sees setup progress and can return to an interrupted connection.
 - [x] UX-006 · P0 · Done · ORG-007 — Clarify workspace context → Switcher and action screens always identify the active organization, including after refresh.
   - Codex · 21 December 2026 · ad86c5e · [Browser checks](../tests/e2e/owner.spec.ts) covered cross-tab switching, reloading and the event dialog.
@@ -311,8 +313,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [x] DATA-001 · P0 · Done · ORG-018 — Reconcile metrics → Compare two workspaces, multiple connections, over 100 jobs, cancellations, retries and missing times.
   - Codex · 19 December 2026 · 81f07be · [Metrics reconciliation](../apps/api/test/metrics-reconciliation.test.ts) covered 120 jobs, two workspaces, retries, cancellations and missing timestamps.
-- [ ] DATA-002 · P1 · Ready · DATA-001 — Version evaluation fixtures → Store task, evaluator and runtime versions with repeatable expected results.
-- [ ] DATA-003 · P1 · Ready · DATA-002 — Distinguish execution and verification → Report completion, policy compliance and provider proof separately, including unknowns.
+- [x] DATA-002 · P1 · Done · DATA-001 — Version evaluation fixtures → Store task, evaluator and runtime versions with repeatable expected results.
+  - Codex · 21 December 2026 · ad8e919 · [Versioned fixture](../apps/api/test/research-fixture-v1.ts) pins the expected digest and summary. HTTP tests include changed bytes with unchanged visible text.
+- [x] DATA-003 · P1 · Done · DATA-002 — Distinguish execution and verification → Report completion, policy compliance and provider proof separately, including unknowns.
+  - Codex · 21 December 2026 · a579970 · [Reconciliation](../apps/api/test/metrics-reconciliation.test.ts) distinguishes successful outcomes, matched policy records, absent proof and a receipt arriving outside the completion period.
 - [x] DATA-004 · P0 · Done · DATA-001 — Exercise large exports → Record peak memory, cancellation, retry and 20,007 distinct rows over two files.
   - Codex · 19 December 2026 · e75b6f7 · [Chromium export](../tests/e2e/owner.spec.ts) reconciled 20,000 and seven distinct IDs against PostgreSQL after cancellation and retry. Sampled JS heap grew from 22,740,136 to a peak of 30,242,844 bytes at 100 ms intervals. Native allocations and intervening spikes are excluded.
 - [x] DATA-005 · P1 · Done · DATA-004 — Define snapshot guarantees → Document page consistency and require stable membership for evidence-grade exports.
