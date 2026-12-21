@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**21 December 2026 · Owner preview · 103 of 219 tasks complete.** 116 remain, including 17 future options. These counts measure completion of this backlog.
+**21 December 2026 · Owner preview · 105 of 219 tasks complete.** 114 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 100 | 87 |
-| P1 · Production improvements | 15 | 3 | 12 |
+| P0 · Required for launch | 187 | 101 | 86 |
+| P1 · Production improvements | 15 | 4 | 11 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -18,7 +18,7 @@
 | Next eligible work | First action |
 | --- | --- |
 | SAAS-010 | Scope operator suspension and recovery. |
-| SEC-008 | Verify redaction across logs and exports. |
+| UX-006 | Verify workspace identity across refresh and navigation. |
 | SEC-004 | Isolate runtime credentials by service. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
@@ -208,7 +208,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] SEC-006 · P0 · Verification · OPS-003 — Verify ingress policy → Check HTTPS, effective headers, proxy address handling, shared-IP budgets and callback origins.
 - [x] SEC-007 · P0 · Done · SEC-001 — Review browser request controls → Verify cookie flags, origin validation, session expiry and server-action authorization.
   - Codex · 19 December 2026 · cf971f8 · [Browser controls](browser-request-controls.md) reject missing and cross-site origins and unknown audiences. Hosted ingress remains under SEC-006.
-- [ ] SEC-008 · P0 · Verification · ORG-018 — Check redaction → Synthetic canaries do not appear in logs, analytics, unauthorized exports or error responses.
+- [x] SEC-008 · P0 · Done · ORG-018 — Check redaction → Synthetic canaries do not appear in logs, analytics, unauthorized exports or error responses.
+  - Codex · 21 December 2026 · 9c5700d · [Two-owner canary tests](../apps/api/test/redaction.test.ts) cover metrics, malformed historical labels, unauthorized exports, errors and request logs. Hosted log collection remains a release check.
   - Codex · 19 December 2026 · 661cb2f · [Redaction canaries](redaction.md) covered API logs, router errors, metrics and exports. Browser analytics and hosted logs remain unverified.
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
@@ -284,7 +285,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] UX-005 · P0 · Ready · SAAS-001 — Guide first login → Owner sees setup progress and can return to an interrupted connection.
 - [ ] UX-006 · P0 · Ready · ORG-007 — Clarify workspace context → Switcher and action screens always identify the active organization, including after refresh.
 - [ ] UX-007 · P0 · Ready · ORG-009, UX-006 — Improve team settings → Members understand role limits, invitation status and removal consequences.
-- [ ] UX-008 · P1 · Ready · AGENT-010 — Prioritize pending work → Dashboard lists urgent decisions and unresolved actions with counts and links.
+- [x] UX-008 · P1 · Done · AGENT-010 — Prioritize pending work → Dashboard lists urgent decisions and unresolved actions with counts and links.
+  - Codex · 21 December 2026 · dc6fcd9 · [Pending page tests](../apps/api/test/actions.test.ts) place imminent expirations first across 102 requests, including a cancelled cursor. [Owner notices](api-contract.md#owner-notifications) link to pending and unresolved lists.
 - [ ] UX-009 · P0 · Ready · AGENT-010 — Improve consent clarity → Users can identify effect, destination, expiry and destructive consequences before submitting.
 - [ ] UX-010 · P0 · Ready · UX-005 — Handle incomplete states → Exercise slow, empty, unavailable, expired and retry paths without indefinite spinners.
 - [ ] UX-011 · P0 · Verification · UX-006, UX-009 — Verify mobile usability → Complete setup and decisions at narrow widths with touch controls and no clipped content.

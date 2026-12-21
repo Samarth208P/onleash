@@ -123,6 +123,8 @@ Send an `Idempotency-Key` of 8–128 letters, digits, dots, underscores, colons 
 
 Use the personal owner session for `GET /v1/platform/owner/action-reviews?summary=true`. The uncached response contains only two integer counts. Pending counts unexpired requests awaiting a decision. Unresolved counts unknown and manual-review actions without a conclusive review. An inconclusive observation keeps the notice open. The summary cannot be combined with paging or closed history. Workspace credentials cannot access it. The summary has a separate limit of 12 reads per owner per minute so polling cannot consume the interactive allowance.
 
+The pending list at `GET /v1/platform/actions?status=pending` orders unexpired items by nearest expiry, breaking ties by action ID. Pass the returned cursor with the same filter. The all-outcomes view keeps reverse chronological order.
+
 The owner workspace refreshes counts on navigation, after decisions and reviews, and every 30 seconds while visible. Links open the authorized approval or review list. Recheck details before acting because counts can change between requests.
 
 ## Request-bound team roster
