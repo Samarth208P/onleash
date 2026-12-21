@@ -785,7 +785,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       await post('/organizations', ownerToken, { name: 'Seats' })
     ).json();
     const accounts =
-      await sql`INSERT INTO platform_accounts(subject) SELECT gen_random_uuid()::text FROM generate_series(1,5) RETURNING id`;
+      await sql`INSERT INTO platform_accounts(subject) SELECT gen_random_uuid()::text FROM generate_series(1,5) RETURNING id,subject`;
     const responses = await Promise.all(
       accounts.map((a) =>
         post('/organizations/' + id + '/team', ownerToken, {
@@ -796,6 +796,69 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       ),
     );
     expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 200, 200, 200, 409]);
+    const acceptances = await Promise.all(
+      responses.map(async (response, i) => {
+        if (response.statusCode !== 200) return [];
+        const session = randomBytes(32).toString('base64url');
+        await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(session)},${accounts[i]!.subject},now()+interval '1 hour')`;
+        const accept = () =>
+          post('/organizations/' + id + '/team', session, {
+            action: 'accept',
+            token: response.json().token,
+          });
+        return Promise.all([accept(), accept()]);
+      }),
+    );
+    for (const pair of acceptances.filter((pair) => pair.length)) {
+      expect(pair.map((result) => result.statusCode).sort()).toEqual([200, 404]);
+    }
+    expect(
+      await sql`SELECT subject FROM platform_memberships WHERE organization_id=${id}`,
+    ).toHaveLength(5);
+    expect(
+      await sql`SELECT id FROM platform_invitations WHERE organization_id=${id} AND accepted_at IS NOT NULL`,
+    ).toHaveLength(4);
+  });
+
+  it.each([
+    [3, 3],
+    [25, 20],
+  ])('bounds concurrent proposals for a %i-call connection', async (max, expected) => {
+    vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+      .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+      .stubEnv(
+        'ONLEASH_GITHUB_PRIVATE_KEY',
+        generateKeyPairSync('rsa', { modulusLength: 2048 })
+          .privateKey.export({ format: 'pem', type: 'pkcs8' })
+          .toString(),
+      );
+    try {
+      const c = await connected(max, ['github:repo'], 'github:acme/docs');
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id) VALUES (${org.organization_id},123,11,'acme/docs',1)`;
+      const submit = (key: string) =>
+        post(
+          '/actions',
+          org.api_key,
+          { connection_id: c.id, access_token: c.token, action: 'github:repo', repo: 'acme/docs' },
+          key,
+        );
+      const keys = Array.from({ length: expected + 3 }, () => randomUUID());
+      const results = await Promise.all(keys.map(submit));
+      expect(results.filter((r) => r.statusCode === 202)).toHaveLength(expected);
+      expect(
+        results.filter((r) => r.statusCode === 429 && r.json().error.code === 'pending_limit'),
+      ).toHaveLength(3);
+      const first = results.findIndex((r) => r.statusCode === 202);
+      expect((await submit(keys[first]!)).json().id).toBe(results[first]!.json().id);
+      expect(await sql`SELECT id FROM platform_actions WHERE connection_id=${c.id}`).toHaveLength(
+        expected,
+      );
+      expect(
+        await sql`SELECT operation_id FROM platform_execution_usage WHERE organization_id=${org.organization_id}`,
+      ).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   async function handover() {
