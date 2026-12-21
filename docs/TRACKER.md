@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**21 December 2026 · Owner preview · 102 of 219 tasks complete.** 117 remain, including 17 future options. These counts measure completion of this backlog.
+**21 December 2026 · Owner preview · 103 of 219 tasks complete.** 116 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 100 | 87 |
-| P1 · Production improvements | 15 | 2 | 13 |
+| P1 · Production improvements | 15 | 3 | 12 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -18,7 +18,7 @@
 | Next eligible work | First action |
 | --- | --- |
 | SAAS-010 | Scope operator suspension and recovery. |
-| AGENT-015 | Surface pending approvals and unresolved work. |
+| SEC-008 | Verify redaction across logs and exports. |
 | SEC-004 | Isolate runtime credentials by service. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
@@ -189,7 +189,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 9a36319 · [Action tests](../apps/api/test/actions.test.ts) rejected changed content and digests and blocked expired or revoked dispatch.
 - [x] AGENT-014 · P0 · Done · WORK-012 — Explain unresolved outcomes → Distinguish stale, failed, unknown and reviewed cases with safe recovery guidance.
   - Codex · 19 December 2026 · 639aef5 · [Approval guidance](../apps/web/test/approval-guidance.test.ts) distinguishes uncertain outcomes from verified receipts.
-- [ ] AGENT-015 · P1 · Ready · AGENT-014 — Provide in-app notifications → Pending requests and unresolved actions link to authorized detail and clear on resolution.
+- [x] AGENT-015 · P1 · Done · AGENT-014 — Provide in-app notifications → Pending requests and unresolved actions link to authorized detail and clear on resolution.
+  - Codex · 21 December 2026 · 152c309 · [Owner notifications](api-contract.md#owner-notifications) scope counts to the personal session. [Browser checks](../tests/e2e/owner.spec.ts) open both lists and clear notices after competing decisions and a recorded review.
 - [x] AGENT-016 · P0 · Done · AGENT-009 — Explain access boundaries → Pairing and revocation identify permissions controlled by Onleash and any independent access.
   - Codex · 19 December 2026 · 0124f9e · [Connection card](../apps/web/test/connection-card.test.ts) identifies the scope and independent access.
 - [x] AGENT-017 · P0 · Done · ORG-018, AGENT-010 — Prove owner-only approval → An organization owner or admin cannot approve another person's action.

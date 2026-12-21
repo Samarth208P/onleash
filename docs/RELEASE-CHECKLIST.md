@@ -16,6 +16,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Local progress on 21 December 2026
 
+Owner notifications · All seven Chromium journeys passed locally, including notification resolution in two sessions and an execution review with zero dispatch attempts. [Review tests](../apps/api/test/action-reviews.test.ts) verified owner isolation, rejection of workspace credentials and a separate polling allowance. The [timing and quota run](https://github.com/Samarth208P/onleash/actions/runs/50853650962) also passed upstream.
+
 Quota and metrics checks · [Quota CI](https://github.com/Samarth208P/onleash/actions/runs/50852499429) passed on the upstream branch. [Agent timing](../apps/api/src/services/agents/README.md) now reports approval wait, execution percentiles, sample counts and failure groups. Synthetic data verifies different approval and completion periods.
 
 ## Local progress on 19 December 2026
