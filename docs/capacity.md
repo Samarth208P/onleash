@@ -22,3 +22,22 @@ Record the review time, period, limiting resource and rounded-up percentage. Set
 | 90 or more | limited | Also pause new accounts, organizations, agents and action proposals |
 
 Existing work can drain. Existing sign-in, review, denial and revocation remain available. Clients can retrieve work with the original idempotency key. A malformed nonempty value selects limited mode. Blank means unmeasured and leaves admission open for local development. Before reducing restrictions, obtain a complete fresh reading and verify the resulting state. Repeat daily and after unexpected spikes.
+
+## Proposed migration from owner preview
+
+This is a design for SAAS-013. Prices, a provider, rollout dates and paid tiers are undecided. Preview continues without collecting payment details.
+
+### Preserve existing access
+
+At a future approved cutoff, record each existing workspace ID once against a versioned preview policy. Preserve that policy for these workspaces until an owner explicitly opts into another plan. Renaming a workspace, rotating a key, accepting an invitation or transferring ownership keeps the same assignment. Newly created workspaces use the published default at creation. A new workspace cannot inherit another workspace's exception by reusing its name.
+
+The [current server policy](../apps/api/src/plan.ts) allows three owned workspaces per account. Keep that account limit independent of workspace changes. Each preview workspace gets five members, five connected agents, one installation and twenty outstanding proposals. Fifty daily executions include at most ten comments. Reset both counters at 00:00 UTC. Keep paused seats, shared execution counts and per-connection limits consistent with the current rules. A higher allowance never changes a permission, approval requirement, provider budget, suspension or service capacity restriction.
+
+### Change a plan safely
+
+1. Show the owner the existing and proposed limits, effective time and any overages. Require fresh owner authentication and explicit acceptance. Record the workspace, actor, previous and new policy versions, reason, effective time and a unique operation ID.
+2. Serialize changes per workspace and check the expected previous version. Ignore duplicate operations and reject stale ones. Apply an upgrade only after confirmation. Schedule a reduction at the disclosed boundary. Reuse existing reservations and keep the original UTC day for retries.
+3. If current usage exceeds a reduced limit, display the overage and block additions in that category until usage falls within bounds. Preserve sign-in, history, permitted exports, revocation and removal. Keep existing memberships intact. Recheck quotas at dispatch and reconcile any operation already sent.
+4. During migration, compare proposed assignments and usage with the current server snapshot in read-only mode. Halt rollout on missing mappings or mismatched counts. Restore the prior assignment by recording a compensating change. Preserve accumulated usage and the audit trail.
+
+Before enabling any change, rehearse duplicate and out-of-order events, transfer during an upgrade, a downgrade over each limit, midnight retries and rollback in isolated workspaces. Verify unchanged counters and unaffected neighbors. Provider reconciliation and cost approval remain separate work under FUT-007.
