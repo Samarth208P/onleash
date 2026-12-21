@@ -274,6 +274,10 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await button('Open West').click();
     await expect(page.getByRole('heading', { name: 'West only' })).toBeVisible();
     await expect(page.getByText('West · owner', { exact: true })).toBeVisible();
+    await expect(tab.getByText('Current workspace')).toBeVisible();
+    await expect(
+      tab.locator('.platform-row').filter({ hasText: 'Current workspace' }),
+    ).toContainText('West');
     delay = true;
     await button('Refresh').click();
     await waiting;
@@ -300,7 +304,15 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
       await expect(page.getByRole('heading', { name: 'Workspace usage' })).toHaveCount(
         role === 'member' ? 0 : 1,
       );
+      await page.reload();
+      await expect(page.getByText(name + ' · ' + role, { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: name + ' only' })).toBeVisible();
       if (role === 'admin') {
+        await button('Create event').click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('Creating in North');
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
         await expect(page.getByText(/50 of 50 executions left/)).toBeVisible();
         await expect(page.getByText(/10 of 10 comments left/)).toBeVisible();
       }
@@ -315,6 +327,9 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
       }
       await page.goto('/platform');
       await tools.click();
+      await expect(
+        page.locator('.platform-row').filter({ hasText: 'Current workspace' }),
+      ).toContainText(name);
     }
   } finally {
     release();

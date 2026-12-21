@@ -202,6 +202,16 @@ const workspaceSchema = z.object({
   role: z.enum(['owner', 'admin', 'member', 'integration']),
 });
 
+// The switcher needs only the verified session ID, never a local selection hint.
+export async function activeWorkspaceId() {
+  const token = await organizationCredential();
+  if (!token) return null;
+  const context = await call('/organization/context', 'GET', undefined, token);
+  if (!context.ok) return null;
+  const parsed = workspaceSchema.safeParse(context.data);
+  return parsed.success ? parsed.data.organization_id : null;
+}
+
 // Read one request's cookies for the whole snapshot, even if another tab switches workspace.
 export async function workspaceSnapshot() {
   const context = await call(

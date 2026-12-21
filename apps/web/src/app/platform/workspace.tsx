@@ -830,6 +830,7 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
           <span className="platform-account-label">
             {workspace.name} · {workspace.role}
           </span>
+          <code>{workspace.organization_id.slice(0, 8)}</code>
         </div>
         <div className="platform-account-actions">
           {canManage && (
@@ -979,7 +980,7 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
                           </Button>
                           {confirmClose === e.id ? (
                             <div className="scope-confirm">
-                              <Effect target={e.name}>
+                              <Effect target={workspace.name + ' · ' + e.name}>
                                 Permanently closes this event and stops all connected agents.
                               </Effect>
                               <Button
@@ -1042,6 +1043,9 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
             open={creating === workspace.organization_id}
             onClose={() => setCreating('')}
           >
+            <p>
+              Creating in {workspace.name} · <code>{workspace.organization_id.slice(0, 8)}</code>
+            </p>
             <CreateEvent
               workspaceId={workspace.organization_id}
               done={async () => {

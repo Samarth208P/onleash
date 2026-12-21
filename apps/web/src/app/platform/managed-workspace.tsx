@@ -3,7 +3,7 @@ import { Team, JoinTeam } from './team';
 import { Effect, State } from '../../features/agents/status';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlatformCapabilities, PlatformJob } from '@leash/shared';
-import { openOwnedOrganization, platformRead, platformWrite } from './actions';
+import { activeWorkspaceId, openOwnedOrganization, platformRead, platformWrite } from './actions';
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'This action could not be confirmed. Try again.';
@@ -174,6 +174,8 @@ type Transfer = {
 };
 type Organization = { organization_id: string; name: string; role: 'owner' | 'admin' | 'member' };
 export function OwnedOrganizations() {
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const revision = useRef(0);
   const [account, setAccount] = useState('');
   const [archived, setArchived] = useState<{ organization_id: string; name: string }[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
@@ -186,7 +188,14 @@ export function OwnedOrganizations() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const load = useCallback(async () => {
-    const r = await platformRead('/organizations', 'owner');
+    const current = ++revision.current;
+    setActiveId(null);
+    const [r, active] = await Promise.all([
+      platformRead('/organizations', 'owner'),
+      activeWorkspaceId().catch(() => null),
+    ]);
+    if (current !== revision.current) return;
+    if (r.ok) setActiveId(active);
     if (r.ok) {
       const data = r.data as {
         items: Organization[];
@@ -202,6 +211,14 @@ export function OwnedOrganizations() {
   }, []);
   useEffect(() => {
     void load();
+    function switched(event: StorageEvent) {
+      if (event.key === 'onleash.workspace.changed') void load();
+    }
+    window.addEventListener('storage', switched);
+    return () => {
+      ++revision.current;
+      window.removeEventListener('storage', switched);
+    };
   }, [load]);
   async function manage(
     org: Organization,
@@ -310,6 +327,10 @@ export function OwnedOrganizations() {
           <strong>
             {org.name} · {org.role}
           </strong>
+          <small>
+            Workspace <code>{org.organization_id.slice(0, 8)}</code>
+          </small>
+          {activeId === org.organization_id && <span aria-current="true">Current workspace</span>}
           <div className="platform-actions">
             <button
               className="btn black"
