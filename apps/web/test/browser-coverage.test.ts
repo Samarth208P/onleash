@@ -12,6 +12,10 @@ it('flags missing, skipped and expected-failure journeys independently of export
   expect(report.unverified).toEqual([
     '@approval-race',
     '@agent-setup',
+    '@touch-setup',
+    '@touch-decision',
+    '@keyboard-setup',
+    '@keyboard-decision',
     '@workspace',
     '@archive',
     '@passkey',

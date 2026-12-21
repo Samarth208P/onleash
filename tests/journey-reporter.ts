@@ -3,6 +3,10 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase } from '@playwri
 const required = [
   '@approval-race',
   '@agent-setup',
+  '@touch-setup',
+  '@touch-decision',
+  '@keyboard-setup',
+  '@keyboard-decision',
   '@workspace',
   '@archive',
   '@passkey',

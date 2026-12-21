@@ -63,8 +63,28 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
 
 type Session = { page: Page; context: BrowserContext; baseURL: string | undefined };
 const narrow = { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true };
+async function tabTo(control: Locator) {
+  await expect(control).toBeVisible();
+  for (let i = 0; i < 60; i++) {
+    if (await control.evaluate((el) => el === document.activeElement)) break;
+    await control.page().keyboard.press('Tab');
+  }
+  await expect(control).toBeFocused();
+  const outline = await control.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return (
+      el.matches(':focus-visible') &&
+      style.outlineStyle !== 'none' &&
+      parseFloat(style.outlineWidth) > 0
+    );
+  });
+  expect(outline, 'Visible keyboard focus on ' + control.toString()).toBe(true);
+}
 async function activate(control: Locator, touch: boolean) {
-  if (!touch) return control.click();
+  if (!touch) {
+    await tabTo(control);
+    return control.page().keyboard.press('Enter');
+  }
   await expect(control).toBeVisible();
   const bounds = await control.evaluate((node) => {
     const box = node.getBoundingClientRect();
@@ -85,17 +105,17 @@ async function activate(control: Locator, touch: boolean) {
 for (const touch of [false, true]) {
   test.describe(touch ? 'Narrow touch' : 'Desktop', () => {
     if (touch) test.use(narrow);
-    test('@agent-setup guides managed and external agents through explicit workspace consent', async ({
-      context,
-      page,
-      baseURL,
-    }) => agentSetup({ context, page, baseURL }, touch));
-    test('@approval-race two isolated sessions converge after competing decisions', async ({
-      browser,
-      context,
-      page,
-      baseURL,
-    }) => approvalRace({ browser, context, page, baseURL }, touch));
+    test(
+      (touch ? '@touch-setup ' : '@keyboard-setup ') +
+        '@agent-setup guides managed and external agents through explicit workspace consent',
+      async ({ context, page, baseURL }) => agentSetup({ context, page, baseURL }, touch),
+    );
+    test(
+      (touch ? '@touch-decision ' : '@keyboard-decision ') +
+        '@approval-race two isolated sessions converge after competing decisions',
+      async ({ browser, context, page, baseURL }) =>
+        approvalRace({ browser, context, page, baseURL }, touch),
+    );
   });
 }
 
@@ -149,6 +169,10 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     const invitation = baseURL + '/platform/connect?event=' + (await event.json()).id;
     await signInTestOwner(context, page, baseURL!, temporaryOwner());
     const button = (name: string) => page.getByRole('button', { name, exact: true });
+    async function fill(field: Locator, value: string) {
+      if (!touch) await tabTo(field);
+      await field.fill(value);
+    }
     async function approve(name: string) {
       await expect(
         page.getByRole('combobox', { name: 'Agent', exact: true }).locator('option:checked'),
@@ -161,41 +185,49 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       await expect(page.locator('.invite-scope time')).toHaveText(/GMT$/);
       await expect(page.getByText(/Revoking access stops new requests/)).toBeVisible();
       if (touch) await approval.tap();
-      else await approval.check();
-      await page.getByLabel('Call limit').fill('1');
+      else {
+        await tabTo(approval);
+        await page.keyboard.press('Space');
+      }
+      await fill(page.getByLabel('Call limit'), '1');
       await expect(approval).not.toBeChecked();
       await expect(button('Approve and connect')).toBeDisabled();
       await expect(
         page.getByText('North can request up to 1 call from ' + name + '.'),
       ).toBeVisible();
       if (touch) await approval.tap();
-      else await approval.check();
+      else {
+        await tabTo(approval);
+        await page.keyboard.press('Space');
+      }
       await activate(button('Approve and connect'), touch);
       await expect(page.getByRole('heading', { name: 'Agent connected.' })).toBeVisible();
-      await page.getByRole('link', { name: 'Manage connection', exact: true }).click();
+      await activate(page.getByRole('link', { name: 'Manage connection', exact: true }), touch);
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     await page.goto(invitation);
     await activate(button('Create research agent'), touch);
-    await page.getByLabel('Research agent name').fill('Managed Scout');
+    await fill(page.getByLabel('Research agent name'), 'Managed Scout');
     await activate(button('Create managed agent'), touch);
     await approve('Managed Scout');
     await expect(page.getByText(/Managed agent · 1 active/)).toBeVisible();
     await activate(button('Register agent'), touch);
     const keys = generateKeyPairSync('ed25519');
-    await page.getByLabel('Agent name', { exact: true }).fill('External Scout');
-    await page.getByLabel('Agent endpoint').fill('https://agent.example');
-    await page
-      .getByLabel('Ed25519 public key')
-      .fill(keys.publicKey.export({ type: 'spki', format: 'pem' }).toString());
+    await fill(page.getByLabel('Agent name', { exact: true }), 'External Scout');
+    await fill(page.getByLabel('Agent endpoint'), 'https://agent.example');
+    await fill(
+      page.getByLabel('Ed25519 public key'),
+      keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+    );
     await activate(button('Create ownership challenge'), touch);
-    await page.getByText('Signing challenge', { exact: true }).click();
+    await activate(page.getByText('Signing challenge', { exact: true }), touch);
     const challenge = await page.getByRole('dialog').locator('pre').textContent();
-    await page
-      .getByLabel('Agent signature')
-      .fill(sign(null, Buffer.from(challenge!), keys.privateKey).toString('base64url'));
+    await fill(
+      page.getByLabel('Agent signature'),
+      sign(null, Buffer.from(challenge!), keys.privateKey).toString('base64url'),
+    );
     await activate(button('Verify and register'), touch);
-    await page.getByLabel('Workspace invitation link').fill(invitation);
+    await fill(page.getByLabel('Workspace invitation link'), invitation);
     await activate(button('Review invitation'), touch);
     await approve('External Scout');
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
@@ -372,11 +404,12 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
       await expect(page.getByText(name + ' · ' + role, { exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: name + ' only' })).toBeVisible();
       if (role === 'admin') {
-        await button('Create event').click();
+        await activate(button('Create event'), false);
         const dialog = page.getByRole('dialog');
         await expect(dialog).toContainText('Creating in North');
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
+        await expect(button('Create event')).toBeFocused();
         await expect(page.getByText(/50 of 50 executions left/)).toBeVisible();
         await expect(page.getByText(/10 of 10 comments left/)).toBeVisible();
       }
@@ -674,7 +707,7 @@ async function approvalRace(
       signInTestOwner(other, second, baseURL!, owner),
     ]);
     for (const tab of [page, second]) {
-      await tab.getByRole('link', { name: '1 request needs approval' }).click();
+      await activate(tab.getByRole('link', { name: '1 request needs approval' }), touch);
       await expect(tab.getByText('Review this exact text.', { exact: true })).toBeVisible();
       await expect(tab.getByText(/Workspace integration · Workspace/)).toBeVisible();
       await expect(tab.getByText(/4 of 4 calls left/)).toBeVisible();
@@ -683,10 +716,13 @@ async function approvalRace(
         tab.getByText(/Revoking access later leaves the comment in place/),
       ).toBeVisible();
     }
-    await Promise.all([
-      activate(page.getByRole('button', { name: 'Approve once', exact: true }), touch),
-      activate(second.getByRole('button', { name: 'Reject', exact: true }), touch),
-    ]);
+    const accept = page.getByRole('button', { name: 'Approve once', exact: true });
+    const reject = second.getByRole('button', { name: 'Reject', exact: true });
+    if (touch) await Promise.all([activate(accept, true), activate(reject, true)]);
+    else {
+      await Promise.all([tabTo(accept), tabTo(reject)]);
+      await Promise.all([page.keyboard.press('Enter'), second.keyboard.press('Enter')]);
+    }
     await expect.poll(() => statuses.slice().sort()).toEqual([200, 409]);
     const decisions =
       await sql`SELECT state FROM platform_action_transitions WHERE action_id=${id} AND state IN ('approved','rejected')`;
