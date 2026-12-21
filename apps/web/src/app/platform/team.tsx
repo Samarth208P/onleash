@@ -222,6 +222,16 @@ export function Team({
                 {team.members.length} {team.members.length === 1 ? 'member' : 'members'} ·{' '}
                 {team.invitations.length} reserved · {team.limit} seats
               </p>
+              <p className="platform-muted">
+                Members can view events. Admins can also create events and invite or remove members.
+                Only the owner can assign roles or transfer ownership.
+              </p>
+              {team.members.some((m) => m.role === 'member' || (owner && m.role === 'admin')) && (
+                <p>
+                  Removing someone ends their workspace sessions and revokes their agent connections
+                  here. Rejoining requires new grants.
+                </p>
+              )}
               {team.members.map((m) => (
                 <div key={m.account} className="platform-row">
                   <code style={{ overflowWrap: 'anywhere' }}>{m.account}</code> · {m.role}
@@ -288,10 +298,21 @@ export function Team({
                   )}
                 </div>
               ))}
+              <h3>Pending invitations ({team.invitations.length})</h3>
+              {team.invitations.length > 0 && (
+                <p>
+                  Each invitation reserves a seat until accepted, cancelled or expired. Only the
+                  named account can accept it.
+                </p>
+              )}
+              <button className="btn" type="button" disabled={busy} onClick={() => void update()}>
+                Refresh team status
+              </button>
               {team.invitations.map((i) => (
                 <div className="platform-row" key={i.id}>
                   <code style={{ overflowWrap: 'anywhere' }}>{i.recipient}</code> · {i.role} ·
-                  Expires {new Date(i.expires_at).toLocaleString()}
+                  Expires{' '}
+                  <time dateTime={i.expires_at}>{new Date(i.expires_at).toLocaleString()}</time>
                   {(owner || i.role === 'member') && (
                     <button
                       className="btn"

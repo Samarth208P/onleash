@@ -36,10 +36,10 @@ type Membership = { subject: string; role: WorkspaceRole; account: string };
 export function registerTeam(
   app: FastifyInstance,
   sql: Database,
-  authenticate: (header?: string) => Promise<string>,
+  authenticate: (header?: string, bucket?: 'roster') => Promise<string>,
 ) {
   app.get<Route>(path, async (request) => {
-    const actor = await authenticate(request.headers.authorization);
+    const actor = await authenticate(request.headers.authorization, 'roster');
     const org = id.parse(request.params.id);
     return sql.begin(async (tx) => {
       const [self] = await tx<

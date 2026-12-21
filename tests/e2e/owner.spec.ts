@@ -216,9 +216,16 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await page.getByText('Manage team for West').click();
     await page.getByLabel('Recipient account ID').fill(await account.innerText());
     await button('Create invitation').click();
+    await expect(page.getByText('Pending invitations (1)')).toBeVisible();
+    await expect(page.getByText(/Each invitation reserves a seat/)).toBeVisible();
+    await expect(page.getByText(/Only the owner can assign roles/)).toBeVisible();
     await recipient.goto(await page.getByLabel('Invitation link').inputValue());
     await recipient.getByRole('button', { name: 'Accept invitation' }).click();
     await expect(recipient.getByText('West · member', { exact: true })).toBeVisible();
+    await button('Refresh team status').click();
+    await expect(page.getByText('Pending invitations (0)')).toBeVisible();
+    await expect(page.getByLabel('Invitation link')).toHaveCount(0);
+    await expect(page.getByText(/Removing someone ends their workspace sessions/)).toBeVisible();
     await page.reload();
     await tools.click();
     await page.getByText('Manage team for West').click();
@@ -234,6 +241,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await expect(recipient.getByText('West · owner', { exact: true })).toBeVisible();
     await button('Refresh organizations').click();
     await expect(page.getByText('West · member', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Ask an admin or owner to create events/).first()).toBeVisible();
     await guestButton('Revoke integration key').click();
     await expect(recipient.getByText(/Key revoked\./)).toBeVisible();
     await recipient.getByText('Manage team for West').click();

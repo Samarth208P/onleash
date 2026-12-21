@@ -96,12 +96,13 @@ export function registerPlatform(
   },
 ) {
   const prefix = '/v1/platform';
-  const owner = async (header?: string, bucket: 'owner' | 'export' | 'notifications' = 'owner') => {
+  const limits = { owner: 60, export: 60, notifications: 12, roster: 30 };
+  const owner = async (header?: string, bucket: keyof typeof limits = 'owner') => {
     const [session] = await sql<
       { owner: string }[]
     >`SELECT owner FROM platform_sessions WHERE token_hash=${sha256(bearer(header))} AND role='owner' AND expires_at>now()`;
     if (!session) throw new ApiError(401, 'unauthorized', 'Your owner session has expired');
-    await rateLimit(sql, `${bucket}:${session.owner}`, bucket === 'notifications' ? 12 : 60);
+    await rateLimit(sql, `${bucket}:${session.owner}`, limits[bucket]);
     return session.owner;
   };
   registerRotation(app, sql, owner, origin);

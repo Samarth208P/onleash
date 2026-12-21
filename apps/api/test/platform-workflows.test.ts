@@ -696,6 +696,22 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect((await enqueue(c)).statusCode).toBe(202);
   });
 
+  it('limits team reads separately from navigation and other owners', async () => {
+    const { organization_id: id } = (
+      await post('/organizations', ownerToken, { name: 'Team' })
+    ).json();
+    const path = '/organizations/' + id + '/team';
+    expect((await get(path, ownerToken)).statusCode).toBe(200);
+    // Seed the current minute twice at most if the clock rolls over during the request.
+    let status = 0;
+    for (let attempt = 0; attempt < 2 && status !== 429; attempt++) {
+      await sql`UPDATE rate_buckets SET count=30,window_start=date_trunc('minute',now()) WHERE subject=${'roster:' + owner}`;
+      status = (await get(path, ownerToken)).statusCode;
+    }
+    expect(status).toBe(429);
+    expect((await get('/organizations', ownerToken)).statusCode).toBe(200);
+    expect((await get(path, strangerToken)).statusCode).toBe(404);
+  });
   it('binds invitations to an account and workspace and revokes access on removal', async () => {
     const { organization_id: id, api_key } = (
       await post('/organizations', ownerToken, { name: 'Team' })

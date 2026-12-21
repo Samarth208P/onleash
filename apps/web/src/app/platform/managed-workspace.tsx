@@ -493,6 +493,11 @@ export function OwnedOrganizations() {
                 )}
               </div>
             ))}
+          {org.role === 'member' && (
+            <p className="platform-muted">
+              You can view events. Ask an admin or owner to create events or invite teammates.
+            </p>
+          )}
           {org.role !== 'member' && (
             <Team
               key={org.role}
