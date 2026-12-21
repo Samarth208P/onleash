@@ -218,7 +218,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
     });
     expect(inbox.json().items[0].id).toBe(request.id);
     await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,digest,state,expires_at,policy_version)
-    SELECT gen_random_uuid(),agent_id,organization_id,connection_id,token_hash,installation,'page-'||i,'github:comment',repo,digest,'pending',expires_at,policy_version
+    SELECT gen_random_uuid(),agent_id,organization_id,connection_id,token_hash,installation,'page-'||i,'github:comment',repo,digest,'pending',expires_at-interval '1 minute',policy_version
     FROM platform_actions CROSS JOIN generate_series(1,101) i WHERE id=${request.id}`;
     const page = async (query: string) =>
       (
@@ -230,9 +230,18 @@ describe.skipIf(!url)('Action review and recovery', () => {
       ).json();
     const first = await page('status=pending');
     expect(first.pending_count).toBe(102);
+    expect(first.items).toHaveLength(100);
+    expect(
+      first.items.every(
+        (item: { expires_at: string }) =>
+          Date.parse(item.expires_at) < Date.parse(request.expires_at),
+      ),
+    ).toBe(true);
     await sql`UPDATE platform_actions SET state='cancelled' WHERE id=${first.items[99].id}`;
     const second = await page('status=pending&cursor=' + first.next_cursor);
     expect(second.items).toHaveLength(2);
+    expect(second.items[1].id).toBe(request.id);
+    expect(new Set([...first.items, ...second.items].map((item) => item.id)).size).toBe(102);
     expect(second.next_cursor).toBeNull();
     expect((await page('ids=' + request.id)).items[0].id).toBe(request.id);
     await sql`UPDATE platform_actions SET state='cancelled' WHERE idempotency_key LIKE 'page-%'`;

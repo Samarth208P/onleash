@@ -209,6 +209,7 @@ export function Inbox({
             </div>
           )
         )}
+        {!history && visible.length > 1 && <p className="platform-muted">Soonest expiry first</p>}
         {visible.map((request) => (
           <Review
             key={request.id}

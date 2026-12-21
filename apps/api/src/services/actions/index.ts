@@ -279,12 +279,19 @@ export function registerActions(
         .parse(req.query);
       const priority = history || status || ids ? sql`false` : sql`(state='pending')`;
       const anchor = cursor ? uuid.parse(cursor.slice(2)) : null;
+      // The anchor stays in the CTE even after its decision or expiration.
+      const pending = status === 'pending';
+      const after = !anchor
+        ? sql``
+        : pending
+          ? sql`AND (expires_at,id)>(SELECT expires_at,id FROM inbox WHERE id=${anchor})`
+          : sql`AND (${priority},created_at,id)<(SELECT ${cursor?.startsWith('1_') ?? false}::boolean,created_at,id FROM inbox WHERE id=${anchor})`;
+      const order = pending ? sql`expires_at,id` : sql`priority DESC,created_at DESC,id DESC`;
       const rows =
         await sql`WITH inbox AS (${view} WHERE a.owner=${owner} ${ids ? sql`AND p.id IN ${sql(ids)}` : sql``})
         SELECT *, ${priority} AS priority FROM inbox WHERE true
         ${status ? sql`AND state=${status}` : sql``}
-        ${anchor ? sql`AND (${priority},created_at,id)<(SELECT ${cursor?.startsWith('1_') ?? false}::boolean,created_at,id FROM inbox WHERE id=${anchor})` : sql``}
-        ORDER BY priority DESC,created_at DESC,id DESC LIMIT 101`;
+        ${after} ORDER BY ${order} LIMIT 101`;
       const last = rows[99];
       const [counts] = ids
         ? []
