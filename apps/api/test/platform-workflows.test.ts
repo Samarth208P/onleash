@@ -1,3 +1,4 @@
+import { researchRetention } from '../src/research-retention.js';
 import { workspaceControl } from '../src/workspace-control.js';
 import { teamRetention } from '../src/team-retention.js';
 import { readFileSync } from 'node:fs';
@@ -1427,6 +1428,70 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     const view = (await get('/jobs/' + job.id, org.api_key)).json();
     expect(view.state).toBe('cancelled');
     expect(view.result).toBeNull();
+  });
+  it('expires research content and bounded evidence separately without changing live metrics', async () => {
+    const c = await connected();
+    const sibling = await connected(5, ['research:run'], undefined, c.agent_id, other);
+    const scope = org.organization_id;
+    const apply = () => researchRetention(sql, scope, { mode: 'apply', hold: false, batch: 1 });
+    const job = async (hours: number, otherTenant = false) => {
+      const target = otherTenant ? sibling : c;
+      const response = await post(
+        '/jobs',
+        otherTenant ? other.api_key : org.api_key,
+        { connection_id: target.id, access_token: target.token },
+        randomUUID(),
+      );
+      expect(response.statusCode).toBe(202);
+      const id = response.json().id;
+      await runPlatformJobOnce(sql, runtime);
+      await sql`UPDATE platform_jobs SET finished_at=now()-${hours}*interval '1 hour',
+        result='{"method":"repo_summary_readback","result":"passed","detail":{"secret":"content-canary","evaluation":{"task":"repo-summary-v1","evaluator":"readback-v1","runtime":"1.2"}}}'::jsonb WHERE id=${id}`;
+      return id;
+    };
+    const old = await job(336);
+    const fresh = await job(335);
+    const foreign = await job(337, true);
+    const path =
+      '/agents/' +
+      c.agent_id +
+      '/metrics?from=' +
+      new Date(Date.now() - 16 * 86400000).toISOString() +
+      '&to=' +
+      new Date().toISOString();
+    const before = (await get(path, ownerToken)).json();
+    expect(before.verified_research).toBe(3);
+    expect(await researchRetention(sql, scope)).toEqual({
+      applied: false,
+      results: 1,
+      evidence: 0,
+    });
+    await expect(researchRetention(sql, scope, { mode: 'apply' })).rejects.toThrow('hold');
+    await expect(researchRetention(sql, scope, { batch: 501 })).rejects.toThrow('batch');
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_jobs WHERE id=${old} FOR UPDATE`;
+      expect((await apply()).results).toBe(0);
+    });
+    const runs = await Promise.all([apply(), apply()]);
+    expect(runs[0]!.results + runs[1]!.results).toBe(1);
+    expect(await sql`SELECT id FROM platform_jobs WHERE result IS NULL`).toEqual([{ id: old }]);
+    expect(
+      await sql`SELECT id FROM platform_jobs WHERE id IN (${fresh},${foreign}) AND result IS NOT NULL`,
+    ).toHaveLength(2);
+    expect(await sql`SELECT * FROM platform_research_evidence`).toEqual([
+      { job_id: old, verified: true, category: 'research', runtime: '1.2' },
+    ]);
+    expect((await get(path, ownerToken)).json()).toMatchObject({
+      verified_research: before.verified_research,
+      evaluations: before.evaluations,
+    });
+    await sql`UPDATE platform_jobs SET finished_at=now()-interval '720 hours' WHERE id IN (${old},${fresh})`;
+    expect(await apply()).toEqual({ applied: true, results: 1, evidence: 1 });
+    expect(await sql`SELECT * FROM platform_research_evidence`).toHaveLength(0);
+    expect(await apply()).toEqual({ applied: true, results: 0, evidence: 0 });
+    expect(
+      await sql`SELECT d.id FROM platform_decisions d JOIN platform_jobs j ON j.decision_id=d.id`,
+    ).toHaveLength(3);
   });
   it('holds one workspace until a reviewed resume and preserves owner safety controls', async () => {
     const c = await connected();

@@ -186,12 +186,15 @@ export function registerAgents(
    percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM approved_at-created_at)*1000) approval_p95_ms
  FROM action_times WHERE action='github:comment' AND approved_at>=created_at
    AND approved_at>=${from} AND approved_at<${to}
+ ), research AS (
+ SELECT j.state,j.started_at,j.finished_at,
+   coalesce(e.verified,f.verified) AS verified,coalesce(e.category,f.category) AS category,
+   CASE WHEN e.job_id IS NULL THEN f.runtime ELSE e.runtime END AS runtime
+ FROM platform_jobs j LEFT JOIN platform_research_evidence e ON e.job_id=j.id
+ CROSS JOIN LATERAL research_facts(j.state,j.result,j.error) f
+ WHERE j.agent_id=${id} AND j.finished_at>=${from} AND j.finished_at<${to}
  ), outcomes AS (
- SELECT state,finished_at,started_at,
-   CASE WHEN result #>> '{detail,reason}'='summary_differs_from_source' THEN 'mismatch'
-        WHEN result->>'result'='unavailable' OR (result IS NULL AND error='research_unavailable') THEN 'unavailable'
-        ELSE 'research' END AS category
- FROM platform_jobs WHERE agent_id=${id}
+ SELECT state,finished_at,started_at,category FROM research
  UNION ALL SELECT state,finished_at,started_at,'github' FROM action_times
  ), samples AS (
  SELECT state,category,CASE WHEN state IN ('verified','succeeded','failed') AND started_at<=finished_at
@@ -216,23 +219,13 @@ export function registerAgents(
  )
  SELECT totals.*,decisions.*,approvals.*,
  (SELECT coalesce(json_agg(scores ORDER BY task,evaluator,runtime),'[]'::json) FROM (
-  SELECT result #>> '{detail,evaluation,task}' AS task,
-    result #>> '{detail,evaluation,evaluator}' AS evaluator,
-    result #>> '{detail,evaluation,runtime}' AS runtime,
+  SELECT 'repo-summary-v1' AS task,'readback-v1' AS evaluator,runtime,
     count(*) FILTER(WHERE state='succeeded')::int AS passed,
     count(*) FILTER(WHERE state='failed')::int AS failed
-  FROM platform_jobs WHERE agent_id=${id} AND finished_at>=${from} AND finished_at<${to}
-    AND result->>'method'='repo_summary_readback'
-    -- Historical rows may predate runtime validation. Never group by arbitrary result text.
-    AND result #>> '{detail,evaluation,task}' = 'repo-summary-v1'
-    AND result #>> '{detail,evaluation,evaluator}' = 'readback-v1'
-    AND result #>> '{detail,evaluation,runtime}' ~ '^(unknown|[0-9]{1,4}[.][0-9]{1,4}([.][0-9]{1,4})?)$'
-    AND ((state='succeeded' AND result->>'result'='passed')
-      OR (state='failed' AND result->>'result'='failed' AND result #>> '{detail,reason}'='summary_differs_from_source'))
-  GROUP BY 1,2,3
+  FROM research WHERE runtime IS NOT NULL GROUP BY runtime
  ) scores) AS evaluations,
  (SELECT count(*)::int FROM platform_jobs WHERE agent_id=${id} AND state IN ('failed','succeeded','cancelled') AND finished_at IS NULL) AS undated_jobs,
- (SELECT count(*)::int FROM platform_jobs j WHERE j.agent_id=${id} AND j.state='succeeded' AND j.result->>'method'='repo_summary_readback' AND j.finished_at>=${from} AND j.finished_at<${to}) verified_research,
+ (SELECT count(*)::int FROM research WHERE verified) verified_research,
  (SELECT count(*)::int FROM platform_action_receipts r JOIN platform_actions a ON a.id=r.action_id WHERE a.agent_id=${id} AND r.created_at>=${from} AND r.created_at<${to}) verified_github,
  (SELECT count(*)::int FROM platform_actions a WHERE a.agent_id=${id} AND a.state IN ('manual_review','unknown')
    AND NOT EXISTS (SELECT 1 FROM platform_action_reviews r WHERE r.action_id=a.id AND r.outcome<>'inconclusive')) unresolved,succeeded::float8/nullif(succeeded+failed,0) success_rate,

@@ -98,6 +98,7 @@ const migrationFiles = [
   '0027_account_recovery.sql',
   '0028_execution_usage.sql',
   '0029_workspace_controls.sql',
+  '0030_research_evidence.sql',
 ] as const;
 interface BundledMigration {
   version: number;

@@ -70,6 +70,7 @@ it.skipIf(!local)(
                   'leash_migrations',
                   'platform_dispatch_events',
                   'platform_workspace_controls',
+                  'platform_research_evidence',
                   'platform_action_reviews',
                   'platform_recovery_events',
                   'platform_execution_usage',
@@ -98,6 +99,11 @@ it.skipIf(!local)(
             expect(
               (
                 await tx`SELECT has_table_privilege(current_user,'platform_workspace_controls','INSERT') AS allowed`
+              )[0]?.allowed,
+            ).toBe(false);
+            expect(
+              (
+                await tx`SELECT has_table_privilege(current_user,'platform_research_evidence','INSERT') AS allowed`
               )[0]?.allowed,
             ).toBe(false);
             expect((await tx`SELECT workspace_suspended(gen_random_uuid()) AS held`)[0]?.held).toBe(

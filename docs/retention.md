@@ -27,6 +27,12 @@ The [team retention batch](../apps/api/src/team-retention.ts) defaults to a coun
 
 The [disposable test](../apps/api/test/platform-workflows.test.ts) checks a second workspace, active and expired records, rollback on a foreign-key conflict and preservation of membership and revocation state. No scheduler or public endpoint invokes this function. Hold review and restricted maintenance credentials must be in place before live use. Other data classes remain pending.
 
+## Research result maintenance
+
+[Research retention](../apps/api/src/research-retention.ts) previews counts for one workspace. Apply requires an explicit hold clearance and database privileges to insert and delete research evidence. The application role has read access only to that evidence. No scheduled job or API route applies this maintenance.
+
+Each batch considers up to 100 finished result payloads and 100 expired evidence records by default, with a maximum of 500 per collection. Apply skips locked jobs. At 336 hours from completion the transaction clears the result and keeps only a job reference, verification flag, fixed outcome category and validated runtime label. At 720 hours it removes those facts. Late cleanup skips copying already expired evidence. Jobs with no finish time require investigation. This step leaves job metadata, decisions, error codes and execution records in place. Their cleanup and backup expiry still require separate verification.
+
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.
