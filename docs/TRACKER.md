@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**21 December 2026 · Owner preview · 111 of 219 tasks complete.** 108 remain, including 17 future options. These counts measure completion of this backlog.
+**21 December 2026 · Owner preview · 114 of 219 tasks complete.** 105 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 106 | 81 |
+| P0 · Required for launch | 187 | 109 | 78 |
 | P1 · Production improvements | 15 | 5 | 10 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -291,10 +291,13 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 21 December 2026 · 8e8a530 · [Team journey](../tests/e2e/owner.spec.ts) verified role guidance and pending status before and after acceptance. Roster limits leave navigation available.
 - [x] UX-008 · P1 · Done · AGENT-010 — Prioritize pending work → Dashboard lists urgent decisions and unresolved actions with counts and links.
   - Codex · 21 December 2026 · dc6fcd9 · [Pending page tests](../apps/api/test/actions.test.ts) place imminent expirations first across 102 requests, including a cancelled cursor. [Owner notices](api-contract.md#owner-notifications) link to pending and unresolved lists.
-- [ ] UX-009 · P0 · Ready · AGENT-010 — Improve consent clarity → Users can identify effect, destination, expiry and destructive consequences before submitting.
+- [x] UX-009 · P0 · Done · AGENT-010 — Improve consent clarity → Users can identify effect, destination, expiry and destructive consequences before submitting.
+  - Codex · 21 December 2026 · a5d061a · [Consent checks](../tests/e2e/owner.spec.ts) verify explicit agent and workspace, call count, UTC expiry, renewed agreement after scope changes and publication consequences.
 - [ ] UX-010 · P0 · Ready · UX-005 — Handle incomplete states → Exercise slow, empty, unavailable, expired and retry paths without indefinite spinners.
-- [ ] UX-011 · P0 · Verification · UX-006, UX-009 — Verify mobile usability → Complete setup and decisions at narrow widths with touch controls and no clipped content.
-- [ ] UX-012 · P0 · Verification · UX-009 — Verify keyboard flow → Complete onboarding, dialogs and approvals by keyboard with visible focus and correct return.
+- [x] UX-011 · P0 · Done · UX-006, UX-009 — Verify mobile usability → Complete setup and decisions at narrow widths with touch controls and no clipped content.
+  - Codex · 21 December 2026 · 033d700 and 2f9249b · [Touch journeys](../tests/e2e/owner.spec.ts) passed in Chromium at 360 and 390 CSS pixels with viewport and control overflow checks. Physical devices remain a separate gate.
+- [x] UX-012 · P0 · Done · UX-009 — Verify keyboard flow → Complete onboarding, dialogs and approvals by keyboard with visible focus and correct return.
+  - Codex · 21 December 2026 · 2f9249b · [Keyboard journeys](../tests/e2e/owner.spec.ts) verified tab navigation, visible outlines, Space and Enter, Escape and focus return. Screen-reader testing remains open.
 - [ ] UX-013 · P0 · Blocked · UX-012 — Audit accessibility → Requires screen-reader trial. Record WCAG 2.2 AA results and fix critical journey defects.
 - [ ] UX-014 · P0 · Verification · UX-009 — Check visual accessibility → Verify contrast, reduced motion and non-color cues in every decision state.
 - [ ] UX-015 · P1 · Ready · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
