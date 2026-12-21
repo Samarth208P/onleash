@@ -273,6 +273,17 @@ const metricsSchema = z
     p50_ms: z.number().nullable(),
     p95_ms: z.number().nullable(),
     timed_count: countSchema,
+    approval_count: countSchema.optional(),
+    approval_p50_ms: z.number().nonnegative().nullable().optional(),
+    approval_p95_ms: z.number().nonnegative().nullable().optional(),
+    failure_counts: z
+      .object({
+        github: countSchema,
+        mismatch: countSchema,
+        unavailable: countSchema,
+        research: countSchema,
+      })
+      .optional(),
     undated_jobs: countSchema,
   })
   .refine((v) => Date.parse(v.from) < Date.parse(v.to));
@@ -694,6 +705,26 @@ function Evidence({ id, connections }: { id: string; connections: PlatformConnec
             {metrics.p50_ms == null ? 'unavailable' : metrics.p50_ms + ' ms'} · p95{' '}
             {metrics.p95_ms == null ? 'unavailable' : metrics.p95_ms + ' ms'} · Cost unknown
           </p>
+          {metrics.approval_count !== undefined && (
+            <p>
+              Owner approval wait · {metrics.approval_count} approved comments · Median{' '}
+              {metrics.approval_p50_ms == null
+                ? 'unavailable'
+                : Math.round(metrics.approval_p50_ms) + ' ms'}{' '}
+              · p95{' '}
+              {metrics.approval_p95_ms == null
+                ? 'unavailable'
+                : Math.round(metrics.approval_p95_ms) + ' ms'}
+            </p>
+          )}
+          {metrics.failure_counts && metrics.failed > 0 && (
+            <p>
+              Failed executions · {metrics.failure_counts.github} GitHub actions ·{' '}
+              {metrics.failure_counts.mismatch} summary mismatches ·{' '}
+              {metrics.failure_counts.unavailable} research unavailable ·{' '}
+              {metrics.failure_counts.research} other research failures
+            </p>
+          )}
           <small>
             Source · onleash authorization decisions, actions and research jobs. Permission alone
             does not prove completion.

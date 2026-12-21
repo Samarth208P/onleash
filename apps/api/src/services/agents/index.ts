@@ -173,22 +173,48 @@ export function registerAgents(
             >`SELECT date_trunc('milliseconds',clock_timestamp()) + interval '1 millisecond' AS cutoff`
           )[0]!.cutoff;
     const from = 'from' in q ? new Date(q.from) : new Date(+to - Number(q.days) * 86400000);
-    const [metrics] = await sql`WITH outcomes AS (
- SELECT state,finished_at,started_at FROM platform_jobs WHERE agent_id=${id}
- UNION ALL SELECT a.state,max(t.created_at) FILTER(WHERE t.state IN ('verified','failed','cancelled')),min(t.created_at) FILTER(WHERE t.state='running')
- FROM platform_actions a JOIN platform_action_transitions t ON t.action_id=a.id WHERE a.agent_id=${id} GROUP BY a.id
+    const [metrics] = await sql`WITH action_times AS (
+ SELECT a.state,a.action,a.created_at,
+   min(t.created_at) FILTER(WHERE t.state='approved') approved_at,
+   min(t.created_at) FILTER(WHERE t.state='running') started_at,
+   max(t.created_at) FILTER(WHERE t.state IN ('verified','failed','cancelled')) finished_at
+ FROM platform_actions a JOIN platform_action_transitions t ON t.action_id=a.id
+ WHERE a.agent_id=${id} GROUP BY a.id
+ ), approvals AS (
+ SELECT count(*)::int approval_count,
+   percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM approved_at-created_at)*1000) approval_p50_ms,
+   percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM approved_at-created_at)*1000) approval_p95_ms
+ FROM action_times WHERE action='github:comment' AND approved_at>=created_at
+   AND approved_at>=${from} AND approved_at<${to}
+ ), outcomes AS (
+ SELECT state,finished_at,started_at,
+   CASE WHEN result #>> '{detail,reason}'='summary_differs_from_source' THEN 'mismatch'
+        WHEN result->>'result'='unavailable' OR (result IS NULL AND error='research_unavailable') THEN 'unavailable'
+        ELSE 'research' END AS category
+ FROM platform_jobs WHERE agent_id=${id}
+ UNION ALL SELECT state,finished_at,started_at,'github' FROM action_times
+ ), samples AS (
+ SELECT state,category,CASE WHEN state IN ('verified','succeeded','failed') AND started_at<=finished_at
+   THEN extract(epoch FROM finished_at-started_at)*1000 END AS elapsed
+ FROM outcomes WHERE finished_at>=${from} AND finished_at<${to}
  ), totals AS (
- SELECT count(started_at) FILTER(WHERE state<>'cancelled')::int timed_count,
+ SELECT count(elapsed)::int timed_count,
  count(*) FILTER(WHERE state IN ('succeeded','verified'))::int succeeded,
  count(*) FILTER(WHERE state='failed')::int failed,count(*) FILTER(WHERE state='cancelled')::int cancelled,
- percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM finished_at-started_at)*1000) FILTER(WHERE state<>'cancelled') p50_ms,
- percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM finished_at-started_at)*1000) FILTER(WHERE state<>'cancelled') p95_ms
- FROM outcomes WHERE finished_at>=${from} AND finished_at<${to}
+ json_build_object(
+   'github', count(*) FILTER(WHERE state='failed' AND category='github'),
+   'mismatch', count(*) FILTER(WHERE state='failed' AND category='mismatch'),
+   'unavailable', count(*) FILTER(WHERE state='failed' AND category='unavailable'),
+   'research', count(*) FILTER(WHERE state='failed' AND category='research')
+ ) AS failure_counts,
+ percentile_cont(0.5) WITHIN GROUP (ORDER BY elapsed) p50_ms,
+ percentile_cont(0.95) WITHIN GROUP (ORDER BY elapsed) p95_ms
+ FROM samples
  ), decisions AS (
  SELECT count(*) FILTER(WHERE d.allowed)::int allowed,count(*) FILTER(WHERE NOT d.allowed)::int denied
  FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id WHERE c.agent_id=${id} AND d.created_at>=${from} AND d.created_at<${to}
  )
- SELECT totals.*,decisions.*,
+ SELECT totals.*,decisions.*,approvals.*,
  (SELECT coalesce(json_agg(scores ORDER BY task,evaluator,runtime),'[]'::json) FROM (
   SELECT result #>> '{detail,evaluation,task}' AS task,
     result #>> '{detail,evaluation,evaluator}' AS evaluator,
@@ -210,7 +236,7 @@ export function registerAgents(
  (SELECT count(*)::int FROM platform_actions a WHERE a.agent_id=${id} AND a.state IN ('manual_review','unknown')
    AND NOT EXISTS (SELECT 1 FROM platform_action_reviews r WHERE r.action_id=a.id AND r.outcome<>'inconclusive')) unresolved,succeeded::float8/nullif(succeeded+failed,0) success_rate,
  (SELECT count(*)::int FROM platform_connections c JOIN platform_events e ON c.event_id=e.id JOIN organizations o ON o.id=e.organization_id
- WHERE c.agent_id=${id} AND c.revoked_at IS NULL AND c.expires_at>now() AND e.closed_at IS NULL AND NOT o.disabled AND c.used_calls<c.max_calls AND ${!agent.paused_at && !agent.disabled_at}) active_connections FROM totals,decisions`;
+ WHERE c.agent_id=${id} AND c.revoked_at IS NULL AND c.expires_at>now() AND e.closed_at IS NULL AND NOT o.disabled AND c.used_calls<c.max_calls AND ${!agent.paused_at && !agent.disabled_at}) active_connections FROM totals,decisions,approvals`;
     return { ...metrics, from, to, cost_usd: null };
   });
 }

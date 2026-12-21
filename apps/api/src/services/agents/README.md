@@ -4,6 +4,8 @@
 
 Use 7 or 30 days, or explicit UTC timestamps from inclusive to exclusive. Success is succeeded divided by succeeded plus failed. With no resolved outcomes the rate is null. Cancellations stay separate. Unresolved actions and active connections describe current state. Cost is unavailable.
 
+**Timing and failures.** Approval wait measures a comment proposal's creation through its first approval, grouped by approval time. Reads, rejected comments and repeat approvals do not add samples. Execution latency measures the first start through the terminal result, including retries, grouped by finish time. A result can finish in a later window than its approval. Both series report sample counts, median and p95 in milliseconds. A missing or reversed interval adds no timing sample. Empty percentiles are null. Resolved failures are classified as GitHub actions, summary mismatches, unavailable research or other research failures. Cancelled and unresolved work is separate. Only counts cross the metrics boundary.
+
 For a period export, pass the exact `from` and `to` returned by metrics to every `/export` page (500 rows per page, separately rate limited, four public export fields only), adding `cursor` after the first page. The separate `/activity` endpoint supports all dates when both bounds are omitted. The browser checks unique decision IDs and separate allowed and denied totals before saving. This detects count differences, repeated IDs and out-of-range timestamps. Equal-count substitutions may go undetected across requests. Files have a 20,000-decision limit to bound browser memory.
 
 ## Export consistency

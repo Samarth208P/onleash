@@ -92,6 +92,10 @@ it.skipIf(!url)(
         cancelled: 5,
         undated_jobs: 2,
         timed_count: 110,
+        approval_count: 0,
+        approval_p50_ms: null,
+        approval_p95_ms: null,
+        failure_counts: { github: 0, research: 10, unavailable: 0, mismatch: 0 },
         success_rate: 101 / 111,
         p50_ms: 55.5,
       });
@@ -135,6 +139,33 @@ it.skipIf(!url)(
         p95_ms: 105.5,
         success_rate: 102 / 112,
       });
+      // Simulate delayed approval, then two claims of the same logical operation.
+      const action = randomUUID();
+      await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
+        VALUES (${action},${main.agent},${west.organization_id},${second},'fixture','123:11','fixture','github:comment','example/demo',1,'sensitive','digest','failed','2026-11-30T23:59:58Z','2026-12-01T00:03:00Z',1)`;
+      await sql`UPDATE platform_action_transitions SET created_at='2026-12-02T00:00:01Z'
+        WHERE action_id=${action} AND state='failed'`;
+      await sql`INSERT INTO platform_action_transitions(action_id,state,created_at) VALUES
+        (${action},'approved','2026-12-01T00:00:00Z'),(${action},'running','2026-12-01T00:00:03Z'),
+        (${action},'approved','2026-12-01T00:00:04Z'),(${action},'running','2026-12-01T00:00:05Z')`;
+      await sql`UPDATE platform_jobs SET result='{"detail":{"reason":"summary_differs_from_source"}}'
+        WHERE connection_id=${second} AND idempotency_key='101'`;
+      await sql`UPDATE platform_jobs SET error='research_unavailable'
+        WHERE connection_id=${second} AND idempotency_key='102'`;
+      expect(await read()).toMatchObject({
+        approval_count: 1,
+        approval_p50_ms: 2000,
+        approval_p95_ms: 2000,
+        failure_counts: { github: 0, research: 8, unavailable: 1, mismatch: 1 },
+      });
+      const isolated = await metrics(main.agent, main.token, end, '2026-12-02T00:00:02.000Z');
+      expect(isolated).toMatchObject({
+        approval_count: 0,
+        timed_count: 2,
+        p50_ms: (86398000 + 120) / 2,
+        failure_counts: { github: 1 },
+      });
+      expect(JSON.stringify(isolated)).not.toContain('sensitive');
     } finally {
       await app.close();
       await sql`DROP SCHEMA IF EXISTS ${sql(schema)} CASCADE`;
