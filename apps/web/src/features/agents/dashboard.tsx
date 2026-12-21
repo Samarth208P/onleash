@@ -1,4 +1,5 @@
 'use client';
+import { download } from '../../lib/download';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { PlatformAgent, PlatformConnection } from '@leash/shared';
@@ -322,19 +323,6 @@ async function validated<T>(path: string, schema: z.ZodType<T>) {
   const result = schema.safeParse(await read<unknown>(path));
   if (!result.success) throw Error('Invalid response. Refresh and try again.');
   return result.data;
-}
-
-function download(parts: string[], format: 'csv' | 'json', name: string) {
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(
-    new Blob(parts, {
-      type: format === 'csv' ? 'text/csv' : 'application/json',
-    }),
-  );
-  link.href = url;
-  link.download = name + '.' + format;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const partSchema = z.object({

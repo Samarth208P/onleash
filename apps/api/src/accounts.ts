@@ -208,6 +208,38 @@ export function registerAccounts(
       : [];
     return { owner: subject, owner_id: account?.id, identities, disabled_methods: disabled };
   });
+  app.post(prefix + '/auth/profile-export', async (request, reply) => {
+    reply.header('cache-control', 'private, no-store');
+    const { expected_account } = z
+      .object({ expected_account: z.string().uuid() })
+      .strict()
+      .parse(request.body);
+    const subject = await owner(request.headers.authorization);
+    await rateLimit(sql, 'profile-export:' + sha256(subject), 6);
+    const hash = sha256(bearer(request.headers.authorization));
+    return sql.begin(async (tx) => {
+      const account = await freshAccount(tx, hash);
+      if (account.id !== expected_account || account.subject !== subject)
+        throw new ApiError(403, 'denied', 'Account changed. Refresh settings before exporting.');
+      // One statement keeps related rows consistent. Exclude credentials and other members.
+      const [profile] =
+        await tx`SELECT a.id AS account_id,a.created_at,statement_timestamp() AS exported_at,
+        (SELECT coalesce(json_agg(i ORDER BY provider),'[]'::json) FROM (
+          SELECT provider,provider_id,linked_at FROM platform_identities WHERE account_id=a.id
+        ) i) AS identities,
+        (SELECT coalesce(json_agg(w ORDER BY organization_id),'[]'::json) FROM (
+          SELECT m.organization_id,o.name,m.role,m.created_at AS joined_at,o.archived_at
+          FROM platform_memberships m JOIN organizations o ON o.id=m.organization_id
+          WHERE m.subject=a.subject AND (o.archived_at IS NULL OR m.role='owner')
+        ) w) AS workspaces,
+        (SELECT coalesce(json_agg(g ORDER BY id),'[]'::json) FROM (
+          SELECT id,name,description,created_at,disabled_at FROM platform_agents WHERE owner=a.subject
+        ) g) AS agents
+        FROM platform_accounts a WHERE a.id=${account.id}`;
+      if (!profile) throw new ApiError(403, 'denied', 'Account unavailable.');
+      return { version: 1, ...profile };
+    });
+  });
   app.get(prefix + '/auth/sessions', async (request) => {
     const subject = await owner(request.headers.authorization);
     return pageOf(

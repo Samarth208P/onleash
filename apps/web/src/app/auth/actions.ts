@@ -26,6 +26,43 @@ export async function github(link: boolean, form?: FormData) {
   }
   redirect(target);
 }
+export async function profileExport(account: string) {
+  const id = z.string().uuid().parse(account);
+  const time = z.string().datetime({ offset: true });
+  const profile = z.object({
+    version: z.literal(1),
+    account_id: z.literal(id),
+    created_at: time,
+    exported_at: time,
+    identities: z.array(
+      z.object({
+        provider: z.enum(['github', 'wallet']),
+        provider_id: z.string(),
+        linked_at: time,
+      }),
+    ),
+    workspaces: z.array(
+      z.object({
+        organization_id: z.string().uuid(),
+        name: z.string(),
+        role: z.enum(['owner', 'admin', 'member']),
+        joined_at: time,
+        archived_at: time.nullable(),
+      }),
+    ),
+    agents: z.array(
+      z.object({
+        id: z.string().uuid(),
+        name: z.string(),
+        description: z.string(),
+        created_at: time,
+        disabled_at: time.nullable(),
+      }),
+    ),
+  });
+  return profile.parse(await api('profile-export', { expected_account: id }));
+}
+
 export async function sessions() {
   const schema = z.object({
     next_cursor: z.string().uuid().nullable().optional(),

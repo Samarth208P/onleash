@@ -498,6 +498,25 @@ test('@archive owner renames and archives a workspace with read-only history', a
     await page.getByText('Archived history for West archive').click();
     await expect(page.getByText('Archive workspace · Allowed')).toBeVisible();
     await expect(button('Open West archive')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    const pending = page.waitForEvent('download', { timeout: 10000 });
+    await button('Download account profile').click();
+    const file = await pending;
+    expect(file.suggestedFilename()).toBe('onleash-profile.json');
+    const exported = JSON.parse(await readFile(await file.path(), 'utf8'));
+    expect(exported).toMatchObject({
+      version: 1,
+      workspaces: [{ name: 'West archive', role: 'owner', archived_at: expect.any(String) }],
+    });
+    expect(Object.keys(exported).sort()).toEqual([
+      'account_id',
+      'agents',
+      'created_at',
+      'exported_at',
+      'identities',
+      'version',
+      'workspaces',
+    ]);
   } finally {
     await app.close();
     await sql.end();

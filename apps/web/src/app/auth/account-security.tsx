@@ -1,5 +1,6 @@
 'use client';
 import { Effect, State, walletError } from '../../features/agents/status';
+import { download } from '../../lib/download';
 import { Passkey } from './passkey';
 import { useState, useEffect } from 'react';
 import { useAccount, useSignMessage } from 'wagmi';
@@ -7,6 +8,7 @@ import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { platformRead } from '../platform/actions';
 import {
   github,
+  profileExport,
   sessions,
   revokeSession,
   revokeAll,
@@ -90,6 +92,30 @@ export function AccountSecurity() {
     <section className="platform-panel">
       <h2>Sign-in and recovery</h2>
       <Passkey />
+      <p>
+        Download your linked identities, workspace roles and agent profiles as JSON. Sign in within
+        five minutes of downloading. Keep the file private.
+      </p>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy || !account}
+        onClick={async () => {
+          setBusy(true);
+          setMessage('');
+          try {
+            const data = await profileExport(account);
+            download([JSON.stringify(data, null, 2)], 'json', 'onleash-profile');
+            setMessage('Profile download started.');
+          } catch {
+            setMessage('Profile download failed. Sign in again and retry.');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Download account profile
+      </button>
       <p>
         Add a backup sign-in method within five minutes of signing in. If you lose a device, sign in
         with another enrolled method. Disable the lost sign-in below within five minutes. If you

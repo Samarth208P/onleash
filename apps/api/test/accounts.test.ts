@@ -126,6 +126,36 @@ describe.skipIf(!url)('Account upgrade', () => {
         expect((await get(resource, recovered.token)).json().items).toHaveLength(2);
       id = 43;
       const stranger = await github();
+      const profile = (token: string, expected_account = login.owner_id) =>
+        post('profile-export', { expected_account }, token);
+      expect((await profile(stranger.token)).statusCode).toBe(403);
+      expect((await profile(login.token)).statusCode).toBe(401);
+      const snapshotDownload = await profile(recovered.token);
+      expect(snapshotDownload.statusCode, snapshotDownload.body).toBe(200);
+      expect(snapshotDownload.headers['cache-control']).toContain('no-store');
+      expect(snapshotDownload.json()).toMatchObject({
+        version: 1,
+        account_id: login.owner_id,
+        agents: [{ id: agent, name: 'Research' }],
+        workspaces: [{ organization_id: org.organization_id, role: 'owner' }],
+        identities: [
+          { provider: 'github', provider_id: '42' },
+          { provider: 'wallet', provider_id: wallet.address.toLowerCase() },
+        ],
+      });
+      for (const privateValue of [
+        recovered.token,
+        sha256(recovered.token),
+        org.api_key,
+        'test-key',
+        'secret-device',
+        'https://example.org',
+      ])
+        expect(snapshotDownload.body).not.toContain(privateValue);
+      expect((await profile(stranger.token, stranger.owner_id)).json()).toMatchObject({
+        agents: [],
+        workspaces: [],
+      });
       expect((await get('agents', stranger.token)).json().items).toEqual([]);
       const link = (
         await post('challenge', { address: wallet.address, link: true }, stranger.token)
@@ -181,6 +211,7 @@ describe.skipIf(!url)('Account upgrade', () => {
       expect((await get('me', linked.token)).statusCode).toBe(401);
       expect((await get('me', stranger.token)).statusCode).toBe(200);
       await sql`UPDATE platform_sessions SET created_at=now()-interval '6 minutes' WHERE token_hash=${sha256(stranger.token)}`;
+      expect((await profile(stranger.token, stranger.owner_id)).statusCode).toBe(403);
       expect(
         (await post('challenge', { address: wallet.address, link: true }, stranger.token))
           .statusCode,
