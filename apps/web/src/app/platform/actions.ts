@@ -136,7 +136,7 @@ export async function platformRead(
     return { ok: false, error: 'Invalid platform request.' };
   const permitted =
     audience === 'owner'
-      ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations(\/[0-9a-f-]{36}\/team(\?cursor=[0-9a-f-]{36})?)?|owner\/(connections|activity|jobs|action-reviews(\?(closed=true(&cursor=[0-9a-f-]{36})?|cursor=[0-9a-f-]{36}))?))$/
+      ? /^\/(me|actions(\?((status=pending|history=all)(&cursor=[01]_[a-f0-9-]{36})?|ids=[a-f0-9-]{36}(,[a-f0-9-]{36}){0,19}))?|agents|organizations(\/[0-9a-f-]{36}\/team(\?cursor=[0-9a-f-]{36})?)?|owner\/(connections|activity|jobs|action-reviews(\?(summary=true|closed=true(&cursor=[0-9a-f-]{36})?|cursor=[0-9a-f-]{36}))?))$/
       : audience === 'organization'
         ? /^\/(events|organization\/(connections|activity))$/
         : /^(\/capabilities|\/(events|connect-sessions)\/[0-9a-f-]{36})$/;

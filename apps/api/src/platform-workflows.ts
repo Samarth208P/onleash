@@ -100,7 +100,7 @@ export function registerPlatformWorkflows(
   app: FastifyInstance,
   sql: Database,
   auth: {
-    owner: (header?: string, bucket?: 'owner' | 'export') => Promise<string>;
+    owner: (header?: string, bucket?: 'owner' | 'export' | 'notifications') => Promise<string>;
     organization: DashboardAuth;
     integration: (header?: string) => Promise<string>;
   },

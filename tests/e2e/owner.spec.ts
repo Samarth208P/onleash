@@ -594,6 +594,7 @@ test('@approval-race two isolated sessions converge after competing decisions', 
       signInTestOwner(other, second, baseURL!, owner),
     ]);
     for (const tab of [page, second]) {
+      await tab.getByRole('link', { name: '1 request needs approval' }).click();
       await expect(tab.getByText('Review this exact text.', { exact: true })).toBeVisible();
       await expect(tab.getByText(/Workspace integration · Workspace/)).toBeVisible();
       await expect(tab.getByText(/4 of 4 calls left/)).toBeVisible();
@@ -606,6 +607,8 @@ test('@approval-race two isolated sessions converge after competing decisions', 
     const decisions =
       await sql`SELECT state FROM platform_action_transitions WHERE action_id=${id} AND state IN ('approved','rejected')`;
     expect(decisions).toHaveLength(1);
+    for (const tab of [page, second])
+      await expect(tab.getByRole('link', { name: '1 request needs approval' })).toHaveCount(0);
     const approved = decisions[0]!.state === 'approved';
     const loser = approved ? second : page;
     await expect(loser.getByText(/This request changed/)).toBeVisible();
@@ -619,6 +622,18 @@ test('@approval-race two isolated sessions converge after competing decisions', 
       ).toBeVisible();
       await expect(tab.getByRole('button', { name: 'Approve once', exact: true })).toHaveCount(0);
     }
+    await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,expires_at,policy_version)
+    VALUES(gen_random_uuid(),${agent},${org.organization_id},${grant},'fixture','123:11','needs-review','github:comment','acme/docs',42,'Check this outcome','fixture','manual_review',now()+interval '1 hour',1)`;
+    await page.getByRole('link', { name: 'Agents', exact: true }).click();
+    const notice = page.getByRole('link', { name: '1 unresolved action' });
+    await notice.click();
+    await page.getByRole('combobox', { name: 'Outcome' }).selectOption('not_found');
+    await page
+      .getByRole('textbox', { name: 'Evidence' })
+      .fill('Checked fixture. No matching comment.');
+    await page.getByRole('button', { name: 'Record review' }).click();
+    await expect(page.getByText(/Observation saved/)).toBeVisible();
+    await expect(notice).toHaveCount(0);
     expect(await sql`SELECT id FROM platform_action_attempts`).toHaveLength(0);
   } finally {
     for (const [key, value] of restore) {

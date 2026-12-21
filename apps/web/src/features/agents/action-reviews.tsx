@@ -184,7 +184,7 @@ export function ReviewCase({
   );
 }
 
-export function ActionReviews() {
+export function ActionReviews({ onResolution }: { onResolution?: () => void } = {}) {
   const [closed, setClosed] = useState(false);
   const [cursor, setCursor] = useState('');
   const [revision, setRevision] = useState(0);
@@ -242,7 +242,15 @@ export function ActionReviews() {
         <p>{closed ? 'No closed cases.' : 'No open cases.'}</p>
       ) : (
         page.items.map((item) => (
-          <ReviewCase key={item.id} item={item} closed={closed} onSaved={() => refresh(true)} />
+          <ReviewCase
+            key={item.id}
+            item={item}
+            closed={closed}
+            onSaved={() => {
+              refresh(true);
+              onResolution?.();
+            }}
+          />
         ))
       )}
       {page?.next_cursor && (

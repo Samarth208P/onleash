@@ -5,6 +5,7 @@ import { ApiError } from './errors.js';
 import { pageOf, pageOrder } from './paging.js';
 
 const path = '/v1/platform/owner/action-reviews';
+const summary = z.object({ summary: z.literal('true') }).strict();
 const query = z
   .object({ cursor: z.string().uuid().optional(), closed: z.literal('true').optional() })
   .strict();
@@ -23,12 +24,26 @@ export const reviewDecision = z
 export function registerActionReviews(
   app: FastifyInstance,
   sql: Database,
-  authenticate: (header?: string) => Promise<string>,
+  authenticate: (header?: string, bucket?: 'owner' | 'notifications') => Promise<string>,
 ) {
   app.get(path, async (request, reply) => {
-    const owner = await authenticate(request.headers.authorization);
-    const { closed, cursor } = query.parse(request.query);
+    const countsOnly = summary.safeParse(request.query).success;
+    const owner = await authenticate(
+      request.headers.authorization,
+      countsOnly ? 'notifications' : 'owner',
+    );
     reply.header('Cache-Control', 'no-store');
+    if (countsOnly) {
+      const [counts] = await sql`SELECT
+        count(*) FILTER(WHERE p.state='pending' AND p.expires_at>now())::int pending,
+        count(*) FILTER(WHERE p.state IN ('manual_review','unknown') AND NOT EXISTS (
+          SELECT 1 FROM platform_action_reviews r WHERE r.action_id=p.id AND r.outcome<>'inconclusive'
+        ))::int unresolved
+        FROM platform_actions p JOIN platform_agents a ON a.id=p.agent_id
+        WHERE a.owner=${owner} AND p.state IN ('pending','manual_review','unknown')`;
+      return counts;
+    }
+    const { closed, cursor } = query.parse(request.query);
     const size = 20;
     const rows = await sql`
     WITH visible AS (

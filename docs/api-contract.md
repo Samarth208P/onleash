@@ -119,6 +119,12 @@ All paths below are relative to `/v1/platform`. Use a bearer credential appropri
 
 Send an `Idempotency-Key` of 8–128 letters, digits, dots, underscores, colons or hyphens with each proposal. Reuse the original key and exact inputs after a lost response. Changed inputs conflict. The paired MCP endpoint requires its own matching credential. The browser owner proxy accepts decisions and reviews but refuses integration proposals. Check active grants and installation permissions again at dispatch. For 429 pending limits, resolve outstanding work first. For a capacity pause, wait before submitting new work. Review uncertain outcomes through `GET /owner/action-reviews` before taking any further action.
 
+### Owner notifications
+
+Use the personal owner session for `GET /v1/platform/owner/action-reviews?summary=true`. The uncached response contains only two integer counts. Pending counts unexpired requests awaiting a decision. Unresolved counts unknown and manual-review actions without a conclusive review. An inconclusive observation keeps the notice open. The summary cannot be combined with paging or closed history. Workspace credentials cannot access it. The summary has a separate limit of 12 reads per owner per minute so polling cannot consume the interactive allowance.
+
+The owner workspace refreshes counts on navigation, after decisions and reviews, and every 30 seconds while visible. Links open the authorized approval or review list. Recheck details before acting because counts can change between requests.
+
 ## Request-bound team roster
 
 New requests with `team_membership` require `roster: { members: ["0x…"] }`; supplying a roster without that check is rejected. Accept 1–500 syntactically valid Ethereum addresses, reject duplicates case-insensitively, normalize to lowercase and sort before the immutable input digest. The 32 KB request limit remains. Consent binds the roster through that digest. Refresh uses current request-bound consent and the same roster; revoked, expired or foreign consent cannot pass. Results contain the consenting operator and `roster_sha256` (SHA-256 of JSON of the sorted lowercase list), never the member list. Existing stored requests without rosters remain readable and return unavailable for membership.

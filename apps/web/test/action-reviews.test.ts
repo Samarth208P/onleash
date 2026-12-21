@@ -18,11 +18,19 @@ it('only forwards owner review pages and explicit review writes', async () => {
     vi.fn(async () => Response.json({ items: [] })),
   );
   expect((await platformRead(path, 'organization')).ok).toBe(false);
+  expect((await platformRead(path + '?summary=true', 'organization')).ok).toBe(false);
+  expect((await platformRead(path + '?summary=true&closed=true', 'owner')).ok).toBe(false);
   expect((await platformRead(path + '?closed=true&owner=other', 'owner')).ok).toBe(false);
   expect((await platformWrite(path + '/' + id, 'organization', decision)).ok).toBe(false);
   expect((await platformWrite(path + '/' + id + '/retry', 'owner', decision)).ok).toBe(false);
   expect(fetch).not.toHaveBeenCalled();
-  for (const q of ['', '?closed=true', '?cursor=' + id, '?closed=true&cursor=' + id])
+  for (const q of [
+    '',
+    '?summary=true',
+    '?closed=true',
+    '?cursor=' + id,
+    '?closed=true&cursor=' + id,
+  ])
     expect((await platformRead(path + q, 'owner')).ok).toBe(true);
   expect((await platformWrite(path + '/' + id, 'owner', decision)).ok).toBe(true);
   expect(fetch).toHaveBeenLastCalledWith(

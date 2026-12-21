@@ -32,7 +32,13 @@ function message(reason: unknown) {
 
 type InboxPage = { items: Proposal[]; next_cursor: string | null; pending_count: number };
 const unfinished = (item: Proposal) => ['approved', 'running', 'unknown'].includes(item.state);
-export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
+export function Inbox({
+  outcomes = false,
+  onDecision,
+}: {
+  outcomes?: boolean;
+  onDecision?: () => void;
+}) {
   const [revision, reload] = useState(0);
   const [items, setItems] = useState<Proposal[]>([]);
   const [error, setError] = useState('');
@@ -155,6 +161,7 @@ export function Inbox({ outcomes = false }: { outcomes?: boolean }) {
       setFailure(request.id);
       setError('Decision unconfirmed. Refresh the inbox before taking further action.');
     } finally {
+      onDecision?.();
       setDeciding(undefined);
       setBusy(false);
     }

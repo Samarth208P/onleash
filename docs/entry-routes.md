@@ -5,7 +5,7 @@ Use `/platform` for owner onboarding and `/platform/organizations` for workspace
 | App | Path | Entry and destination |
 | --- | --- | --- |
 | web | `/` | Landing page. Primary action opens the platform. Other links include the demo, participant setup, qualification dashboard, new request and guide. |
-| web | `/platform` | Owner workspace. Sections are owner-home, agents, approvals, activity, settings and developers. An unknown fragment shows home. The invite fragment opens developers. |
+| web | `/platform` | Owner workspace. Sections are owner-home, agents, approvals, activity, settings and developers. The reviews fragment opens Approvals with execution reviews first. An unknown fragment shows home. The invite fragment opens developers. |
 | web | `/platform/organizations` | Organization onboarding and access. The qualification link deliberately enters the older dashboard. |
 | web | `/platform/connect` | Review an event or session before granting access. Use the original invitation for the correct context. |
 | web | `/auth/github/callback` | Owner sign-in returns to the workspace, settings, organization access or a validated connection destination. Invalid destinations fall back to the workspace. |

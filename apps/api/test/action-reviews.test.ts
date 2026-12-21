@@ -103,6 +103,11 @@ it.skipIf(!url)(
           ],
         }),
       );
+      const counts = async (token = owner) => (await queue(token, '?summary=true')).json();
+      expect(await counts()).toEqual({ pending: 0, unresolved: 2 });
+      expect(await counts(other)).toEqual({ pending: 0, unresolved: 0 });
+      expect((await queue(org.api_key, '?summary=true')).statusCode).toBe(401);
+      expect((await queue(owner, '?summary=true&closed=true')).statusCode).toBe(400);
       expect(await metrics()).toBe(2);
       const race = await Promise.all([decision('confirmed'), decision('not_found')]);
       expect(race.map((r) => r.statusCode).sort()).toEqual([200, 409]);
@@ -117,7 +122,20 @@ it.skipIf(!url)(
           ],
         },
       ]);
+      expect(await counts()).toEqual({ pending: 0, unresolved: 1 });
       expect(await metrics()).toBe(1);
+      // Allow a single UTC minute rollover while filling the independent bucket.
+      let limited = false;
+      for (let i = 0; i < 25; i++) {
+        const response = await queue(owner, '?summary=true');
+        if (response.statusCode === 429) {
+          limited = true;
+          break;
+        }
+        expect(response.statusCode).toBe(200);
+      }
+      expect(limited).toBe(true);
+      expect((await queue(owner)).statusCode).toBe(200);
       expect(await originals()).toEqual(before);
       await expect(
         sql`UPDATE platform_action_reviews SET evidence='rewritten'`,

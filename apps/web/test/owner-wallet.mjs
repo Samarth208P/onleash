@@ -35,5 +35,7 @@ export async function signInTestOwner(context, p, webOrigin, operator) {
   await expect(p.getByText(/Signature declined/)).toBeVisible();
   await p.getByRole('button', { name: 'Retry' }).click();
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
+  // The agents heading mounts before the owner data and navigation are ready.
+  await expect(p.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
   return response;
 }

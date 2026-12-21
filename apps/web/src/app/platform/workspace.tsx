@@ -300,7 +300,7 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
       </DeskBar>
       {tab === 'owner' ? (
         <OwnerBoundary landing>
-          {(owner, signOut) => <OwnerWorkspace owner={owner} signOut={signOut} />}
+          {(owner, signOut) => <OwnerWorkspace key={owner} owner={owner} signOut={signOut} />}
         </OwnerBoundary>
       ) : (
         <div className="desk-body">
@@ -315,6 +315,60 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
 }
 const sections = ['Home', 'Agents', 'Approvals', 'Activity', 'Settings', 'Developer tools'];
 const routes = ['owner-home', 'agents', 'approvals', 'activity', 'settings', 'developers'];
+function OwnerNotices({
+  revision,
+  view,
+  open,
+}: {
+  revision: number;
+  view: number;
+  open: () => void;
+}) {
+  type Counts = { pending: number; unresolved: number };
+  const [counts, setCounts] = useState<Counts>();
+  useEffect(() => {
+    let active = true;
+    let timer: number;
+    async function update(initial = false) {
+      try {
+        if (!initial && document.hidden) return;
+        const response = await platformRead('/owner/action-reviews?summary=true', 'owner');
+        if (!active) return;
+        const next = value<Counts>(response);
+        if (!Number.isSafeInteger(next.pending) || !Number.isSafeInteger(next.unresolved))
+          throw Error('Invalid counts');
+        setCounts(next);
+      } catch {
+        if (active) setCounts(undefined);
+      } finally {
+        if (active) timer = window.setTimeout(() => void update(), 30000);
+      }
+    }
+    void update(true);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [revision, view]);
+  return (
+    <div role="status" aria-atomic="true">
+      {counts && (counts.pending > 0 || counts.unresolved > 0) && (
+        <div className="platform-actions">
+          {counts.pending > 0 && (
+            <a className="desk-inline" href="#approvals" onClick={open}>
+              {counts.pending} {counts.pending === 1 ? 'request needs' : 'requests need'} approval
+            </a>
+          )}
+          {counts.unresolved > 0 && (
+            <a className="desk-inline" href="#reviews">
+              {counts.unresolved} unresolved {counts.unresolved === 1 ? 'action' : 'actions'}
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Promise<void> }) {
   const [created, setCreated] = useState('');
   const [agents, setAgents] = useState<PlatformAgent[]>([]),
@@ -341,13 +395,19 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
   useEffect(() => {
     void load();
   }, [load]);
+  const [revision, setRevision] = useState(0);
+  const refreshNotices = () => setRevision((previous) => previous + 1);
+  const [inboxVersion, setInboxVersion] = useState(0);
+  const [reviewsFirst, setReviewsFirst] = useState(false);
   const [view, setView] = useState(0);
   useEffect(() => {
     function navigate() {
       const index = window.location.hash.startsWith('#invite=')
         ? routes.indexOf('developers')
         : routes.indexOf(window.location.hash.slice(1));
-      setView(Math.max(0, index));
+      const reviews = window.location.hash === '#reviews';
+      setReviewsFirst(reviews);
+      setView(reviews ? 2 : Math.max(0, index));
       window.scrollTo(0, 0);
     }
     navigate();
@@ -406,11 +466,25 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
         </div>
       </div>
       <Notice text={error} error />
+      {!loading && (
+        <OwnerNotices
+          revision={revision}
+          view={view}
+          open={() => {
+            if (view === 2) setInboxVersion((v) => v + 1);
+          }}
+        />
+      )}
       <div className={home ? 'desk-overview' : ''}>
+        {!loading && view === 2 && reviewsFirst && <ActionReviews onResolution={refreshNotices} />}
         {!loading && (home || view === 2 || view === 3) && (
-          <Inbox key={view} outcomes={view === 3} />
+          <Inbox
+            key={view + '-' + inboxVersion}
+            outcomes={view === 3}
+            onDecision={refreshNotices}
+          />
         )}
-        {!loading && view === 2 && <ActionReviews />}
+        {!loading && view === 2 && !reviewsFirst && <ActionReviews onResolution={refreshNotices} />}
         {(home || view === 1) && (
           <>
             <section className="platform-section desk-agents">
