@@ -1,5 +1,12 @@
 import { temporaryOwner, signInTestOwner } from '../../apps/web/test/owner-wallet.mjs';
-import { test, expect } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Page,
+  type Locator,
+  type BrowserContext,
+  type Browser,
+} from '@playwright/test';
 import { randomBytes, randomUUID, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { buildApp } from '../../apps/api/dist/app.js';
@@ -54,11 +61,45 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
   }
 });
 
-test('@agent-setup guides managed and external agents through explicit workspace consent', async ({
-  context,
-  page,
-  baseURL,
-}) => {
+type Session = { page: Page; context: BrowserContext; baseURL: string | undefined };
+const narrow = { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true };
+async function activate(control: Locator, touch: boolean) {
+  if (!touch) return control.click();
+  await expect(control).toBeVisible();
+  const bounds = await control.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return {
+      left: box.left,
+      right: box.right,
+      width: document.documentElement.clientWidth,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      clipped: node.scrollWidth > node.clientWidth + 1,
+    };
+  });
+  expect(bounds.overflow).toBeLessThanOrEqual(1);
+  expect(bounds.left).toBeGreaterThanOrEqual(0);
+  expect(bounds.right).toBeLessThanOrEqual(bounds.width + 1);
+  expect(bounds.clipped).toBe(false);
+  await control.tap();
+}
+for (const touch of [false, true]) {
+  test.describe(touch ? 'Narrow touch' : 'Desktop', () => {
+    if (touch) test.use(narrow);
+    test('@agent-setup guides managed and external agents through explicit workspace consent', async ({
+      context,
+      page,
+      baseURL,
+    }) => agentSetup({ context, page, baseURL }, touch));
+    test('@approval-race two isolated sessions converge after competing decisions', async ({
+      browser,
+      context,
+      page,
+      baseURL,
+    }) => approvalRace({ browser, context, page, baseURL }, touch));
+  });
+}
+
+async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
   test.setTimeout(120000);
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
   if (!['localhost', '127.0.0.1'].includes(url.hostname))
@@ -119,41 +160,43 @@ test('@agent-setup guides managed and external agents through explicit workspace
       ).toBeVisible();
       await expect(page.locator('.invite-scope time')).toHaveText(/GMT$/);
       await expect(page.getByText(/Revoking access stops new requests/)).toBeVisible();
-      await approval.check();
+      if (touch) await approval.tap();
+      else await approval.check();
       await page.getByLabel('Call limit').fill('1');
       await expect(approval).not.toBeChecked();
       await expect(button('Approve and connect')).toBeDisabled();
       await expect(
         page.getByText('North can request up to 1 call from ' + name + '.'),
       ).toBeVisible();
-      await approval.check();
-      await button('Approve and connect').click();
+      if (touch) await approval.tap();
+      else await approval.check();
+      await activate(button('Approve and connect'), touch);
       await expect(page.getByRole('heading', { name: 'Agent connected.' })).toBeVisible();
       await page.getByRole('link', { name: 'Manage connection', exact: true }).click();
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     await page.goto(invitation);
-    await button('Create research agent').click();
+    await activate(button('Create research agent'), touch);
     await page.getByLabel('Research agent name').fill('Managed Scout');
-    await button('Create managed agent').click();
+    await activate(button('Create managed agent'), touch);
     await approve('Managed Scout');
     await expect(page.getByText(/Managed agent · 1 active/)).toBeVisible();
-    await button('Register agent').click();
+    await activate(button('Register agent'), touch);
     const keys = generateKeyPairSync('ed25519');
     await page.getByLabel('Agent name', { exact: true }).fill('External Scout');
     await page.getByLabel('Agent endpoint').fill('https://agent.example');
     await page
       .getByLabel('Ed25519 public key')
       .fill(keys.publicKey.export({ type: 'spki', format: 'pem' }).toString());
-    await button('Create ownership challenge').click();
+    await activate(button('Create ownership challenge'), touch);
     await page.getByText('Signing challenge', { exact: true }).click();
     const challenge = await page.getByRole('dialog').locator('pre').textContent();
     await page
       .getByLabel('Agent signature')
       .fill(sign(null, Buffer.from(challenge!), keys.privateKey).toString('base64url'));
-    await button('Verify and register').click();
+    await activate(button('Verify and register'), touch);
     await page.getByLabel('Workspace invitation link').fill(invitation);
-    await button('Review invitation').click();
+    await activate(button('Review invitation'), touch);
     await approve('External Scout');
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
     expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
@@ -163,7 +206,7 @@ test('@agent-setup guides managed and external agents through explicit workspace
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin.end();
   }
-});
+}
 
 test('@workspace an owner creates and switches between isolated workspaces', async ({
   browser,
@@ -558,12 +601,10 @@ test('@export owner downloads both redacted formats across pages and recovers fr
   }
 });
 
-test('@approval-race two isolated sessions converge after competing decisions', async ({
-  browser,
-  context,
-  page,
-  baseURL,
-}) => {
+async function approvalRace(
+  { browser, context, page, baseURL }: Session & { browser: Browser },
+  touch: boolean,
+) {
   test.setTimeout(90000);
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
   if (!['localhost', '127.0.0.1'].includes(url.hostname))
@@ -572,7 +613,10 @@ test('@approval-race two isolated sessions converge after competing decisions', 
   const admin = connectDatabase(url.href);
   const sql = connectDatabase(url.href, schema);
   const owner = temporaryOwner();
-  const other = await browser.newContext({ baseURL });
+  const other = await browser.newContext({
+    baseURL,
+    ...(touch ? { ...narrow, viewport: { width: 390, height: 844 } } : {}),
+  });
   const second = await other.newPage();
   const app = buildApp({
     sql,
@@ -640,8 +684,8 @@ test('@approval-race two isolated sessions converge after competing decisions', 
       ).toBeVisible();
     }
     await Promise.all([
-      page.getByRole('button', { name: 'Approve once', exact: true }).click(),
-      second.getByRole('button', { name: 'Reject', exact: true }).click(),
+      activate(page.getByRole('button', { name: 'Approve once', exact: true }), touch),
+      activate(second.getByRole('button', { name: 'Reject', exact: true }), touch),
     ]);
     await expect.poll(() => statuses.slice().sort()).toEqual([200, 409]);
     const decisions =
@@ -686,4 +730,4 @@ test('@approval-race two isolated sessions converge after competing decisions', 
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin.end();
   }
-});
+}
