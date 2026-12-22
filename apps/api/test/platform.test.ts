@@ -1,4 +1,5 @@
 import { duringRevocation } from './during-revocation.js';
+import { decisionRetention } from '../src/decision-retention.js';
 import { inspectHistoricalProof, verifyProof } from '@leash/agent';
 import { trialRotation } from './rotation-client.js';
 import { installationBudget } from '../src/services/actions/budget.js';
@@ -193,6 +194,71 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
       },
       key,
     );
+  it('expires standalone decisions only after grant closure and replay protection', async () => {
+    const closed = await connected();
+    const foreign = await connected(ownerToken, other, closed.a);
+    const active = await connected(ownerToken, org, closed.a);
+    const subject = operator.address.toLowerCase();
+    for (const grant of [closed, foreign, active]) {
+      const workspace = grant === foreign ? other : org;
+      expect((await authorize(grant, 'allowed-one', {}, workspace)).json().allowed).toBe(true);
+      expect(
+        (await authorize(grant, 'denied-one', { action: 'admin:write' }, workspace)).json().allowed,
+      ).toBe(false);
+    }
+    const jobDecision = randomUUID();
+    const action = randomUUID();
+    await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason)
+      VALUES (${jobDecision},${closed.id},'job','hash','research:run','resource',true,'allowed'),
+        (${action},${closed.id},'action','hash','github:issue','resource',true,'dispatch')`;
+    await sql`INSERT INTO platform_jobs(id,organization_id,connection_id,agent_id,decision_id,token_hash,idempotency_key,repo,state,expires_at)
+      VALUES (gen_random_uuid(),${org.organization_id},${closed.id},${closed.a.id},${jobDecision},'fixture','job','example/fixture','cancelled',now())`;
+    await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,digest,state,expires_at)
+      VALUES (${action},${org.organization_id},${closed.id},${closed.a.id},'fixture','123:11',1,'action','github:issue','example/fixture','digest','verified',now())`;
+    await sql`UPDATE platform_decisions SET created_at=now()-interval '721 hours'`;
+    await sql`UPDATE platform_connections SET revoked_at=now()-interval '721 hours' WHERE id IN (${closed.id},${foreign.id})`;
+    const preview = () => decisionRetention(sql, subject, closed.a.id, org.organization_id);
+    const apply = () =>
+      decisionRetention(sql, subject, closed.a.id, org.organization_id, {
+        mode: 'apply',
+        hold: false,
+        workspaceHold: false,
+        batch: 1,
+      });
+    expect((await preview()).decisions).toBe(0);
+    await sql`DELETE FROM platform_tokens WHERE connection_id IN (${closed.id},${foreign.id})`;
+    await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason)
+      VALUES (gen_random_uuid(),${closed.id},'fresh','hash','read','resource',false,'inactive')`;
+    expect((await preview()).decisions).toBe(2);
+    await expect(
+      decisionRetention(sql, subject, closed.a.id, org.organization_id, {
+        mode: 'apply',
+        hold: false,
+      }),
+    ).rejects.toThrow('hold');
+    expect(
+      (await decisionRetention(sql, 'other', closed.a.id, org.organization_id)).decisions,
+    ).toBe(0);
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_connections WHERE id=${closed.id} FOR UPDATE`;
+      expect((await apply()).decisions).toBe(0);
+    });
+    expect((await apply()).decisions).toBe(1);
+    expect((await apply()).decisions).toBe(1);
+    expect((await apply()).decisions).toBe(0);
+    expect(
+      await sql`SELECT id FROM platform_decisions WHERE connection_id=${foreign.id}`,
+    ).toHaveLength(2);
+    expect(
+      await sql`SELECT idempotency_key FROM platform_decisions WHERE connection_id=${closed.id} ORDER BY idempotency_key`,
+    ).toEqual([
+      { idempotency_key: 'action' },
+      { idempotency_key: 'fresh' },
+      { idempotency_key: 'job' },
+    ]);
+    expect((await authorize(active, 'allowed-one')).json().replay).toBe(true);
+    expect((await authorize(closed, 'allowed-one')).statusCode).toBe(403);
+  });
   beforeAll(async () => {
     admin = connectDatabase(databaseUrl!);
     await admin.unsafe(`CREATE SCHEMA ${schema}`);
