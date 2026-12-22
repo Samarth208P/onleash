@@ -47,16 +47,20 @@ function asset(path: string) {
 export function connectDatabase(url: string, schema = 'public') {
   if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error('Invalid database schema');
   const endpoint = new URL(url);
-  const hosted = /\.(supabase\.co|pooler\.supabase\.com)$/.test(endpoint.hostname);
-  if (hosted && endpoint.port === '6543')
+  const host = endpoint.hostname.toLowerCase().replace(/\.$/, '');
+  const supabase = /\.(supabase\.co|pooler\.supabase\.com)$/.test(host);
+  const neon = host.endsWith('.neon.tech');
+  if (neon && host.split('.')[0]?.endsWith('-pooler'))
+    throw new Error('Use a direct Neon endpoint for session-based workers and migrations');
+  if (supabase && endpoint.port === '6543')
     throw new Error('Leash workers require Supabase session pooling on port 5432');
   return postgres(url, {
-    max: hosted ? 5 : 10,
-    ...(hosted
+    max: supabase || neon ? 5 : 10,
+    ...(supabase || neon
       ? {
           ssl: {
             rejectUnauthorized: true,
-            ca: readFileSync(asset('certs/prod-ca-2021.crt'), 'utf8'),
+            ...(supabase ? { ca: readFileSync(asset('certs/prod-ca-2021.crt'), 'utf8') } : {}),
           },
         }
       : {}),

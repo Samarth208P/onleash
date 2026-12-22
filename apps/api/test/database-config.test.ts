@@ -21,6 +21,22 @@ describe('hosted Postgres connection requirements', () => {
       await sql.end({ timeout: 1 });
     }
   });
+  it('uses direct Neon connections with certificate verification and a bounded pool', async () => {
+    expect(() =>
+      connectDatabase('postgres://ep-example-pooler.region.aws.neon.tech/neondb'),
+    ).toThrow('direct');
+    const sql = connectDatabase(
+      'postgres://ep-example.region.aws.neon.tech/neondb?sslmode=disable',
+      'leash',
+    );
+    try {
+      expect(sql.options.max).toBe(5);
+      expect(sql.options.ssl).toEqual({ rejectUnauthorized: true });
+      expect(sql.options.connection.search_path).toBe('leash');
+    } finally {
+      await sql.end({ timeout: 1 });
+    }
+  });
   it('preserves non-TLS loopback tests and rejects schema injection', async () => {
     expect(() => connectDatabase('postgres://localhost/test', 'leash;drop schema public')).toThrow(
       'schema',
