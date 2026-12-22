@@ -131,7 +131,7 @@ export function Review({
             <small>
               {sample
                 ? 'Sample only · Nothing will be published.'
-                : 'Approval allows one GitHub post with a hidden duplicate-prevention ID. Revoking access later leaves the comment in place. Rejecting closes this request.'}
+                : 'Approval allows one GitHub post with a hidden duplicate-prevention ID. Revoking access later leaves the comment in place. To change the text, reject this request and ask the proposer to submit a new draft for approval.'}
             </small>
           )}
         </>
