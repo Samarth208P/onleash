@@ -44,6 +44,16 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
     expect(result.status).toBe(200);
     return result.json();
   }
+  async function enrollment(ownerToken: string) {
+    const { id, options } = await (await post('passkeys/enroll/start', {}, ownerToken)).json();
+    const response = await page.evaluate(async (input) => {
+      const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(input);
+      const key = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential;
+      return key.toJSON();
+    }, options);
+    const enroll = () => post('passkeys/enroll/finish', { id, response }, ownerToken);
+    return { response, enroll };
+  }
   async function authenticate() {
     const { id, options } = await (await post('passkeys/login/start')).json();
     const response = await page.evaluate(async (input) => {
@@ -74,13 +84,7 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
       },
     });
     const account = await login();
-    const { id, options } = await (await post('passkeys/enroll/start', {}, account.token)).json();
-    const response = await page.evaluate(async (input) => {
-      const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(input);
-      const key = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential;
-      return key.toJSON();
-    }, options);
-    const enroll = () => post('passkeys/enroll/finish', { id, response }, account.token);
+    const { response, enroll } = await enrollment(account.token);
     expect((await enroll()).status).toBe(200);
     expect((await enroll()).status).toBe(403);
     await post('logout', {}, account.token);
@@ -112,7 +116,30 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
     expect(await list()).toEqual([]);
     await post('logout', {}, token);
     expect((await authenticate()).status).toBe(403);
-    expect((await login()).owner_id).toBe(account.owner_id);
+    const restored = await login();
+    expect(restored.owner_id).toBe(account.owner_id);
+    const replacement = await enrollment(restored.token);
+    expect((await replacement.enroll()).status).toBe(200);
+    const active = await authenticate();
+    expect(active.status).toBe(200);
+    const passkeyToken = (await active.json()).token;
+    const profile = await post(
+      'profile-export',
+      { expected_account: account.owner_id },
+      passkeyToken,
+    );
+    expect(profile.status).toBe(200);
+    expect(await profile.text()).not.toContain(replacement.response.id);
+    const closed = await post(
+      'delete-account',
+      { expected_account: account.owner_id, confirm: true },
+      passkeyToken,
+    );
+    expect(closed.status).toBe(200);
+    expect((await post('passkeys/list', {}, restored.token)).status).toBe(403);
+    // The authenticator still signs. The closed account must reject that proof.
+    expect((await authenticate()).status).toBe(403);
+    expect(await sql`SELECT 1 FROM platform_sessions WHERE owner=${account.owner}`).toHaveLength(0);
   } finally {
     await app.close();
     await sql.end();
