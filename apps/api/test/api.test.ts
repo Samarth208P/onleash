@@ -1,3 +1,4 @@
+import { independentReceiver } from './independent-receiver.js';
 import {
   approvedForObservation,
   issueApproval,
@@ -1139,6 +1140,55 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
     await deliverOnce(sql, send);
     expect(send).not.toHaveBeenCalled();
     expect(await sql`SELECT state FROM outbox`).toEqual([{ state: 'dead' }]);
+  });
+  async function receiverTrial() {
+    const created = await create(undefined, { webhook_url: 'https://receiver.example/hooks' });
+    await consent(created);
+    await runOnce(sql, adapters, signer);
+    const [row] =
+      await sql`SELECT id,run_id,envelope FROM outbox WHERE request_id=${created.request_id}`;
+    const keys = await app.inject({ method: 'GET', url: '/.well-known/leash-keys' });
+    expect(keys.statusCode).toBe(200);
+    const receiver = await independentReceiver(
+      keys.json().keys[0],
+      org.organization_id,
+      created.request_id,
+      row!.run_id,
+    );
+    return { receiver, deliveryId: row!.id as string, envelope: row!.envelope };
+  }
+  it('accepts only authentic current evidence at the independent HTTP receiver', async () => {
+    const { receiver, deliveryId, envelope } = await receiverTrial();
+    try {
+      const post = (body: unknown, id = deliveryId) => receiver.send('', JSON.stringify(body), id);
+      const delivery = verifyEnvelope<DeliveryPayload>(envelope, signer.jwks);
+      const report = verifyEnvelope<ResultPayload>(delivery.result, signer.jwks);
+      const changed = (patch: Partial<ResultPayload>) =>
+        signer.sign({ ...delivery, result: signer.sign({ ...report, ...patch }) });
+      const altered = { ...delivery.result, payload: signer.sign({ other: true }).payload };
+      for (const invalid of [
+        { ...envelope, payload: altered.payload },
+        { ...envelope, key_id: 'unknown' },
+        signer.sign({ ...delivery, result: altered }),
+        signer.sign({ ...delivery, organization_id: other.organization_id }),
+        changed({ request_id: randomUUID() }),
+        changed({ latest_run_id: randomUUID() }),
+        changed({ expires_at: new Date(0).toISOString() }),
+        changed({ deadline: new Date(0).toISOString() }),
+        changed({ issued_at: new Date(Date.now() + 60000).toISOString() }),
+      ])
+        expect(await post(invalid)).toBe(400);
+      expect(await post(envelope, randomUUID())).toBe(400);
+      expect(receiver.effects()).toBe(0);
+      await deliverOnce(sql, receiver.send);
+      expect(receiver.effects()).toBe(1);
+      expect(await sql`SELECT state,last_status FROM outbox`).toEqual([
+        { state: 'delivered', last_status: 201 },
+      ]);
+      expect(await post(changed({ expires_at: new Date(0).toISOString() }))).toBe(400);
+    } finally {
+      await receiver.close();
+    }
   });
   it('stores result and outbox together, retries the same signed delivery and stops on permanent errors', async () => {
     const created = await create(undefined, { webhook_url: 'https://receiver.example/hooks' });
