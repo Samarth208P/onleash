@@ -81,7 +81,7 @@ The [worker cleanup](../apps/api/src/database.ts) already removes selected expir
 
 [Agent audit maintenance](../apps/api/src/agent-audit-retention.ts) previews one owner and agent pair. The default limit is 100 events and the maximum is 500. Before applying, review holds across every workspace linked to the agent. Apply requires explicit clearance and maintenance access. Locked rows wait for a later batch.
 
-Registration, key rotation, pause, resume, enable and disable events become eligible after 720 hours. An unresolved job or action freezes the agent's history. For changes during work, the resolution must also be at least 720 hours old. Missing finish times or missing matching action transitions keep affected events. Connection history and unknown event types remain for separate review. This does not remove agents, public keys, connections or action evidence.
+Registration, key rotation, pause, resume, enable and disable events become eligible after 720 hours. An unresolved job or action freezes the agent's history. For changes during work, the resolution must also be at least 720 hours old. Missing finish times or missing matching action transitions keep affected events. [Connection history](#closed-grant-history) requires separate workspace review. Unknown event types remain untouched. This does not remove agents, public keys, connections or action evidence.
 
 [Disposable tests](../apps/api/test/platform-workflows.test.ts) cover owner and agent isolation, locks, holds, disputed actions and completion deadlines. No runtime schedule or route applies this batch.
 
@@ -90,3 +90,11 @@ Registration, key rotation, pause, resume, enable and disable events become elig
 [Recovery maintenance](../apps/api/src/recovery-retention.ts) previews up to 100 unsuccessful claims per account by default, with a maximum of 500. The suspended outcome records a refused request. It does not suspend the identity. Claims expire after 720 hours, subject to explicit hold clearance. Apply skips locked rows and requires maintenance access. There is no runtime endpoint or scheduled purge.
 
 [Migration 0036](../apps/api/migrations/0036_recovery_retention.sql) protects disabled identities indefinitely while their suppression is required. It rejects updates and prevents deleting recent claims or claims outside the selected account. The [account recovery test](../apps/api/test/recovery.test.ts) verifies a lost wallet still cannot sign in after cleanup. Expiring the final suppression marker requires separate proof that reactivation and backup replay risks have ended.
+
+## Closed grant history
+
+[Connection audit maintenance](../apps/api/src/agent-audit-retention.ts) previews one owner, agent and workspace. To apply, clear both the agent hold and the workspace hold. The same batch limits and lock handling as lifecycle maintenance apply.
+
+Grant and revocation events must each be at least 720 hours old. The grant must also have expired or been revoked at least 720 hours ago. Outstanding work on the grant blocks deletion. The last resolution of every job and action on that grant must be at least 720 hours old, even for work started after the grant event.
+
+[Disposable tests](../apps/api/test/platform-workflows.test.ts) verify that another workspace's evidence survives for the same agent. Current grants, revocation markers and the underlying connection records remain in place. No scheduled cleanup runs.

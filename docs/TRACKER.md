@@ -227,6 +227,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 22 December 2026 · b3977d0 · [Execution charge maintenance](retention.md#execution-charges) passed bounded tenant cleanup, unresolved charge protection and migration replay. Audit expiry and backup verification remain open.
   - Partial · Codex · 22 December 2026 · 960cced · [Lifecycle audit expiry](retention.md#agent-lifecycle-history) passed isolated owner, concurrency and resolution tests. Connection history and backup expiry remain open.
   - Partial · Codex · 22 December 2026 · 11a565f · [Recovery history](retention.md#recovery-claims) passed aged claim, account scope and suppression tests. Staging verified ledger 0036 and restricted grants.
+  - Partial · Codex · 22 December 2026 · c3ae2dd · [Closed grant history](retention.md#closed-grant-history) passed hold, cross-workspace and completion checks. Remaining audit classes and backup expiry stay open.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [ ] SEC-012 · P0 · Verification · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Codex · 22 December 2026 · Enabled and verified [private GitHub reporting](../SECURITY.md). An assigned responder and a private escalation drill are outstanding.

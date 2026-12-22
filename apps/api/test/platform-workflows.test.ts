@@ -1,4 +1,4 @@
-import { agentAuditRetention } from '../src/agent-audit-retention.js';
+import { agentAuditRetention, connectionAuditRetention } from '../src/agent-audit-retention.js';
 import { usageRetention } from '../src/usage-retention.js';
 import { researchRetention } from '../src/research-retention.js';
 import { workspaceControl } from '../src/workspace-control.js';
@@ -752,6 +752,76 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         (await agentAuditRetention(sql, owner, c.agent_id, { mode: 'apply', hold: false })).events,
       ).toBe(0);
     }
+  });
+
+  it('expires only closed grant history in the reviewed workspace', async () => {
+    const first = await connected();
+    const sibling = await connected(5, ['research:run'], undefined, first.agent_id, other);
+    const active = await connected(5, ['research:run'], undefined, first.agent_id);
+    await sql`UPDATE platform_connections SET created_at=now()-interval '800 hours'`;
+    await sql`UPDATE platform_connections SET revoked_at=now()-interval '721 hours' WHERE id IN (${first.id},${sibling.id})`;
+    await sql`UPDATE platform_agent_audit SET occurred_at=now()-interval '721 hours'`;
+    const run = () =>
+      connectionAuditRetention(sql, owner, first.agent_id, org.organization_id, {
+        mode: 'apply',
+        hold: false,
+        workspaceHold: false,
+        batch: 1,
+      });
+    await expect(
+      connectionAuditRetention(sql, owner, first.agent_id, org.organization_id, {
+        mode: 'apply',
+        hold: false,
+      }),
+    ).rejects.toThrow('hold');
+    await expect(
+      connectionAuditRetention(sql, owner, first.agent_id, org.organization_id, {
+        mode: 'apply',
+        workspaceHold: false,
+      }),
+    ).rejects.toThrow('hold');
+    expect(
+      (await connectionAuditRetention(sql, stranger, first.agent_id, org.organization_id)).events,
+    ).toBe(0);
+    await expect(connectionAuditRetention(sql, owner, first.agent_id, '')).rejects.toThrow(
+      'Workspace',
+    );
+    expect(await connectionAuditRetention(sql, owner, first.agent_id, org.organization_id)).toEqual(
+      { applied: false, events: 2 },
+    );
+    expect((await run()).events).toBe(1);
+    expect((await run()).events).toBe(1);
+    expect((await run()).events).toBe(0);
+    expect(
+      await sql`SELECT id FROM platform_agent_audit WHERE connection_id=${sibling.id}`,
+    ).toHaveLength(2);
+    expect(
+      await sql`SELECT id FROM platform_agent_audit WHERE connection_id=${active.id}`,
+    ).toHaveLength(1);
+    expect(await sql`SELECT id FROM platform_agent_audit WHERE connection_id IS NULL`).toHaveLength(
+      1,
+    );
+    expect(
+      await sql`SELECT id FROM platform_connections WHERE revoked_at IS NOT NULL`,
+    ).toHaveLength(2);
+  });
+
+  it('holds grant evidence for pending work and recently finished work', async () => {
+    const c = await connected();
+    expect((await enqueue(c)).statusCode).toBe(202);
+    await sql`UPDATE platform_connections SET created_at=now()-interval '800 hours',expires_at=now()-interval '721 hours' WHERE id=${c.id}`;
+    await sql`UPDATE platform_agent_audit SET occurred_at=now()-interval '800 hours'`;
+    const run = () =>
+      connectionAuditRetention(sql, owner, c.agent_id, org.organization_id, {
+        mode: 'apply',
+        hold: false,
+        workspaceHold: false,
+      });
+    expect((await run()).events).toBe(0);
+    await runPlatformJobOnce(sql, runtime);
+    expect((await run()).events).toBe(0);
+    await sql`UPDATE platform_jobs SET created_at=now()-interval '750 hours',finished_at=now()-interval '722 hours'`;
+    expect((await run()).events).toBe(1);
   });
 
   it('isolates agent history and pauses new research without resetting quota', async () => {
