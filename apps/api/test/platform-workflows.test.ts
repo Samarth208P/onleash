@@ -1,3 +1,4 @@
+import { agentAuditRetention } from '../src/agent-audit-retention.js';
 import { usageRetention } from '../src/usage-retention.js';
 import { researchRetention } from '../src/research-retention.js';
 import { workspaceControl } from '../src/workspace-control.js';
@@ -694,6 +695,65 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       (await get('/agents/' + second.agent_id + '/metrics', ownerToken)).json().evaluations,
     ).toEqual([]);
   });
+  it('expires only settled owner lifecycle history and skips locked entries', async () => {
+    const { agent_id: id } = await connected();
+    const second = await connected();
+    await sql`UPDATE platform_agent_audit SET occurred_at=now()-interval '721 hours'`;
+    await sql`INSERT INTO platform_agent_audit(agent_id,event,occurred_at) VALUES
+      (${id},'paused',now()-interval '720 hours'),(${id},'resumed',now()-interval '719 hours'),
+      (${id},'unclassified',now()-interval '721 hours')`;
+    const apply = () =>
+      agentAuditRetention(sql, owner, id, { mode: 'apply', hold: false, batch: 1 });
+    await expect(agentAuditRetention(sql, owner, id, { mode: 'apply' })).rejects.toThrow('hold');
+    await expect(agentAuditRetention(sql, owner, id, { batch: 501 })).rejects.toThrow('batch');
+    expect(await agentAuditRetention(sql, stranger, id, { mode: 'apply', hold: false })).toEqual({
+      applied: true,
+      events: 0,
+    });
+    expect(await agentAuditRetention(sql, owner, id)).toEqual({ applied: false, events: 2 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_agent_audit WHERE agent_id=${id} AND event='registered' FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, events: 1 });
+      expect(await apply()).toEqual({ applied: true, events: 0 });
+    });
+    expect(await apply()).toEqual({ applied: true, events: 1 });
+    expect(
+      (await get('/agents/' + id + '/audit', ownerToken))
+        .json()
+        .items.map((row: { event: string }) => row.event),
+    ).toEqual(['unclassified', 'resumed', 'connection_granted']);
+    expect(
+      await sql`SELECT id FROM platform_agent_audit WHERE agent_id=${second.agent_id}`,
+    ).toHaveLength(2);
+    expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
+  });
+
+  it('preserves lifecycle history while work is outstanding and for 30 days after resolution', async () => {
+    const c = await connected();
+    await sql`UPDATE platform_agent_audit SET occurred_at=now()-interval '721 hours'`;
+    const apply = () => agentAuditRetention(sql, owner, c.agent_id, { mode: 'apply', hold: false });
+    expect((await enqueue(c)).statusCode).toBe(202);
+    await sql`UPDATE platform_jobs SET created_at=now()-interval '722 hours' WHERE agent_id=${c.agent_id}`;
+    expect((await apply()).events).toBe(0);
+    await runPlatformJobOnce(sql, runtime);
+    expect((await apply()).events).toBe(0);
+    await sql`UPDATE platform_jobs SET finished_at=now()-interval '720 hours' WHERE agent_id=${c.agent_id}`;
+    expect((await apply()).events).toBe(1);
+  });
+
+  it('protects agent history during disputed actions and recent resolutions', async () => {
+    for (const state of ['manual_review', 'verified']) {
+      const c = await connected(5, ['github:comment']);
+      const id = randomUUID();
+      await sql`UPDATE platform_agent_audit SET occurred_at=now()-interval '721 hours' WHERE agent_id=${c.agent_id}`;
+      await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,expires_at,policy_version,created_at)
+        VALUES(${id},${c.agent_id},${org.organization_id},${c.id},'fixture','123:11',${id},'github:comment','acme/docs',42,'test','digest',${state},now(),1,now()-${state === 'verified' ? 722 : 1}*interval '1 hour')`;
+      expect(
+        (await agentAuditRetention(sql, owner, c.agent_id, { mode: 'apply', hold: false })).events,
+      ).toBe(0);
+    }
+  });
+
   it('isolates agent history and pauses new research without resetting quota', async () => {
     const c = await connected();
     const path = '/agents/' + c.agent_id;
