@@ -814,6 +814,12 @@ async function approvalRace(
     await expect(page.getByText(/Observation saved/)).toBeVisible();
     await expect(notice).toHaveCount(0);
     expect(await sql`SELECT id FROM platform_action_attempts`).toHaveLength(0);
+    await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,expires_at,policy_version)
+      SELECT gen_random_uuid(),${agent},${org.organization_id},${grant},'fixture','123:11','visual-'||outcome,
+        'github:comment','acme/docs',42,'Visual fixture '||outcome,'fixture',outcome,now()+interval '1 hour',1
+      FROM unnest(ARRAY['pending','approved','running','expired','cancelled','rejected','verified','unknown','manual_review','failed']) AS outcome`;
+    await second.getByRole('button', { name: 'Refresh inbox' }).click();
+    await checkDecisionLabels(second);
   } finally {
     for (const [key, value] of restore) {
       if (value === undefined) delete process.env[key];
@@ -824,5 +830,45 @@ async function approvalRace(
     await sql.end();
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin.end();
+  }
+}
+
+async function checkDecisionLabels(page: Page) {
+  const cards = page.locator('.owner-review').filter({ hasText: 'Visual fixture ' });
+  await expect(cards).toHaveCount(10);
+  const labels = cards.locator('.owner-meta .scope-state');
+  await expect(labels).toHaveCount(10);
+  for (const label of await labels.all()) await expect(label).toBeVisible();
+  const samples = await labels.evaluateAll((nodes) => {
+    function luminance(color: string) {
+      const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+      if (!rgb) throw Error('Expected opaque sRGB, received ' + color);
+      const [r, g, b] = rgb.slice(1).map((channel) => {
+        const value = Number(channel) / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    }
+    return nodes.map((node) => {
+      const style = getComputedStyle(node);
+      const a = luminance(style.color),
+        b = luminance(style.backgroundColor);
+      return {
+        state: node
+          .closest('article')!
+          .querySelector('blockquote')!
+          .textContent!.replace('Visual fixture ', ''),
+        label: (node as HTMLElement).innerText.toLowerCase(),
+        animation: getComputedStyle(node, '::before').animationName,
+        contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+      };
+    });
+  });
+  expect(new Set(samples.map((sample) => sample.state)).size).toBe(10);
+  for (const sample of samples) {
+    expect(sample.animation, sample.state).toBe('none');
+    expect(sample.contrast, sample.state).toBeGreaterThanOrEqual(4.5);
+    if (sample.state === 'pending') expect(sample.label).toMatch(/^expires in \d+:\d{2}$/);
+    else expect(sample.label).toBe(sample.state.replaceAll('_', ' '));
   }
 }
