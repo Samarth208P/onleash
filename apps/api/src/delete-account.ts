@@ -44,6 +44,19 @@ export async function deleteAccount(
         'Transfer or archive each workspace where you are the only owner.',
       );
     await tx`UPDATE platform_accounts SET deleted_at=clock_timestamp() WHERE id=${account.id}`;
+    // Resolve owner-bound challenges before discarding session and identity
+    // mappings. A verifier may already hold the challenge and need our account
+    // lock. It will see the closure, and scheduled expiry removes that row.
+    await tx`DELETE FROM platform_challenges WHERE id IN (
+      SELECT c.id FROM platform_challenges c
+      WHERE (c.purpose='agent' AND c.subject=${subject})
+         OR (c.purpose='passkey_enroll' AND c.subject=${account.id})
+         OR (c.purpose='login' AND c.subject IN (
+           SELECT provider_id FROM platform_identities WHERE account_id=${account.id} AND provider='wallet'))
+         OR (c.purpose IN ('wallet_link','github') AND c.data->>'hash' IN (
+           SELECT token_hash FROM platform_sessions WHERE owner=${subject} AND role='owner'))
+      FOR UPDATE OF c SKIP LOCKED
+    )`;
     await tx`DELETE FROM platform_sessions WHERE owner=${subject} AND role='owner'`;
     await tx`DELETE FROM platform_passkeys WHERE account_id=${account.id}`;
     // Reserve retired provider identities without keeping raw IDs in the login map.

@@ -37,3 +37,9 @@ The [account fixture](../apps/api/test/accounts.test.ts) also creates an unused 
 ## Revocation during issuance
 
 The [platform tests](../apps/api/test/platform.test.ts) and [MCP tests](../apps/api/test/platform-workflows.test.ts) hold a connection revocation open in PostgreSQL and attempt issuance on another connection. When the revocation commits, owner tokens, handoff exchanges, pairing codes and MCP exchanges are denied. The MCP exchange consumes the one-use code on denial. Concurrent exchanges of a valid pairing code issue exactly one token. These checks concern issuance. Resource requests still have to check grant status independently.
+
+## Closure and replay checks
+
+On 22 December 2026 the disposable [closure test](../apps/api/test/accounts.test.ts) verified that a portable profile excludes credentials, last-owner deletion fails and two concurrent deletion requests close the account once. Closure removes available wallet login, linking, passkey enrollment and agent registration challenges associated with the account. An unrelated account keeps its pending link. An in-flight wallet challenge cannot create a session after closure even when its row is locked. Expiry removes that row later.
+
+The test also verified that the login map holds only provider-specific digests in place of both former identifiers. Removing these markers would permit re-registration while historical agent ownership and grant references still exist. Keep them under the [suppression review policy](retention.md#exceptions-and-restoration). Account closure is an access decision. Recurring marker review, eventual evidence erasure and backup expiry remain under SEC-010.

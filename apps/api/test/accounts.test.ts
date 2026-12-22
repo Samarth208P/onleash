@@ -2,7 +2,13 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { buildApp } from '../src/app.js';
-import { bundledMigrations, connectDatabase, createOrganization, sha256 } from '../src/database.js';
+import {
+  bundledMigrations,
+  connectDatabase,
+  createOrganization,
+  pruneExpired,
+  sha256,
+} from '../src/database.js';
 
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('Account upgrade', () => {
@@ -210,6 +216,7 @@ describe.skipIf(!url)('Account upgrade', () => {
 
       expect((await get('me', linked.token)).statusCode).toBe(401);
       expect((await get('me', stranger.token)).statusCode).toBe(200);
+      const unrelated = (await post('github/start', { link: true }, stranger.token)).json();
       await sql`UPDATE platform_sessions SET created_at=now()-interval '6 minutes' WHERE token_hash=${sha256(stranger.token)}`;
       expect((await profile(stranger.token, stranger.owner_id)).statusCode).toBe(403);
       expect(
@@ -260,7 +267,55 @@ describe.skipIf(!url)('Account upgrade', () => {
         JOIN platform_connections c ON c.event_id=s.event_id WHERE s.id=${sessionId} AND c.agent_id=${agent}`;
       expect(await sql`SELECT 1 FROM platform_codes WHERE consumed_at IS NULL`).toHaveLength(1);
       const otherSession = (await signIn(wallet)).json();
-      const results = await Promise.all([remove(current.token), remove(otherSession.token)]);
+      const pending = (await post('challenge', { address: wallet.address })).json();
+      const signedBeforeClosure = {
+        challenge_id: pending.challenge_id,
+        signature: await wallet.signMessage({ message: pending.message }),
+      };
+      const enrollmentPending = (await post('passkeys/enroll/start', {}, current.token)).json();
+      const linkPending = (await post('github/start', { link: true }, current.token)).json();
+      const walletLink = (
+        await post(
+          'challenge',
+          {
+            address: privateKeyToAccount(generatePrivateKey()).address,
+            link: true,
+          },
+          current.token,
+        )
+      ).json();
+      const registration = (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/platform/agents/challenge',
+          headers: { authorization: 'Bearer ' + current.token },
+          payload: {
+            name: 'Pending',
+            description: 'Awaiting registration',
+            endpoint: 'https://example.org',
+            public_key: generateKeyPairSync('ed25519')
+              .publicKey.export({ type: 'spki', format: 'pem' })
+              .toString(),
+          },
+        })
+      ).json();
+      const disposable = [
+        registration.challenge_id,
+        pending.challenge_id,
+        enrollmentPending.id,
+        linkPending.state,
+        walletLink.challenge_id,
+      ];
+      expect(
+        await sql`SELECT id FROM platform_challenges WHERE id IN ${sql(disposable)}`,
+      ).toHaveLength(disposable.length);
+      const locked = (await post('challenge', { address: wallet.address })).json();
+      const { attempts: results } = await sql.begin(async (tx) => {
+        await tx`SELECT id FROM platform_challenges WHERE id=${locked.challenge_id} FOR UPDATE`;
+        return {
+          attempts: await Promise.all([remove(current.token), remove(otherSession.token)]),
+        };
+      });
       const removed = results.find((r) => r.statusCode === 200)!;
       expect(results.filter((r) => r.statusCode === 200)).toHaveLength(1);
       expect((await get('me', otherSession.token)).statusCode).toBe(401);
@@ -280,6 +335,38 @@ describe.skipIf(!url)('Account upgrade', () => {
       ).toHaveLength(1);
       expect(await sql`SELECT 1 FROM platform_passkeys`).toEqual([]);
       expect(await sql`SELECT 1 FROM platform_decisions`).toHaveLength(2);
+      expect(
+        await sql`SELECT id FROM platform_challenges WHERE id IN ${sql(disposable)}`,
+      ).toHaveLength(0);
+      expect(
+        await sql`SELECT id FROM platform_challenges WHERE id=${unrelated.state}`,
+      ).toHaveLength(1);
+      expect((await post('verify', signedBeforeClosure)).statusCode).toBe(403);
+      expect(
+        await sql`SELECT id FROM platform_challenges WHERE id=${locked.challenge_id}`,
+      ).toHaveLength(1);
+      expect(
+        (
+          await post('verify', {
+            challenge_id: locked.challenge_id,
+            signature: await wallet.signMessage({ message: locked.message }),
+          })
+        ).statusCode,
+      ).toBe(403);
+      await sql`UPDATE platform_challenges SET expires_at=now()-interval '2 hours' WHERE id=${locked.challenge_id}`;
+      await pruneExpired(sql);
+      expect(
+        await sql`SELECT id FROM platform_challenges WHERE id=${locked.challenge_id}`,
+      ).toHaveLength(0);
+      const markers =
+        await sql`SELECT provider,provider_id FROM platform_identities WHERE account_id=${login.owner_id} ORDER BY provider`;
+      expect(markers).toEqual([
+        { provider: 'github', provider_id: 'deleted:' + sha256('github:42') },
+        {
+          provider: 'wallet',
+          provider_id: 'deleted:' + sha256('wallet:' + wallet.address.toLowerCase()),
+        },
+      ]);
       expect((await signIn(wallet)).statusCode).toBe(403);
       expect((await github()).error.code).toBe('denied');
       await expect(sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
