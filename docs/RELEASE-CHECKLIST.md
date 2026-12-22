@@ -33,6 +33,8 @@ Keep a dated entry for each rollout, including aborted attempts. Pin candidate a
 
 ## Local progress on 22 December 2026
 
+[Wallet connector review](change-review.md#wallet-connector-review-on-22-december-2026) · The frozen web build passed injected-wallet decline and retry. Seven deprecated transitive dependencies remain in the connector graph.
+
 [Comment revisions](connected-workflows.md#revise-a-proposed-github-comment) · A PostgreSQL fixture verified the rejected draft stayed intact, replaying its digest failed and two competing approvals produced one revised comment at the simulated provider. Live GitHub publication remains pending.
 
 [Account lifecycle](account-recovery.md#export-and-delete-an-account) · Migration 0033 and [account tests](../apps/api/test/accounts.test.ts) cover deletion authorization, concurrent requests, last-owner checks and loss of credential access. Full erasure and backup expiry remain open.
