@@ -1,3 +1,4 @@
+import { inspectHistoricalProof, verifyProof } from '@leash/agent';
 import { trialRotation } from './rotation-client.js';
 import { installationBudget } from '../src/services/actions/budget.js';
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
@@ -249,14 +250,36 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     const first = await event(),
       second = await event();
     const address = await app.listen({ host: '127.0.0.1', port: 0 });
-    await trialRotation(
+    const trial = await trialRotation(
       address,
       ownerToken,
       operator.address.toLowerCase(),
       org.api_key,
       first.id,
       second.id,
+      async () => {
+        const [row] = await sql`SELECT clock_timestamp() AS captured`;
+        return row!.captured.getTime();
+      },
     );
+    const { receipt, job, observedAt, history, prior, current } = trial;
+    expect(inspectHistoricalProof(receipt, job, observedAt, history, [])).toEqual({
+      key_id: prior.id,
+      compromised: false,
+    });
+    expect(
+      inspectHistoricalProof(receipt, job, observedAt, history, [
+        {
+          key_id: prior.id,
+          from: prior.valid_from,
+          until: prior.retired_at,
+        },
+      ]),
+    ).toEqual({ key_id: prior.id, compromised: true });
+    expect(() => verifyProof(receipt, job, current.public_key)).toThrow();
+    expect(() =>
+      inspectHistoricalProof(receipt, job, Date.parse(current.valid_from), history, []),
+    ).toThrow();
   });
   it('pauses every owned agent and rotates an external key only with both proofs', async () => {
     const c = await connected();

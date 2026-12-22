@@ -103,6 +103,53 @@ export function verifyProof(raw: unknown, expected: Job, pem: string, now = Date
     throw Error('Invalid agent proof');
   return proof;
 }
+
+type KeyVersion = { id: string; public_key: string; valid_from: string; retired_at: string | null };
+type CompromisePeriod = { key_id: string; from: string; until: string | null };
+
+function windowContains(start: string, end: string | null, at: number) {
+  const from = Date.parse(start);
+  const until = end === null ? Infinity : Date.parse(end);
+  if (
+    !Number.isFinite(from) ||
+    new Date(from).toISOString() !== start ||
+    (end !== null && (!Number.isFinite(until) || new Date(until).toISOString() !== end)) ||
+    from >= until
+  )
+    throw Error('Invalid key window');
+  return from <= at && at < until;
+}
+
+/** Offline evidence review only. Supply the archived job, independently recorded
+ * observation time and trusted history for that agent. Never authorize work here.
+ */
+export function inspectHistoricalProof(
+  raw: unknown,
+  expected: Job,
+  observedAt: number,
+  versions: readonly KeyVersion[],
+  incidents: readonly CompromisePeriod[],
+) {
+  if (!Number.isSafeInteger(observedAt) || observedAt > Date.now())
+    throw Error('Invalid observation time');
+  const ids = new Set<string>();
+  const matches = versions.filter((version) => {
+    if (!version.id || ids.has(version.id)) throw Error('Invalid key identifier');
+    ids.add(version.id);
+    return windowContains(version.valid_from, version.retired_at, observedAt);
+  });
+  if (matches.length !== 1) throw Error('Missing or ambiguous key history');
+  const issuer = matches[0]!;
+  verifyProof(raw, expected, issuer.public_key, observedAt);
+  let compromised = false;
+  for (const incident of incidents) {
+    if (!incident.key_id) throw Error('Missing incident key');
+    if (windowContains(incident.from, incident.until, observedAt) && incident.key_id === issuer.id)
+      compromised = true;
+  }
+  return { key_id: issuer.id, compromised };
+}
+
 export function taskDigest(proof: Proof) {
   if (!proof.summary) throw Error('No task result');
   return (

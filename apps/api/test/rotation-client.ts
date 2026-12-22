@@ -37,6 +37,7 @@ export async function trialRotation(
   workspaceKey: string,
   firstEvent: string,
   nextEvent: string,
+  recordTime: () => Promise<number>,
 ) {
   assert.equal(new URL(address).hostname, '127.0.0.1');
   async function call<T = unknown>(
@@ -113,6 +114,22 @@ export async function trialRotation(
   const before = await call<Agent>(path);
   assert.equal(before.keys.length, 1);
   assert.equal(before.public_key, old.pem);
+  const job = {
+    request_id: id,
+    repo: 'example/docs',
+    nonce: randomUUID(),
+    expires_at: Date.now() + 60_000,
+    operation: 'repo-summary-v1' as const,
+    commit: 'a'.repeat(40),
+  };
+  const summary = {
+    commit: job.commit,
+    readme_sha256: await digest('Local trial'),
+    heading: 'Trial',
+    overview: 'A disposable local research result.',
+  };
+  const signature = await old.sign('Leash research proof v1\n' + JSON.stringify({ job, summary }));
+  const observedAt = await recordTime();
   const challenge = await call<Challenge>(path + '/keys/challenge', { public_key: next.pem });
   assert.equal(
     challenge.message,
@@ -150,10 +167,42 @@ export async function trialRotation(
   assert.equal(prior.valid_from, before.keys[0]!.valid_from);
   assert.equal(current.public_key, next.pem);
   assert.equal(prior.retired_at, current.valid_from);
+  // Independently search the returned public keys by signature, then check
+  // the witness time. Never accept the signing date from the agent itself.
+  const issuers: Version[] = [];
+  for (const version of history) {
+    const spki = Buffer.from(version.public_key.split('\n').slice(1, -2).join(''), 'base64');
+    const key = await subtle.importKey('spki', spki, 'Ed25519', false, ['verify']);
+    const bytes = Buffer.from('Leash research proof v1\n' + JSON.stringify({ job, summary }));
+    if (await subtle.verify('Ed25519', key, Buffer.from(signature, 'base64url'), bytes))
+      issuers.push(version);
+  }
+  assert.deepEqual(issuers, [prior]);
+  assert(Date.parse(prior.valid_from) <= observedAt && observedAt < Date.parse(prior.retired_at));
+  const affected = (from: number, until: number) =>
+    issuers
+      .filter((version) => version.id === prior.id && from <= observedAt && observedAt < until)
+      .map((version) => version.id);
+  assert.deepEqual(affected(observedAt, Date.parse(prior.retired_at)), [prior.id]);
+  assert.deepEqual(affected(observedAt - 1, observedAt), []);
+  // Neither a previous credential nor the retired signer can authorize new work.
+  const third = await identity();
+  const later = await call<Challenge>(path + '/keys/challenge', { public_key: third.pem });
+  await call(
+    rotate,
+    {
+      challenge_id: later.challenge_id,
+      previous_signature: await old.sign(later.message),
+      signature: await third.sign(later.message),
+    },
+    403,
+  );
+  assert.equal((await call<Agent>(path)).public_key, next.pem);
   assert.equal(await read(original), false);
   await connect(nextEvent, false);
   const renewed = (await connect(nextEvent, true))!;
   assert.notEqual(renewed.connection_id, original.connection_id);
   assert.equal(await read(renewed), true);
   assert.equal(await read(original), false);
+  return { job, receipt: { job, summary, signature }, observedAt, history, prior, current };
 }
