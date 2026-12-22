@@ -47,6 +47,12 @@ The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify ol
 
 [API](../apps/api/test/api.test.ts), [platform](../apps/api/test/platform.test.ts) and [restricted role](../apps/api/test/privileges.test.ts) fixtures verify eligible proof deletion, request history preservation, bounded repeat execution, active rate counters and permission in both local and hosted grant configurations. These are local database results. Hosted migration and scheduled cleanup verification remain pending.
 
+## GitHub installation budgets
+
+[Migration 0034](../apps/api/migrations/0034_budget_expiry.sql) indexes installation request windows. Reapply the runtime grants after migration and before starting the new cleanup worker. [Scheduled cleanup](../apps/api/src/database.ts) removes windows at 336 hours in bounded, oldest-first batches. Installation IDs span workspaces, so rebinding never clears a budget. Cleanup skips locked rows and preserves active provider cooldowns even after the window expires. A [late response](../apps/api/src/services/actions/budget.ts) restores a missing cooldown and never shortens an existing one.
+
+[Concurrency tests](../apps/api/test/platform.test.ts) and [runtime grants](../apps/api/test/privileges.test.ts) cover disposable PostgreSQL. Hosted rollout and backup expiry remain unverified.
+
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.

@@ -1,3 +1,4 @@
+import { installationBudget } from '../src/services/actions/budget.js';
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
@@ -650,6 +651,35 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
       code_challenge_method: 'S256',
     });
     expect(response.statusCode).toBe(400);
+  });
+  it('prunes idle installation budgets without losing concurrent reservations or late backoff', async () => {
+    await sql`INSERT INTO platform_github_budgets(installation_id,window_start,requests,blocked_until) VALUES
+      ('101',now()-interval '20 days',60,null),
+      ('102',now()-interval '19 days',60,now()+interval '1 hour'),
+      ('103',now()-interval '18 days',60,now()-interval '1 hour'),
+      ('104',now()-interval '17 days',60,null),
+      ('105',now(),60,null)`;
+    await sql.begin(async (tx) => {
+      await tx`UPDATE platform_github_budgets SET window_start=now(),requests=1 WHERE installation_id='101'`;
+      await sql.begin(async (maintenance) => {
+        await maintenance`SET LOCAL lock_timeout='250ms'`;
+        await pruneExpired(maintenance, 1);
+      });
+    });
+    const ids = async () =>
+      (await sql`SELECT installation_id FROM platform_github_budgets ORDER BY installation_id`).map(
+        (row) => row.installation_id,
+      );
+    expect(await ids()).toEqual(['101', '102', '104', '105']);
+    await pruneExpired(sql, 1);
+    await pruneExpired(sql, 1);
+    expect(await ids()).toEqual(['101', '102', '105']);
+    const late = installationBudget(sql, '103');
+    await late.defer(60000);
+    await late.defer(1000);
+    expect(await late.reserve()).toBeGreaterThan(30000);
+    expect(await installationBudget(sql, '102').reserve()).toBeGreaterThan(0);
+    expect(await installationBudget(sql, '105').reserve()).toBeGreaterThan(0);
   });
   it('skips a locked stale rate bucket and preserves its concurrently refreshed count', async () => {
     await sql`INSERT INTO rate_buckets(subject,window_start,count) VALUES ('locked:stale',now()-interval '1 hour',1)`;

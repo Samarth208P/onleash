@@ -100,7 +100,9 @@ it.skipIf(!local)(
             await tx`INSERT INTO challenges(id,request_id,kind,data,expires_at) VALUES
               (${expired},${request},'wallet','{}',now()-interval '2 hours'),(${live},${request},'wallet','{}',now()+interval '1 hour')`;
             await tx`SET LOCAL ROLE ${tx(role)}`;
-            expect(await pruneExpired(tx, 1)).toBe(1);
+            await tx`INSERT INTO platform_github_budgets(installation_id,window_start) VALUES ('11',now()-interval '15 days')`;
+            expect(await pruneExpired(tx, 1)).toBe(2);
+            expect(await tx`SELECT installation_id FROM platform_github_budgets`).toEqual([]);
             expect(await tx`SELECT id FROM challenges`).toEqual([{ id: live }]);
             await tx`SELECT id FROM platform_github_bindings FOR SHARE`;
             expect(
