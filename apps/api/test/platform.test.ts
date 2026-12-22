@@ -651,6 +651,21 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     });
     expect(response.statusCode).toBe(400);
   });
+  it('skips a locked stale rate bucket and preserves its concurrently refreshed count', async () => {
+    await sql`INSERT INTO rate_buckets(subject,window_start,count) VALUES ('locked:stale',now()-interval '1 hour',1)`;
+    await sql`INSERT INTO rate_buckets(subject,window_start,count) VALUES ('another:stale',now()-interval '30 minutes',2)`;
+    await sql.begin(async (tx) => {
+      await tx`UPDATE rate_buckets SET window_start=date_trunc('minute',now()),count=7 WHERE subject='locked:stale'`;
+      await sql.begin(async (maintenance) => {
+        await maintenance`SET LOCAL lock_timeout='250ms'`;
+        await pruneExpired(maintenance, 1);
+      });
+    });
+    expect(await sql`SELECT count FROM rate_buckets WHERE subject='another:stale'`).toEqual([]);
+    expect(await sql`SELECT count FROM rate_buckets WHERE subject='locked:stale'`).toEqual([
+      { count: 7 },
+    ]);
+  });
   it('prunes expired one-time credentials and old rate windows but keeps live ones', async () => {
     const c = await connected();
     const live = await login();

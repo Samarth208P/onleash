@@ -41,6 +41,12 @@ Each batch considers up to 100 finished result payloads and 100 expired evidence
 
 The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify old and fresh records, a locked candidate, another workspace, held records, repeat execution and foreign-key preservation. The [migration fixture](../apps/api/test/migrations.test.ts) verifies the historical acknowledgement backfill and a new successful state transition. The source report, request metadata, unresolved deliveries, evidence expiry and backup expiry still need separate cleanup. This maintenance is not currently scheduled or exposed to API callers.
 
+## Expired participant proofs and rate windows
+
+[Migration 0032](../apps/api/migrations/0032_expired_proofs.sql) indexes participant challenge expiry and rate bucket windows. The existing scheduled [credential cleanup](../apps/api/src/database.ts) now deletes participant wallet and agent challenge proofs one hour after expiry, regardless of consumption, in oldest-first bounded batches. IDs in request history and normalized verification outcomes remain available. Fresh challenges and the one-hour grace period remain intact. For rate windows, cleanup skips rows locked by concurrent requests, preserving the count when a stale bucket is refreshed.
+
+[API](../apps/api/test/api.test.ts), [platform](../apps/api/test/platform.test.ts) and [restricted role](../apps/api/test/privileges.test.ts) fixtures verify eligible proof deletion, request history preservation, bounded repeat execution, active rate counters and permission in both local and hosted grant configurations. These are local database results. Hosted migration and scheduled cleanup verification remain pending.
+
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.
