@@ -236,6 +236,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] OPS-002 · P0 · Blocked · OPS-001 — Provision staging → Requires separate hosting access. Verify no production identities, data or secrets are reused.
 - [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
 - [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.
+  - Codex · 22 December 2026 · e4ead11 · [Empty staging database](environment-boundaries.md#staging-database-rehearsal) passed migration replay and ledger checks. Populated write blocking, grants and deployment verification remain pending.
 - [ ] OPS-005 · P0 · Blocked · OPS-003, GH-003 — Validate hosted integrations → Needs registered provider apps. Exercise OAuth, passkey origin and installation callback.
 - [x] OPS-006 · P0 · Done · SEC-001 — Structure operational logs → Emit correlation ID, operation, latency and safe outcome without raw provider content.
   - Codex · 19 December 2026 · 8a92827 · [API canaries](../apps/api/test/api.test.ts) passed for route templates, latency, outcomes and server-issued IDs.
