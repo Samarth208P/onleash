@@ -99,12 +99,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
   it('resolves workspace installations for API and MCP and cancels stale dispatch', async () => {
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
-      .stubEnv(
-        'ONLEASH_GITHUB_PRIVATE_KEY',
-        generateKeyPairSync('rsa', { modulusLength: 2048 })
-          .privateKey.export({ format: 'pem', type: 'pkcs8' })
-          .toString(),
-      );
+      .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
     const paths: string[] = [];
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       if (url.endsWith('/access_tokens')) {
@@ -195,12 +190,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
   it('stops only the requested workspace, honors overlapping stops and requires the latest reviewed stop', async () => {
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
-      .stubEnv(
-        'ONLEASH_GITHUB_PRIVATE_KEY',
-        generateKeyPairSync('rsa', { modulusLength: 2048 })
-          .privateKey.export({ format: 'pem', type: 'pkcs8' })
-          .toString(),
-      );
+      .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
     const calls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       if (url.endsWith('/access_tokens')) {
@@ -401,7 +391,13 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
   });
   const enqueue = (c: { id: string; token: string }, key = randomUUID()) =>
     post('/jobs', org.api_key, { connection_id: c.id, access_token: c.token }, key);
+  // One disposable key for the mocked provider. Generating it inside each
+  // race can exhaust the test timeout before the first request even starts.
+  let githubKey: string;
   beforeAll(async () => {
+    githubKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
+      .privateKey.export({ format: 'pem', type: 'pkcs8' })
+      .toString();
     admin = connectDatabase(url!);
     await admin`CREATE SCHEMA ${admin(schema)}`;
     sql = connectDatabase(url!, schema);
@@ -872,12 +868,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
   ])('bounds concurrent proposals for a %i-call connection', async (max, expected) => {
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
-      .stubEnv(
-        'ONLEASH_GITHUB_PRIVATE_KEY',
-        generateKeyPairSync('rsa', { modulusLength: 2048 })
-          .privateKey.export({ format: 'pem', type: 'pkcs8' })
-          .toString(),
-      );
+      .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
     try {
       const c = await connected(max, ['github:repo'], 'github:acme/docs');
       await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id) VALUES (${org.organization_id},123,11,'acme/docs',1)`;
@@ -1329,12 +1320,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'Samarth208P/Leash',1,true,true)`;
       vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
         .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
-        .stubEnv(
-          'ONLEASH_GITHUB_PRIVATE_KEY',
-          generateKeyPairSync('rsa', { modulusLength: 2048 })
-            .privateKey.export({ format: 'pem', type: 'pkcs8' })
-            .toString(),
-        );
+        .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
       const calls: string[] = [];
       vi.stubGlobal('fetch', async (url: string) => {
         calls.push(url);
