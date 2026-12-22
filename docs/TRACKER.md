@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 125 of 219 tasks complete.** 94 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 126 of 219 tasks complete.** 93 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 113 | 74 |
-| P1 · Production improvements | 15 | 12 | 3 |
+| P1 · Production improvements | 15 | 13 | 2 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -320,7 +320,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] UX-013 · P0 · Blocked · UX-012 — Audit accessibility → Requires screen-reader trial. Record WCAG 2.2 AA results and fix critical journey defects.
 - [x] UX-014 · P0 · Done · UX-009 — Check visual accessibility → Verify contrast, reduced motion and non-color cues in every decision state.
   - Codex · 22 December 2026 · 3d2794d · [Chromium checks](../tests/e2e/owner.spec.ts) verified visible text, at least 4.5:1 contrast and stationary indicators for all ten approval states with reduced motion on desktop and narrow touch. Screen-reader verification remains under UX-013.
-- [ ] UX-015 · P1 · Ready · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
+- [x] UX-015 · P1 · Done · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
+  - Codex · 22 December 2026 · 5129bdd · [Chromium](../tests/e2e/owner.spec.ts) verified automatic changes, saved overrides and 4.5:1 or higher contrast for all ten decision states in both themes on desktop and narrow touch. [Workspace settings](owner-preview.md) cover the owner platform and demo.
 - [ ] UX-016 · P0 · Verification · UX-010 — Measure low-resource experience → Record interaction feedback, load time and export memory on constrained devices.
 - [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
 - [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.

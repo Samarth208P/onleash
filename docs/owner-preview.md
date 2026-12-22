@@ -6,6 +6,8 @@ Use Docker Desktop with Linux containers. Run these commands from the checkout c
 node scripts/local-up.mjs --build
 ```
 
+On **Platform** and in the guided demo, use **Workspace theme** in the header. On small screens it appears as a half-filled circle. **System** tracks device changes. **Light** and **Dark** override them across tabs in this browser. With browser storage disabled the selection lasts until the page reloads. The public website and legacy dashboard keep their own colors.
+
 Add `--github` when restarting an existing private GitHub fixture. The helper uses the project's configured volumes, stops the worker and runtime before replacing their API network, and checks service health. The five long-running services restart with Docker unless explicitly stopped. The initializer runs during Compose startup. If a service is unhealthy after a Docker restart, rerun the helper with the same fixture option.
 
 Migration 0012 allows one user to own up to three organizations. Reopen any workspace session created before the upgrade. Migration 0017 requires a verified workspace binding for GitHub actions.
