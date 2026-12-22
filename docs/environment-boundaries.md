@@ -60,3 +60,5 @@ The [service scopes](../scripts/environment.mjs) and [local Compose file](../com
 | githubSigning | `ONLEASH_GITHUB_PRIVATE_KEY` for the isolated worker |
 
 Keep the separate legacy qualification app, sample portal, chain wallets, receipt executor and prototype scheduler disabled outside their isolated configurations. If enabled, review their database, provider and signing boundaries separately. This checker does not cover those services or prove credential custody and rotation.
+
+On 22 December 2026 migration 0036 passed a staging rollback rehearsal, application, replay and readiness verification. Both restricted logins lacked DELETE on recovery history. No cleanup was applied.

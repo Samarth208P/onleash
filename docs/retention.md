@@ -84,3 +84,9 @@ The [worker cleanup](../apps/api/src/database.ts) already removes selected expir
 Registration, key rotation, pause, resume, enable and disable events become eligible after 720 hours. An unresolved job or action freezes the agent's history. For changes during work, the resolution must also be at least 720 hours old. Missing finish times or missing matching action transitions keep affected events. Connection history and unknown event types remain for separate review. This does not remove agents, public keys, connections or action evidence.
 
 [Disposable tests](../apps/api/test/platform-workflows.test.ts) cover owner and agent isolation, locks, holds, disputed actions and completion deadlines. No runtime schedule or route applies this batch.
+
+## Recovery claims
+
+[Recovery maintenance](../apps/api/src/recovery-retention.ts) previews up to 100 unsuccessful claims per account by default, with a maximum of 500. The suspended outcome records a refused request. It does not suspend the identity. Claims expire after 720 hours, subject to explicit hold clearance. Apply skips locked rows and requires maintenance access. There is no runtime endpoint or scheduled purge.
+
+[Migration 0036](../apps/api/migrations/0036_recovery_retention.sql) protects disabled identities indefinitely while their suppression is required. It rejects updates and prevents deleting recent claims or claims outside the selected account. The [account recovery test](../apps/api/test/recovery.test.ts) verifies a lost wallet still cannot sign in after cleanup. Expiring the final suppression marker requires separate proof that reactivation and backup replay risks have ended.
