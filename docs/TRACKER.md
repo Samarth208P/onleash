@@ -2,7 +2,7 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**21 December 2026 · Owner preview · 118 of 219 tasks complete.** 101 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 119 of 219 tasks complete.** 100 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
@@ -90,8 +90,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account and session tests](../apps/web/test/account-security.test.ts) and [API tests](../apps/api/test/accounts.test.ts) covered global sign-out, other accounts and dashboard invalidation.
 - [x] AUTH-008 · P0 · Done · BASE-010 — Enforce fresh proof → Sensitive identity, key and ownership changes require authentication within five minutes.
 - [ ] AUTH-009 · P0 · Blocked · AUTH-003 — Test physical wallets → Record mobile pairing, rejection and retry on real devices. Requires devices.
-- [ ] AUTH-010 · P0 · Ready · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
-  - Codex � 22 December 2026 � 7fe1bab � [Account lifecycle](account-recovery.md#export-and-delete-an-account) covers private profile export, last-owner protection, concurrent deletion and invalidation of sessions, grants and linked methods. Historical references and backup expiry remain under SEC-010.
+- [ ] AUTH-010 · P0 · Verification · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
+  - Codex · 22 December 2026 · 7fe1bab · [Account lifecycle](account-recovery.md#export-and-delete-an-account) covers private profile export, last-owner protection, concurrent deletion and invalidation of sessions, grants and linked methods. Historical references and backup expiry remain under SEC-010.
 - [ ] AUTH-011 · P0 · Verification · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
   - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
 - [ ] AUTH-012 · P0 · Ready · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
@@ -182,8 +182,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 0124f9e · [Two workspaces](../apps/api/test/platform.test.ts) with identical names retained independent grants after revocation.
 - [x] AGENT-010 · P0 · Done · GH-005, AGENT-009 — Explain approval origin → Display workspace, initiator, repository, issue, exact body, limits and expiry.
   - Codex · 19 December 2026 · 9a36319 · [Approval card](../apps/web/test/approval-guidance.test.ts) verified both initiators, exact text, repository, issue, workspace, calls left and UTC expiry.
-- [ ] AGENT-011 · P1 · Ready · AGENT-010 — Revise a comment safely → Editing requires a fresh proposal and digest. Old approval never authorizes new text.
-  - Codex � 22 December 2026 � 56aa302 � [Revision workflow](connected-workflows.md#revise-a-proposed-github-comment) and [PostgreSQL test](../apps/api/test/actions.test.ts) verify a new ID and digest, rejection of stale approvals, immutable approved text and one exact mock publication after a lost response.
+- [x] AGENT-011 · P1 · Done · AGENT-010 — Revise a comment safely → Editing requires a fresh proposal and digest. Old approval never authorizes new text.
+  - Codex · 22 December 2026 · 56aa302 · [Revision workflow](connected-workflows.md#revise-a-proposed-github-comment) and [PostgreSQL test](../apps/api/test/actions.test.ts) verify a new ID and digest, rejection of stale approvals, immutable approved text and one exact mock publication after a lost response.
 - [x] AGENT-012 · P0 · Done · AGENT-010 — Race decisions in two browsers → Only one decision commits and both sessions converge on the outcome.
   - Codex · 19 December 2026 · 9a36319 · [Chromium](../tests/e2e/owner.spec.ts) raced two isolated sessions. One decision committed and both displayed the same outcome after the losing session opened history.
 - [x] AGENT-013 · P0 · Done · AGENT-010, WORK-018 — Test changed conditions → Expiry, payload mismatch or revoked access prevents stale approval or dispatch.

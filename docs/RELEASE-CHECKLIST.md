@@ -33,9 +33,9 @@ Keep a dated entry for each rollout, including aborted attempts. Pin candidate a
 
 ## Local progress on 22 December 2026
 
-[Comment revisions](connected-workflows.md#revise-a-proposed-github-comment) · A PostgreSQL fixture verified the rejected draft stayed intact, replaying its digest failed and two competing approvals produced one revised comment at the simulated provider. Live GitHub publication remains pending.
+[Comment revisions](connected-workflows.md#revise-a-proposed-github-comment) Â· A PostgreSQL fixture verified the rejected draft stayed intact, replaying its digest failed and two competing approvals produced one revised comment at the simulated provider. Live GitHub publication remains pending.
 
-[Account lifecycle](account-recovery.md#export-and-delete-an-account) · Migration 0033 and [account tests](../apps/api/test/accounts.test.ts) cover deletion authorization, concurrent requests, last-owner checks and loss of credential access. Full erasure and backup expiry remain open.
+[Account lifecycle](account-recovery.md#export-and-delete-an-account) Â· Migration 0033 and [account tests](../apps/api/test/accounts.test.ts) cover deletion authorization, concurrent requests, last-owner checks and loss of credential access. Full erasure and backup expiry remain open.
 
 ## Local progress on 21 December 2026
 
