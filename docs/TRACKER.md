@@ -320,7 +320,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] UX-013 · P0 · Blocked · UX-012 — Audit accessibility → Requires screen-reader trial. Record WCAG 2.2 AA results and fix critical journey defects.
 - [x] UX-014 · P0 · Done · UX-009 — Check visual accessibility → Verify contrast, reduced motion and non-color cues in every decision state.
   - Codex · 22 December 2026 · 3d2794d · [Chromium checks](../tests/e2e/owner.spec.ts) verified visible text, at least 4.5:1 contrast and stationary indicators for all ten approval states with reduced motion on desktop and narrow touch. Screen-reader verification remains under UX-013.
-- [ ] UX-015 · P1 · Ready · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
+- [ ] UX-015 · P1 · In progress · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
+  - Codex · 22 December 2026 · Owner workspace and decision contrast checks.
 - [ ] UX-016 · P0 · Verification · UX-010 — Measure low-resource experience → Record interaction feedback, load time and export memory on constrained devices.
 - [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
 - [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.

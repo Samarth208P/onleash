@@ -18,6 +18,25 @@ import {
   sha256,
 } from '../../apps/api/dist/database.js';
 
+test('workspace theme follows system changes and fits narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/demo');
+  const theme = page.getByRole('combobox', { name: 'Workspace theme' });
+  await expect(theme).toHaveValue('system');
+  const demo = page.locator('.owner-demo');
+  await expect(demo).toHaveCSS('background-color', 'rgb(16, 31, 48)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await expect(theme).toHaveCSS('background-color', 'rgb(16, 31, 48)');
+  await expect(demo.locator('.owner-review small')).toHaveCSS('color', 'rgb(192, 210, 229)');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(demo).toHaveCSS('background-color', 'rgb(220, 238, 255)');
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await theme.selectOption('dark');
+  await expect(theme).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(demo).toHaveCSS('background-color', 'rgb(16, 31, 48)');
+});
+
 test('platform motion respects pointer and reduced-motion changes', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -837,7 +856,22 @@ async function approvalRace(
         'github:comment','acme/docs',42,'Visual fixture '||outcome,'fixture',outcome,now()+interval '1 hour',1
       FROM unnest(ARRAY['pending','approved','running','expired','cancelled','rejected','verified','unknown','manual_review','failed']) AS outcome`;
     await second.getByRole('button', { name: 'Refresh inbox' }).click();
+    const theme = second.getByRole('combobox', { name: 'Workspace theme' });
+    await second.emulateMedia({ colorScheme: 'dark' });
+    await expect(theme).toHaveValue('system');
+    const surface = second.locator('.desk-body');
+    await expect(surface).toHaveCSS('background-color', 'rgb(16, 31, 48)');
     await checkDecisionLabels(second);
+    await theme.selectOption('light');
+    await expect(surface).toHaveCSS('background-color', 'rgb(220, 238, 255)');
+    await checkDecisionLabels(second);
+    await theme.selectOption('dark');
+    await second.emulateMedia({ colorScheme: 'light' });
+    await expect(surface).toHaveCSS('background-color', 'rgb(16, 31, 48)');
+    await second.reload();
+    await expect(theme).toHaveValue('dark');
+    await theme.selectOption('system');
+    await expect(surface).toHaveCSS('background-color', 'rgb(220, 238, 255)');
   } finally {
     for (const [key, value] of restore) {
       if (value === undefined) delete process.env[key];

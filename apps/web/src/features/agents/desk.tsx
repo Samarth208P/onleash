@@ -7,6 +7,51 @@ import { InertiaPlugin } from 'gsap/InertiaPlugin';
 import { Logo } from '../../app/chrome';
 import './desk.css';
 
+const themeKey = 'onleash.workspaceTheme';
+
+function WorkspaceTheme() {
+  const control = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    function sync() {
+      try {
+        const value = localStorage.getItem(themeKey);
+        if (control.current)
+          control.current.value = value === 'dark' || value === 'light' ? value : 'system';
+      } catch {
+        // The native control still works when browser storage is disabled.
+      }
+    }
+    sync();
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+  return (
+    <label className="desk-theme">
+      <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
+        <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M10 2a8 8 0 0 0 0 16Z" fill="currentColor" />
+      </svg>
+      <select
+        aria-label="Workspace theme"
+        title="Workspace theme"
+        ref={control}
+        defaultValue="system"
+        onChange={(event) => {
+          try {
+            localStorage.setItem(themeKey, event.currentTarget.value);
+          } catch {
+            // CSS follows the selection for this page even without persistence.
+          }
+        }}
+      >
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  );
+}
+
 export function DeskBar({ children }: { children: ReactNode }) {
   return (
     <header className="desk-bar">
@@ -16,6 +61,7 @@ export function DeskBar({ children }: { children: ReactNode }) {
       </Link>
       <div>
         {children}
+        <WorkspaceTheme />
         <Link href="/guide">Guide ↗</Link>
       </div>
     </header>

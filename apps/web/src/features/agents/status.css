@@ -125,7 +125,7 @@
   margin: 0;
 }
 .scope-warning {
-  color: #a31624;
+  color: var(--warning, #a31624);
 }
 
 .desk .scope-card .owner-tools > .scope-controls {
@@ -138,5 +138,5 @@
   padding-inline: 10px;
 }
 .owner-area .scope-controls button.scope-warning {
-  color: #a31624;
+  color: var(--warning, #a31624);
 }
