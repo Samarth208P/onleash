@@ -62,3 +62,9 @@ The [service scopes](../scripts/environment.mjs) and [local Compose file](../com
 Keep the separate legacy qualification app, sample portal, chain wallets, receipt executor and prototype scheduler disabled outside their isolated configurations. If enabled, review their database, provider and signing boundaries separately. This checker does not cover those services or prove credential custody and rotation.
 
 On 22 December 2026 migration 0036 passed a staging rollback rehearsal, application, replay and readiness verification. Both restricted logins lacked DELETE on recovery history. No cleanup was applied.
+
+## Production rollback rehearsal
+
+22 December 2026. A temporary encrypted logical backup of the application schema restored into a network-disabled PostgreSQL instance with memory-backed storage. All 36 table counts matched the export, 36 tables had row security, all 38 foreign keys revalidated and the 11 ledger checksums matched the repository. The trial granted queue lease updates only to a test worker and session insertion only to a test API role. Both could read the ledger. Rolling back removed both trial roles and policies and restored the original runtime read check. The disposable instance and backup files were removed after verification.
+
+This tested representative database permissions only. [Vercel services](https://vercel.com/docs/services) share project environment variables. Separate worker deployment requires verified custody of the existing signing and runtime secrets. No confirmed recovery source was available. Keep the current service running and the inventory check open. Before any cutover, take a fresh backup, verify restoration and rehearse the complete deployment rollback with matching secrets and schema. No production role or application configuration changed.
