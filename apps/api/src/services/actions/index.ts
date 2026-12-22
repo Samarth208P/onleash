@@ -145,9 +145,10 @@ export function registerActions(
     const code = randomBytes(32).toString('base64url');
     const [row] = await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
  SELECT ${'pair:' + sha256(code)},c.id,least(c.expires_at,e.expires_at,now()+interval '60 seconds')
- FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
+ FROM platform_agents a JOIN platform_connections c ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
  JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
  WHERE c.id=${id} AND a.owner=${owner} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
+ FOR SHARE OF a,c,e,o,b
  RETURNING connection_id,expires_at`;
     if (!row) throw missing();
     return { ...row, code };
@@ -157,14 +158,31 @@ export function registerActions(
     const cfg = configuration();
     if (!cfg) throw denied();
     const access_token = randomBytes(32).toString('base64url');
-    const [row] = await sql`WITH consumed AS (
- DELETE FROM platform_tokens WHERE token_hash=${'pair:' + sha256(code)} AND expires_at>now() RETURNING connection_id)
- INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
- SELECT ${'mcp:' + sha256(access_token)},c.id,least(c.expires_at,e.expires_at,now()+interval '1 hour')
- FROM consumed JOIN platform_connections c ON c.id=consumed.connection_id JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
- JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
- WHERE NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
- RETURNING connection_id,expires_at`;
+    // Lock the grant before consuming the pairing code, matching account closure.
+    const pairHash = 'pair:' + sha256(code);
+    const row = await sql.begin(async (tx) => {
+      const [grant] = await tx<{ id: string; expires_at: Date }[]>`
+      SELECT c.id,least(c.expires_at,e.expires_at,clock_timestamp()+interval '1 hour') AS expires_at
+      FROM platform_agents a JOIN platform_connections c ON c.agent_id=a.id
+      JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
+      JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL
+        AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
+      JOIN platform_tokens t ON t.connection_id=c.id
+      WHERE t.token_hash=${pairHash} AND t.expires_at>clock_timestamp()
+        AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL
+        AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>clock_timestamp() AND c.used_calls<c.max_calls
+      FOR SHARE OF a,c,e,o,b FOR UPDATE OF t
+`;
+      // A failed exchange still consumes its one-use code. Deny outside the
+      // transaction so a rejected grant cannot leave a reusable code.
+      const [consumed] = await tx`DELETE FROM platform_tokens
+        WHERE token_hash=${pairHash} AND expires_at>clock_timestamp() RETURNING connection_id`;
+      if (!grant || consumed?.connection_id !== grant.id) return;
+      const [issued] = await tx`INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
+        VALUES (${'mcp:' + sha256(access_token)},${grant.id},${grant.expires_at})
+        RETURNING connection_id,expires_at`;
+      return issued;
+    });
     if (!row) throw denied();
     return { ...row, access_token };
   });

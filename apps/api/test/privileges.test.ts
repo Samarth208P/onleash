@@ -208,6 +208,13 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
             await tx`SELECT singleton FROM platform_action_cursor FOR UPDATE`;
             await tx`SELECT id FROM platform_actions WHERE NOT workspace_suspended(organization_id) FOR UPDATE SKIP LOCKED`;
           } else {
+            await tx`SELECT t.token_hash FROM platform_agents a
+              JOIN platform_connections c ON c.agent_id=a.id
+              JOIN platform_events e ON e.id=c.event_id
+              JOIN organizations o ON o.id=e.organization_id
+              JOIN platform_github_bindings b ON b.organization_id=o.id
+              JOIN platform_tokens t ON t.connection_id=c.id
+              FOR SHARE OF a,c,e,o,b FOR UPDATE OF t`;
             await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (gen_random_uuid(),'Fixture','fixture')`;
           }
           await tx`RESET ROLE`;

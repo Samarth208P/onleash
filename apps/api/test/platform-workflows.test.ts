@@ -1,3 +1,4 @@
+import { duringRevocation } from './during-revocation.js';
 import { agentAuditRetention, connectionAuditRetention } from '../src/agent-audit-retention.js';
 import { usageRetention } from '../src/usage-retention.js';
 import { researchRetention } from '../src/research-retention.js';
@@ -98,6 +99,35 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       .access_token as string;
     return { id, agent_id: agent.id as string, token };
   }
+  it.each(['pair', 'exchange'])('rejects MCP %s during revocation', async (operation) => {
+    vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+      .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+      .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
+    try {
+      const grant = await connected(5, ['github:repo'], 'github:acme/first');
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments)
+        VALUES (${org.organization_id},123,11,'acme/first',1,true,true)`;
+      const pair = () => post('/owner/connections/' + grant.id + '/mcp-pair', ownerToken);
+      const code = operation === 'exchange' ? (await pair()).json().code : undefined;
+      if (operation === 'exchange') expect(code).toBeTruthy();
+      const status = await duringRevocation(
+        sql,
+        grant.id,
+        async () =>
+          (await (operation === 'pair' ? pair() : post('/mcp/exchange', ownerToken, { code })))
+            .statusCode,
+      );
+      expect(
+        await sql`SELECT 1 FROM platform_tokens WHERE connection_id=${grant.id} AND token_hash LIKE 'pair:%'`,
+      ).toHaveLength(0);
+      expect(status).toBe(operation === 'pair' ? 404 : 403);
+      expect(
+        await sql`SELECT 1 FROM platform_tokens WHERE connection_id=${grant.id} AND token_hash LIKE 'mcp:%'`,
+      ).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('resolves workspace installations for API and MCP and cancels stale dispatch', async () => {
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
@@ -137,7 +167,12 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         key_control: 'managed_runtime',
         paired_assistant: false,
       });
-      const { access_token } = (await post('/mcp/exchange', ownerToken, { code })).json();
+      const exchanges = await Promise.all([
+        post('/mcp/exchange', ownerToken, { code }),
+        post('/mcp/exchange', ownerToken, { code }),
+      ]);
+      expect(exchanges.map((r) => r.statusCode).sort()).toEqual([200, 403]);
+      const { access_token } = exchanges.find((r) => r.statusCode === 200)!.json();
       expect(await profile()).toMatchObject({
         key_control: 'managed_runtime',
         paired_assistant: true,
