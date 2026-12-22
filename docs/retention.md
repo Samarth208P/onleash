@@ -102,3 +102,7 @@ Registration, key rotation, pause, resume, enable and disable events become elig
 Grant and revocation events must each be at least 720 hours old. The grant must also have expired or been revoked at least 720 hours ago. Outstanding work on the grant blocks deletion. The last resolution of every job and action on that grant must be at least 720 hours old, even for work started after the grant event.
 
 [Disposable tests](../apps/api/test/platform-workflows.test.ts) verify that another workspace's evidence survives for the same agent. Current grants, revocation markers and the underlying connection records remain in place. No scheduled cleanup runs.
+
+## Qualification setup steps
+
+The [maintenance batch](../apps/api/src/qualification-retention.ts) targets one workspace and previews by default. Apply only after clearing holds. It removes duplicate wallet, challenge and provisioning steps when the registered agent exists, the request and latest run completed, the step and completion are at least 336 hours old and no run is active. Approval and observation data have separate reconciliation needs. The [fixture](../apps/api/test/qualification-retention.test.ts) verifies row limits, locking, age, workspace scope, repeat runs and preservation of the agent record.

@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+22 December 2026 · Codex · SEC-010 and BASE-009 remain open. [Qualification steps](retention.md#qualification-setup-steps) passed at 8873e8c. The [isolated rollback](environment-boundaries.md#production-rollback-rehearsal) verified the historical database only.
+
 22 December 2026 · Codex · AGENT-005, AGENT-006 and DATA-006. At 586381e, 35 tests passed across platform, runtime and agent suites. The [rotation and historical evidence trial](agent-platform.md#external-key-continuity) used disposable keys, loopback HTTP and synthetic incident windows. Production key custody and recovery remain open.
 
 22 December 2026 · Codex · INT-004 and INT-005. The [local webhook trial](organization-quickstart.md#local-webhook-trial) at 49f4582 passed three receiver and recovery scenarios. The test used loopback HTTP with disposable consent and signing keys. A second developer integration and live delivery remain separate checks.

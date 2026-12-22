@@ -47,6 +47,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
   - Codex · 19 December 2026 · 4190974 · [Inventory checks](environment-boundaries.md) passed with synthetic inputs. Verify actual hosted origins, databases and credential namespaces before closing.
   - Codex · 22 December 2026 · 44d5f5d · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) found distinct public signing keys. Inventory validation failed on missing staging. Hosted grants and database bindings remain unverified.
+  - Partial · Codex · 22 December 2026 · [Database rollback rehearsal](environment-boundaries.md#production-rollback-rehearsal) passed. Production runtime credentials still share one project slot.
 - [x] BASE-010 · P0 · Done · BASE-001 — Document architecture and gates → [Architecture](architecture/README.md), [roadmap](ROADMAP.md) and [release gates](RELEASE-CHECKLIST.md) trace consent through dispatch, evidence and release.
 - [x] BASE-011 · P1 · Done · BASE-001 — Review deprecated dependencies → Trace seven connector warnings, document upgrade path and test wallet compatibility.
   - Codex · 22 December 2026 · b9c2a15 · [Wallet dependency review](change-review.md#wallet-connector-review-on-22-december-2026) traces all seven warnings and the upgrade path. Chromium verified injected sign-in after refusal and retry. Physical pairing remains under AUTH-009.
@@ -231,6 +232,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 22 December 2026 · 960cced · [Lifecycle audit expiry](retention.md#agent-lifecycle-history) passed isolated owner, concurrency and resolution tests. Connection history and backup expiry remain open.
   - Partial · Codex · 22 December 2026 · 11a565f · [Recovery history](retention.md#recovery-claims) passed aged claim, account scope and suppression tests. Staging verified ledger 0036 and restricted grants.
   - Partial · Codex · 22 December 2026 · c3ae2dd · [Closed grant history](retention.md#closed-grant-history) passed hold, cross-workspace and completion checks. Remaining audit classes and backup expiry stay open.
+  - Partial · Codex · 22 December 2026 · 8873e8c · [Qualification setup cleanup](retention.md#qualification-setup-steps) passed on disposable PostgreSQL. Approval reconciliation and other audit classes remain open.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.
