@@ -21,6 +21,10 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 - Backup expiry can lag live deletion by up to seven days. Restore into isolation with dispatch disabled. Reapply revocations, deletion requests and expired deadlines before restoring access. Check counts and unresolved operations using the [restore procedure](local-operations.md). Keep a minimal deletion record until every affected backup has expired.
 - Downloaded files, public chain records and GitHub posts are outside database cleanup. Explain their separate control to the owner. Never promise removal of public history.
 
+## Batch limits
+
+[Scheduled cleanup](../apps/api/src/database.ts) accepts 1 to 1,000 rows per collection, with a default of 1,000. The operator batches below accept 1 to 500 per collection and default to a preview of 100. Individual collections can impose a smaller limit. Cascading deletions can affect additional rows. [Input checks](../apps/api/test/retention-options.test.ts) reject null, fractional and oversized limits before SQL runs. Applying a maintenance batch requires explicit hold clearance.
+
 ## Workspace maintenance rehearsal
 
 The [team retention batch](../apps/api/src/team-retention.ts) defaults to a count-only preview. It considers invitations and transfers 336 hours after expiry and team history 720 hours after creation. Each transaction targets one workspace, at most 100 invitations and 100 history entries by default, plus one transfer. The maximum per collection is 500. An apply call requires explicit confirmation that no hold applies. Locked candidates are skipped. Repeat the preview after outstanding transactions finish.
