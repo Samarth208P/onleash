@@ -454,7 +454,16 @@ export function registerPlatform(
     return sql.begin(async (tx) => {
       const [row] = await tx<
         { connection_id: string; redirect_uri: string; code_challenge: string; expires_at: Date }[]
-      >`SELECT c.connection_id,s.redirect_uri,s.code_challenge,g.expires_at FROM platform_codes c JOIN platform_connect_sessions s ON s.id=c.session_id JOIN platform_connections g ON g.id=c.connection_id JOIN platform_events e ON e.id=g.event_id JOIN platform_agents a ON a.id=g.agent_id WHERE c.code_hash=${sha256(input.code)} AND c.consumed_at IS NULL AND c.expires_at>now() AND e.organization_id=${org} AND e.closed_at IS NULL AND g.revoked_at IS NULL AND g.expires_at>now() AND a.disabled_at IS NULL AND a.paused_at IS NULL FOR UPDATE OF c`;
+      >`SELECT c.connection_id,s.redirect_uri,s.code_challenge,least(g.expires_at,e.expires_at) AS expires_at
+        FROM platform_agents a JOIN platform_connections g ON g.agent_id=a.id
+        JOIN platform_events e ON e.id=g.event_id
+        JOIN platform_codes c ON c.connection_id=g.id
+        JOIN platform_connect_sessions s ON s.id=c.session_id
+        WHERE c.code_hash=${sha256(input.code)} AND c.consumed_at IS NULL AND c.expires_at>clock_timestamp()
+          AND e.organization_id=${org} AND e.closed_at IS NULL AND g.revoked_at IS NULL
+          AND least(g.expires_at,e.expires_at)>clock_timestamp()
+          AND a.disabled_at IS NULL AND a.paused_at IS NULL
+        FOR SHARE OF a,g,e FOR UPDATE OF c`;
       if (
         !row ||
         row.redirect_uri !== input.redirect_uri ||
