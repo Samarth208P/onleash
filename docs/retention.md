@@ -106,3 +106,9 @@ Grant and revocation events must each be at least 720 hours old. The grant must 
 ## Qualification setup steps
 
 The [maintenance batch](../apps/api/src/qualification-retention.ts) targets one workspace and previews by default. Apply only after clearing holds. It removes duplicate wallet, challenge and provisioning steps when the registered agent exists, the request and latest run completed, the step and completion are at least 336 hours old and no run is active. Approval and observation data have separate reconciliation needs. The [fixture](../apps/api/test/qualification-retention.test.ts) verifies row limits, locking, age, workspace scope, repeat runs and preservation of the agent record.
+
+## Dispatch history
+
+[Dispatch maintenance](../apps/api/src/dispatch-retention.ts) previews one workspace or the global scope. Only an explicitly cleared hold allows deletion. Each batch counts complete stop and reviewed resume pairs, up to 500 pairs. Both records must be at least 720 hours old with a newer decision in that scope. A running action, uncertain outcome or pending review freezes cleanup in its scope and globally. The latest decision remains authoritative under the suppression policy. The maintenance role needs delete privileges. Runtime roles keep read access only.
+
+The [PostgreSQL fixture](../apps/api/test/platform-workflows.test.ts) exercises workspace separation, global stops, the latest resume, locked pairs, batch limits, manual review and repeated cleanup.
