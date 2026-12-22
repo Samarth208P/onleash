@@ -1,3 +1,4 @@
+import { recoveryRetention } from '../src/recovery-retention.js';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
@@ -92,6 +93,35 @@ describe.skipIf(!url)('Account recovery', () => {
         { outcome: 'disabled', proof: 'github' },
       ]);
       await expect(sql`DELETE FROM platform_recovery_events`).rejects.toThrow();
+      const account = initial.owner_id;
+      const apply = () => recoveryRetention(sql, account, { mode: 'apply', hold: false, batch: 1 });
+      const first = randomUUID();
+      await sql`INSERT INTO platform_recovery_events(id,account_id,lost,proof,outcome,created_at) VALUES
+        (${first},${account},'wallet',null,'suspended',now()-interval '721 hours'),
+        (gen_random_uuid(),${account},'wallet',null,'suspended',now()-interval '720 hours'),
+        (gen_random_uuid(),${account},'github','wallet','disabled',now()-interval '721 hours'),
+        (gen_random_uuid(),${other.owner_id},'wallet',null,'suspended',now()-interval '721 hours')`;
+      await expect(recoveryRetention(sql, account, { mode: 'apply' })).rejects.toThrow('hold');
+      await expect(recoveryRetention(sql, account, { batch: 0 })).rejects.toThrow('batch');
+      await expect(sql`DELETE FROM platform_recovery_events WHERE id=${first}`).rejects.toThrow();
+      await expect(
+        sql.begin(async (tx) => {
+          await tx`SELECT set_config('onleash.recovery_retention',${account},true)`;
+          await tx`DELETE FROM platform_recovery_events WHERE outcome='disabled' AND lost='github'`;
+        }),
+      ).rejects.toMatchObject({ code: '23514' });
+      expect(await recoveryRetention(sql, account)).toEqual({ applied: false, claims: 2 });
+      await sql.begin(async (tx) => {
+        await tx`SELECT id FROM platform_recovery_events WHERE id=${first} FOR UPDATE`;
+        expect((await apply()).claims).toBe(1);
+        expect((await apply()).claims).toBe(0);
+      });
+      expect((await apply()).claims).toBe(1);
+      expect((await recoveryRetention(sql, other.owner_id)).claims).toBe(1);
+      expect(
+        await sql`SELECT id FROM platform_recovery_events WHERE account_id=${account}`,
+      ).toHaveLength(4);
+      expect((await login()).statusCode).toBe(403);
     } finally {
       vi.unstubAllGlobals();
       await app.close();
