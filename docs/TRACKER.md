@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 124 of 219 tasks complete.** 95 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 125 of 219 tasks complete.** 94 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 113 | 74 |
-| P1 · Production improvements | 15 | 11 | 4 |
+| P1 · Production improvements | 15 | 12 | 3 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -355,8 +355,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] INT-005 · P0 · Verification · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
 - [ ] INT-006 · P0 · Blocked · INT-001, INT-002 — Run independent integration → A second developer connects an app from docs without private implementation guidance.
 - [ ] INT-007 · P0 · Verification · INT-006, GH-012 — Verify receiver behavior → Receiver verifies receipt evidence and denies a new operation after revocation.
-- [ ] INT-008 · P1 · In progress · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.
-  - Codex · 22 December 2026 · Independent HTTP binding fixture.
+- [x] INT-008 · P1 · Done · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.
+  - Codex · 22 December 2026 · 8117245 · Four tests passed. The [HTTP fixture](../packages/a2a/test/http.test.ts) observed discovery without authority, explicit messaging and both disconnects. The [JSON-RPC fixture](../packages/a2a/test/card.test.ts) covered the second binding.
 - [ ] INT-009 · P1 · Ready · INT-006 — Publish integration guide → Examples cover scoped server keys, pairing, revocation, error handling and support.
 
 ## 11 · Quality and launch
