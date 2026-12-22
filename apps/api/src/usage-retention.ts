@@ -1,15 +1,13 @@
+import { retentionOptions, type RetentionOptions } from './retention-options.js';
 import type { Database } from './database.js';
 
 // Operator-only. The API and worker have no DELETE grant on the ledger.
 export async function usageRetention(
   sql: Database,
   organization: string,
-  options: { mode?: 'preview' | 'apply'; batch?: number; hold?: boolean } = {},
+  options: RetentionOptions = {},
 ) {
-  const { mode = 'preview', batch = 100, hold = true } = options;
-  if (!Number.isInteger(batch) || batch < 1 || batch > 500) throw Error('Invalid retention batch');
-  const apply = mode === 'apply';
-  if (apply && hold !== false) throw Error('Workspace hold review required');
+  const { apply, batch } = retentionOptions(options, 'Workspace');
   return sql.begin(async (tx) => {
     if (apply) {
       const [access] =

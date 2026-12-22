@@ -1,3 +1,4 @@
+import { retentionOptions, type RetentionOptions } from './retention-options.js';
 import type { Database } from './database.js';
 
 // Maintenance only. No HTTP route, worker schedule or runtime privilege changes.
@@ -5,13 +6,10 @@ import type { Database } from './database.js';
 export async function teamRetention(
   sql: Database,
   organization: string,
-  options: { mode?: 'preview' | 'apply'; batch?: number; hold?: boolean } = {},
+  options: RetentionOptions = {},
 ) {
-  const { mode = 'preview', batch = 100, hold = true } = options;
-  if (!Number.isInteger(batch) || batch < 1 || batch > 500) throw Error('Invalid retention batch');
-  if (mode === 'apply' && hold !== false) throw Error('Workspace hold review required');
+  const { apply, batch } = retentionOptions(options, 'Workspace');
   return sql.begin(async (tx) => {
-    const apply = mode === 'apply';
     const lock = apply ? tx`FOR UPDATE SKIP LOCKED` : tx``;
     const invites = await tx<{ id: string }[]>`SELECT id FROM platform_invitations
  WHERE organization_id=${organization} AND expires_at <= now()-interval '336 hours'
