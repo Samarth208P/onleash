@@ -38,7 +38,7 @@ With migration 0012 an owner can create up to three workspaces. The creation tra
 
 ### Invite a teammate
 
-1. Ask the recipient to sign in and share their account ID from **Developer tools → Your organizations**. No integration key is needed.
+1. Ask the recipient to sign in and share their account ID from **Workspaces → Your organizations**. No integration key is needed.
 2. Open **Manage team**, paste the ID and select a role. Owners can invite members or admins. Admins can invite members. Five seats include the owner and pending invitations.
 3. Copy the private link before closing the panel. Share it directly with the recipient. It expires after 24 hours. Cancel and reissue a lost link.
 4. The recipient opens the link while signed in, reviews the workspace name and role, then chooses **Accept invitation**. If sign-in loses the link, open it again after signing in.
@@ -51,7 +51,7 @@ The personal session authenticates GET and POST `/v1/platform/organizations/:id/
 
 ### Transfer ownership or change workspace settings
 
-Use **Developer tools → Your organizations**. Sign out and back in if the last sign-in was five minutes ago or longer. Only personal sessions can change ownership, workspace settings and integration keys.
+Use **Workspaces → Your organizations**. Sign out and back in if the last sign-in was five minutes ago or longer. Only personal sessions can change ownership, workspace settings and integration keys.
 
 1. In **Manage team**, the owner chooses **Offer ownership** beside an existing member or admin. Only one offer can be pending. It expires in five minutes. The owner can cancel and the recipient can decline.
 2. The recipient signs in, chooses **Refresh organizations**, verifies the workspace and sender, and explicitly accepts. The recipient must own fewer than three active workspaces. A removed recipient cannot use an old offer after rejoining.

@@ -313,8 +313,24 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
     </main>
   );
 }
-const sections = ['Home', 'Agents', 'Approvals', 'Activity', 'Settings', 'Developer tools'];
-const routes = ['owner-home', 'agents', 'approvals', 'activity', 'settings', 'developers'];
+const sections = [
+  'Home',
+  'Agents',
+  'Approvals',
+  'Activity',
+  'Settings',
+  'Workspaces',
+  'Developer tools',
+];
+const routes = [
+  'owner-home',
+  'agents',
+  'approvals',
+  'activity',
+  'settings',
+  'workspaces',
+  'developers',
+];
 function OwnerNotices({
   revision,
   view,
@@ -403,7 +419,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
   useEffect(() => {
     function navigate() {
       const index = window.location.hash.startsWith('#invite=')
-        ? routes.indexOf('developers')
+        ? routes.indexOf('workspaces')
         : routes.indexOf(window.location.hash.slice(1));
       const reviews = window.location.hash === '#reviews';
       setReviewsFirst(reviews);
@@ -424,7 +440,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
   return (
     <div className="desk-body">
       <nav className="desk-nav" aria-label="Owner workspace">
-        {sections.map((name, i) => (
+        {sections.slice(0, routes.indexOf('developers')).map((name, i) => (
           <a key={name} href={'#' + routes[i]} aria-current={i === view ? 'page' : undefined}>
             {name}
           </a>
@@ -498,9 +514,15 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                   >
                     Create research agent
                   </button>
-                  <button type="button" className="btn small" onClick={() => setDialog('register')}>
-                    Register agent
-                  </button>
+                  {!home && (
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => setDialog('register')}
+                    >
+                      Register agent
+                    </button>
+                  )}
                 </div>
               </div>
               {view === 1 && (
@@ -521,11 +543,12 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                   <img src="/art/pass.webp" alt="" width="76" height="92" />
                   <h3>No agents yet</h3>
                   <p>
-                    Create a managed research agent or register an external agent with a signing
-                    key. Then open a workspace invitation to choose its permissions.
+                    {home
+                      ? 'Create a research agent, then open a workspace invitation to choose its permissions.'
+                      : 'Create a research agent or register an external agent with a signing key.'}
                   </p>
                   <a className="desk-inline" href={home ? '#agents' : '/demo'}>
-                    {home ? 'See pairing instructions' : 'Try the guided demo'} ↗
+                    {home ? 'Explore agent setup' : 'Try the guided demo'} ↗
                   </a>
                 </div>
               ) : (
@@ -568,10 +591,27 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
         </>
       )}
       {view === 4 && <AccountSecurity />}
-      {view === 5 && (
+      {view === routes.indexOf('workspaces') && (
         <>
-          <ServiceReadiness />
+          <a className="desk-inline" href="#developers">
+            Developer tools
+          </a>
           <OwnedOrganizations />
+        </>
+      )}
+      {view === routes.indexOf('developers') && (
+        <>
+          <a className="desk-inline" href="#workspaces">
+            Manage workspaces
+          </a>
+          <ServiceReadiness />
+          <PairingGuide />
+          <a
+            className="desk-inline"
+            href="https://github.com/Samarth208P/onleash/tree/main/examples/integrations"
+          >
+            Integration examples
+          </a>
         </>
       )}
     </div>

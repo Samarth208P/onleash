@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 120 of 219 tasks complete.** 99 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 121 of 219 tasks complete.** 98 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 111 | 76 |
-| P1 · Production improvements | 15 | 9 | 6 |
+| P1 · Production improvements | 15 | 10 | 5 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -312,7 +312,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
 - [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.
 - [ ] UX-019 · P0 · Ready · OPS-017 — Publish help and support → Provide recovery guidance, known limits and a working contact for each critical flow.
-- [ ] UX-020 · P1 · Ready · UX-001 — Separate developer navigation → Owner onboarding stays free of technical setup and developer examples remain discoverable.
+- [x] UX-020 · P1 · Done · UX-001 — Separate developer navigation → Owner onboarding stays free of technical setup and developer examples remain discoverable.
+  - Codex · 22 December 2026 · daf54b4 · [Chromium journeys](../tests/e2e/owner.spec.ts) cover Home, Workspaces, developer examples, invitation acceptance, external registration and workspace switching. All nine passed on disposable PostgreSQL.
 
 ## 10a · Evidence and analytics
 

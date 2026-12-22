@@ -96,7 +96,7 @@ export function JoinTeam({ account, reload }: { account: string; reload: () => P
                   return;
                 }
                 setInvite(null);
-                location.replace('#developers');
+                location.replace('#workspaces');
                 setMessage('Joined ' + invite.name + '.');
                 await reload();
               } finally {
