@@ -1,12 +1,11 @@
+import { retentionOptions, type RetentionOptions } from './retention-options.js';
 import type { Database } from './database.js';
-
-type Options = { mode?: 'preview' | 'apply'; batch?: number; hold?: boolean };
 
 export function agentAuditRetention(
   sql: Database,
   owner: string,
   agent: string,
-  options: Options = {},
+  options: RetentionOptions = {},
 ) {
   return retainHistory(sql, owner, agent, options);
 }
@@ -16,7 +15,7 @@ export async function connectionAuditRetention(
   owner: string,
   agent: string,
   organization: string,
-  options: Options & { workspaceHold?: boolean } = {},
+  options: RetentionOptions & { workspaceHold?: boolean } = {},
 ) {
   if (!organization) throw Error('Workspace required');
   if (options.mode === 'apply' && options.workspaceHold !== false)
@@ -28,13 +27,10 @@ async function retainHistory(
   sql: Database,
   owner: string,
   agent: string,
-  options: Options,
+  options: RetentionOptions,
   organization?: string,
 ) {
-  const { mode = 'preview', batch = 100, hold = true } = options;
-  if (!Number.isInteger(batch) || batch < 1 || batch > 500) throw Error('Invalid retention batch');
-  const apply = mode === 'apply';
-  if (apply && hold !== false) throw Error('Agent hold review required');
+  const { apply, batch } = retentionOptions(options, 'Agent');
   return sql.begin(async (tx) => {
     // A closed grant covers all work authorized by it, including later jobs.
     const scope = organization

@@ -1,3 +1,4 @@
+import { validateBatch } from './retention-options.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import postgres, { type TransactionSql } from 'postgres';
@@ -217,6 +218,7 @@ export async function rateLimit(sql: Database, subject: string, limit: number) {
  * Connections, decisions and events are history and are never pruned here.
  */
 export async function pruneExpired(sql: Database | TransactionSql, batch = 1000) {
+  validateBatch(batch, 1000);
   const grace = sql`now() - interval '1 hour'`;
   const counts = [
     await sql`DELETE FROM challenges WHERE id IN (SELECT id FROM challenges WHERE expires_at < ${grace} ORDER BY expires_at,id LIMIT ${batch} FOR UPDATE SKIP LOCKED)`,
