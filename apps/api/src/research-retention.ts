@@ -1,15 +1,13 @@
+import { retentionOptions, type RetentionOptions } from './retention-options.js';
 import type { Database } from './database.js';
 
 // Maintenance only. Never expose the hold decision through an HTTP request.
 export async function researchRetention(
   sql: Database,
   organization: string,
-  options: { mode?: 'preview' | 'apply'; batch?: number; hold?: boolean } = {},
+  options: RetentionOptions = {},
 ) {
-  const { mode = 'preview', batch = 100, hold = true } = options;
-  if (!Number.isInteger(batch) || batch < 1 || batch > 500) throw Error('Invalid retention batch');
-  const apply = mode === 'apply';
-  if (apply && hold !== false) throw Error('Workspace hold review required');
+  const { apply, batch } = retentionOptions(options, 'Workspace');
   return sql.begin(async (tx) => {
     if (apply) {
       const [access] =

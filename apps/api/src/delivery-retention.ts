@@ -1,3 +1,4 @@
+import { retentionOptions, type RetentionOptions } from './retention-options.js';
 import type { Database } from './database.js';
 
 // Maintenance only. Successful delivery no longer needs its transport payload.
@@ -6,12 +7,9 @@ import type { Database } from './database.js';
 export async function deliveryRetention(
   sql: Database,
   organization: string,
-  options: { mode?: 'preview' | 'apply'; batch?: number; hold?: boolean } = {},
+  options: RetentionOptions = {},
 ) {
-  const { mode = 'preview', batch = 100, hold = true } = options;
-  if (!Number.isInteger(batch) || batch < 1 || batch > 500) throw Error('Invalid retention batch');
-  const apply = mode === 'apply';
-  if (apply && hold !== false) throw Error('Workspace hold review required');
+  const { apply, batch } = retentionOptions(options, 'Workspace');
   return sql.begin(async (tx) => {
     const deliveries = await tx<{ id: string }[]>`SELECT b.id FROM outbox b
       JOIN agent_requests r ON r.id=b.request_id

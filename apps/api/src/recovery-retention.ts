@@ -1,14 +1,12 @@
+import { retentionOptions, type RetentionOptions } from './retention-options.js';
 import type { Database } from './database.js';
 
 export async function recoveryRetention(
   sql: Database,
   account: string,
-  options: { mode?: 'preview' | 'apply'; batch?: number; hold?: boolean } = {},
+  options: RetentionOptions = {},
 ) {
-  const { mode = 'preview', batch = 100, hold = true } = options;
-  if (!Number.isInteger(batch) || batch < 1 || batch > 500) throw Error('Invalid retention batch');
-  const apply = mode === 'apply';
-  if (apply && hold !== false) throw Error('Account hold review required');
+  const { apply, batch } = retentionOptions(options, 'Account');
   return sql.begin(async (tx) => {
     if (apply) {
       const [access] =
