@@ -454,7 +454,16 @@ export function registerPlatform(
     return sql.begin(async (tx) => {
       const [row] = await tx<
         { connection_id: string; redirect_uri: string; code_challenge: string; expires_at: Date }[]
-      >`SELECT c.connection_id,s.redirect_uri,s.code_challenge,g.expires_at FROM platform_codes c JOIN platform_connect_sessions s ON s.id=c.session_id JOIN platform_connections g ON g.id=c.connection_id JOIN platform_events e ON e.id=g.event_id JOIN platform_agents a ON a.id=g.agent_id WHERE c.code_hash=${sha256(input.code)} AND c.consumed_at IS NULL AND c.expires_at>now() AND e.organization_id=${org} AND e.closed_at IS NULL AND g.revoked_at IS NULL AND g.expires_at>now() AND a.disabled_at IS NULL AND a.paused_at IS NULL FOR UPDATE OF c`;
+      >`SELECT c.connection_id,s.redirect_uri,s.code_challenge,least(g.expires_at,e.expires_at) AS expires_at
+        FROM platform_agents a JOIN platform_connections g ON g.agent_id=a.id
+        JOIN platform_events e ON e.id=g.event_id
+        JOIN platform_codes c ON c.connection_id=g.id
+        JOIN platform_connect_sessions s ON s.id=c.session_id
+        WHERE c.code_hash=${sha256(input.code)} AND c.consumed_at IS NULL AND c.expires_at>clock_timestamp()
+          AND e.organization_id=${org} AND e.closed_at IS NULL AND g.revoked_at IS NULL
+          AND least(g.expires_at,e.expires_at)>clock_timestamp()
+          AND a.disabled_at IS NULL AND a.paused_at IS NULL
+        FOR SHARE OF a,g,e FOR UPDATE OF c`;
       if (
         !row ||
         row.redirect_uri !== input.redirect_uri ||
@@ -522,14 +531,21 @@ export function registerPlatform(
   app.post<{ Params: { id: string } }>(prefix + '/owner/connections/:id/token', async (request) => {
     const who = await owner(request.headers.authorization),
       id = uuid.parse(request.params.id);
-    const [c] = await sql<
-      { expires_at: Date }[]
-    >`SELECT c.expires_at FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL AND c.expires_at>now() AND c.used_calls<c.max_calls`;
-    if (!c) throw missing();
-    const token = secret(),
-      expires = new Date(Math.min(c.expires_at.getTime(), Date.now() + 3600000));
-    await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES (${sha256(token)},${id},${expires})`;
-    return { access_token: token, connection_id: id, expires_at: expires };
+    const token = secret();
+    // Keep the eligibility check and issuance under the same locks. Account
+    // closure disables the agent before revoking its connections.
+    const [issued] = await sql<{ expires_at: Date }[]>`
+      INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
+      SELECT ${sha256(token)},c.id,least(c.expires_at,e.expires_at,clock_timestamp()+interval '1 hour')
+      FROM platform_agents a JOIN platform_connections c ON c.agent_id=a.id
+      JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
+      WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND a.paused_at IS NULL
+        AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL
+        AND least(c.expires_at,e.expires_at)>clock_timestamp() AND c.used_calls<c.max_calls
+      FOR SHARE OF a,c,e,o
+      RETURNING expires_at`;
+    if (!issued) throw missing();
+    return { access_token: token, connection_id: id, expires_at: issued.expires_at };
   });
   // Revokes one connection token (RFC 7009 style): always succeeds, so callers learn nothing
   // about tokens that are unknown, expired or belong to another organization.

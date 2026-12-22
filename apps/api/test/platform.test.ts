@@ -1,3 +1,4 @@
+import { duringRevocation } from './during-revocation.js';
 import { inspectHistoricalProof, verifyProof } from '@leash/agent';
 import { trialRotation } from './rotation-client.js';
 import { installationBudget } from '../src/services/actions/budget.js';
@@ -93,6 +94,64 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     expect(credential.statusCode, credential.body).toBe(200);
     return { id, a, e, token: credential.json().access_token as string };
   }
+  it('waits for an in-flight revocation before issuing an owner token', async () => {
+    const grant = await connected();
+    expect(
+      await duringRevocation(
+        sql,
+        grant.id,
+        async () => (await post(`/owner/connections/${grant.id}/token`, ownerToken, {})).statusCode,
+      ),
+    ).toBe(404);
+    expect(await sql`SELECT 1 FROM platform_tokens WHERE connection_id=${grant.id}`).toHaveLength(
+      1,
+    );
+  });
+
+  it('waits for an in-flight revocation before exchanging a handoff code', async () => {
+    const grant = await connected();
+    const verifier = randomBytes(32).toString('base64url');
+    const session = (
+      await post('/connect-sessions', org.api_key, {
+        event_id: grant.e.id,
+        role: 'Researcher',
+        redirect_uri: grant.e.redirect_uri,
+        state: randomBytes(32).toString('base64url'),
+        code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method: 'S256',
+      })
+    ).json();
+    const consent = await post('/connections', ownerToken, {
+      agent_id: grant.a.id,
+      event_id: grant.e.id,
+      role: 'Researcher',
+      max_calls: 2,
+      consent: true,
+      session_id: session.id,
+    });
+    const code = new URL(consent.json().redirect_to).searchParams.get('code');
+    expect(
+      await duringRevocation(
+        sql,
+        grant.id,
+        async () =>
+          (
+            await post('/exchange', org.api_key, {
+              code,
+              code_verifier: verifier,
+              redirect_uri: grant.e.redirect_uri,
+            })
+          ).statusCode,
+      ),
+    ).toBe(403);
+    expect(await sql`SELECT 1 FROM platform_tokens WHERE connection_id=${grant.id}`).toHaveLength(
+      1,
+    );
+    expect(
+      await sql`SELECT 1 FROM platform_codes WHERE session_id=${session.id} AND consumed_at IS NULL`,
+    ).toHaveLength(1);
+  });
+
   it('serializes the last connected-agent seat and reuses a seat across events', async () => {
     const grants = [];
     for (let i = 0; i < 4; i++) grants.push(await connected());

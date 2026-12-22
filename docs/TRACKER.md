@@ -96,6 +96,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] AUTH-010 · P0 · Verification · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
   - Codex · 22 December 2026 · 7fe1bab · [Account lifecycle](account-recovery.md#export-and-delete-an-account) covers private profile export, last-owner protection, concurrent deletion and invalidation of sessions, grants and linked methods. Historical references and backup expiry remain under SEC-010.
   - Codex · 22 December 2026 · fae3616 · [Credential checks](account-recovery.md#export-and-delete-an-account) confirmed a retained passkey cannot sign back in and an unredeemed handoff code disappears. Suppression review and backup expiry remain open.
+  - Codex · 22 December 2026 · bc7fada · [Concurrent revocation](account-recovery.md#revocation-during-issuance) prevented owner, handoff and MCP credential issuance.
 - [ ] AUTH-011 · P0 · Verification · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
   - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
 - [ ] AUTH-012 · P0 · Ready · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.

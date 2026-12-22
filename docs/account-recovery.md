@@ -33,3 +33,7 @@ The API requires a matching account ID and explicit confirmation. [Migration 003
 The [passkey journey](../tests/e2e/passkeys.spec.ts) closes a disposable account with a fresh passkey session. The virtual authenticator retains its credential and signs a new challenge. The server rejects the response and creates no session. Account closure cannot remove a credential from the user's device.
 
 The [account fixture](../apps/api/test/accounts.test.ts) also creates an unused connection code. Closure removes the code and leaves the handoff session consumed. These checks establish loss of access. They do not establish when the last backup or suppression marker expires.
+
+## Revocation during issuance
+
+The [platform tests](../apps/api/test/platform.test.ts) and [MCP tests](../apps/api/test/platform-workflows.test.ts) hold a connection revocation open in PostgreSQL and attempt issuance on another connection. When the revocation commits, owner tokens, handoff exchanges, pairing codes and MCP exchanges are denied. The MCP exchange consumes the one-use code on denial. Concurrent exchanges of a valid pairing code issue exactly one token. These checks concern issuance. Resource requests still have to check grant status independently.
