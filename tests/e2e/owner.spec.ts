@@ -77,6 +77,16 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
 
 type Session = { page: Page; context: BrowserContext; baseURL: string | undefined };
 const narrow = { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true };
+async function checkControlNames(scope: Locator) {
+  const controls = scope.locator(
+    'button:visible, input:visible, select:visible, textarea:visible, a[href]:visible',
+  );
+  expect(await controls.count()).toBeGreaterThan(0);
+  for (const control of await controls.all()) {
+    await expect(control).toHaveAccessibleName(/\S/);
+  }
+}
+
 async function tabTo(control: Locator) {
   await expect(control).toBeVisible();
   for (let i = 0; i < 60; i++) {
@@ -197,6 +207,7 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
         page.getByText('North can request up to 2 calls from ' + name + '.'),
       ).toBeVisible();
       await expect(page.locator('.invite-scope time')).toHaveText(/GMT$/);
+      await checkControlNames(page.getByRole('main'));
       await expect(page.getByText(/Revoking access stops new requests/)).toBeVisible();
       if (touch) await approval.tap();
       else {
@@ -421,6 +432,9 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
         await activate(button('Create event'), false);
         const dialog = page.getByRole('dialog');
         await expect(dialog).toContainText('Creating in North');
+        await expect(dialog).toHaveAccessibleName('Create event');
+        await expect(dialog.locator(':focus')).toHaveCount(1);
+        await checkControlNames(dialog);
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
         await expect(button('Create event')).toBeFocused();
@@ -764,6 +778,7 @@ async function approvalRace(
       await expect(tab.getByText('Review this exact text.', { exact: true })).toBeVisible();
       await expect(tab.getByText(/Workspace integration · Workspace/)).toBeVisible();
       await expect(tab.getByText(/4 of 4 calls left/)).toBeVisible();
+      await checkControlNames(tab.locator('.owner-review'));
       await expect(tab.getByText('GitHub · acme/docs #42', { exact: true })).toBeVisible();
       await expect(
         tab.getByText(/Revoking access later leaves the comment in place/),
