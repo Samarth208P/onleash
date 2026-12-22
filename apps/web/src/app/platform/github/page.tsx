@@ -53,7 +53,7 @@ export default async function Page({
         </>
       )}
       <div className="platform-actions">
-        <Link className="btn" href="/platform#developers">
+        <Link className="btn" href="/platform#workspaces">
           Back to workspaces
         </Link>
       </div>

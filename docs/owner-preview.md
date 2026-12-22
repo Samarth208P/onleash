@@ -10,7 +10,7 @@ Add `--github` when restarting an existing private GitHub fixture. The helper us
 
 Migration 0012 allows one user to own up to three organizations. Reopen any workspace session created before the upgrade. Migration 0017 requires a verified workspace binding for GitHub actions.
 
-Migration 0013 adds [team management](connected-workflows.md#invite-a-teammate). Open **Developer tools → Your organizations** to find your account ID or manage a team. A recipient needs a signed-in account. Invitation links are shared manually.
+Migration 0013 adds [team management](connected-workflows.md#invite-a-teammate). Open **Workspaces → Your organizations** to find your account ID or manage a team. A recipient needs a signed-in account. Invitation links are shared manually.
 
 To connect an agent, open the workspace event invitation. Choose **Create research agent** for a managed agent or **Register agent** for an external endpoint. For an external agent, enter its public key and sign the challenge locally. Keep the private key outside Onleash. If you registered first, paste the event link into **Workspace invitation link** and choose **Review invitation**. Check the selected agent, role, limits and expiry before approving access. A paired assistant label indicates an active scoped MCP credential. It does not prove control of the agent’s signing key.
 

@@ -128,6 +128,7 @@ try {
     operator = temporaryOwner();
   await checkDemo(context, webOrigin);
   await signInTestOwner(context, p, webOrigin, operator);
+  await p.locator('.desk-nav a[href="#agents"]').click();
   await p.getByText('Register agent', { exact: true }).click();
   const keys = generateKeyPairSync('ed25519');
   await p.getByLabel('Agent name', { exact: true }).fill('Atlas research agent');
@@ -268,7 +269,7 @@ try {
     .toBe(401);
   await p.goto(webOrigin + '/platform');
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
-  await p.locator('.desk-nav a[href="#developers"]').click();
+  await p.locator('.desk-nav a[href="#workspaces"]').click();
   await p.getByLabel('New organization name').fill('Research organization browser test');
   await p.getByRole('button', { name: 'Create organization', exact: true }).click();
   await expect(

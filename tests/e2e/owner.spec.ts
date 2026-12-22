@@ -297,11 +297,11 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await migrate(sql);
     await app.listen({ host: '127.0.0.1', port: 3292 });
     await signInTestOwner(context, page, baseURL!, temporaryOwner());
-    const tools = page
+    const workspaces = page
       .getByRole('navigation', { name: 'Owner workspace' })
-      .getByRole('link', { name: 'Developer tools' });
+      .getByRole('link', { name: 'Workspaces' });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
-    await tools.click();
+    await workspaces.click();
     for (const name of ['North', 'South', 'West']) {
       await page.getByLabel('New organization name').fill(name);
       await button('Create organization').click();
@@ -312,7 +312,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await expect(button('Create organization')).toBeDisabled();
     const recipient = await guest.newPage();
     await signInTestOwner(guest, recipient, baseURL!, temporaryOwner());
-    await recipient.getByRole('link', { name: 'Developer tools' }).click();
+    await recipient.getByRole('link', { name: 'Workspaces' }).click();
     const account = recipient.getByText(/Your account ID for invitations/).locator('code');
     await expect(account).toHaveText(/^[a-f0-9-]{36}$/);
     await page.getByText('Manage team for West').click();
@@ -329,7 +329,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await expect(page.getByLabel('Invitation link')).toHaveCount(0);
     await expect(page.getByText(/Removing someone ends their workspace sessions/)).toBeVisible();
     await page.reload();
-    await tools.click();
+    await workspaces.click();
     await page.getByText('Manage team for West').click();
     page.on('dialog', (dialog) => void dialog.accept());
     await button('Make admin').click();
@@ -363,7 +363,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
       history.getByText(await account.innerText(), { exact: true }).first(),
     ).toBeVisible();
     await recipient.reload();
-    await recipient.getByRole('link', { name: 'Developer tools' }).click();
+    await recipient.getByRole('link', { name: 'Workspaces' }).click();
     await expect(recipient.getByText(/Your account ID for invitations/).locator('code')).toHaveText(
       /^[a-f0-9-]{36}$/,
     );
@@ -374,13 +374,13 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await sql`UPDATE platform_memberships m SET role=CASE WHEN o.name='North' THEN 'admin' ELSE 'member' END
         FROM organizations o WHERE o.id=m.organization_id AND o.name IN ('North','South')`;
     await page.reload();
-    await tools.click();
+    await workspaces.click();
     await expect(button('Rotate integration key')).toHaveCount(1);
     await expect(button('Create organization')).toBeEnabled();
     const tab = await context.newPage();
     tab.setDefaultTimeout(10000);
     await tab.goto('/platform');
-    await tab.getByRole('link', { name: 'Developer tools' }).click();
+    await tab.getByRole('link', { name: 'Workspaces' }).click();
     await button('Open West').click();
     await expect(page.getByRole('heading', { name: 'West only' })).toBeVisible();
     await expect(page.getByText('West · owner', { exact: true })).toBeVisible();
@@ -401,7 +401,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await expect(button('Create event')).toHaveCount(0);
     await tab.close();
     await page.goto('/platform');
-    await tools.click();
+    await workspaces.click();
     for (const [name, role] of [
       ['North', 'admin'],
       ['South', 'member'],
@@ -437,7 +437,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
         await expect(button('Create event')).toHaveCount(0);
       }
       await page.goto('/platform');
-      await tools.click();
+      await workspaces.click();
       await expect(
         page.locator('.platform-row').filter({ hasText: 'Current workspace' }),
       ).toContainText(name);
@@ -478,11 +478,22 @@ test('@archive owner renames and archives a workspace with read-only history', a
     await migrate(sql);
     await app.listen({ host: '127.0.0.1', port: 3292 });
     await signInTestOwner(context, page, baseURL!, temporaryOwner());
-    const tools = page
+    const workspaces = page
       .getByRole('navigation', { name: 'Owner workspace' })
-      .getByRole('link', { name: 'Developer tools' });
+      .getByRole('link', { name: 'Workspaces' });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
-    await tools.click();
+    await expect(button('Register agent')).toHaveCount(0);
+    await expect(page.getByText('Service configuration')).toHaveCount(0);
+    await workspaces.click();
+    await expect(page.getByText('Service configuration')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Developer tools', exact: true }).click();
+    await expect(page.getByText('Service configuration')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Integration examples' })).toHaveAttribute(
+      'href',
+      /examples\/integrations$/,
+    );
+    await expect(page.getByLabel('New organization name')).toHaveCount(0);
+    await workspaces.click();
     await expect(page.getByRole('heading', { name: 'Your organizations' })).toBeVisible();
     await page.getByLabel('New organization name').fill('West');
     await button('Create organization').click();
@@ -581,7 +592,7 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     expect(res?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const nav = page.getByRole('navigation', { name: 'Owner workspace' });
-    for (const title of ['Activity', 'Settings', 'Approvals', 'Developer tools', 'Agents']) {
+    for (const title of ['Activity', 'Settings', 'Approvals', 'Workspaces', 'Agents']) {
       await nav.getByRole('link', { name: title, exact: true }).click();
       await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
       await expect(page.locator('.desk-heading img')).toHaveCSS(

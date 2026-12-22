@@ -59,6 +59,7 @@ try {
     await p.getByLabel('Research agent name').fill(agentName);
     await p.getByRole('button', { name: 'Create managed agent' }).click();
   } else {
+    await p.locator('.desk-nav a[href="#agents"]').click();
     await p.getByText('Register agent', { exact: true }).click();
     const keys = generateKeyPairSync('ed25519');
     await p.getByLabel('Agent name', { exact: true }).fill(agentName);
