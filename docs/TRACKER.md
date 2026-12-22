@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 126 of 219 tasks complete.** 93 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 127 of 219 tasks complete.** 92 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 113 | 74 |
-| P1 · Production improvements | 15 | 13 | 2 |
+| P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -298,8 +298,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [x] UX-001 · P0 · Done · BASE-008 — Map entry routes → Inventory links, stale redirects, demo, legacy portal and current workspace destinations.
   - Codex · 19 December 2026 · c90483f · [Entry map](entry-routes.md) covers 24 pages and handlers. The documentation check rejects stale or missing routes.
-- [ ] UX-002 · P1 · In progress · UX-001 — Unify interface components → Review forms, dialogs, type, spacing, status labels and interaction feedback across core routes.
-  - Codex · 22 December 2026 · Shared workspace dialog and form review.
+- [x] UX-002 · P1 · Done · UX-001 — Unify interface components → Review forms, dialogs, type, spacing, status labels and interaction feedback across core routes.
+  - Codex · 22 December 2026 · 44e7ed8 and f3a9de3 · [Workspace component review](entry-routes.md#workspace-component-review) covered forms, dialog focus, feedback, narrow layouts and unique skip targets.
 - [x] UX-003 · P0 · Done · UX-001 — Clarify landing page → One primary path leads to real onboarding with legacy experiences clearly identified.
   - Codex · 21 December 2026 · 7aa57e1 · [Chromium](../tests/e2e/owner.spec.ts) followed the primary link to sign-in and checked legacy labels.
 - [x] UX-004 · P0 · Done · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
