@@ -72,7 +72,7 @@ if (command === 'keygen') {
       );
     else
       throw new Error(
-        'Commands: workspace status|suspend|resume, dispatch status|stop|resume, migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
+        'Commands: suspend-github <account-uuid> <github-id> <case-uuid> --provider-confirmed, workspace status|suspend|resume, dispatch status|stop|resume, migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
       );
   } finally {
     await sql.end();
