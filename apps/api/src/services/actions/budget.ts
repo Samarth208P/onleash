@@ -20,9 +20,11 @@ export function installationBudget(sql: Database, installation: string) {
       return Math.max(1, Number(row?.delay ?? 1000));
     },
     async defer(ms: number) {
-      await sql`UPDATE platform_github_budgets
-        SET blocked_until=greatest(blocked_until,clock_timestamp()+${ms} * interval '1 millisecond')
-        WHERE installation_id=${installation}`;
+      // A late provider response may arrive after the original window was pruned.
+      await sql`INSERT INTO platform_github_budgets AS b(installation_id,blocked_until)
+        VALUES (${installation},clock_timestamp()+${ms} * interval '1 millisecond')
+        ON CONFLICT (installation_id) DO UPDATE
+        SET blocked_until=greatest(b.blocked_until,excluded.blocked_until)`;
     },
   };
 }

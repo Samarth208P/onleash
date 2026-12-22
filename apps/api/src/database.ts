@@ -102,6 +102,7 @@ const migrationFiles = [
   '0031_delivery_completion.sql',
   '0032_expired_proofs.sql',
   '0033_account_deletion.sql',
+  '0034_budget_expiry.sql',
 ] as const;
 interface BundledMigration {
   version: number;
@@ -209,6 +210,13 @@ export async function pruneExpired(sql: Database | TransactionSql, batch = 1000)
     await sql`DELETE FROM platform_codes WHERE code_hash IN (SELECT code_hash FROM platform_codes WHERE expires_at < ${grace} LIMIT ${batch})`,
     // A session row stays while its code row exists (foreign key); codes go first.
     await sql`DELETE FROM platform_connect_sessions WHERE id IN (SELECT s.id FROM platform_connect_sessions s WHERE s.expires_at < ${grace} AND NOT EXISTS (SELECT 1 FROM platform_codes c WHERE c.session_id = s.id) LIMIT ${batch})`,
+    // A provider cooldown can outlive its original request window.
+    await sql`DELETE FROM platform_github_budgets WHERE installation_id IN (
+      SELECT installation_id FROM platform_github_budgets
+      WHERE window_start <= now() - interval '336 hours'
+        AND (blocked_until IS NULL OR blocked_until <= now())
+      ORDER BY window_start, installation_id LIMIT ${batch} FOR UPDATE SKIP LOCKED
+    )`,
     await sql`DELETE FROM rate_buckets WHERE subject IN (SELECT subject FROM rate_buckets WHERE window_start < date_trunc('minute', now()) - interval '1 minute' ORDER BY window_start,subject LIMIT ${batch} FOR UPDATE SKIP LOCKED)`,
   ].map((result) => result.count);
   return counts.reduce((sum, count) => sum + count, 0);
