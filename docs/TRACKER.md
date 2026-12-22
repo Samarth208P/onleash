@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 127 of 219 tasks complete.** 92 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 129 of 219 tasks complete.** 90 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 113 | 74 |
+| P0 · Required for launch | 187 | 115 | 72 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -357,9 +357,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] INT-002 · P0 · Done · INT-001 — Prepare SDK distribution → Verify a packed client in a clean consumer, document versioning and release process.
   - Codex · 19 December 2026 · 1b0427d · [SDK release rehearsal](sdk-release.md) installed the private tarball in a temporary client, compiled its declarations and checked a mocked request. No publication.
 - [ ] INT-003 · P0 · Verification · AGENT-003 — Check MCP compatibility → Record supported client versions, pairing, status, denial and disconnect behavior.
-- [ ] INT-004 · P0 · Verification · INT-001 — Validate signed webhook receiver → Independent receiver accepts valid evidence and rejects altered or expired deliveries.
-  - Codex · Independent local HTTP and Web Crypto checks.
-- [ ] INT-005 · P0 · In progress · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
+- [x] INT-004 · P0 · Done · INT-001 — Validate signed webhook receiver → Independent receiver accepts valid evidence and rejects altered or expired deliveries.
+  - Codex · 22 December 2026 · c2822ef · [Independent receiver](organization-quickstart.md#local-webhook-trial) accepted signed evidence over loopback HTTP and rejected invalid signatures, audience, IDs and deadlines.
+- [x] INT-005 · P0 · Done · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
+  - Codex · 22 December 2026 · 49f4582 · [Outbox trial](organization-quickstart.md#local-webhook-trial) verified one effect after a lost response, eight automatic attempts during an outage, redacted inspection and a single authorized retry.
 - [ ] INT-006 · P0 · Blocked · INT-001, INT-002 — Run independent integration → A second developer connects an app from docs without private implementation guidance.
 - [ ] INT-007 · P0 · Verification · INT-006, GH-012 — Verify receiver behavior → Receiver verifies receipt evidence and denies a new operation after revocation.
 - [x] INT-008 · P1 · Done · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.

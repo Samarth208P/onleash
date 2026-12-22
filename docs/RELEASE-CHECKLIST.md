@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+22 December 2026 · Codex · INT-004 and INT-005. The [local webhook trial](organization-quickstart.md#local-webhook-trial) at 49f4582 passed three receiver and recovery scenarios. The test used loopback HTTP with disposable consent and signing keys. A second developer integration and live delivery remain separate checks.
+
 22 December 2026 · UX-002 · Codex · All ten Chromium journeys passed at 44e7ed8. A repeat of the seven-route layout test at f3a9de3 verified a single skip target. See the [component review](entry-routes.md#workspace-component-review) for scope.
 
 22 December 2026 · UX-015 · Codex · 5129bdd. Ten [Chromium journeys](../tests/e2e/owner.spec.ts) passed locally. Both workspace themes met the 4.5:1 threshold on all ten decision labels at desktop and narrow touch sizes. Demo checks covered system preference changes and the compact selector. Screen reader and physical device checks remain open.
