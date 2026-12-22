@@ -118,3 +118,7 @@ The [PostgreSQL fixture](../apps/api/test/platform-workflows.test.ts) exercises 
 [Decision maintenance](../apps/api/src/decision-retention.ts) previews one owner's agent in one workspace. Apply requires clearance of both holds. The decision and the grant's expiry or revocation must be at least 720 hours old. Unexpired tokens and usable handoff codes protect replay state. Decisions attached to jobs or actions stay with their evidence. The batch skips locked grants and decisions, leaves usage counters unchanged and keeps the grant itself.
 
 The [platform fixture](../apps/api/test/platform.test.ts) checks a second workspace, an active grant for the same agent, aged approvals and denials, fresh evidence, action and job references, concurrent locks, repeat runs and refusal of a revoked credential.
+
+## Local archive expiry
+
+The [backup command](local-operations.md#local-backup-expiry) enforces the seven-day window for new local archives. On 22 December 2026, the ledger 0037 rehearsal passed capture, scratch restore, stored verification and preview with a temporary home directory. The [expiry fixture](../apps/api/test/backup-expiry.test.ts) exercised 167 and 168 hours, future and missing timestamps, altered data, shared keys, renamed pairs, preview and explicit deletion. No owner backups were expired. Scheduling, independent copies, legacy age review and hosted expiry remain open.
