@@ -1,5 +1,7 @@
 # Connect your organization to Leash
 
+This is an owner preview. Check [limits and support](support.md) and the [API reference](api-contract.md) before integrating. Use synthetic data. A hosted deployment can lag the current build.
+
 Leash hosts agent consent and authorization. Your application enforces each decision before returning protected data or performing work. You do not need to deploy Leash or run a database to integrate with the hosted service.
 
 ## 1. Open your workspace

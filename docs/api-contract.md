@@ -1,5 +1,7 @@
 # Backend API v1
 
+Start with [organization setup](organization-quickstart.md). [Preview limits and support](support.md) cover workspace quotas, recovery and escalation. Route-specific request limits apply separately. Report suspected unauthorized access through [private security reporting](../SECURITY.md).
+
 Owner: sam; consumers: djay. Runtime schemas in `packages/shared/src/index.ts` are authoritative. The server requires persistent PostgreSQL and signing configuration; real integrations are installed only when configured. Additive wallet-owned organizations, managed agents and durable research endpoints are specified in [connected workflows](connected-workflows.md). Qualification endpoints and separate chain approvals remain unchanged.
 
 ## Organizations and requests
