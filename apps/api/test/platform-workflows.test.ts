@@ -6,6 +6,7 @@ import { workspaceControl } from '../src/workspace-control.js';
 import { teamRetention } from '../src/team-retention.js';
 import { readFileSync } from 'node:fs';
 import { dispatchCommand } from '../src/dispatch-command.js';
+import { dispatchRetention } from '../src/dispatch-retention.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -543,7 +544,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
   });
   beforeEach(async () => {
     await app?.close();
-    await sql`TRUNCATE organizations,platform_agents,platform_sessions,rate_buckets CASCADE`;
+    await sql`TRUNCATE organizations,platform_agents,platform_sessions,rate_buckets,platform_dispatch_events CASCADE`;
     org = await createOrganization(sql, 'Organizer');
     other = await createOrganization(sql, 'Other');
     ownerToken = randomBytes(32).toString('base64url');
@@ -569,6 +570,57 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       workflows: { runtime },
       organizationRateLimit: 1000,
     });
+  });
+
+  it('expires reviewed dispatch pairs without changing active workspace or global stops', async () => {
+    const scope = org.organization_id;
+    async function pair(target: string, hours: number) {
+      const stop = await dispatchCommand(sql, ['stop', target]);
+      const resume = await dispatchCommand(sql, ['resume', target, stop.id!, '--reviewed']);
+      await sql`UPDATE platform_dispatch_events SET created_at=now()-${hours}*interval '1 hour'
+        WHERE id IN (${stop.id},${resume.id})`;
+      return [stop.id!, resume.id!];
+    }
+    const first = await pair(scope, 800);
+    const second = await pair(scope, 721);
+    const fresh = await pair(scope, 719);
+    const foreign = await pair(other.organization_id, 800);
+    const global = await pair('global', 800);
+    expect((await dispatchRetention(sql, 'global')).pairs).toBe(0);
+    expect((await dispatchRetention(sql, other.organization_id)).pairs).toBe(0);
+    await dispatchCommand(sql, ['stop', scope]);
+    await dispatchCommand(sql, ['stop', 'global']);
+    const status = await dispatchCommand(sql, ['status', scope]);
+    expect((await dispatchRetention(sql, 'global')).pairs).toBe(1);
+    await expect(dispatchRetention(sql, scope, { mode: 'apply' })).rejects.toThrow('hold');
+    expect(await dispatchRetention(sql, scope)).toEqual({ applied: false, pairs: 2 });
+    const apply = () => dispatchRetention(sql, scope, { mode: 'apply', hold: false, batch: 1 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_dispatch_events WHERE id=${first[1]} FOR UPDATE`;
+      expect((await apply()).pairs).toBe(1);
+      expect(
+        await sql`SELECT id FROM platform_dispatch_events WHERE id IN ${sql(second)}`,
+      ).toHaveLength(0);
+      expect((await apply()).pairs).toBe(0);
+    });
+    expect((await apply()).pairs).toBe(1);
+    expect((await apply()).pairs).toBe(0);
+    expect(await dispatchCommand(sql, ['status', scope])).toEqual(status);
+    const grant = await connected(5, ['github:comment']);
+    const action = randomUUID();
+    await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
+      VALUES (${action},${grant.agent_id},${scope},${grant.id},'fixture','123:11','fixture','github:comment','private/repo',1,'fixture','digest','manual_review',now(),now()+interval '1 minute',1)`;
+    const cleanGlobal = () => dispatchRetention(sql, 'global', { mode: 'apply', hold: false });
+    expect((await cleanGlobal()).pairs).toBe(0);
+    await sql`UPDATE platform_actions SET state='failed' WHERE id=${action}`;
+    expect((await cleanGlobal()).pairs).toBe(1);
+    expect(
+      await sql`SELECT id FROM platform_dispatch_events WHERE id IN ${sql(global)}`,
+    ).toHaveLength(0);
+    expect((await dispatchCommand(sql, ['status', 'global'])).stopped).toBe(true);
+    expect(
+      await sql`SELECT id FROM platform_dispatch_events WHERE id IN ${sql([...fresh, ...foreign])}`,
+    ).toHaveLength(4);
   });
 
   it('previews and expires team records in isolated batches without removing access controls', async () => {
