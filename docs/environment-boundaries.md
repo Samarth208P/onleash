@@ -12,7 +12,23 @@ The [owner preview](owner-preview.md) runs locally. The [example inventory](envi
 
 The local owner preview used its own Compose database volume. The dashboard and API responded at the historical hosted origins, and the published API signing keys differed from preview. The hosting inventory showed production variables and a linked database project. A matching project name or successful health response does not prove which database an application uses.
 
-The private inventory failed validation because no independent staging environment could be identified. Confirm the hosted database binding, per-service grants, secret separation, backup destinations and provider registrations before closing BASE-009. Do not copy production settings to staging. A second local Compose project can rehearse an upgrade but cannot establish hosted isolation.
+The first private inventory failed validation because no independent staging environment could be identified. Confirm the hosted database binding, per-service grants, secret separation, backup destinations and provider registrations before closing BASE-009. Do not copy production settings to staging. A second local Compose project can rehearse an upgrade but cannot establish hosted isolation.
+
+## Staging database rehearsal
+
+On 22 December 2026 the free staging database was provisioned separately from the historical hosted database. Only the dedicated migration project received the database integration. The API, worker, web and managed runtime projects are separate. Project creation alone does not establish deployed origins or tested permissions.
+
+Use the direct Neon endpoint with the `leash` schema. The [database client](../apps/api/src/database.ts) requires certificate verification with system trust and caps each process at five connections. Keep the migration credential out of runtime projects. Use separate restricted logins before starting any services.
+
+The empty PostgreSQL 18 database applied 34 migrations in 5.631 seconds. A second migration and ledger verification took 0.657 seconds. The first run landed in the default schema because the proxy ignored the standalone search path. A transaction moved the 52 tables and 12 functions into the empty `leash` schema, verified the ledger and left the public schema empty. Migration replay passed again. The client now sends the schema in PostgreSQL startup options and checks the effective schema before migration or readiness. The [connection checks](../apps/api/test/database-config.test.ts) passed and the application verified the ledger over authenticated TLS 1.3. Local DNS required a process-only resolver fallback for the public endpoint. This run measured no competing writes. Check populated upgrades, effective grants and service connectivity before release.
+
+## Restricted staging logins
+
+[Staging grants](../scripts/staging-grants.sql) target a dedicated database with the full ledger in the `leash` schema. As schema owner, provision two fresh roles named `onleash_api` and `onleash_worker` without inherited memberships, database creation, role creation, superuser or row security bypass. Apply the file inside a transaction while services are stopped. Inspect existing grants and memberships before reuse. The script revokes public access within the application schema. It is separate from Supabase hardening and local Compose.
+
+The API can authenticate users and create proposals. Only the worker can charge executions and insert action receipts. Some PostgreSQL row locks require column update permission. Statement triggers reject worker updates on tables where that permission exists solely for locking. Keep these logins separate and never grant them membership in other roles.
+
+On 22 December 2026 both restricted logins verified ledger 0034 directly over TLS. The API read an empty account set. The worker ran bounded cleanup, check claims, delivery claims and research polling against empty queues. Neither login could modify the ledger or create schema objects. [Disposable fixtures](../apps/api/test/privileges.test.ts) verify role separation, repeated grant application and rejection of lock-only updates. A [synthetic proposal](../apps/api/test/staging-grant-fixture.sql) used both roles in a transaction on the isolated staging database. The API approved a proposal, the worker recorded usage and a receipt, and the API read back the decision and four transitions. Rollback left no organization or receipt. There was no provider call. Full service workflows and backup controls remain open. Do not enable external dispatch.
 
 ## Verify a candidate inventory
 

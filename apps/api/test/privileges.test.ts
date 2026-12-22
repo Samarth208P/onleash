@@ -140,3 +140,83 @@ it.skipIf(!local)(
     }
   },
 );
+
+it.skipIf(!local)('isolates staging API and worker authority on a fresh database', async () => {
+  const suffix = randomUUID().replaceAll('-', '');
+  const schema = 'test_' + suffix,
+    api = 'api_' + suffix,
+    worker = 'worker_' + suffix;
+  const sql = connectDatabase(url!, schema);
+  const grants = readFileSync(
+    new URL('../../../scripts/staging-grants.sql', import.meta.url),
+    'utf8',
+  )
+    .replaceAll('onleash_api', api)
+    .replaceAll('onleash_worker', worker)
+    .replace(/\bleash\b/g, schema);
+  const fixture = readFileSync(new URL('./staging-grant-fixture.sql', import.meta.url), 'utf8')
+    .replaceAll('onleash_api', api)
+    .replaceAll('onleash_worker', worker);
+  const rollback = Error('discard test roles');
+  try {
+    await sql`CREATE SCHEMA ${sql(schema)}`;
+    await migrate(sql);
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`CREATE ROLE ${tx(api)} NOLOGIN`;
+        await tx`CREATE ROLE ${tx(worker)} NOLOGIN`;
+        await tx.unsafe(grants);
+        await tx.unsafe(grants);
+        await tx.unsafe(fixture);
+        for (const role of [api, worker]) {
+          await tx`SET LOCAL ROLE ${tx(role)}`;
+          await tx`SELECT version FROM leash_migrations`;
+          expect(
+            (
+              await tx`SELECT
+          has_schema_privilege(current_user,current_schema(),'CREATE') AS ddl,
+          has_table_privilege('leash_migrations','UPDATE') AS ledger,
+          has_table_privilege('platform_action_receipts','INSERT') AS receipt,
+          has_table_privilege('platform_passkeys','SELECT') AS passkeys,
+          has_table_privilege('platform_sessions','INSERT') AS login,
+          has_table_privilege('platform_actions','INSERT') AS propose,
+          has_table_privilege('platform_execution_usage','INSERT') AS charge,
+          has_table_privilege('platform_dispatch_events','INSERT') AS dispatch`
+            )[0],
+          ).toEqual({
+            ddl: false,
+            ledger: false,
+            receipt: role === worker,
+            passkeys: role === api,
+            login: role === api,
+            propose: role === api,
+            charge: role === worker,
+            dispatch: false,
+          });
+          if (role === worker) {
+            expect(await pruneExpired(tx)).toBe(0);
+            await tx`SELECT id FROM organizations FOR SHARE`;
+            await expect(
+              tx.savepoint(async (nested) => {
+                await nested`UPDATE organizations SET created_at=now()`;
+              }),
+            ).rejects.toMatchObject({ code: '23514' });
+            await tx`SELECT token_hash FROM platform_tokens FOR SHARE`;
+            await tx`SELECT id FROM platform_agents FOR SHARE`;
+            await tx`SELECT id FROM platform_events FOR SHARE`;
+            await tx`SELECT id FROM platform_github_bindings FOR SHARE`;
+            await tx`SELECT singleton FROM platform_action_cursor FOR UPDATE`;
+            await tx`SELECT id FROM platform_actions WHERE NOT workspace_suspended(organization_id) FOR UPDATE SKIP LOCKED`;
+          } else {
+            await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (gen_random_uuid(),'Fixture','fixture')`;
+          }
+          await tx`RESET ROLE`;
+        }
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+  } finally {
+    await sql`DROP SCHEMA IF EXISTS ${sql(schema)} CASCADE`;
+    await sql.end();
+  }
+});

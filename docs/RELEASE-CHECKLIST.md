@@ -55,7 +55,7 @@ Accessible controls · [Five Chromium journeys](../tests/e2e/owner.spec.ts) chec
 
 Decision accessibility · [Desktop and narrow touch journeys](../tests/e2e/owner.spec.ts) verified ten approval labels, contrast and reduced motion. All nine Chromium journeys passed locally. The screen-reader trial is still open.
 
-Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) found no verified staging environment. Release remains on hold.
+Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) initially found no verified staging environment. The [staging database](environment-boundaries.md#staging-database-rehearsal) now has ledger 0034. [Separate logins](environment-boundaries.md#restricted-staging-logins) passed empty queue and synthetic proposal checks. Full service deployment remains open.
 
 Workspace onboarding · [Aggregate counts](retention.md#first-day-workspace-onboarding) use existing timestamps, exclude incomplete and expired observation windows, and store no new analytics records.
 
