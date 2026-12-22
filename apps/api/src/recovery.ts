@@ -25,20 +25,7 @@ export async function recoverAccount(
   const completed = await sql.begin(async (tx) => {
     await lockSessionAccount(tx, hash);
     const account = await fresh(tx, hash);
-    const [session] =
-      await tx`SELECT login_method,login_passkey FROM platform_sessions WHERE token_hash=${hash}`;
-    const proof = session!.login_method;
-    const methods = await tx`SELECT provider FROM platform_identities i
-    WHERE i.account_id=${account.id} AND NOT EXISTS (
-      SELECT 1 FROM platform_recovery_events e WHERE e.account_id=i.account_id
-      AND e.lost=i.provider AND e.outcome='disabled')`;
-    const active = (provider: string) => methods.some((m) => m.provider === provider);
-    const verified =
-      proof === 'passkey'
-        ? !!(
-            await tx`SELECT 1 FROM platform_passkeys WHERE account_id=${account.id} AND credential_id=${session!.login_passkey}`
-          ).length
-        : (proof === 'wallet' || (proof === 'github' && githubEnabled)) && active(proof);
+    const { proof, verified, active } = await sessionProof(tx, hash, account.id, githubEnabled);
     const allowed = expected_account === account.id && verified && proof !== lost && active(lost);
     await tx`INSERT INTO platform_recovery_events(account_id,lost,proof,outcome)
     VALUES (${account.id},${lost},${proof},${allowed ? 'disabled' : 'suspended'})`;
@@ -50,4 +37,27 @@ export async function recoverAccount(
   if (!completed)
     throw new ApiError(403, 'denied', 'Sign in again using a different enrolled method.');
   return { ok: true };
+}
+
+export async function sessionProof(
+  tx: TransactionSql,
+  hash: string,
+  accountId: string,
+  githubEnabled: boolean,
+) {
+  const [session] =
+    await tx`SELECT login_method,login_passkey FROM platform_sessions WHERE token_hash=${hash}`;
+  const proof = session!.login_method;
+  const methods = await tx`SELECT provider FROM platform_identities i
+    WHERE i.account_id=${accountId} AND NOT EXISTS (
+      SELECT 1 FROM platform_recovery_events e WHERE e.account_id=i.account_id
+      AND e.lost=i.provider AND e.outcome='disabled')`;
+  const active = (provider: string) => methods.some((m) => m.provider === provider);
+  const verified =
+    proof === 'passkey'
+      ? !!(
+          await tx`SELECT 1 FROM platform_passkeys WHERE account_id=${accountId} AND credential_id=${session!.login_passkey}`
+        ).length
+      : (proof === 'wallet' || (proof === 'github' && githubEnabled)) && active(proof);
+  return { proof, verified, active };
 }

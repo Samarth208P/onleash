@@ -84,6 +84,7 @@ The [route tests](../apps/api/test/route-permissions.test.ts) compare this table
 | `POST /v1/platform/auth/passkeys/login/start` | Public | Passkey sign-in challenge | public |
 | `POST /v1/platform/auth/passkeys/remove` | Fresh account | Own passkeys and enrollment challenges | anonymous |
 | `POST /v1/platform/auth/sessions/revoke-all` | Account | Own profile and personal sessions | anonymous |
+| `POST /v1/platform/auth/delete-account` | Fresh account with enrolled proof | Delete own account after ownership checks | anonymous |
 | `POST /v1/platform/auth/profile-export` | Fresh account | Download own account profile and workspace roles | anonymous |
 | `POST /v1/platform/auth/recovery` | Fresh account via a different enrolled method | Disable lost identity and revoke own sessions | anonymous |
 | `POST /v1/platform/auth/sessions/revoke` | Account | Own profile and personal sessions | anonymous |

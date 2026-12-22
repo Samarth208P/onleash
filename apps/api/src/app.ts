@@ -190,6 +190,11 @@ export function buildApp(options: AppOptions) {
     responseHeaders(reply, request.id);
   });
   app.setErrorHandler((error, request, reply) => {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'PDA01')
+      return reply.code(403).send({
+        error: { code: 'denied', message: 'Account unavailable.' },
+        request_id: request.id,
+      });
     if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'PWS01')
       return reply.code(403).send({
         error: {
