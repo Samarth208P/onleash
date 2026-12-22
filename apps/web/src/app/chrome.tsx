@@ -186,7 +186,7 @@ function Footer() {
       </Link>
       <div className="foot-base">
         <span>onleash · Agent identity &amp; access</span>
-        <span>Built for agents. Governed by you.</span>
+        <Link href="/help">Help and recovery</Link>
       </div>
     </footer>
   );

@@ -327,6 +327,13 @@ button.btn {
   color: #bdbdbd;
   font-size: 12px;
 }
+.foot-base a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 
 /* App pages ---------------------------------------------------------------------------------
  * Each area opens with a big sky header panel carrying one of the rendered pieces, then its work
@@ -387,6 +394,7 @@ main.platform::after {
   pointer-events: none;
 }
 [data-area='dashboard'] .band::after,
+[data-area='help'] .band::after,
 [data-area='evidence'] .band::after {
   background-image: url('/art/shield.webp');
 }
