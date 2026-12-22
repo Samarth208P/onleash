@@ -38,7 +38,7 @@ export function bridge(connection: Pick<Connection, 'propose' | 'status'>) {
     'propose_github',
     {
       description:
-        'Request a granted GitHub read or propose one issue comment for owner review. Reuse the same key for retries.',
+        'Request a granted GitHub read or propose one issue comment for owner review. Reuse the same key for retries. For edits, wait for rejection and submit the revised text with a new key for fresh approval.',
       inputSchema: { proposal, idempotency_key: z.string().regex(/^[A-Za-z0-9_.:-]{8,128}$/) },
     },
     async (input) => result(() => connection.propose(input.proposal, input.idempotency_key)),

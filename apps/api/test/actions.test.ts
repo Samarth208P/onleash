@@ -287,15 +287,36 @@ describe.skipIf(!url)('Action review and recovery', () => {
     expect((await status(first)).statusCode).toBe(404);
     await post('/' + id + '/decision', { digest, decision: 'reject' });
   });
-  it('checks scope and digest, serializes approvals and reconciles a lost response once', async () => {
+  it('requires fresh approval for edited comment text and reconciles a lost response once', async () => {
     const key = randomUUID();
     expect((await post('', { ...comment, repo: 'acme/other' })).statusCode).toBe(403);
     const first = await post('', comment, key);
     expect(first.statusCode, first.body).toBe(202);
     expect(first.json()).toMatchObject({ initiator: 'integration', max_calls: 1, used_calls: 0 });
-    const { id, digest } = first.json();
-    expect((await post('', comment, key)).json().id).toBe(id);
-    expect((await post('', { ...comment, body: 'changed' }, key)).statusCode).toBe(409);
+    const original = first.json();
+    const originalPath = '/' + original.id + '/decision';
+    expect((await post('', comment, key)).json().id).toBe(original.id);
+    expect(
+      (await post(originalPath, { decision: 'reject', digest: original.digest })).statusCode,
+    ).toBe(200);
+    const edited = { ...comment, body: comment.body + ' or newer.' };
+    expect((await post('', edited, key)).statusCode).toBe(409);
+    const revisionKey = randomUUID();
+    const replacement = (await post('', edited, revisionKey)).json();
+    expect(replacement).toMatchObject({
+      state: 'pending',
+      body: edited.body,
+      issue: comment.issue,
+      repo: comment.repo,
+    });
+    const { id, digest } = replacement;
+    expect(id).not.toBe(original.id);
+    expect(digest).not.toBe(original.digest);
+    expect((await post('', edited, revisionKey)).json().id).toBe(id);
+    const stale = { decision: 'approve', digest: original.digest };
+    expect((await post(originalPath, stale)).statusCode).toBe(409);
+    expect((await post('/' + id + '/decision', stale)).statusCode).toBe(409);
+    expect(await runAction(sql)).toBe(false);
     const path = '/' + id + '/decision',
       approve = { decision: 'approve', digest };
     expect((await post(path, approve, randomUUID(), 'other')).statusCode).toBe(404);
@@ -305,6 +326,12 @@ describe.skipIf(!url)('Action review and recovery', () => {
         .map((r) => r.statusCode)
         .sort(),
     ).toEqual([200, 409]);
+    await expect(
+      sql`UPDATE platform_actions SET body='Changed after approval' WHERE id=${id}`,
+    ).rejects.toThrow('Immutable action proposal');
+    expect(await sql`SELECT state,body FROM platform_actions WHERE id=${original.id}`).toEqual([
+      { state: 'rejected', body: comment.body },
+    ]);
     let writes = 0;
     const record = {
       id: 45,
@@ -345,6 +372,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
     await runAction(sql);
     expect((await state()).receipt.id).toBe(45);
     expect(writes).toBe(1);
+    expect(record.body).toBe(edited.body + '\n\n<!-- onleash:' + id + ' -->');
     expect(await sql`SELECT 1 FROM platform_execution_usage WHERE operation_id=${id}`).toHaveLength(
       1,
     );
