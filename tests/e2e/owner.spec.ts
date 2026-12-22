@@ -85,6 +85,7 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
     '/platform/organizations',
   ]) {
     await page.goto(path);
+    await expect(page.locator('[id="main"]')).toHaveCount(1);
     await expect(page.locator('main h1').first()).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -160,6 +161,27 @@ for (const touch of [false, true]) {
         approvalRace({ browser, context, page, baseURL }, touch),
     );
   });
+}
+
+async function checkWorkspaceDialog(dialog: Locator, title: string) {
+  await expect(dialog).toHaveAccessibleName(title);
+  await expect(dialog.locator(':focus')).toHaveCount(1);
+  await checkControlNames(dialog);
+  const close = dialog.getByRole('button', { name: 'Close', exact: true });
+  await expect(close).toHaveCSS('width', '44px');
+  await expect(close).toHaveCSS('height', '44px');
+  const layout = await dialog.evaluate((node) => ({
+    overflow: node.scrollWidth - node.clientWidth,
+    smallFields: Array.from(
+      node.querySelectorAll('input:not([type=checkbox],[type=radio]),textarea,select'),
+    )
+      .filter(
+        (field) =>
+          field.getClientRects().length && parseFloat(getComputedStyle(field).fontSize) < 16,
+      )
+      .map((field) => field.tagName),
+  }));
+  expect(layout).toEqual({ overflow: 0, smallFields: [] });
 }
 
 async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
@@ -256,6 +278,7 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await approve('Managed Scout');
     await expect(page.getByText(/Managed agent · 1 active/)).toBeVisible();
     await activate(button('Register agent'), touch);
+    await checkWorkspaceDialog(page.getByRole('dialog'), 'Register external agent');
     const keys = generateKeyPairSync('ed25519');
     await fill(page.getByLabel('Agent name', { exact: true }), 'External Scout');
     await fill(page.getByLabel('Agent endpoint'), 'https://agent.example');
@@ -451,9 +474,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
         await activate(button('Create event'), false);
         const dialog = page.getByRole('dialog');
         await expect(dialog).toContainText('Creating in North');
-        await expect(dialog).toHaveAccessibleName('Create event');
-        await expect(dialog.locator(':focus')).toHaveCount(1);
-        await checkControlNames(dialog);
+        await checkWorkspaceDialog(dialog, 'Create event');
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
         await expect(button('Create event')).toBeFocused();

@@ -34,3 +34,14 @@ Use `/platform` for owner onboarding and `/platform/organizations` for workspace
 The [web configuration](../apps/web/next.config.ts) has no blanket redirect from the qualification dashboard. Old dashboard bookmarks still open qualification, so update owner-facing links individually. Preserve the dashboard links in qualification material. Distinguish participant, sign-in and workspace installation callbacks when updating OAuth settings. A stale invitation needs a fresh authorized link. Never forward its query or fragment to a different flow.
 
 The [route check](../scripts/check-doc-links.mjs) compares this inventory with tracked page and handler files. It checks route coverage only. Browser journeys cover workspace behavior separately.
+
+## Workspace component review
+
+Reviewed 22 December 2026. The [browser journeys](../tests/e2e/owner.spec.ts) exercise registration, connection approval, organization setup and the demo. The public site, legacy dashboard and participant setup retain their own layouts. The narrow layout test checks each of those entry points for horizontal overflow and a unique skip target.
+
+| Area | Shared behavior | Regression check |
+| --- | --- | --- |
+| Agent registration and event creation | [Form controls](../apps/web/src/app/platform/platform.css) use 16 px text, a 16 px grid gap and 44 px minimum field height for single-line inputs and selects. Form labels stay visible. | Check accessible names, rendered field size and dialog width in both forms. |
+| Dialogs | A [shared dialog](../apps/web/src/app/platform/workspace.tsx) associates the title, focuses a control on open and provides a named 44 px close button. | Check keyboard and touch registration, then Escape and restored focus on event creation. |
+| Invitations and actions | The call limit and role controls share 16 px type. Compact workspace buttons use 13 px type on narrow screens. Pending submissions expose their busy state. | Change a call limit, verify consent resets and approve again. Check repeat submissions and stale results in the competing decision journey. |
+| Decision feedback | Approval labels use words alongside indicators. Notices distinguish failures from status updates. | Check ten labels, contrast in both themes and reduced motion. A screen reader trial remains open. |

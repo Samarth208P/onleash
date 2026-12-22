@@ -147,6 +147,7 @@ export function ManagedAgent({
           </label>
           <button
             className="btn black"
+            aria-busy={busy}
             disabled={busy || enabled !== true}
             title={
               enabled !== true
@@ -541,6 +542,7 @@ export function OwnedOrganizations() {
         </label>
         <button
           className="btn black"
+          aria-busy={busy}
           disabled={
             busy || Boolean(created) || items.filter((org) => org.role === 'owner').length >= 3
           }

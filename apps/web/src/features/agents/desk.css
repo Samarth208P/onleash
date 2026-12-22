@@ -323,7 +323,7 @@
   margin: 0;
 }
 .desk-inbox > .owner-meta > .owner-tools button {
-  min-height: 38px;
+  min-height: var(--control-height);
   padding: 8px 14px;
 }
 .desk-body .platform-empty,
@@ -403,7 +403,7 @@
 }
 .desk-body .platform-account-actions button,
 .desk-body button.btn.small {
-  min-height: 40px;
+  min-height: var(--control-height);
   padding: 10px 14px;
 }
 .desk-body .agent-cards {
@@ -586,8 +586,8 @@
   }
   .desk-body .platform-account-actions button,
   .desk-body button.btn.small {
-    font-size: 10px;
-    padding: 9px 10px;
+    font-size: 13px;
+    padding: 9px 12px;
   }
   .desk-shell .owner-demo {
     border-radius: 24px;

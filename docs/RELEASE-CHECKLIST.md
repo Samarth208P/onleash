@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+22 December 2026 · UX-002 · Codex · All ten Chromium journeys passed at 44e7ed8. A repeat of the seven-route layout test at f3a9de3 verified a single skip target. See the [component review](entry-routes.md#workspace-component-review) for scope.
+
 22 December 2026 · UX-015 · Codex · 5129bdd. Ten [Chromium journeys](../tests/e2e/owner.spec.ts) passed locally. Both workspace themes met the 4.5:1 threshold on all ten decision labels at desktop and narrow touch sizes. Demo checks covered system preference changes and the compact selector. Screen reader and physical device checks remain open.
 
 22 December 2026 · INT-008 · Codex · 8117245. Four A2A tests passed with SDK 1.3.0. Independent loopback [HTTP](../packages/a2a/test/http.test.ts) and [JSON-RPC](../packages/a2a/test/card.test.ts) servers exchanged harmless messages. Discovery granted no authority. The HTTP server observed disconnects on caller cancellation and deadline expiry. This covers client transport cancellation only. Remote task termination and third-party production interoperability were outside the trial.
