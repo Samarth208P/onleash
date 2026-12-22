@@ -117,3 +117,9 @@ Existing free-tier stops and existing-hardware worker fallback remain. This rele
 Rollback requires an API and worker compatible with the exact deployed ledger. See [change review](change-review.md). The readiness ledger rejects older builds. Disable runtime configuration to stop new managed operations and research dispatch. Retain authorization history and do not drop tables as rollback. Automatic public ENS/account provisioning remains gated by separate operator approvals and reviewed operational signers. See the [tenant boundary matrix and compatibility rehearsal](tenant-isolation.md).
 
 For an approved qualification request, `pnpm --filter @leash/api chain complete <request-uuid> --broadcast` coordinates the existing account, policy, publication, receipt authorization and receipt commands. Each retains approval checks and journal recovery. It stops on unverified readback or expired approval and never claims admission; refresh and independent receiver verification follow. See the [signer runbook](identity-governance-operations.md).
+
+## Revise a proposed GitHub comment
+
+If the text needs work, choose **Reject** in Approvals. Wait for the original request to show **Rejected**. Ask the paired assistant or workspace integration to submit the edited body with a new idempotency key. Use that new key again for retries of the same draft. The agent owner must review the new request ID, destination and exact text before choosing **Approve once**.
+
+If another session already approved the original, check its outcome before submitting anything else. A replacement cannot retract a published comment. Reconcile uncertain outcomes first to avoid a duplicate post.

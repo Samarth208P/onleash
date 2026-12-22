@@ -7,7 +7,7 @@
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 111 | 76 |
-| P1 · Production improvements | 15 | 7 | 8 |
+| P1 · Production improvements | 15 | 8 | 7 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -183,6 +183,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] AGENT-010 · P0 · Done · GH-005, AGENT-009 — Explain approval origin → Display workspace, initiator, repository, issue, exact body, limits and expiry.
   - Codex · 19 December 2026 · 9a36319 · [Approval card](../apps/web/test/approval-guidance.test.ts) verified both initiators, exact text, repository, issue, workspace, calls left and UTC expiry.
 - [ ] AGENT-011 · P1 · Ready · AGENT-010 — Revise a comment safely → Editing requires a fresh proposal and digest. Old approval never authorizes new text.
+  - Codex � 22 December 2026 � 56aa302 � [Revision workflow](connected-workflows.md#revise-a-proposed-github-comment) and [PostgreSQL test](../apps/api/test/actions.test.ts) verify a new ID and digest, rejection of stale approvals, immutable approved text and one exact mock publication after a lost response.
 - [x] AGENT-012 · P0 · Done · AGENT-010 — Race decisions in two browsers → Only one decision commits and both sessions converge on the outcome.
   - Codex · 19 December 2026 · 9a36319 · [Chromium](../tests/e2e/owner.spec.ts) raced two isolated sessions. One decision committed and both displayed the same outcome after the losing session opened history.
 - [x] AGENT-013 · P0 · Done · AGENT-010, WORK-018 — Test changed conditions → Expiry, payload mismatch or revoked access prevents stale approval or dispatch.
