@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 123 of 219 tasks complete.** 96 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 124 of 219 tasks complete.** 95 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 112 | 75 |
+| P0 · Required for launch | 187 | 113 | 74 |
 | P1 · Production improvements | 15 | 11 | 4 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -370,7 +370,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] QA-012 · P0 · Done · ORG-019 — Test upgrades → Supported starting versions migrate with expected counts and ownership.
   - Codex · 19 December 2026 · 05ec433 · [Migration tests](../apps/api/test/migrations.test.ts) cover initial version 1 and populated versions 11, 15, 16 and 27 through 28. Replaying startup preserves owner mappings, existing member roles and per-workspace event counts.
 - [ ] QA-013 · P0 · Ready · QA-005, UX-011 — Add browser coverage → Core journeys pass in Chromium, Firefox and WebKit including a mobile viewport.
-- [ ] QA-014 · P0 · Ready · UX-012, UX-014 — Add accessibility tests → Automate focus, labels and common accessibility regressions alongside manual checks.
+- [x] QA-014 · P0 · Done · UX-012, UX-014 — Add accessibility tests → Automate focus, labels and common accessibility regressions alongside manual checks.
+  - Codex · 22 December 2026 · 4178441 · [Owner journeys](../tests/e2e/owner.spec.ts) verified accessible names for visible controls, focus inside and after the event dialog, and keyboard navigation. Five targeted journeys passed alongside the UX-014 decision checks. Manual screen-reader coverage remains open.
 - [ ] QA-015 · P0 · Verification · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
 - [ ] QA-016 · P0 · Verification · OPS-019 — Record performance baseline → Document traffic mix, percentiles, error rates and supported capacity.
 - [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Requires staging. Capture alert, canary, stop, recovery and rollback timings.
