@@ -16,6 +16,10 @@ Use synthetic examples. Omit access tokens, signing keys, personal information a
 
 We will acknowledge reports as soon as possible and coordinate a fix before public disclosure.
 
+## Incident response
+
+Repository owner [@Samarth208P](https://github.com/Samarth208P) receives and triages private reports and owns escalation through recovery. Use the private form above for all incident details. The [incident runbook](docs/incident-response.md) covers containment, recovery and review.
+
 ## Scope
 
 - Onleash web workspace (`apps/web`), receiving portal (`apps/sample-portal`), and API (`apps/api`)
