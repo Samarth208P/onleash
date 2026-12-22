@@ -22,3 +22,21 @@ The API maintainer reviews each migration with a second reviewer before merge. T
 2. Use disposable PostgreSQL 17. Test empty installation, repeat migration, upgrade from the deployed ledger with representative records, failed migration recovery, restricted-role privileges and rejection of a mismatched build. Run the [tenant rehearsal](tenant-isolation.md) and repeat against the actual release predecessor if different. Compare owner memberships, grants, jobs, receipts and pending deliveries. Test the compatible rollback artifact with dispatch off.
 3. Before changing a shared database, verify a restore on an isolated copy, preserve key custody, drain writers and stop workers. Apply migrations with the administrator login. Reapply the deployment's restricted grants and hosted hardening where applicable. Check ledger, row counts, permissions, API readiness and worker health before resuming dispatch.
 4. On mismatch, failed readiness or unexpected data changes, the rollback owner keeps writers stopped and records the last verified step. Use a tested API and worker pair matching the installed ledger or ship a forward fix. Reconcile uncertain provider writes before resuming. Never truncate the ledger, replay external writes from a backup or assume an older binary can read a newer schema.
+
+## Wallet connector review on 22 December 2026
+
+The frozen [lockfile](../pnpm-lock.yaml) contains seven deprecations in the web wallet chain. The installed RainbowKit 2.2.11 manifest requires Wagmi ^2.9.0 and Viem 2.x. The [web package](../apps/web/package.json) selects Wagmi 2.19.5 with @wagmi/connectors 6.2.0. The following paths were traced from that connector using pnpm why.
+
+| Deprecated package | Path from the connector |
+| --- | --- |
+| @metamask/sdk 0.33.1 | Direct |
+| @metamask/sdk-analytics 0.0.5 | MetaMask SDK, also through its communication layer |
+| @metamask/sdk-communication-layer 0.33.1 | MetaMask SDK |
+| @metamask/sdk-install-modal-web 0.32.1 | MetaMask SDK |
+| @paulmillr/qr 0.2.1 | MetaMask SDK and its install modal |
+| @safe-global/safe-gateway-typescript-sdk 3.23.1 | Safe Apps SDK 9.1.0, also through WalletConnect Ethereum Provider 2.26.2 and Reown AppKit |
+| axios-retry 4.5.0 | Base Account 2.4.0 through Coinbase CDP SDK 1.64.0, also through Reown AppKit |
+
+Upgrade the connector and its consumers together in an isolated branch. Select a compatible RainbowKit and Wagmi peer range first. Check that the selected connectors migrate the legacy MetaMask SDK family to MetaMask Connect and replace the QR dependency. Trace both direct and Reown paths for Safe and Base after updating their parent SDKs. Regenerate the lockfile, repeat the dependency trace and audits, and check the resulting peer graph before accepting an upgrade. An override that bypasses the parent SDK can change the runtime API.
+
+The [Chromium archive journey](../tests/e2e/owner.spec.ts) passed on the current dependency set with disposable PostgreSQL. Its [injected wallet](../apps/web/test/owner-wallet.mjs) declines the first signature, retries, signs with a disposable key and reaches the owner dashboard. Repeat those checks on any proposed upgrade, plus WalletConnect mobile pairing, rejection, retry and reconnect on physical devices under AUTH-009. The current review leaves all seven notices visible.

@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 119 of 219 tasks complete.** 100 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 120 of 219 tasks complete.** 99 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 111 | 76 |
-| P1 · Production improvements | 15 | 8 | 7 |
+| P1 · Production improvements | 15 | 9 | 6 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -47,7 +47,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
   - Codex · 19 December 2026 · 4190974 · [Inventory checks](environment-boundaries.md) passed with synthetic inputs. Verify actual hosted origins, databases and credential namespaces before closing.
 - [x] BASE-010 · P0 · Done · BASE-001 — Document architecture and gates → [Architecture](architecture/README.md), [roadmap](ROADMAP.md) and [release gates](RELEASE-CHECKLIST.md) trace consent through dispatch, evidence and release.
-- [ ] BASE-011 · P1 · Ready · BASE-001 — Review deprecated dependencies → Trace seven connector warnings, document upgrade path and test wallet compatibility.
+- [x] BASE-011 · P1 · Done · BASE-001 — Review deprecated dependencies → Trace seven connector warnings, document upgrade path and test wallet compatibility.
+  - Codex · 22 December 2026 · b9c2a15 · [Wallet dependency review](change-review.md#wallet-connector-review-on-22-december-2026) traces all seven warnings and the upgrade path. Chromium verified injected sign-in after refusal and retry. Physical pairing remains under AUTH-009.
 - [x] BASE-012 · P0 · Done · BASE-001 — Set update and migration process → Assign review cadence, exception expiry, upgrade tests and rollback owner.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Change review](change-review.md) defines weekly checks, exception expiry, upgrade tests and rollback ownership.
 
