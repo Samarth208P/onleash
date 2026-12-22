@@ -354,7 +354,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] INT-005 · P0 · Verification · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
 - [ ] INT-006 · P0 · Blocked · INT-001, INT-002 — Run independent integration → A second developer connects an app from docs without private implementation guidance.
 - [ ] INT-007 · P0 · Verification · INT-006, GH-012 — Verify receiver behavior → Receiver verifies receipt evidence and denies a new operation after revocation.
-- [ ] INT-008 · P1 · Ready · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.
+- [ ] INT-008 · P1 · In progress · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.
+  - Codex · 22 December 2026 · Independent HTTP binding fixture.
 - [ ] INT-009 · P1 · Ready · INT-006 — Publish integration guide → Examples cover scoped server keys, pairing, revocation, error handling and support.
 
 ## 11 · Quality and launch
