@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 129 of 219 tasks complete.** 90 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 132 of 219 tasks complete.** 87 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 115 | 72 |
+| P0 · Required for launch | 187 | 118 | 69 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -178,8 +178,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] AGENT-003 · P0 · Blocked · AGENT-001, GH-010 — Pair a real MCP client → Record client version, successful pairing, permitted read and revocation. Needs compatible client.
 - [x] AGENT-004 · P0 · Done · GH-001 — Verify pairing limits → Expired or reused codes and cross-workspace exchanges fail.
   - Codex · 19 December 2026 · Working tree based on 13d9f74 · [MCP tests](../apps/api/test/mcp-pairing.test.ts) covered expired, reused and competing exchanges, revoked bindings and mixed workspace tokens.
-- [ ] AGENT-005 · P0 · In progress · AGENT-001 — Rotate external signing key → Independent client proves old and new keys, verifies continuity and reconnects with fresh consent.
-- [ ] AGENT-006 · P0 · Verification · AGENT-005 — Verify historical receipts → Old public key verifies a pre-rotation receipt but cannot authorize new work.
+- [x] AGENT-005 · P0 · Done · AGENT-001 — Rotate external signing key → Independent client proves old and new keys, verifies continuity and reconnects with fresh consent.
+  - Codex · 22 December 2026 · bbbd887 · [Independent client](agent-platform.md#external-key-continuity) verified dual proof, continuity, revocation and fresh consent.
+- [x] AGENT-006 · P0 · Done · AGENT-005 — Verify historical receipts → Old public key verifies a pre-rotation receipt but cannot authorize new work.
+  - Codex · 22 December 2026 · 586381e · [Research evidence](agent-platform.md#reviewing-a-historical-research-proof) verified after rotation. Old access and a second rotation signed by the retired key were denied.
 - [ ] AGENT-007 · P0 · Ready · SEC-005 — Define signing recovery → Separate lost-key recovery from compromised seed recovery and test on disposable agents.
 - [x] AGENT-008 · P0 · Done · ORG-013 — Exercise lifecycle controls → Pause, resume, disable and emergency pause preserve individual pause state and deny new work appropriately.
   - Codex · 19 December 2026 · 0124f9e · [Lifecycle tests](../apps/api/test/platform.test.ts) preserved individual pauses and isolated emergency controls.
@@ -343,7 +345,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · e75b6f7 · [Chromium export](../tests/e2e/owner.spec.ts) reconciled 20,000 and seven distinct IDs against PostgreSQL after cancellation and retry. Sampled JS heap grew from 22,740,136 to a peak of 30,242,844 bytes at 100 ms intervals. Native allocations and intervening spikes are excluded.
 - [x] DATA-005 · P1 · Done · DATA-004 — Define snapshot guarantees → Document page consistency and require stable membership for evidence-grade exports.
   - Codex · 19 December 2026 · c90483f · [Export consistency](../apps/api/src/services/agents/README.md#export-consistency) requires independent reconciliation against a stable source.
-- [ ] DATA-006 · P0 · Verification · AGENT-006 — Validate key history → Independent verifier identifies issuing key and affected compromise periods.
+- [x] DATA-006 · P0 · Done · AGENT-006 — Validate key history → Independent verifier identifies issuing key and affected compromise periods.
+  - Codex · 22 December 2026 · 586381e · [Key history](agent-platform.md#reviewing-a-historical-research-proof) matched the issuing version and tested inclusive and exclusive compromise boundaries with an independent client.
 - [x] DATA-007 · P1 · Done · SEC-009 — Measure onboarding → Track aggregate completion and drop-off using approved fields and retention.
   - Codex · 22 December 2026 · 1be82cf · [First-day counts](retention.md#first-day-workspace-onboarding) passed empty, duplicate, late, revoked and expired workspace fixtures on PostgreSQL.
 - [x] DATA-008 · P1 · Done · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
