@@ -522,14 +522,21 @@ export function registerPlatform(
   app.post<{ Params: { id: string } }>(prefix + '/owner/connections/:id/token', async (request) => {
     const who = await owner(request.headers.authorization),
       id = uuid.parse(request.params.id);
-    const [c] = await sql<
-      { expires_at: Date }[]
-    >`SELECT c.expires_at FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL AND c.expires_at>now() AND c.used_calls<c.max_calls`;
-    if (!c) throw missing();
-    const token = secret(),
-      expires = new Date(Math.min(c.expires_at.getTime(), Date.now() + 3600000));
-    await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES (${sha256(token)},${id},${expires})`;
-    return { access_token: token, connection_id: id, expires_at: expires };
+    const token = secret();
+    // Keep the eligibility check and issuance under the same locks. Account
+    // closure disables the agent before revoking its connections.
+    const [issued] = await sql<{ expires_at: Date }[]>`
+      INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
+      SELECT ${sha256(token)},c.id,least(c.expires_at,e.expires_at,clock_timestamp()+interval '1 hour')
+      FROM platform_agents a JOIN platform_connections c ON c.agent_id=a.id
+      JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
+      WHERE c.id=${id} AND a.owner=${who} AND a.disabled_at IS NULL AND a.paused_at IS NULL
+        AND e.closed_at IS NULL AND NOT o.disabled AND c.revoked_at IS NULL
+        AND least(c.expires_at,e.expires_at)>clock_timestamp() AND c.used_calls<c.max_calls
+      FOR SHARE OF a,c,e,o
+      RETURNING expires_at`;
+    if (!issued) throw missing();
+    return { access_token: token, connection_id: id, expires_at: issued.expires_at };
   });
   // Revokes one connection token (RFC 7009 style): always succeeds, so callers learn nothing
   // about tokens that are unknown, expired or belong to another organization.

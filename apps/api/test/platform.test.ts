@@ -2,7 +2,7 @@ import { inspectHistoricalProof, verifyProof } from '@leash/agent';
 import { trialRotation } from './rotation-client.js';
 import { installationBudget } from '../src/services/actions/budget.js';
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { buildApp } from '../src/app.js';
 import {
@@ -93,6 +93,33 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     expect(credential.statusCode, credential.body).toBe(200);
     return { id, a, e, token: credential.json().access_token as string };
   }
+  it('waits for an in-flight revocation before issuing an owner token', async () => {
+    const grant = await connected();
+    const pending = await sql.begin(async (tx) => {
+      await tx`UPDATE platform_connections SET revoked_at=clock_timestamp() WHERE id=${grant.id}`;
+      const response = post(`/owner/connections/${grant.id}/token`, ownerToken, {}).then(
+        (r) => r.statusCode,
+      );
+      // Commit only once issuance has blocked on this transaction or finished.
+      await vi.waitFor(
+        async () => {
+          const [row] = await tx`SELECT EXISTS(SELECT FROM pg_locks
+          WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`;
+          expect(
+            row!.waiting ||
+              (await sql`SELECT 1 FROM platform_tokens WHERE connection_id=${grant.id}`).length > 1,
+          ).toBe(true);
+        },
+        { timeout: 3000, interval: 25 },
+      );
+      return { response };
+    });
+    expect(await pending.response).toBe(404);
+    expect(await sql`SELECT 1 FROM platform_tokens WHERE connection_id=${grant.id}`).toHaveLength(
+      1,
+    );
+  });
+
   it('serializes the last connected-agent seat and reuses a seat across events', async () => {
     const grants = [];
     for (let i = 0; i < 4; i++) grants.push(await connected());
