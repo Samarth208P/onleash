@@ -216,6 +216,9 @@ function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
         </div>
         <Notice text={error} error />
       </details>
+      <Link className="desk-inline" href="/help">
+        Help and recovery
+      </Link>
     </div>
   );
 }
@@ -467,6 +470,9 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           {isAddress(owner) && <WalletStatus owner={owner} />}
         </div>
         <div className="platform-account-actions">
+          <Link className="btn small" href="/help">
+            Help
+          </Link>
           <button
             type="button"
             className="btn small"
@@ -921,7 +927,11 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
           {usage.suspended ? (
             <p role="status">
               New work is suspended. You can still review history, export permitted records and
-              revoke access. Contact support for a review.
+              revoke access.{' '}
+              <Link className="desk-inline" href="/help">
+                Contact support
+              </Link>{' '}
+              for a review.
             </p>
           ) : usage.remaining_executions === 0 ? (
             <p role="status">

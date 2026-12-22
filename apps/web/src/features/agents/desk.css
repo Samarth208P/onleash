@@ -357,6 +357,11 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.desk-login .desk-inline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .desk-inline,
 .desk .desk-refresh {
   display: inline-block;
