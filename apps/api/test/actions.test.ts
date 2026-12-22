@@ -1,3 +1,5 @@
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
 import { startBackgroundWorkers } from '../src/background.js';
 import { dispatchCommand } from '../src/dispatch-command.js';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
@@ -479,6 +481,84 @@ describe.skipIf(!url)('Action review and recovery', () => {
     }
     await sql`UPDATE platform_connections SET permissions='["github:comment"]'`;
   });
+  it.each(['before', 'after'])(
+    'recovers a process killed %s mock publication without replay',
+    async (phase) => {
+      await sql`UPDATE platform_connections SET max_calls=used_calls+5, permissions='["github:comment"]' WHERE id=${connection_id}`;
+      const { id, digest } = (await post('', comment)).json();
+      expect((await post('/' + id + '/decision', { decision: 'approve', digest })).statusCode).toBe(
+        200,
+      );
+      const child = fork(new URL('./crash-worker.mjs', import.meta.url), [schema, phase], {
+        execArgv: ['--import', 'tsx'],
+        env: {
+          PATH: process.env.PATH,
+          SystemRoot: process.env.SystemRoot,
+          TEST_DATABASE_URL: url,
+          ONLEASH_ACTIONS_ENABLED: 'true',
+          ONLEASH_GITHUB_APP_ID: '123',
+          ONLEASH_GITHUB_PRIVATE_KEY: process.env.ONLEASH_GITHUB_PRIVATE_KEY,
+        },
+      });
+      const exit = once(child, 'exit');
+      const writes: string[] = [];
+      try {
+        const reached = await Promise.race([
+          once(child, 'message'),
+          exit.then(() => {
+            throw Error('Worker exited before crash point');
+          }),
+        ]);
+        expect(reached[0].phase).toBe(phase);
+        if (phase === 'after') writes.push(reached[0].body);
+      } finally {
+        child.kill('SIGKILL');
+        await exit;
+      }
+      expect(writes).toEqual(
+        phase === 'after' ? [comment.body + '\n\n<!-- onleash:' + id + ' -->'] : [],
+      );
+      const record = {
+        id: 45,
+        issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
+        performed_via_github_app: { id: 123 },
+        body: writes[0],
+      };
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        if (path.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
+        if (path.endsWith('/docs'))
+          return Response.json({
+            id: 1,
+            archived: false,
+            disabled: false,
+            has_issues: true,
+            full_name: comment.repo,
+            description: null,
+          });
+        if (path.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'Docs' });
+        if (path.endsWith('/comments')) writes.push(JSON.parse(String(init.body)).body);
+        return Response.json(path.includes('?') ? (writes.length ? [record] : []) : record);
+      });
+      expect(await runAction(sql)).toBe(false);
+      await sql`UPDATE platform_actions SET lease_until=now() WHERE id=${id} AND state='running'`;
+      await runAction(sql);
+      expect(await runAction(sql)).toBe(false);
+      expect(writes).toHaveLength(phase === 'after' ? 1 : 0);
+      expect(await sql`SELECT state FROM platform_actions WHERE id=${id}`).toEqual([
+        { state: phase === 'after' ? 'verified' : 'manual_review' },
+      ]);
+      expect(
+        await sql`SELECT action_id FROM platform_action_receipts WHERE action_id=${id}`,
+      ).toHaveLength(writes.length);
+      expect(
+        await sql`SELECT kind FROM platform_action_attempts WHERE action_id=${id} ORDER BY kind`,
+      ).toEqual([{ kind: 'dispatch' }, { kind: 'reconcile' }]);
+      expect(
+        await sql`SELECT operation_id FROM platform_execution_usage WHERE operation_id=${id}`,
+      ).toHaveLength(1);
+    },
+    20000,
+  );
   it('never republishes after a rate-limited write or a lost worker lease', async () => {
     await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
     for (const crash of [false, true]) {
