@@ -20,7 +20,7 @@
 | AUTH-010 | Verify remaining data erasure and suppression marker expiry. |
 | BASE-009 | Verify environment separation before splitting runtime grants. |
 
-**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
+**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 17. Continue unrelated work while blocked.
 
 **Completed work** — BASE-001 through BASE-007, BASE-010 and GH-014 establish the baseline and operating instructions. ORG-001 through ORG-003 add memberships, migrate existing owners and enable three owned workspaces. ORG-004 through ORG-006 enforce dashboard permissions and recheck membership for delegated sessions. ORG-007 through ORG-010 and ORG-012 cover switching, invitations, role changes, member removal and owner protection. ORG-013 and ORG-015 revoke workspace grants on removal and expose team history to managers. AUTH-008, ORG-011, ORG-014 and ORG-016 cover fresh authentication, ownership handoff, renaming, archiving and key management. ORG-017 through ORG-020 cover the [tenant matrix, concurrent isolation and local compatibility rehearsal](tenant-isolation.md). GH-001 and GH-004 cover workspace bindings and uniqueness with mocked GitHub calls. GH-002 records setup callbacks without activation. BASE-008 and BASE-012 cover setup guidance and change review. WORK-001, WORK-002 and WORK-017 cover bounded polling and expiry cleanup. AUTH-003 and AUTH-005 through AUTH-007 cover identity retention, passkeys and session revocation. GH-003 and GH-005 through GH-009 cover installation verification, consent, changes, request budgets and dispatch checks. WORK-003 through WORK-005, WORK-009 and WORK-016 cover fair scheduling, delays and lease recovery. Live verification remains open.
 
@@ -357,9 +357,9 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] INT-002 · P0 · Done · INT-001 — Prepare SDK distribution → Verify a packed client in a clean consumer, document versioning and release process.
   - Codex · 19 December 2026 · 1b0427d · [SDK release rehearsal](sdk-release.md) installed the private tarball in a temporary client, compiled its declarations and checked a mocked request. No publication.
 - [ ] INT-003 · P0 · Verification · AGENT-003 — Check MCP compatibility → Record supported client versions, pairing, status, denial and disconnect behavior.
-- [ ] INT-004 · P0 · In progress · INT-001 — Validate signed webhook receiver → Independent receiver accepts valid evidence and rejects altered or expired deliveries.
+- [ ] INT-004 · P0 · Verification · INT-001 — Validate signed webhook receiver → Independent receiver accepts valid evidence and rejects altered or expired deliveries.
   - Codex · Independent local HTTP and Web Crypto checks.
-- [ ] INT-005 · P0 · Verification · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
+- [ ] INT-005 · P0 · In progress · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.
 - [ ] INT-006 · P0 · Blocked · INT-001, INT-002 — Run independent integration → A second developer connects an app from docs without private implementation guidance.
 - [ ] INT-007 · P0 · Verification · INT-006, GH-012 — Verify receiver behavior → Receiver verifies receipt evidence and denies a new operation after revocation.
 - [x] INT-008 · P1 · Done · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.

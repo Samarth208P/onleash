@@ -1142,8 +1142,10 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
     expect(await sql`SELECT state FROM outbox`).toEqual([{ state: 'dead' }]);
   });
   async function receiverTrial() {
+    const operator = privateKeyToAccount(generatePrivateKey());
+    adapters.verifyConsent = createAdapters({}, { sql }).verifyConsent!;
     const created = await create(undefined, { webhook_url: 'https://receiver.example/hooks' });
-    await consent(created);
+    await consent(created, operator);
     await runOnce(sql, adapters, signer);
     const [row] =
       await sql`SELECT id,run_id,envelope FROM outbox WHERE request_id=${created.request_id}`;
@@ -1186,6 +1188,66 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
         { state: 'delivered', last_status: 201 },
       ]);
       expect(await post(changed({ expires_at: new Date(0).toISOString() }))).toBe(400);
+    } finally {
+      await receiver.close();
+    }
+  });
+  it('retries a lost acknowledgement without repeating the receiver effect', async () => {
+    const { receiver, deliveryId, envelope } = await receiverTrial();
+    try {
+      const lost = vi.fn(async (url: string, body: string, id: string) => {
+        const status = await receiver.send(url, body, id);
+        if (status === 201) throw Error('Response lost after commit');
+        return status;
+      });
+      await deliverOnce(sql, lost);
+      expect(receiver.effects()).toBe(1);
+      expect(await sql`SELECT state,last_status,attempts FROM outbox`).toEqual([
+        { state: 'pending', last_status: null, attempts: 1 },
+      ]);
+      await sql`UPDATE outbox SET next_attempt_at=now()`;
+      await deliverOnce(sql, lost);
+      expect(lost.mock.calls).toHaveLength(2);
+      expect(lost.mock.calls[1]).toEqual(lost.mock.calls[0]);
+      expect(await sql`SELECT state,last_status,attempts FROM outbox`).toEqual([
+        { state: 'delivered', last_status: 200, attempts: 2 },
+      ]);
+      const duplicate = () => receiver.send('', JSON.stringify(envelope), deliveryId);
+      expect(await Promise.all([duplicate(), duplicate()])).toEqual([200, 200]);
+      expect(receiver.effects()).toBe(1);
+      expect(await deliverOnce(sql, lost)).toBe(false);
+    } finally {
+      await receiver.close();
+    }
+  });
+
+  it('stops after eight unavailable responses and keeps a scoped dead delivery', async () => {
+    const { receiver, deliveryId } = await receiverTrial();
+    try {
+      const unavailable = vi.fn(async () => 503);
+      for (let attempt = 1; attempt <= 8; attempt++) {
+        await sql`UPDATE outbox SET next_attempt_at=now()`;
+        expect(await deliverOnce(sql, unavailable, () => 0.5)).toBe(true);
+        expect(await sql`SELECT state,attempts FROM outbox`).toEqual([
+          { state: attempt === 8 ? 'dead' : 'pending', attempts: attempt },
+        ]);
+      }
+      await sql`UPDATE outbox SET next_attempt_at=now()`;
+      expect(await deliverOnce(sql, unavailable)).toBe(false);
+      expect(unavailable).toHaveBeenCalledTimes(8);
+      const list = await app.inject({ method: 'GET', url: deadPath, headers: headers() });
+      expect(list.json().items).toMatchObject([
+        { delivery_id: deliveryId, attempts: 8, last_status: 503 },
+      ]);
+      expect(list.body).not.toMatch(/receiver.example|envelope|payload|signature/);
+      expect(receiver.effects()).toBe(0);
+      expect((await retryDelivery(deliveryId)).statusCode).toBe(202);
+      await deliverOnce(sql, receiver.send);
+      expect(receiver.effects()).toBe(1);
+      expect((await retryDelivery(deliveryId)).statusCode).toBe(409);
+      expect(await sql`SELECT state,attempts FROM outbox`).toEqual([
+        { state: 'delivered', attempts: 9 },
+      ]);
     } finally {
       await receiver.close();
     }
