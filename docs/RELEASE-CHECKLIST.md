@@ -31,6 +31,10 @@ Keep a dated entry for each rollout, including aborted attempts. Pin candidate a
 | Fallback | Rebuild API, web and worker together at `27b580a07fed545e081c09b1094dba4a341f6a4c`. Keep schema 0030. Verify readiness and workspace access before reopening traffic. The earlier build shares the roster limit. No rollback executed. |
 | Decision | Local checks passed. Hosted release remains on hold pending the production gates below. |
 
+## Local progress on 22 December 2026
+
+[Account lifecycle](account-recovery.md#export-and-delete-an-account) · Migration 0033 and [account tests](../apps/api/test/accounts.test.ts) cover deletion authorization, concurrent requests, last-owner checks and loss of credential access. Full erasure and backup expiry remain open.
+
 ## Local progress on 21 December 2026
 
 Owner entry and demo Â· [GitHub CI](https://github.com/Samarth208P/onleash/actions/runs/50862180658) passed the real sign-in entry and isolated demo journey. Sample changes, restart and revocation left an authenticated test approval pending.

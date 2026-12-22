@@ -517,6 +517,15 @@ test('@archive owner renames and archives a workspace with read-only history', a
       'version',
       'workspaces',
     ]);
+    page.once('dialog', (dialog) => void dialog.dismiss());
+    await button('Delete account').click();
+    expect(await sql`SELECT 1 FROM platform_accounts WHERE deleted_at IS NULL`).toHaveLength(1);
+    page.once('dialog', (dialog) => void dialog.accept());
+    await button('Delete account').click();
+    await expect(page).toHaveURL(/\/platform$/);
+    expect(await sql`SELECT 1 FROM platform_accounts WHERE deleted_at IS NOT NULL`).toHaveLength(1);
+    expect(await sql`SELECT 1 FROM platform_sessions WHERE role='owner'`).toHaveLength(0);
+    expect(await sql`SELECT 1 FROM organizations WHERE archived_at IS NOT NULL`).toHaveLength(1);
   } finally {
     await app.close();
     await sql.end();

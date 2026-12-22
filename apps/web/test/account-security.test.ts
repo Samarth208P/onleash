@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { sessions, revokeSession, revokeAll } from '../src/app/auth/actions';
+import { sessions, revokeSession, revokeAll, deleteAccount } from '../src/app/auth/actions';
 
 const jar = vi.hoisted(() => ({ get: () => ({ value: 'owner' }), set: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: async () => jar }));
@@ -62,5 +62,28 @@ it('only clears the local sign-in after global revocation succeeds', async () =>
     'leash-platform-owner',
     '',
     expect.objectContaining({ path: '/platform', maxAge: 0 }),
+  );
+});
+
+it('requires account-bound confirmation and clears sign-in only after deletion succeeds', async () => {
+  const id = 'b5d51c23-8a13-4daa-82df-eeb62d06ce5b';
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({}, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ ok: true }));
+  vi.stubGlobal('fetch', fetch);
+  await expect(deleteAccount('invalid')).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+  await expect(deleteAccount(id)).rejects.toThrow();
+  expect(jar.set).not.toHaveBeenCalled();
+  await deleteAccount(id);
+  expect(fetch).toHaveBeenLastCalledWith(
+    expect.stringMatching(/delete-account$/),
+    expect.objectContaining({ body: JSON.stringify({ expected_account: id, confirm: true }) }),
+  );
+  expect(jar.set).toHaveBeenCalledWith(
+    'leash-platform-owner',
+    '',
+    expect.objectContaining({ maxAge: 0 }),
   );
 });

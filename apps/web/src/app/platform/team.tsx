@@ -19,6 +19,7 @@ const operations: Record<string, string> = {
   change_member: 'Change role to member',
   change_admin: 'Change role to admin',
   remove: 'Remove member',
+  account_deleted: 'Account deleted',
   workspace_rename: 'Rename workspace',
   workspace_archive: 'Archive workspace',
   transfer_offer: 'Offer ownership',
