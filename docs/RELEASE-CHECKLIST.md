@@ -33,6 +33,8 @@ Keep a dated entry for each rollout, including aborted attempts. Pin candidate a
 
 ## Local progress on 22 December 2026
 
+Owner navigation · All nine local Chromium journeys passed with [dedicated workspace navigation](../tests/e2e/owner.spec.ts). Developer tools expose service configuration, pairing and integration examples.
+
 [Wallet connector review](change-review.md#wallet-connector-review-on-22-december-2026) · The frozen web build passed injected-wallet decline and retry. Seven deprecated transitive dependencies remain in the connector graph.
 
 [Comment revisions](connected-workflows.md#revise-a-proposed-github-comment) · A PostgreSQL fixture verified the rejected draft stayed intact, replaying its digest failed and two competing approvals produced one revised comment at the simulated provider. Live GitHub publication remains pending.
