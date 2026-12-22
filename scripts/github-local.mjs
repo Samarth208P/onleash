@@ -4,6 +4,7 @@ import { randomBytes, sign } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import process from 'node:process';
 
 const owner = process.argv[2];
@@ -169,6 +170,37 @@ function configure(app, installation) {
   );
 }
 let registering = false;
+if (process.argv[3] === '--check-reads') {
+  const database = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['127.0.0.1', 'localhost'].includes(database.hostname))
+    throw Error('Use disposable local PostgreSQL');
+  const app = JSON.parse(readFileSync(file, 'utf8'));
+  if (app.owner !== owner) throw Error('Wrong owner');
+  checkApp(app);
+  const installation = await verify(app);
+  execFileSync(
+    process.execPath,
+    [
+      'node_modules/vitest/vitest.mjs',
+      'run',
+      'apps/api/test/platform-workflows.test.ts',
+      '-t',
+      'checks live selected fixture reads',
+      '--passWithNoTests=false',
+    ],
+    {
+      cwd: new URL('../', import.meta.url),
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        ONLEASH_READ_FIXTURE: resolve(file),
+        ONLEASH_READ_INSTALLATION: String(installation.id),
+        ONLEASH_READ_REPOSITORY: String(installation.repositoryId),
+      },
+    },
+  );
+  process.exit(0);
+}
 if (process.argv[3] === '--check') {
   const app = JSON.parse(readFileSync(file, 'utf8'));
   if (app.owner !== owner) throw Error('Wrong owner');

@@ -22,6 +22,12 @@ import type { PlatformRuntime } from '../src/services/platform-runtime.js';
 import type { CheckOutcome } from '@leash/shared';
 
 const url = process.env.TEST_DATABASE_URL;
+if (
+  process.env.ONLEASH_READ_FIXTURE &&
+  (!url || !['localhost', '127.0.0.1'].includes(new URL(url).hostname))
+) {
+  throw Error('Use disposable local PostgreSQL for fixture reads');
+}
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((accept) => {
@@ -99,6 +105,101 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       .access_token as string;
     return { id, agent_id: agent.id as string, token };
   }
+  it.skipIf(!process.env.ONLEASH_READ_FIXTURE)(
+    'checks live selected fixture reads',
+    async () => {
+      const file = process.env.ONLEASH_READ_FIXTURE!;
+      const { owner: login, id, pem } = JSON.parse(readFileSync(file, 'utf8'));
+      const installation = process.env.ONLEASH_READ_INSTALLATION!;
+      const repositoryId = process.env.ONLEASH_READ_REPOSITORY!;
+      if (
+        !/^[a-z0-9-]{1,39}$/i.test(login) ||
+        ![installation, repositoryId, id].every((v) => /^[1-9]\d*$/.test(v))
+      )
+        throw Error('Invalid fixture');
+      const repo = login + '/onleash-local-fixture';
+      const root = 'https://api.github.com/repos/' + repo;
+      const original = globalThis.fetch;
+      let requests = 0;
+      vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+        .stubEnv('ONLEASH_GITHUB_APP_ID', String(id))
+        .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', pem);
+      // Fail closed even if the adapter starts requesting broader capabilities.
+      vi.stubGlobal('fetch', async (target: string, init: RequestInit) => {
+        requests++;
+        if (
+          init.method === 'POST' &&
+          target === 'https://api.github.com/app/installations/' + installation + '/access_tokens'
+        ) {
+          const scope = JSON.parse(String(init.body));
+          if (
+            JSON.stringify(scope.repositories) !== '["onleash-local-fixture"]' ||
+            !['{"metadata":"read"}', '{"issues":"read"}'].includes(
+              JSON.stringify(scope.permissions),
+            )
+          )
+            throw Error('Unexpected scope');
+        } else if ((init.method ?? 'GET') !== 'GET' || ![root, root + '/issues/1'].includes(target))
+          throw Error('Unexpected provider request');
+        return original(target, { ...init, redirect: 'error' });
+      });
+      try {
+        const c = await connected(5, ['github:repo', 'github:issue'], 'github:' + repo);
+        await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments)
+        VALUES (${org.organization_id},${id},${installation},${repo},${repositoryId},true,false)`;
+        const submit = (input: object) =>
+          post(
+            '/actions',
+            org.api_key,
+            { connection_id: c.id, access_token: c.token, repo, ...input },
+            randomUUID(),
+          );
+        expect(
+          (await submit({ action: 'github:repo', repo: login + '/unselected-fixture' })).statusCode,
+        ).toBe(403);
+        expect(
+          (await submit({ action: 'github:comment', issue: 1, body: 'Denied fixture' })).statusCode,
+        ).toBe(403);
+        expect(requests).toBe(0);
+        expect(await sql`SELECT 1 FROM platform_actions`).toHaveLength(0);
+        for (const input of [{ action: 'github:repo' }, { action: 'github:issue', issue: 1 }]) {
+          const proposal = await submit(input);
+          expect(proposal.statusCode).toBe(202);
+          await runAction(sql);
+          const [result] = await sql`SELECT a.state,r.receipt->>'url' AS url FROM platform_actions a
+          LEFT JOIN platform_action_receipts r ON r.action_id=a.id WHERE a.id=${proposal.json().id}`;
+          expect(result?.state).toBe('verified');
+          expect(
+            result?.url === 'https://github.com/' + repo + (input.issue ? '/issues/1' : ''),
+          ).toBe(true);
+        }
+        expect(requests).toBe(5);
+        const { checkFixtureClient } = await import('../../../packages/mcp/test/fixture-client.js');
+        const pair = await post('/owner/connections/' + c.id + '/mcp-pair', ownerToken);
+        expect(pair.statusCode).toBe(200);
+        const exchange = await post('/mcp/exchange', '', { code: pair.json().code });
+        expect(exchange.statusCode).toBe(200);
+        const credential = exchange.json();
+        const origin = await app.listen({ host: '127.0.0.1', port: 0 });
+        await checkFixtureClient(
+          origin,
+          repo,
+          credential,
+          () => runAction(sql),
+          async () => {
+            const revoked = await post('/mcp/revoke', credential.access_token);
+            expect(revoked.statusCode).toBe(200);
+          },
+        );
+        expect(requests).toBe(8);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    },
+    60000,
+  );
+
   it.each(['pair', 'exchange'])('rejects MCP %s during revocation', async (operation) => {
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
