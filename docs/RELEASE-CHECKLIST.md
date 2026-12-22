@@ -49,6 +49,8 @@ Research and evidence · [Pinned source fixtures](../apps/api/test/research-fixt
 
 Consent and input modes · Nine Chromium journeys passed at 2f9249b without skips. [Required coverage](../tests/journey-reporter.ts) checks keyboard and touch variants of agent setup and approval decisions separately. Narrow Chromium viewports cover 360 and 390 CSS pixels. Physical devices and screen-reader results remain open. The [previous preview run](https://github.com/Samarth208P/onleash/actions/runs/50860754590) passed before these changes.
 
+Worker recovery · [Local restart and process termination](worker-operations.md#crash-rehearsal-on-22-december-2026) preserved one charge and prevented repeat publication. Hosted supervision remains open.
+
 Incident intake · GitHub returned enabled for [private reporting](../SECURITY.md) on 22 December 2026. Confirm a responder and rehearse escalation before sign-off.
 
 Accessible controls · [Five Chromium journeys](../tests/e2e/owner.spec.ts) checked names on consent, decision and event creation controls, dialog focus and keyboard return.

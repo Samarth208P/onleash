@@ -144,7 +144,9 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] WORK-006 · P0 · Done · WORK-002 — Replace slow fallback → A dropped wake still schedules eligible work before its deadline under target load.
   - Codex · 19 December 2026 · a9367e4 · [Missed wake](worker-operations.md) drained the 60-expiry fixture with one mock write. Staging performance remains unmeasured.
 - [ ] WORK-007 · P0 · Ready · WORK-006, OPS-001 — Supervise the worker → Restart failed workers automatically and drain leases on clean shutdown.
+  - Codex · 22 December 2026 · [Isolated worker restart](worker-operations.md#crash-rehearsal-on-22-december-2026) passed locally. Hosted supervision and drain verification remain open.
 - [ ] WORK-008 · P0 · Verification · WORK-007 — Rehearse process crash → Kill worker before and after dispatch in a fixture, then verify safe recovery.
+  - Codex · 22 December 2026 · c4f8325 · [Process termination fixtures](worker-operations.md#crash-rehearsal-on-22-december-2026) passed before and after simulated publication. WORK-007 remains open.
 - [x] WORK-009 · P0 · Done · WORK-002 — Exercise late responses → Abandoned leases permit read-back only and stale workers cannot overwrite a newer outcome.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Lease takeover tests](../apps/api/test/actions.test.ts) preserved read-back evidence when an old worker returned late.
 - [x] WORK-010 · P0 · Done · ORG-006 — Expose a review queue → Agent owner sees unresolved actions with target, marker, attempts and next safe step.
