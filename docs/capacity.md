@@ -23,6 +23,19 @@ Record the review time, period, limiting resource and rounded-up percentage. Set
 
 Existing work can drain. Existing sign-in, review, denial and revocation remain available. Clients can retrieve work with the original idempotency key. A malformed nonempty value selects limited mode. Blank means unmeasured and leaves admission open for local development. Before reducing restrictions, obtain a complete fresh reading and verify the resulting state. Repeat daily and after unexpected spikes.
 
+## Free hosting review
+
+Reviewed 22 December 2026 for an isolated rehearsal. No paid upgrades are authorized. Keep the continuous worker local. These estimates assume a fresh allowance and exclude other projects, builds, redeploy overlap and traffic. Check actual balances before any hosted run.
+
+| Service | Published limits and terms | Effect on this deployment |
+| --- | --- | --- |
+| Vercel Hobby | [Section 4](https://vercel.com/legal/terms) limits use to personal or non-commercial projects. [Hobby limits](https://vercel.com/docs/plans/hobby) include 4 active CPU hours and 360 GB-hours of provisioned memory. [Daemons](https://vercel.com/docs/daemons) consume memory even while waiting. | The [worker configuration](../vercel.api.json) requests one 1 GiB instance. Even counting only 1 GB per instance, 30 days require at least 720 GB-hours. The worker alone exhausts the allowance in at most 15 days. Keep commercial launch blocked. |
+| Render Free | [Free services](https://render.com/docs/free) include 750 web instance hours per workspace per month. Web services sleep after 15 minutes without inbound traffic. Free Postgres expires after 30 days. | The [continuous queue consumer](https://render.com/docs/background-workers) needs a background worker, outside the listed free service types. A sleeping web service cannot guarantee lease recovery. |
+| Neon Free | [Free database limits](https://neon.com/pricing) include 1 GB of storage and 100 CU-hours per project per month. | If polling prevents suspension, 720 hours at 0.25 CU consume 180 CU-hours. Even without bursts, the allowance covers only 400 active hours. Use the isolated staging database for bounded tests. |
+| Supabase Free | [Billing policy](https://supabase.com/docs/guides/platform/billing-on-supabase) limits free projects across organizations to two for owners and admins. [Pricing](https://supabase.com/pricing) lists 500 MB of database space per project. | Two active projects were visible during inventory. Assume no spare slot until verified. Keep production data separate. |
+
+A seven-day run at the same sizes would consume at least 168 GB-hours of worker memory and 42 CU-hours of database compute if continuously active. That estimate excludes active CPU and does not approve a run. Before scheduling one, verify service eligibility, remaining quotas, a stop time, operator access and a tested shutdown. Confirm the worker has stopped and the database returns to idle afterward. Commercial eligibility for other providers, measured headroom and backup storage remain open.
+
 ## Proposed migration from owner preview
 
 This is a design for SAAS-013. Prices, a provider, rollout dates and paid tiers are undecided. Preview continues without collecting payment details.

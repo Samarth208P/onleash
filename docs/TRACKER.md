@@ -236,6 +236,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 ## 7 · Hosting, monitoring and recovery
 
 - [ ] OPS-001 · P0 · Ready · BASE-009 — Compare hosting options → Document current commercial terms, worker support, storage, quotas and free-tier gaps.
+  - Partial · Codex · 22 December 2026 · [Free hosting review](capacity.md#free-hosting-review) rules out continuous operation at current settings. Environment separation, provider eligibility and measured capacity remain open.
 - [ ] OPS-002 · P0 · Blocked · OPS-001 — Provision staging → Requires separate hosting access. Verify no production identities, data or secrets are reused.
 - [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
 - [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.

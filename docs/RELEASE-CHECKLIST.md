@@ -10,7 +10,7 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 | Schema version, rollback build and migration owner | Pending |
 | Rollout owner, canary cohort, stop conditions and observed result | Pending |
 | Environment, allowed origins and release contact | Pending |
-| Measured capacity and configured free limits | Pending |
+| Measured capacity and configured free limits | [Continuous worker exceeds free limits](capacity.md#free-hosting-review). Measurements pending |
 | Agreed recovery time and data-loss objectives | Pending |
 | Test artifacts, skipped checks and exception owners | Pending |
 | On-call primary, backup and go/no-go decision | Pending |
