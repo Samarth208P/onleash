@@ -207,7 +207,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 99f7aae · [Route inventory](route-permissions.md) checked 112 operations with 107 denied probes and five public operations.
 - [ ] SEC-003 · P0 · Blocked · OPS-003, ORG-020 — Verify deployed runtime grants → Needs staging roles. Check effective permissions, ledger protection and restricted data access.
 - [ ] SEC-004 · P0 · Ready · BASE-009 — Separate database credentials → Migration, API and worker roles have distinct minimum grants tested with real queries.
-  - Codex · 22 December 2026 · 2dc0421 · [Separate staging logins](environment-boundaries.md#restricted-staging-logins) verified migration readiness, empty queue polling and role boundaries. Populated workflows and deployment checks remain open.
+  - Codex · 22 December 2026 · 2dc0421 · [Separate staging logins](environment-boundaries.md#restricted-staging-logins) verified migration readiness, empty queue polling, role boundaries and a rolled-back proposal with four transitions and one receipt. Full service and deployment checks remain open.
 - [ ] SEC-005 · P0 · Ready · BASE-009 — Manage production secrets → Inventory custodians, access, rotation and revocation without storing secret values in Git.
 - [ ] SEC-006 · P0 · Verification · OPS-003 — Verify ingress policy → Check HTTPS, effective headers, proxy address handling, shared-IP budgets and callback origins.
 - [x] SEC-007 · P0 · Done · SEC-001 — Review browser request controls → Verify cookie flags, origin validation, session expiry and server-action authorization.

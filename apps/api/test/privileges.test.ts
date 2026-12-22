@@ -154,6 +154,9 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
     .replaceAll('onleash_api', api)
     .replaceAll('onleash_worker', worker)
     .replace(/\bleash\b/g, schema);
+  const fixture = readFileSync(new URL('./staging-grant-fixture.sql', import.meta.url), 'utf8')
+    .replaceAll('onleash_api', api)
+    .replaceAll('onleash_worker', worker);
   const rollback = Error('discard test roles');
   try {
     await sql`CREATE SCHEMA ${sql(schema)}`;
@@ -164,6 +167,7 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
         await tx`CREATE ROLE ${tx(worker)} NOLOGIN`;
         await tx.unsafe(grants);
         await tx.unsafe(grants);
+        await tx.unsafe(fixture);
         for (const role of [api, worker]) {
           await tx`SET LOCAL ROLE ${tx(role)}`;
           await tx`SELECT version FROM leash_migrations`;
