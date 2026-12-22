@@ -29,7 +29,15 @@ for (const line of readFileSync('docs/entry-routes.md', 'utf8').split('\n')) {
 }
 const files = execFileSync(
   'git',
-  ['ls-files', '-z', 'apps/web/src/app', 'apps/sample-portal/src/app'],
+  [
+    'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '-z',
+    'apps/web/src/app',
+    'apps/sample-portal/src/app',
+  ],
   { encoding: 'utf8' },
 );
 for (const file of files.split('\0')) {
