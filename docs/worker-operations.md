@@ -67,6 +67,12 @@ An expired dispatch lease with a token, or an uncertain write, permits only read
 
 Use the [dead delivery endpoints](api-contract.md#signatures-and-webhooks) to inspect metadata in the affected workspace. Check the receiver's durable deduplication record by delivery ID before retrying. A missing acknowledgement can follow a successful external effect. Repair receiver availability first. Never edit the outbox URL or reset attempts. Migration 0026 allows one explicit recovery after automatic delivery ends. A 202 acknowledges scheduling only. If the delivery returns to the dead list with a retry timestamp, reconcile directly with the receiver and preserve the event ID.
 
+## Crash rehearsal on 22 December 2026
+
+The isolated local Compose project had empty queues and external dispatch disabled. Terminating only its worker process increased the restart count from zero to one. The replacement reported healthy after about 6.5 seconds with a fresh heartbeat. This is a local observation, not a hosted recovery objective.
+
+[PostgreSQL tests](../apps/api/test/actions.test.ts) start a separate [worker process](../apps/api/test/crash-worker.mjs) with a disposable provider key and simulated GitHub responses. The parent terminates it after the claim, either before publication or after the provider has recorded the exact comment but before acknowledging it. The replacement cannot claim a live lease. After simulated expiry it reads back the result. No match requires manual review. One match yields one verified receipt. Both paths retain one charge and one dispatch attempt. No request reaches GitHub.
+
 ## Release and rollback
 
 Stop existing workers and drain in-flight operations before applying migrations. Capture a database backup and separately secure the signing and runtime keys. The local restore rehearsal verifies a temporary copy only. Migration 0012 preserves the legacy ownership map and expires earlier dashboard sessions. Verify that each original owner has a matching membership. Older builds reject a newer ledger. Prefer a compatible forward fix. Do not downgrade an active queue or replay historical writes from a restored copy.
