@@ -49,6 +49,8 @@ Research and evidence · [Pinned source fixtures](../apps/api/test/research-fixt
 
 Consent and input modes · Nine Chromium journeys passed at 2f9249b without skips. [Required coverage](../tests/journey-reporter.ts) checks keyboard and touch variants of agent setup and approval decisions separately. Narrow Chromium viewports cover 360 and 390 CSS pixels. Physical devices and screen-reader results remain open. The [previous preview run](https://github.com/Samarth208P/onleash/actions/runs/50860754590) passed before these changes.
 
+Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) found no verified staging environment. Release remains on hold.
+
 Workspace onboarding · [Aggregate counts](retention.md#first-day-workspace-onboarding) use existing timestamps, exclude incomplete and expired observation windows, and store no new analytics records.
 
 Installation budget retention · [Migration 0034 and fixtures](retention.md#github-installation-budgets) cover expired counters, concurrent reservations and delayed provider cooldowns. Refresh runtime grants before rollout.
