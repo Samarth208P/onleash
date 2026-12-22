@@ -18,5 +18,7 @@ COPY scripts ./scripts
 ENV NODE_OPTIONS=--max-old-space-size=4096 RAYON_NUM_THREADS=2
 RUN for pkg in packages/shared packages/github packages/identity packages/operator packages/agent apps/api; do node node_modules/typescript/bin/tsc -p "$pkg" || exit 1; done
 COPY docs/deployments ./docs/deployments
+# Next type-checks the web coverage test, which imports the shared reporter.
+COPY tests/journey-reporter.ts ./tests/journey-reporter.ts
 RUN cd apps/web && node node_modules/next/dist/bin/next build
 USER node
