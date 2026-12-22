@@ -19,6 +19,7 @@ import {
   connectDatabase,
   createOrganization,
   migrate,
+  pruneExpired,
   jsonValue,
   type Database,
 } from '../src/database.js';
@@ -1166,6 +1167,34 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
     await deliverOnce(sql, send);
     expect(send).not.toHaveBeenCalled();
     expect((await sql`SELECT state FROM outbox`)[0]?.state).toBe('dead');
+  });
+  it('prunes expired participant challenge proofs in bounded batches without removing live credentials or request history', async () => {
+    const created = await create();
+    const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const hours = [4, 3, 0.5, -1];
+    for (const [index, id] of ids.entries()) {
+      await sql`INSERT INTO challenges(id,request_id,kind,data,expires_at,consumed_at)
+        VALUES (${id},${created.request_id},'wallet','{"message":"private proof"}',now()-${hours[index]!}*interval '1 hour',${index === 0 ? new Date() : null})`;
+    }
+    await sql`INSERT INTO steps(request_id,name,data) VALUES (${created.request_id},'challenge:wallet',${sql.json({ challenge_id: ids[0]! })})`;
+    await pruneExpired(sql, 1);
+    expect((await sql`SELECT id FROM challenges ORDER BY expires_at`).map((row) => row.id)).toEqual(
+      ids.slice(1),
+    );
+    await pruneExpired(sql, 1);
+    expect((await sql`SELECT id FROM challenges ORDER BY expires_at`).map((row) => row.id)).toEqual(
+      ids.slice(2),
+    );
+    await pruneExpired(sql, 1);
+    expect((await sql`SELECT id FROM challenges ORDER BY expires_at`).map((row) => row.id)).toEqual(
+      ids.slice(2),
+    );
+    expect(await sql`SELECT id FROM agent_requests WHERE id=${created.request_id}`).toEqual([
+      { id: created.request_id },
+    ]);
+    expect(
+      await sql`SELECT data FROM steps WHERE request_id=${created.request_id} AND name='challenge:wallet'`,
+    ).toEqual([{ data: { challenge_id: ids[0] } }]);
   });
   it('uses one-use wallet challenges and separates operator and agent roles', async () => {
     const created = await create(['operator_consent', 'agent_wallet_control']);

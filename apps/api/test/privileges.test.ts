@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { it, expect } from 'vitest';
-import { connectDatabase, migrate } from '../src/database.js';
+import { connectDatabase, migrate, pruneExpired } from '../src/database.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const local = url && ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
@@ -88,8 +88,20 @@ it.skipIf(!local)(
                 expect(row.removable).toBe(false);
               }
             }
+            expect(rows.find((row) => row.tablename === 'challenges')?.removable).toBe(true);
             await tx`GRANT USAGE ON SCHEMA ${tx(schema)} TO ${tx(role)}`;
+            const org = randomUUID(),
+              request = randomUUID(),
+              expired = randomUUID(),
+              live = randomUUID();
+            await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (${org},'Test',${org})`;
+            await tx`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+              VALUES (${request},${org},'{}','participant_action_required',${request},'input',${request},now(),now())`;
+            await tx`INSERT INTO challenges(id,request_id,kind,data,expires_at) VALUES
+              (${expired},${request},'wallet','{}',now()-interval '2 hours'),(${live},${request},'wallet','{}',now()+interval '1 hour')`;
             await tx`SET LOCAL ROLE ${tx(role)}`;
+            expect(await pruneExpired(tx, 1)).toBe(1);
+            expect(await tx`SELECT id FROM challenges`).toEqual([{ id: live }]);
             await tx`SELECT id FROM platform_github_bindings FOR SHARE`;
             expect(
               (

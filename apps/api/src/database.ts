@@ -100,6 +100,7 @@ const migrationFiles = [
   '0029_workspace_controls.sql',
   '0030_research_evidence.sql',
   '0031_delivery_completion.sql',
+  '0032_expired_proofs.sql',
 ] as const;
 interface BundledMigration {
   version: number;
@@ -192,13 +193,14 @@ export async function rateLimit(sql: Database, subject: string, limit: number) {
     throw new ApiError(429, 'rate_limited', 'Rate limit exceeded; retry after one minute');
 }
 /**
- * Expired one-time platform credentials and finished rate windows are not evidence. Delete them
+ * Expired one-time participant and platform credentials and finished rate windows are not evidence. Delete them
  * in bounded batches so unauthenticated challenge requests cannot grow storage without limit.
  * Connections, decisions and events are history and are never pruned here.
  */
-export async function pruneExpired(sql: Database, batch = 1000) {
+export async function pruneExpired(sql: Database | TransactionSql, batch = 1000) {
   const grace = sql`now() - interval '1 hour'`;
   const counts = [
+    await sql`DELETE FROM challenges WHERE id IN (SELECT id FROM challenges WHERE expires_at < ${grace} ORDER BY expires_at,id LIMIT ${batch} FOR UPDATE SKIP LOCKED)`,
     await sql`DELETE FROM platform_github_setup WHERE state_hash IN (SELECT state_hash FROM platform_github_setup WHERE expires_at < ${grace} LIMIT ${batch})`,
     await sql`DELETE FROM platform_challenges WHERE id IN (SELECT id FROM platform_challenges WHERE expires_at < ${grace} LIMIT ${batch})`,
     await sql`DELETE FROM platform_sessions WHERE token_hash IN (SELECT token_hash FROM platform_sessions WHERE expires_at < ${grace} LIMIT ${batch})`,
@@ -206,7 +208,7 @@ export async function pruneExpired(sql: Database, batch = 1000) {
     await sql`DELETE FROM platform_codes WHERE code_hash IN (SELECT code_hash FROM platform_codes WHERE expires_at < ${grace} LIMIT ${batch})`,
     // A session row stays while its code row exists (foreign key); codes go first.
     await sql`DELETE FROM platform_connect_sessions WHERE id IN (SELECT s.id FROM platform_connect_sessions s WHERE s.expires_at < ${grace} AND NOT EXISTS (SELECT 1 FROM platform_codes c WHERE c.session_id = s.id) LIMIT ${batch})`,
-    await sql`DELETE FROM rate_buckets WHERE subject IN (SELECT subject FROM rate_buckets WHERE window_start < date_trunc('minute', now()) - interval '1 minute' LIMIT ${batch})`,
+    await sql`DELETE FROM rate_buckets WHERE subject IN (SELECT subject FROM rate_buckets WHERE window_start < date_trunc('minute', now()) - interval '1 minute' ORDER BY window_start,subject LIMIT ${batch} FOR UPDATE SKIP LOCKED)`,
   ].map((result) => result.count);
   return counts.reduce((sum, count) => sum + count, 0);
 }
