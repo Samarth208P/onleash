@@ -23,6 +23,11 @@ if (command === 'keygen') {
       process.stdout.write(
         JSON.stringify(await workspaceControl(sql, process.argv.slice(3))) + '\n',
       );
+    } else if (command === 'suspend-github') {
+      const { suspendGithubLogin } = await import('./provider-suspension.js');
+      process.stdout.write(
+        JSON.stringify(await suspendGithubLogin(sql, process.argv.slice(3))) + '\n',
+      );
     } else if (command === 'dispatch') {
       const { dispatchCommand } = await import('./dispatch-command.js');
       process.stdout.write(

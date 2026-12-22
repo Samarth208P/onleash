@@ -1,4 +1,5 @@
 import { recoveryRetention } from '../src/recovery-retention.js';
+import { suspendGithubLogin } from '../src/provider-suspension.js';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
@@ -7,6 +8,114 @@ import { connectDatabase, createOrganization, migrate, sha256 } from '../src/dat
 
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('Account recovery', () => {
+  it('blocks a confirmed provider loss once, preserves other owners and allows alternate proof', async () => {
+    const schema = 'loss_' + randomUUID().replaceAll('-', '');
+    const admin = connectDatabase(url!);
+    const sql = connectDatabase(url!, schema);
+    const app = buildApp({
+      sql,
+      publicUrl: 'https://leash.example',
+      setupSecret: 's'.repeat(48),
+      signingKey: generateKeyPairSync('ed25519')
+        .privateKey.export({ format: 'pem', type: 'pkcs8' })
+        .toString(),
+      githubLogin: { clientId: 'test', clientSecret: 'test' },
+    });
+    const post = (path: string, payload: object, token = '') =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/platform/auth/' + path,
+        payload,
+        headers: { authorization: 'Bearer ' + token },
+      });
+    const wallet = privateKeyToAccount(generatePrivateKey());
+    async function login() {
+      const c = (await post('challenge', { address: wallet.address })).json();
+      return (
+        await post('verify', {
+          challenge_id: c.challenge_id,
+          signature: await wallet.signMessage({ message: c.message }),
+        })
+      ).json();
+    }
+    const github = async (token = '') => {
+      const flow = (await post('github/start', { link: !!token }, token)).json();
+      return post('github/verify', { state: flow.state, verifier: flow.verifier, code: 'fixture' });
+    };
+    const me = (token: string) =>
+      app.inject({
+        method: 'GET',
+        url: '/v1/platform/me',
+        headers: { authorization: 'Bearer ' + token },
+      });
+    try {
+      await admin`CREATE SCHEMA ${admin(schema)}`;
+      await migrate(sql);
+      let provider = 43;
+      vi.stubGlobal('fetch', async (input: string) =>
+        Response.json(input.endsWith('/user') ? { id: provider } : { access_token: 'fixture' }),
+      );
+      const other = (await github()).json();
+      provider = 42;
+      const initial = await login();
+      const linked = (await github(initial.token)).json();
+      const providerSession = (await github()).json();
+      const incident = randomUUID();
+      const args = [initial.owner_id, '42', incident, '--provider-confirmed'];
+      await expect(suspendGithubLogin(sql, args.slice(0, 3))).rejects.toThrow('confirmation');
+      await expect(suspendGithubLogin(sql, [other.owner_id, ...args.slice(1)])).rejects.toThrow(
+        'match',
+      );
+      expect((await me(providerSession.token)).statusCode).toBe(200);
+      await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at,parent_session_id)
+        SELECT 'delegated',${'org:' + randomUUID()},expires_at,id FROM platform_sessions WHERE token_hash=${sha256(linked.token)}`;
+      const race = await Promise.all([
+        suspendGithubLogin(sql, args),
+        suspendGithubLogin(sql, args),
+      ]);
+      expect(race.map((r) => r.changed).sort()).toEqual([false, true]);
+      expect(await sql`SELECT owner FROM platform_sessions`).toEqual([{ owner: other.owner }]);
+      expect((await github()).statusCode).toBe(403);
+      const recovered = await login();
+      expect(recovered.owner_id).toBe(initial.owner_id);
+      expect((await github(recovered.token)).statusCode).toBe(403);
+      await suspendGithubLogin(sql, args);
+      const profile = (await me(recovered.token)).json();
+      expect(profile.disabled_methods).toMatchObject([{ lost: 'github' }]);
+      expect(JSON.stringify(profile)).not.toContain(incident);
+      expect(
+        (
+          await post(
+            'recovery',
+            { expected_account: initial.owner_id, lost: 'github' },
+            recovered.token,
+          )
+        ).statusCode,
+      ).toBe(403);
+      expect((await me(other.token)).statusCode).toBe(200);
+      // With GitHub suspended, the other account's passkey is its last
+      // enrolled method. Simulate a fresh passkey session after suspension.
+      await sql`INSERT INTO platform_passkeys(credential_id,account_id,public_key,counter)
+        VALUES ('last-key',${other.owner_id},'fixture',0)`;
+      await suspendGithubLogin(sql, [other.owner_id, '43', randomUUID(), '--provider-confirmed']);
+      const token = 'p'.repeat(43);
+      await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at,login_method,login_passkey)
+        VALUES (${sha256(token)},${other.owner},now()+interval '1 hour','passkey','last-key')`;
+      expect((await post('passkeys/remove', { credential_id: 'last-key' }, token)).statusCode).toBe(
+        409,
+      );
+      expect(
+        await sql`SELECT 1 FROM platform_passkeys WHERE credential_id='last-key'`,
+      ).toHaveLength(1);
+      await expect(sql`DELETE FROM platform_provider_suspensions`).rejects.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+      await app.close();
+      await sql.end();
+      await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+      await admin.end();
+    }
+  });
   it('requires a different enrolled sign-in, disables a lost identity once and preserves tenant scope', async () => {
     const schema = 'recovery_' + randomUUID().replaceAll('-', '');
     const admin = connectDatabase(url!);

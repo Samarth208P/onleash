@@ -8,6 +8,14 @@ export const recoveryInput = z
   .object({ expected_account: z.string().uuid(), lost: z.enum(['github', 'wallet']) })
   .strict();
 
+export function disabledMethods(sql: Database | TransactionSql, account: string) {
+  return sql`SELECT lost,min(created_at) AS created_at FROM (
+    SELECT lost,created_at FROM platform_recovery_events WHERE account_id=${account} AND outcome='disabled'
+    UNION ALL
+    SELECT 'github',created_at FROM platform_provider_suspensions WHERE account_id=${account}
+  ) methods GROUP BY lost`;
+}
+
 // Take the account lock before any session lock. A successful recovery deletes
 // every owner session, including those of concurrent recovery callers.
 export async function lockSessionAccount(tx: TransactionSql, hash: string) {
@@ -49,9 +57,8 @@ export async function sessionProof(
     await tx`SELECT login_method,login_passkey FROM platform_sessions WHERE token_hash=${hash}`;
   const proof = session!.login_method;
   const methods = await tx`SELECT provider FROM platform_identities i
-    WHERE i.account_id=${accountId} AND NOT EXISTS (
-      SELECT 1 FROM platform_recovery_events e WHERE e.account_id=i.account_id
-      AND e.lost=i.provider AND e.outcome='disabled')`;
+    WHERE i.account_id=${accountId} AND i.provider NOT IN (
+      SELECT lost FROM (${disabledMethods(tx, accountId)}) disabled)`;
   const active = (provider: string) => methods.some((m) => m.provider === provider);
   const verified =
     proof === 'passkey'
