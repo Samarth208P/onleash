@@ -76,3 +76,11 @@ Divide `connected` by `started` for completion. An empty cohort has no rate. The
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.
+
+## Agent lifecycle history
+
+[Agent audit maintenance](../apps/api/src/agent-audit-retention.ts) previews one owner and agent pair. The default limit is 100 events and the maximum is 500. Before applying, review holds across every workspace linked to the agent. Apply requires explicit clearance and maintenance access. Locked rows wait for a later batch.
+
+Registration, key rotation, pause, resume, enable and disable events become eligible after 720 hours. An unresolved job or action freezes the agent's history. For changes during work, the resolution must also be at least 720 hours old. Missing finish times or missing matching action transitions keep affected events. Connection history and unknown event types remain for separate review. This does not remove agents, public keys, connections or action evidence.
+
+[Disposable tests](../apps/api/test/platform-workflows.test.ts) cover owner and agent isolation, locks, holds, disputed actions and completion deadlines. No runtime schedule or route applies this batch.
