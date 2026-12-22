@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+22 December 2026 · Codex · UX-019 and QA-018. [Published help](https://onleash-pearl.vercel.app/help) returned HTTP 200 after 5728e7b. All 11 browser journeys passed, including mobile recovery navigation. [Support guidance](support.md) links both enabled GitHub channels. No report was submitted. SEC-010 [dispatch maintenance](retention.md#dispatch-history) passed on disposable PostgreSQL at 7c75771.
+
 22 December 2026 · Codex · GH-010, AGENT-003 and INT-003 passed the [live read and stdio trial](local-operations.md#isolated-github-and-mcp-read-trial) at ff624d1. One selected private repository, no provider writes. Independent installation revocation remains open.
 
 22 December 2026 · Codex · AUTH-010. At 89eff2a, 105 tests across six suites passed including [account closure](account-recovery.md#closure-and-replay-checks), pending proof denial and expiry. At bc7fada, [issuance tests](account-recovery.md#revocation-during-issuance) passed four revocation races and a concurrent pairing replay on disposable PostgreSQL. Hosted enforcement remains open.

@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 138 of 219 tasks complete.** 81 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 140 of 219 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 124 | 63 |
+| P0 · Required for launch | 187 | 126 | 61 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -17,7 +17,7 @@
 
 | Next eligible work | First action |
 | --- | --- |
-| UX-019 | Connect the preview to recovery instructions and verified support channels. |
+| AUTH-011 | Verify a trusted provider suspension signal before ending affected sessions. |
 | BASE-009 | Verify environment separation before splitting runtime grants. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 15. Continue unrelated work while blocked.
@@ -236,6 +236,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 22 December 2026 · 11a565f · [Recovery history](retention.md#recovery-claims) passed aged claim, account scope and suppression tests. Staging verified ledger 0036 and restricted grants.
   - Partial · Codex · 22 December 2026 · c3ae2dd · [Closed grant history](retention.md#closed-grant-history) passed hold, cross-workspace and completion checks. Remaining audit classes and backup expiry stay open.
   - Partial · Codex · 22 December 2026 · 8873e8c · [Qualification setup cleanup](retention.md#qualification-setup-steps) passed on disposable PostgreSQL. Approval reconciliation and other audit classes remain open.
+  - Partial · Codex · 22 December 2026 · 7c75771 · [Dispatch history](retention.md#dispatch-history) passed scoped pair expiry, active stop and unresolved review tests.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.
@@ -335,7 +336,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] UX-016 · P0 · Verification · UX-010 — Measure low-resource experience → Record interaction feedback, load time and export memory on constrained devices.
 - [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
 - [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.
-- [ ] UX-019 · P0 · Ready · OPS-017 — Publish help and support → Provide recovery guidance, known limits and a working contact for each critical flow.
+- [x] UX-019 · P0 · Done · OPS-017 — Publish help and support → Provide recovery guidance, known limits and a working contact for each critical flow.
+  - Codex · 22 December 2026 · 5728e7b · [Hosted help](https://onleash-pearl.vercel.app/help) returned 200 with recovery and both reporting routes. [Mobile navigation](../tests/e2e/help.spec.ts) passed.
 - [x] UX-020 · P1 · Done · UX-001 — Separate developer navigation → Owner onboarding stays free of technical setup and developer examples remain discoverable.
   - Codex · 22 December 2026 · daf54b4 · [Chromium journeys](../tests/e2e/owner.spec.ts) cover Home, Workspaces, developer examples, invitation acceptance, external registration and workspace switching. All nine passed on disposable PostgreSQL.
 
@@ -401,7 +403,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] QA-015 · P0 · Verification · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
 - [ ] QA-016 · P0 · Verification · OPS-019 — Record performance baseline → Document traffic mix, percentiles, error rates and supported capacity.
 - [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Requires staging. Capture alert, canary, stop, recovery and rollback timings.
-- [ ] QA-018 · P0 · Ready · UX-019, INT-001 — Finalize support documentation → Public onboarding, known limits, API reference and escalation routes agree.
+- [x] QA-018 · P0 · Done · UX-019, INT-001 — Finalize support documentation → Public onboarding, known limits, API reference and escalation routes agree.
+  - Codex · 22 December 2026 · 5728e7b · [Support routes](support.md), [onboarding](organization-quickstart.md) and [API reference](api-contract.md) aligned. GitHub Issues and private reporting enabled.
 - [ ] QA-019 · P0 · Verification · QA-017, QA-018, OPS-016 — Review release candidate → Require every P0 task except QA-019 and QA-020 Done. Verify environment targets, migration compatibility, evidence and rollback owner.
 - [ ] QA-020 · P0 · Blocked · QA-019 — Open free registration → Requires all mandatory gates and explicit deployment approval. Smoke-test signup and revoke after canary.
 

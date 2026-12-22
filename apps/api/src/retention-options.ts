@@ -8,7 +8,7 @@ export function validateBatch(batch: number, maximum: number) {
 
 export function retentionOptions(
   { mode = 'preview', batch = 100, hold = true }: RetentionOptions,
-  scope: 'Agent' | 'Workspace' | 'Account',
+  scope: 'Agent' | 'Workspace' | 'Account' | 'Dispatch',
 ) {
   validateBatch(batch, 500);
   if (mode !== 'preview' && mode !== 'apply') throw Error('Invalid retention mode');
