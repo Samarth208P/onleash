@@ -12,6 +12,7 @@ import {
   summarize,
   taskDigest,
   verifyProof,
+  inspectHistoricalProof,
   type Job,
 } from '../src/index.js';
 import { createRuntime } from '../src/server.js';
@@ -31,6 +32,69 @@ function job(): Job {
     commit: sha,
   };
 }
+
+describe('historical proof review', () => {
+  const start = Date.UTC(2026, 1, 1);
+  const cutover = start + 60000;
+  const iso = (value: number) => new Date(value).toISOString();
+  const original = {
+    id: randomUUID(),
+    public_key: publicKey(seed, id),
+    valid_from: iso(start),
+    retired_at: iso(cutover),
+  };
+  const active = {
+    id: randomUUID(),
+    public_key: publicKey(secret, id),
+    valid_from: iso(cutover),
+    retired_at: null,
+  };
+  const expected = { ...job(), expires_at: cutover + 1000 };
+  const old = attest(seed, expected, summarize(sha, source));
+  const versions = [active, original];
+  it('identifies the key at observation and flags only matching compromise periods', () => {
+    const period = { key_id: original.id, from: iso(start + 1), until: iso(start + 10) };
+    const review = (time: number) =>
+      inspectHistoricalProof(old, expected, time, versions, [period]);
+    expect(review(start)).toEqual({ key_id: original.id, compromised: false });
+    expect(review(start + 1)).toEqual({ key_id: original.id, compromised: true });
+    expect(review(start + 10)).toEqual({ key_id: original.id, compromised: false });
+    expect(() => review(cutover)).toThrow();
+    const fresh = attest(secret, expected, summarize(sha, source));
+    expect(
+      inspectHistoricalProof(fresh, expected, cutover, versions, [{ ...period, until: null }]),
+    ).toEqual({ key_id: active.id, compromised: false });
+    expect(() =>
+      inspectHistoricalProof(fresh, expected, expected.expires_at, versions, []),
+    ).toThrow();
+  });
+  it('rejects missing or conflicting history, malformed windows and changed evidence', () => {
+    const review = (keys: typeof versions) =>
+      inspectHistoricalProof(old, expected, start, keys, []);
+    expect(() => review([active])).toThrow();
+    expect(() => review([...versions, original])).toThrow();
+    expect(() => review([...versions, { ...original, id: randomUUID() }])).toThrow();
+    expect(() =>
+      inspectHistoricalProof(
+        { ...old, summary: { ...old.summary, heading: 'Changed' } },
+        expected,
+        start,
+        versions,
+        [],
+      ),
+    ).toThrow();
+    expect(() => review([{ ...original, retired_at: 'unknown' }])).toThrow();
+    expect(() => inspectHistoricalProof(old, expected, NaN, versions, [])).toThrow();
+    expect(() =>
+      inspectHistoricalProof(old, expected, start, versions, [
+        { key_id: original.id, from: iso(start), until: iso(start) },
+      ]),
+    ).toThrow();
+    expect(() =>
+      inspectHistoricalProof(old, { ...expected, nonce: randomUUID() }, start, versions, []),
+    ).toThrow();
+  });
+});
 
 describe('bounded research jobs', () => {
   it('extracts reproducible cited fields and refuses invalid inputs or oversize source', async () => {
