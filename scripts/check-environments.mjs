@@ -49,7 +49,9 @@ function check(inventory) {
       const url = new URL(input);
       const hostname = url.hostname.replace(/\.$/, '');
       const loopback =
-        hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.startsWith('127.');
+        hostname === 'localhost' ||
+        hostname.endsWith('.localhost') ||
+        /^127(?:\.\d{1,3}){3}$/.test(hostname);
       if (stage === 'preview' && loopback) url.hostname = 'localhost';
       else if (url.protocol !== 'https:' || loopback)
         throw Error(field + ' requires a hosted HTTPS origin');
