@@ -239,12 +239,16 @@ test('the boundary inventory rejects missing, shared and unsafe deployment metad
       return execute(process.execPath, [checker, inventory]);
     };
     assert.match((await run(sample)).stdout, /distinct/);
+    const local = globalThis.structuredClone(sample);
+    local.preview.api = 'http://127.0.0.2:4000';
+    assert.match((await run(local)).stdout, /distinct/);
     for (const change of [
       (x) => delete x.staging,
       (x) => (x.production.secrets.workerDb = x.production.secrets.apiDb),
       (x) => (x.staging.secrets.setup = 'ref:production/staging-setup'),
       (x) => (x.staging.web = 'https://PRODUCTION.example.invalid.'),
       (x) => (x.preview.api = 'http://127.0.0.1:3000'),
+      (x) => (x.preview.api = 'http://127.secret-canary.example:4000'),
       (x) => (x.production.api = x.staging.web.toUpperCase() + ':443/'),
       (x) => (x.production.web = 'http://localhost:3000'),
       (x) => (x.staging.web = 'https://secret-canary@example.test'),
