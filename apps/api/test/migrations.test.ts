@@ -173,6 +173,19 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
     30000,
   );
 
+  it('rejects an unexpected effective schema before creating the ledger', async () => {
+    const missing = 'missing_' + randomUUID().replaceAll('-', '');
+    const db = connectDatabase(databaseUrl!, missing);
+    try {
+      await expect(migrate(db)).rejects.toThrow('Unexpected database schema');
+      await expect(assertMigrationReady(db, new AbortController().signal)).rejects.toThrow(
+        'Unexpected database schema',
+      );
+    } finally {
+      await db.end();
+    }
+  });
+
   it('upgrades a database that only has 0001 and then reports ready', async () => {
     const [first] = bundledMigrations();
     await sql.begin(async (tx) => {

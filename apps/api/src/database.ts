@@ -66,7 +66,12 @@ export function connectDatabase(url: string, schema = 'public') {
       : {}),
     connect_timeout: 5,
     idle_timeout: 20,
-    connection: { search_path: schema, application_name: 'leash-api' },
+    connection: {
+      search_path: schema,
+      // Neon forwards the PostgreSQL options string to the compute node.
+      ...(neon ? { options: '-c search_path=' + schema } : {}),
+      application_name: 'leash-api',
+    },
     onnotice: () => {},
   });
 }
@@ -149,6 +154,9 @@ export async function assertMigrationReady(sql: Database, signal: AbortSignal) {
       // Limit the server-side wait even when the driver's cancellation is delayed.
       await tx`SET LOCAL statement_timeout = '4s'`;
       signal.throwIfAborted();
+      const [active] = await tx`SELECT current_schema() AS name`.signal(signal);
+      if (active?.name !== sql.options.connection.search_path)
+        throw Error('Unexpected database schema');
       return tx<
         { version: number; checksum: string }[]
       >`SELECT version, checksum FROM leash_migrations ORDER BY version LIMIT ${limit}`.signal(
@@ -161,6 +169,9 @@ export async function assertMigrationReady(sql: Database, signal: AbortSignal) {
 
 export async function migrate(sql: Database) {
   await sql.begin(async (tx) => {
+    const [active] = await tx`SELECT current_schema() AS name`;
+    if (active?.name !== sql.options.connection.search_path)
+      throw Error('Unexpected database schema');
     await tx`SELECT pg_advisory_xact_lock(707184001)`;
     await tx`CREATE TABLE IF NOT EXISTS leash_migrations (version integer PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`;
     const applied = await tx<

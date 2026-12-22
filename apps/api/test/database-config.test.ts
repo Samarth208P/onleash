@@ -32,6 +32,7 @@ describe('hosted Postgres connection requirements', () => {
     try {
       expect(sql.options.max).toBe(5);
       expect(sql.options.ssl).toEqual({ rejectUnauthorized: true });
+      expect(sql.options.connection.options).toBe('-c search_path=leash');
       expect(sql.options.connection.search_path).toBe('leash');
     } finally {
       await sql.end({ timeout: 1 });
