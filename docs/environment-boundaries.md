@@ -1,12 +1,18 @@
 # Environment boundaries
 
-The [owner preview](owner-preview.md) runs locally. The [example inventory](environments.example.json) defines separate namespaces for a candidate rollout. Staging and production names are placeholders. No hosting account or provider configuration has been checked. Earlier hosted demo resources do not establish a production boundary.
+The [owner preview](owner-preview.md) runs locally. The [example inventory](environments.example.json) defines separate namespaces for a candidate rollout. Staging and production names are placeholders. The checks below cover only the resources visible in the selected accounts. Earlier hosted demo resources do not establish a production boundary.
 
 | Environment | Public traffic | Database and credentials |
 | --- | --- | --- |
 | Preview | Local web and API on localhost ports 3000 and 3002 | Dedicated Compose PostgreSQL volume and local key volumes. API and worker currently share a restricted login. |
 | Staging | Independent HTTPS web and API origins with matching callback registrations | Separate database, synthetic users, test installations, staging secret namespace and isolated backups. Provisioning remains open under OPS-002. |
 | Production | Separate HTTPS origins and production-only provider registrations | Independent database, access policies, credential namespace and backups. Confirm resource IDs and grants before cutover. |
+
+## Boundary review on 22 December 2026
+
+The local owner preview used its own Compose database volume. The dashboard and API responded at the historical hosted origins, and the published API signing keys differed from preview. The hosting inventory showed production variables and a linked database project. A matching project name or successful health response does not prove which database an application uses.
+
+The private inventory failed validation because no independent staging environment could be identified. Confirm the hosted database binding, per-service grants, secret separation, backup destinations and provider registrations before closing BASE-009. Do not copy production settings to staging. A second local Compose project can rehearse an upgrade but cannot establish hosted isolation.
 
 ## Verify a candidate inventory
 
