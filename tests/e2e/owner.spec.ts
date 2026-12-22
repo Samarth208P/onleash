@@ -81,7 +81,7 @@ async function checkControlNames(scope: Locator) {
   const controls = scope.locator(
     'button:visible, input:visible, select:visible, textarea:visible, a[href]:visible',
   );
-  expect(await controls.count()).toBeGreaterThan(0);
+  await expect(controls.first()).toBeVisible();
   for (const control of await controls.all()) {
     await expect(control).toHaveAccessibleName(/\S/);
   }
@@ -778,7 +778,10 @@ async function approvalRace(
       await expect(tab.getByText('Review this exact text.', { exact: true })).toBeVisible();
       await expect(tab.getByText(/Workspace integration · Workspace/)).toBeVisible();
       await expect(tab.getByText(/4 of 4 calls left/)).toBeVisible();
-      await checkControlNames(tab.locator('.owner-review'));
+      const review = tab.getByRole('article').filter({ hasText: 'Review this exact text.' });
+      await expect(review.getByRole('button', { name: 'Approve once', exact: true })).toBeEnabled();
+      await expect(review.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled();
+      await checkControlNames(review);
       await expect(tab.getByText('GitHub · acme/docs #42', { exact: true })).toBeVisible();
       await expect(
         tab.getByText(/Revoking access later leaves the comment in place/),
