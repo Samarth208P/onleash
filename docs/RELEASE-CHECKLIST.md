@@ -61,7 +61,7 @@ Consent and input modes · Nine Chromium journeys passed at 2f9249b without skip
 
 Worker recovery · [Local restart and process termination](worker-operations.md#crash-rehearsal-on-22-december-2026) preserved one charge and prevented repeat publication. Hosted supervision remains open.
 
-Incident intake · GitHub returned enabled for [private reporting](../SECURITY.md) on 22 December 2026. Confirm a responder and rehearse escalation before sign-off.
+Incident intake · GitHub returned enabled for [private reporting](../SECURITY.md) on 22 December 2026. SEC-012 and OPS-017 passed the [owner escalation tabletop](incident-response.md#private-escalation-drill) at 8dbf5ae. Timed alert delivery remains open.
 
 Accessible controls · [Five Chromium journeys](../tests/e2e/owner.spec.ts) checked names on consent, decision and event creation controls, dialog focus and keyboard return.
 
