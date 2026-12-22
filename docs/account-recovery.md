@@ -21,3 +21,11 @@ The authenticated `POST /v1/platform/auth/recovery` accepts `lost` (wallet or gi
 [Migration 0027](../apps/api/migrations/0027_account_recovery.sql) adds session provenance and an append-only decision log. Deploy the full migration ledger and refresh runtime grants before starting compatible services. Never downgrade authentication code to a version that ignores disabled identities. The original identity stays reserved. A suspended claim leaves the account unchanged. Missing or expired sessions fail at authentication before a decision is recorded.
 
 [PostgreSQL tests](../apps/api/test/recovery.test.ts) exercise concurrent recovery, scope, immutable evidence and unchanged memberships. [Chromium](../tests/e2e/passkeys.spec.ts) covers passkey proof, last-method protection and retirement. Provider responses are simulated.
+
+## Export and delete an account
+
+Open Settings and choose **Download account profile** within five minutes of signing in. The JSON contains linked identities, workspace roles and agent profiles. Use the separate evidence exports for activity. Save anything you need before deletion.
+
+Transfer ownership or archive each workspace where you are the only owner. Sign in again with an enrolled method, choose **Delete account** and confirm. Deletion signs you out everywhere, removes memberships and passkeys, disables your agents, clears their profile fields and revokes their connections. Pending approvals and queued jobs are cancelled. Already dispatched operations may finish. Shared workspaces, public posts and audit evidence can remain.
+
+The API requires a matching account ID and explicit confirmation. [Migration 0033](../apps/api/migrations/0033_account_deletion.sql) records the closure time and rejects late membership and agent creation. The service reserves linked methods by digest to prevent reactivation. Those methods cannot currently register another account. Historical subject references can include a wallet address. The [retention policy](retention.md) governs remaining evidence, suppression markers and backups. Final erasure and backup expiry still require verification.

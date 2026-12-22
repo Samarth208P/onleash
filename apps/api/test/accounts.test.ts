@@ -227,6 +227,57 @@ describe.skipIf(!url)('Account upgrade', () => {
       };
       expect((await signIn(wallet)).json().owner_id).toBe(login.owner_id);
       expect((await signIn(privateKeyToAccount(generatePrivateKey()))).statusCode).toBe(503);
+      vi.unstubAllEnvs();
+      const remove = (token: string, expected_account = login.owner_id) =>
+        post('delete-account', { expected_account, confirm: true }, token);
+      const current = (await signIn(wallet)).json();
+      const delegatedAgain = await dashboard(current.token);
+      expect((await remove(stranger.token, stranger.owner_id)).statusCode).toBe(403);
+      expect((await remove(current.token, stranger.owner_id)).statusCode).toBe(403);
+      expect(
+        (
+          await post(
+            'delete-account',
+            { expected_account: login.owner_id, confirm: false },
+            current.token,
+          )
+        ).statusCode,
+      ).toBe(400);
+      expect((await remove(current.token)).statusCode).toBe(409);
+      expect((await get('events', delegatedAgain)).statusCode).toBe(200);
+      await sql`INSERT INTO platform_memberships(organization_id,subject,role)
+        VALUES (${org.organization_id},${stranger.owner},'owner')`;
+      await sql`INSERT INTO platform_passkeys(credential_id,account_id,public_key,counter)
+        VALUES ('test-passkey',${login.owner_id},'key',0)`;
+      await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
+        SELECT id::text,id,now()+interval '1 hour' FROM platform_connections`;
+      const otherSession = (await signIn(wallet)).json();
+      const results = await Promise.all([remove(current.token), remove(otherSession.token)]);
+      const removed = results.find((r) => r.statusCode === 200)!;
+      expect(results.filter((r) => r.statusCode === 200)).toHaveLength(1);
+      expect((await get('me', otherSession.token)).statusCode).toBe(401);
+      expect(removed.statusCode, removed.body).toBe(200);
+      expect((await get('me', current.token)).statusCode).toBe(401);
+      expect((await get('events', delegatedAgain)).statusCode).toBe(401);
+      expect((await get('me', stranger.token)).statusCode).toBe(200);
+      expect(await sql`SELECT subject FROM platform_memberships`).toEqual([
+        { subject: stranger.owner },
+      ]);
+      expect(await sql`SELECT id FROM platform_agents WHERE disabled_at IS NULL`).toEqual([]);
+      expect(await sql`SELECT id FROM platform_connections WHERE revoked_at IS NULL`).toEqual([]);
+      expect(await sql`SELECT 1 FROM platform_tokens`).toEqual([]);
+      expect(await sql`SELECT 1 FROM platform_passkeys`).toEqual([]);
+      expect(await sql`SELECT 1 FROM platform_decisions`).toHaveLength(2);
+      expect((await signIn(wallet)).statusCode).toBe(403);
+      expect((await github()).error.code).toBe('denied');
+      await expect(sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
+        VALUES (gen_random_uuid(),${current.owner},'Late','','','new-key')`).rejects.toThrow(
+        'Account unavailable',
+      );
+      await expect(sql`INSERT INTO platform_memberships(organization_id,subject,role)
+        VALUES (${org.organization_id},${current.owner},'member')`).rejects.toThrow(
+        'Account unavailable',
+      );
     } finally {
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();

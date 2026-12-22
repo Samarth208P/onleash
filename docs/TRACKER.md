@@ -17,7 +17,7 @@
 
 | Next eligible work | First action |
 | --- | --- |
-| AUTH-010 | Inventory portable account data and last-owner constraints. |
+| AUTH-010 | Verify remaining data erasure and suppression marker expiry. |
 | BASE-009 | Verify environment separation before splitting runtime grants. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 18. Continue unrelated work while blocked.
@@ -91,6 +91,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] AUTH-008 · P0 · Done · BASE-010 — Enforce fresh proof → Sensitive identity, key and ownership changes require authentication within five minutes.
 - [ ] AUTH-009 · P0 · Blocked · AUTH-003 — Test physical wallets → Record mobile pairing, rejection and retry on real devices. Requires devices.
 - [ ] AUTH-010 · P0 · Ready · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
+  - Codex � 22 December 2026 � 7fe1bab � [Account lifecycle](account-recovery.md#export-and-delete-an-account) covers private profile export, last-owner protection, concurrent deletion and invalidation of sessions, grants and linked methods. Historical references and backup expiry remain under SEC-010.
 - [ ] AUTH-011 · P0 · Verification · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
   - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
 - [ ] AUTH-012 · P0 · Ready · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.

@@ -90,6 +90,13 @@ export async function sessions() {
 export async function revokeSession(id: string) {
   await api('sessions/revoke', { id: z.string().uuid().parse(id) });
 }
+export async function deleteAccount(account: string) {
+  const id = z.string().uuid().parse(account);
+  z.object({ ok: z.literal(true) }).parse(
+    await api('delete-account', { expected_account: id, confirm: true }),
+  );
+  await clearOwnerCookie();
+}
 export async function revokeAll() {
   await api('sessions/revoke-all', {});
   await clearOwnerCookie();

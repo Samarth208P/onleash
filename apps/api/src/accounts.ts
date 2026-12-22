@@ -1,3 +1,4 @@
+import { deleteAccount } from './delete-account.js';
 import { admit } from './capacity.js';
 import { lockSessionAccount, recoverAccount, recoveryInput } from './recovery.js';
 import { deviceLabel } from './device.js';
@@ -55,7 +56,7 @@ export async function authenticateIdentity(
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${provider + ':' + providerId},0))`;
   const [existing] = await tx<
     { id: string; subject: string }[]
-  >`SELECT a.id,a.subject FROM platform_accounts a JOIN platform_identities i ON a.id=i.account_id WHERE i.provider=${provider} AND i.provider_id=${providerId}`;
+  >`SELECT a.id,a.subject FROM platform_accounts a JOIN platform_identities i ON a.id=i.account_id WHERE i.provider=${provider} AND i.provider_id IN (${providerId},${'deleted:' + sha256(provider + ':' + providerId)})`;
   let account = existing;
   if (linkHash) {
     await lockSessionAccount(tx, linkHash);
@@ -63,7 +64,9 @@ export async function authenticateIdentity(
     if (existing && existing.id !== account.id) throw conflict();
   }
   if (existing) {
-    await tx`SELECT id FROM platform_accounts WHERE id=${existing.id} FOR NO KEY UPDATE`;
+    const [locked] =
+      await tx`SELECT deleted_at FROM platform_accounts WHERE id=${existing.id} FOR NO KEY UPDATE`;
+    if (!locked || locked.deleted_at) throw invalid();
     if (
       (
         await tx`SELECT 1 FROM platform_recovery_events WHERE account_id=${existing.id} AND lost=${provider} AND outcome='disabled'`
@@ -207,6 +210,23 @@ export function registerAccounts(
       ? await sql`SELECT lost,created_at FROM platform_recovery_events WHERE account_id=${account.id} AND outcome='disabled'`
       : [];
     return { owner: subject, owner_id: account?.id, identities, disabled_methods: disabled };
+  });
+  app.post(prefix + '/auth/delete-account', async (request, reply) => {
+    reply.header('cache-control', 'private, no-store');
+    const subject = await owner(request.headers.authorization);
+    const input = z
+      .object({ expected_account: z.string().uuid(), confirm: z.literal(true) })
+      .strict()
+      .parse(request.body);
+    await rateLimit(sql, 'delete-account:' + sha256(subject), 6);
+    return deleteAccount(
+      sql,
+      sha256(bearer(request.headers.authorization)),
+      subject,
+      input.expected_account,
+      freshAccount,
+      !!config,
+    );
   });
   app.post(prefix + '/auth/profile-export', async (request, reply) => {
     reply.header('cache-control', 'private, no-store');

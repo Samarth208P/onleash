@@ -9,6 +9,7 @@ import { platformRead } from '../platform/actions';
 import {
   github,
   profileExport,
+  deleteAccount,
   sessions,
   revokeSession,
   revokeAll,
@@ -271,6 +272,42 @@ export function AccountSecurity() {
         }}
       >
         Sign out everywhere
+      </button>
+      <h3>Delete account</h3>
+      <p>
+        Download your profile first. Transfer or archive workspaces where you are the only owner,
+        then sign in again within five minutes of deletion.
+      </p>
+      <p>
+        Deletion ends all sessions, removes your memberships and passkeys, disables your agents and
+        revokes their access. Linked sign-in methods stay reserved. Audit records and public posts
+        may remain.
+      </p>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy || !account}
+        onClick={async () => {
+          if (
+            !window.confirm(
+              'Permanently delete this account and disable all its agents? This cannot be undone.',
+            )
+          )
+            return;
+          setBusy(true);
+          setMessage('');
+          try {
+            await deleteAccount(account);
+            window.location.replace('/platform');
+          } catch {
+            setMessage(
+              'Could not confirm deletion. Check workspace ownership and sign in again before retrying.',
+            );
+            setBusy(false);
+          }
+        }}
+      >
+        Delete account
       </button>
       <p role={message && message !== 'Account updated.' ? 'alert' : 'status'}>{message}</p>
     </section>

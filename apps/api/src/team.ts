@@ -138,7 +138,8 @@ export function registerTeam(
         if (
           member ||
           pending.some((i) => i.recipient === target) ||
-          !(await tx`SELECT id FROM platform_accounts WHERE id=${target}`).length
+          !(await tx`SELECT id FROM platform_accounts WHERE id=${target} AND deleted_at IS NULL`)
+            .length
         )
           throw new ApiError(
             409,

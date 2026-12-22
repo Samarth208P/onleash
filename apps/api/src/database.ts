@@ -101,6 +101,7 @@ const migrationFiles = [
   '0030_research_evidence.sql',
   '0031_delivery_completion.sql',
   '0032_expired_proofs.sql',
+  '0033_account_deletion.sql',
 ] as const;
 interface BundledMigration {
   version: number;
