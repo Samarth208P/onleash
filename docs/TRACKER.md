@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 135 of 219 tasks complete.** 84 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 138 of 219 tasks complete.** 81 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 121 | 66 |
+| P0 · Required for launch | 187 | 124 | 63 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -20,7 +20,7 @@
 | UX-019 | Connect the preview to recovery instructions and verified support channels. |
 | BASE-009 | Verify environment separation before splitting runtime grants. |
 
-**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 16. Continue unrelated work while blocked.
+**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 15. Continue unrelated work while blocked.
 
 **Completed work** — BASE-001 through BASE-007, BASE-010 and GH-014 establish the baseline and operating instructions. ORG-001 through ORG-003 add memberships, migrate existing owners and enable three owned workspaces. ORG-004 through ORG-006 enforce dashboard permissions and recheck membership for delegated sessions. ORG-007 through ORG-010 and ORG-012 cover switching, invitations, role changes, member removal and owner protection. ORG-013 and ORG-015 revoke workspace grants on removal and expose team history to managers. AUTH-008, ORG-011, ORG-014 and ORG-016 cover fresh authentication, ownership handoff, renaming, archiving and key management. ORG-017 through ORG-020 cover the [tenant matrix, concurrent isolation and local compatibility rehearsal](tenant-isolation.md). GH-001 and GH-004 cover workspace bindings and uniqueness with mocked GitHub calls. GH-002 records setup callbacks without activation. BASE-008 and BASE-012 cover setup guidance and change review. WORK-001, WORK-002 and WORK-017 cover bounded polling and expiry cleanup. AUTH-003 and AUTH-005 through AUTH-007 cover identity retention, passkeys and session revocation. GH-003 and GH-005 through GH-009 cover installation verification, consent, changes, request budgets and dispatch checks. WORK-003 through WORK-005, WORK-009 and WORK-016 cover fair scheduling, delays and lease recovery. Live verification remains open.
 
@@ -124,14 +124,14 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Pre-publication checks](../apps/api/test/platform-workflows.test.ts) reject rebinding, changed policy, removal, pause and revocation during simulated provider calls.
 - [x] GH-009 · P0 · Done · GH-006 — Handle repository lifecycle → Rename, transfer, archival and removal require revalidation before further writes.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Lifecycle tests](../apps/api/test/github-setup.test.ts) and [adapter cases](../apps/api/test/actions.test.ts) cover transfer, rename, archival, removal, disabled repositories and repository ID changes.
-- [ ] GH-010 · P0 · Verification · GH-008 — Exercise authorized reads → Selected repo and issue succeed while unselected targets and disallowed operations fail.
-  - Codex · 19 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. Live provider evidence pending.
+- [x] GH-010 · P0 · Done · GH-008 — Exercise authorized reads → Selected repo and issue succeed while unselected targets and disallowed operations fail.
+  - Codex · 22 December 2026 · ff624d1 · [Live fixture](local-operations.md#isolated-github-and-mcp-read-trial). Verified selected repository and issue receipts, denied an unselected repository and comment.
 - [ ] GH-011 · P0 · Blocked · GH-010, WORK-018, OPS-005 — Publish one fixture comment → Requires explicit repository write approval. Retain provider ID and sanitized evidence.
 - [ ] GH-012 · P0 · Verification · GH-011 — Confirm signed-off content → Compare exact marked body, issue, app, comment ID and stored receipt with provider.
 - [ ] GH-013 · P0 · Verification · GH-012, WORK-012 — Rehearse lost responses → Read back a unique match, keep ambiguity in review and count exactly one publication.
 - [x] GH-014 · P0 · Done · BASE-001 — Correct recovery guide → [Runbook](worker-operations.md) agrees with the [adapter](../apps/api/src/services/actions/github.ts) on pagination, deadline, ambiguity and no repost.
 - [ ] GH-015 · P0 · Verification · GH-008, ORG-018 — Verify independent installations → Two workspaces use different repositories. Revoking one leaves the other intact.
-  - Codex · 19 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. Live provider evidence pending.
+  - Codex · 22 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. The dedicated live fixture has one installation. A second independent installation is still required.
 
 ## 4 · Reliable execution and recovery
 
@@ -178,7 +178,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 76b2763 · [Chromium](../tests/e2e/owner.spec.ts) connected managed and external agents with explicit consent using a local runtime fixture.
 - [x] AGENT-002 · P0 · Done · AGENT-001 — Label identity assurance → Profiles distinguish paired assistants, managed agents and proof-verified external agents.
   - Codex · 19 December 2026 · 76b2763 · [Profile tests](../apps/api/test/platform-workflows.test.ts) distinguish managed custody and live pairing. [Registration](../apps/api/test/platform.test.ts) verifies external proof.
-- [ ] AGENT-003 · P0 · Blocked · AGENT-001, GH-010 — Pair a real MCP client → Record client version, successful pairing, permitted read and revocation. Needs compatible client.
+- [x] AGENT-003 · P0 · Done · AGENT-001, GH-010 — Pair a real MCP client → Record client version, successful pairing, permitted read and revocation.
+  - Codex · 22 December 2026 · ff624d1 · [Live fixture](local-operations.md#isolated-github-and-mcp-read-trial). Paired SDK 1.32.2 over stdio and verified read and revocation.
 - [x] AGENT-004 · P0 · Done · GH-001 — Verify pairing limits → Expired or reused codes and cross-workspace exchanges fail.
   - Codex · 19 December 2026 · Working tree based on 13d9f74 · [MCP tests](../apps/api/test/mcp-pairing.test.ts) covered expired, reused and competing exchanges, revoked bindings and mixed workspace tokens.
 - [x] AGENT-005 · P0 · Done · AGENT-001 — Rotate external signing key → Independent client proves old and new keys, verifies continuity and reconnects with fresh consent.
@@ -364,7 +365,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · a170dea · [API contract](api-contract.md#workspace-and-action-boundaries) covers five operations with shared valid and invalid fixtures and credential boundary tests.
 - [x] INT-002 · P0 · Done · INT-001 — Prepare SDK distribution → Verify a packed client in a clean consumer, document versioning and release process.
   - Codex · 19 December 2026 · 1b0427d · [SDK release rehearsal](sdk-release.md) installed the private tarball in a temporary client, compiled its declarations and checked a mocked request. No publication.
-- [ ] INT-003 · P0 · Verification · AGENT-003 — Check MCP compatibility → Record supported client versions, pairing, status, denial and disconnect behavior.
+- [x] INT-003 · P0 · Done · AGENT-003 — Check MCP compatibility → Record supported client versions, pairing, status, denial and disconnect behavior.
+  - Codex · 22 December 2026 · ff624d1 · [Live fixture](local-operations.md#isolated-github-and-mcp-read-trial). Verified status, denial after revocation and disconnect with the scoped client.
 - [x] INT-004 · P0 · Done · INT-001 — Validate signed webhook receiver → Independent receiver accepts valid evidence and rejects altered or expired deliveries.
   - Codex · 22 December 2026 · c2822ef · [Independent receiver](organization-quickstart.md#local-webhook-trial) accepted signed evidence over loopback HTTP and rejected invalid signatures, audience, IDs and deadlines.
 - [x] INT-005 · P0 · Done · INT-004, WORK-013 — Test webhook lifecycle → Duplicate events yield one effect, retries terminate and dead deliveries remain inspectable.

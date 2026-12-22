@@ -54,3 +54,13 @@ Sign in at http://localhost:3000/platform. Keep the same hostname throughout log
 
 
 After fixture registration, run `node scripts/github-local.mjs YOUR_LOGIN --check` to verify the selected installation and private issue. Run `node scripts/local-up.mjs --github` and then `node apps/web/test/github-fixture.mjs` with workspace dependencies and SDK built. The latter creates a disposable local owner and managed agent, pairs a scoped client, verifies a live issue receipt, rejects a synthetic comment and checks revocation. It leaves local records for audit and does not approve any GitHub write.
+
+## Isolated GitHub and MCP read trial
+
+Use a dedicated private fixture with one selected repository and issue 1 as described above. Build the packages with `pnpm build:packages`. Set `TEST_DATABASE_URL` to disposable loopback PostgreSQL and run `node scripts/github-local.mjs YOUR_LOGIN --check-reads` from the checkout with the ignored fixture configuration. The command checks fixture ownership, selection and issue access before launching the [workflow test](../apps/api/test/platform-workflows.test.ts). Ordinary test runs skip this live case.
+
+On 22 December 2026, ff624d1 exercised the current API and worker on a temporary schema. The agent runtime was simulated. An unselected repository and a comment proposal returned 403 before queue admission or provider calls. The selected repository and issue reads reached GitHub and produced verified receipts. The test allows only narrowly scoped read tokens and GET requests to the fixture and issue. It never posts a comment.
+
+The [stdio client](../packages/mcp/test/fixture-client.ts) used @modelcontextprotocol/sdk 1.32.2 with the compiled @leash/mcp 0.1.0 bridge. A one-use code was exchanged for a scoped credential. The bridge received only the loopback API origin, connection ID and scoped token as application configuration. The client discovered proposal and status tools, submitted an issue read and confirmed the verified receipt. Revoking the token denied both status and a fresh proposal without another provider call. Closing the client ended the transport and further tool discovery failed. Disconnecting alone does not revoke a credential. Other clients and remote transports remain unverified.
+
+This trial uses one installation. A second independent installation, live comment approval and hosted integration remain separate checks.
