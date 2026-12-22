@@ -112,3 +112,9 @@ The [maintenance batch](../apps/api/src/qualification-retention.ts) targets one 
 [Dispatch maintenance](../apps/api/src/dispatch-retention.ts) previews one workspace or the global scope. Only an explicitly cleared hold allows deletion. Each batch counts complete stop and reviewed resume pairs, up to 500 pairs. Both records must be at least 720 hours old with a newer decision in that scope. A running action, uncertain outcome or pending review freezes cleanup in its scope and globally. The latest decision remains authoritative under the suppression policy. The maintenance role needs delete privileges. Runtime roles keep read access only.
 
 The [PostgreSQL fixture](../apps/api/test/platform-workflows.test.ts) exercises workspace separation, global stops, the latest resume, locked pairs, batch limits, manual review and repeated cleanup.
+
+## Standalone decisions
+
+[Decision maintenance](../apps/api/src/decision-retention.ts) previews one owner's agent in one workspace. Apply requires clearance of both holds. The decision and the grant's expiry or revocation must be at least 720 hours old. Unexpired tokens and usable handoff codes protect replay state. Decisions attached to jobs or actions stay with their evidence. The batch skips locked grants and decisions, leaves usage counters unchanged and keeps the grant itself.
+
+The [platform fixture](../apps/api/test/platform.test.ts) checks a second workspace, an active grant for the same agent, aged approvals and denials, fresh evidence, action and job references, concurrent locks, repeat runs and refusal of a revoked credential.
