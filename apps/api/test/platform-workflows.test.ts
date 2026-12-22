@@ -174,6 +174,24 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
           ).toBe(true);
         }
         expect(requests).toBe(5);
+        const { checkFixtureClient } = await import('../../../packages/mcp/test/fixture-client.js');
+        const pair = await post('/owner/connections/' + c.id + '/mcp-pair', ownerToken);
+        expect(pair.statusCode).toBe(200);
+        const exchange = await post('/mcp/exchange', '', { code: pair.json().code });
+        expect(exchange.statusCode).toBe(200);
+        const credential = exchange.json();
+        const origin = await app.listen({ host: '127.0.0.1', port: 0 });
+        await checkFixtureClient(
+          origin,
+          repo,
+          credential,
+          () => runAction(sql),
+          async () => {
+            const revoked = await post('/mcp/revoke', credential.access_token);
+            expect(revoked.statusCode).toBe(200);
+          },
+        );
+        expect(requests).toBe(8);
       } finally {
         vi.unstubAllGlobals();
         vi.unstubAllEnvs();
