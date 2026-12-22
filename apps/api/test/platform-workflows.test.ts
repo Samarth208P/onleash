@@ -1,3 +1,4 @@
+import { usageRetention } from '../src/usage-retention.js';
 import { researchRetention } from '../src/research-retention.js';
 import { workspaceControl } from '../src/workspace-control.js';
 import { teamRetention } from '../src/team-retention.js';
@@ -1455,6 +1456,85 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     const view = (await get('/jobs/' + job.id, org.api_key)).json();
     expect(view.state).toBe('cancelled');
     expect(view.result).toBeNull();
+  });
+  it('expires only aged charges for resolved operations in the selected workspace', async () => {
+    const c = await connected(8);
+    const sibling = await connected(5, ['research:run'], undefined, c.agent_id, other);
+    const scope = org.organization_id;
+    const apply = () => usageRetention(sql, scope, { mode: 'apply', hold: false, batch: 1 });
+    const job = async (hours: number, finished = true, foreign = false) => {
+      const target = foreign ? sibling : c;
+      const workspace = foreign ? other : org;
+      const result = await post(
+        '/jobs',
+        workspace.api_key,
+        { connection_id: target.id, access_token: target.token },
+        randomUUID(),
+      );
+      expect(result.statusCode).toBe(202);
+      const id = result.json().id as string;
+      if (finished) await sql`UPDATE platform_jobs SET state='failed' WHERE id=${id}`;
+      await sql`INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
+        VALUES (${workspace.organization_id},${id},'research',now()-${hours}*interval '1 hour')`;
+      return id;
+    };
+    const first = await job(400),
+      second = await job(336);
+    const active = await job(410, false),
+      fresh = await job(335),
+      foreign = await job(420, true, true);
+    await expect(usageRetention(sql, scope, { mode: 'apply' })).rejects.toThrow('hold');
+    await expect(usageRetention(sql, scope, { batch: 501 })).rejects.toThrow('batch');
+    await expect(
+      sql`DELETE FROM platform_execution_usage WHERE operation_id=${first}`,
+    ).rejects.toThrow();
+    expect(await usageRetention(sql, scope)).toEqual({ applied: false, charges: 2 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM platform_execution_usage WHERE operation_id=${first} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, charges: 1 });
+      expect(
+        await tx`SELECT 1 FROM platform_execution_usage WHERE operation_id=${second}`,
+      ).toHaveLength(0);
+    });
+    expect(await apply()).toEqual({ applied: true, charges: 1 });
+    expect(await apply()).toEqual({ applied: true, charges: 0 });
+    expect(
+      (await sql`SELECT operation_id FROM platform_execution_usage`)
+        .map((r) => r.operation_id)
+        .sort(),
+    ).toEqual([active, fresh, foreign].sort());
+    expect(await sql`SELECT id FROM platform_jobs`).toHaveLength(5);
+  });
+  it('keeps unknown, disputed and unlinked usage while removing resolved comment charges', async () => {
+    const c = await connected(5, ['github:comment']);
+    const scope = org.organization_id;
+    const retained: string[] = [];
+    for (const state of ['verified', 'unknown', 'manual_review', 'running', 'missing']) {
+      const id = randomUUID();
+      if (state !== 'verified') retained.push(id);
+      if (state !== 'missing') {
+        await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,expires_at,policy_version)
+          VALUES(${id},${c.agent_id},${scope},${c.id},'fixture','123:11',${id},'github:comment','acme/docs',42,'test','digest',${state},now(),1)`;
+      }
+      await sql`INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
+        VALUES(${scope},${id},'comment',now()-interval '400 hours')`;
+    }
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`SELECT set_config('onleash.usage_retention',${scope},true)`;
+        await tx`DELETE FROM platform_execution_usage WHERE organization_id=${scope}`;
+      }),
+    ).rejects.toMatchObject({ code: '23514' });
+    expect(await usageRetention(sql, scope, { mode: 'apply', hold: false })).toEqual({
+      applied: true,
+      charges: 1,
+    });
+    expect(
+      (await sql`SELECT operation_id FROM platform_execution_usage`)
+        .map((r) => r.operation_id)
+        .sort(),
+    ).toEqual(retained.sort());
+    expect(await sql`SELECT id FROM platform_action_transitions`).toHaveLength(4);
   });
   it('expires research content and bounded evidence separately without changing live metrics', async () => {
     const c = await connected();

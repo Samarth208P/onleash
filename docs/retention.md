@@ -65,6 +65,14 @@ The unit is a workspace, including API-created workspaces. The query counts work
 
 Divide `connected` by `started` for completion. An empty cohort has no rate. These counts measure setup through consent. They cannot measure visitors before workspace creation, explain why someone stopped, or establish successful execution.
 
+## Execution charges
+
+[Migration 0035](../apps/api/migrations/0035_usage_retention.sql) protects the charge ledger from updates. Deletion requires a workspace selected inside the transaction, a charge at least 336 hours old and a matching terminal operation of the same kind. Unknown, running, missing and manual-review operations stay protected. A review record alone does not change the action state.
+
+[Operator maintenance](../apps/api/src/usage-retention.ts) previews one workspace, with a default batch of 100 and a maximum of 500. Apply requires explicit hold clearance and a maintenance login with row-lock and deletion rights. Neither staging runtime login has deletion rights. Recheck skipped locks on later runs. This batch is not scheduled or exposed through HTTP.
+
+[Disposable fixtures](../apps/api/test/platform-workflows.test.ts) cover locked charges, fresh and expired work, another workspace, hold checks, rollback and repeat execution. Operation records, transitions and receipts survive charge cleanup. The staging rehearsal applied and replayed the migration on an empty workspace inventory. No hosted cleanup ran.
+
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.

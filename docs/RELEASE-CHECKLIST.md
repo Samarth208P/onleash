@@ -57,9 +57,11 @@ Accessible controls · [Five Chromium journeys](../tests/e2e/owner.spec.ts) chec
 
 Decision accessibility · [Desktop and narrow touch journeys](../tests/e2e/owner.spec.ts) verified ten approval labels, contrast and reduced motion. All nine Chromium journeys passed locally. The screen-reader trial is still open.
 
-Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) initially found no verified staging environment. The [staging database](environment-boundaries.md#staging-database-rehearsal) now has ledger 0034. [Separate logins](environment-boundaries.md#restricted-staging-logins) passed empty queue and synthetic proposal checks. Full service deployment remains open.
+Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) initially found no verified staging environment. The [staging database](environment-boundaries.md#staging-database-rehearsal) now has ledger 0035. [Separate logins](environment-boundaries.md#restricted-staging-logins) passed empty queue and synthetic proposal checks. Full service deployment remains open.
 
 Workspace onboarding · [Aggregate counts](retention.md#first-day-workspace-onboarding) use existing timestamps, exclude incomplete and expired observation windows, and store no new analytics records.
+
+Execution charge retention · [Migration 0035](retention.md#execution-charges) rolled back in rehearsal, then applied and replayed on staging. Neither runtime login has charge deletion rights.
 
 Installation budget retention · [Migration 0034 and fixtures](retention.md#github-installation-budgets) cover expired counters, concurrent reservations and delayed provider cooldowns. Refresh runtime grants before rollout.
 
