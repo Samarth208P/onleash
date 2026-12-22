@@ -1091,7 +1091,10 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
     await deliverOnce(sql, send);
     expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
     expect((await retryDelivery(id)).statusCode).toBe(409);
-    expect((await sql`SELECT state FROM outbox`)[0]?.state).toBe('delivered');
+    expect((await sql`SELECT state,delivered_at FROM outbox`)[0]).toMatchObject({
+      state: 'delivered',
+      delivered_at: expect.any(Date),
+    });
   });
   it.each(['url', 'signature', 'superseded'])('rejects a changed webhook %s', async (change) => {
     const { id } = await failedDelivery();

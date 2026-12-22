@@ -33,6 +33,14 @@ The [disposable test](../apps/api/test/platform-workflows.test.ts) checks a seco
 
 Each batch considers up to 100 finished result payloads and 100 expired evidence records by default, with a maximum of 500 per collection. Apply skips locked jobs. At 336 hours from completion the transaction clears the result and keeps only a job reference, verification flag, fixed outcome category and validated runtime label. At 720 hours it removes those facts. Late cleanup skips copying already expired evidence. Jobs with no finish time require investigation. This step leaves job metadata, decisions, error codes and execution records in place. Their cleanup and backup expiry still require separate verification.
 
+## Delivered webhook maintenance
+
+[Migration 0031](../apps/api/migrations/0031_delivery_completion.sql) records successful delivery separately from backoff scheduling. For pre-migration delivered rows it uses the later of creation and the final scheduled retry time as a conservative upper bound on acknowledgement. New acknowledgements record the database clock when the state changes to delivered.
+
+[Delivery retention](../apps/api/src/delivery-retention.ts) counts eligible deliveries for one workspace by default. A batch with confirmed hold clearance clears the signed envelope, destination, attempts, status and retry metadata at 336 hours from delivery. It preserves the delivery ID, request and run references, terminal state and timestamps needed to prevent duplicates. The database rejects changes to an expired delivery marker. A marker remains while its source run could be replayed. Locked rows are skipped, and a repeated batch does no additional work. Dead or in-flight deliveries remain available for reconciliation.
+
+The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify old and fresh records, a locked candidate, another workspace, held records, repeat execution and foreign-key preservation. The [migration fixture](../apps/api/test/migrations.test.ts) verifies the historical acknowledgement backfill and a new successful state transition. The source report, request metadata, unresolved deliveries, evidence expiry and backup expiry still need separate cleanup. This maintenance is not currently scheduled or exposed to API callers.
+
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.

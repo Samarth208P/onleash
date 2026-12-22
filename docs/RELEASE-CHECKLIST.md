@@ -39,6 +39,8 @@ Research and evidence · [Pinned source fixtures](../apps/api/test/research-fixt
 
 Consent and input modes · Nine Chromium journeys passed at 2f9249b without skips. [Required coverage](../tests/journey-reporter.ts) checks keyboard and touch variants of agent setup and approval decisions separately. Narrow Chromium viewports cover 360 and 390 CSS pixels. Physical devices and screen-reader results remain open. The [previous preview run](https://github.com/Samarth208P/onleash/actions/runs/50860754590) passed before these changes.
 
+Delivered webhook retention · [Migration 0031 and local fixtures](retention.md#delivered-webhook-maintenance) cover scoped 14-day cleanup of successful delivery payloads, preserve immutable replay markers and skip unresolved deliveries. No live cleanup was activated.
+
 Research retention · [Migration 0030](../apps/api/migrations/0030_research_evidence.sql) and [maintenance tests](../apps/api/test/platform-workflows.test.ts) cover 14-day content removal, 30-day evidence expiry, separate tenant and hold checks, and preserved metrics during the audit window. Other classes and backup verification remain open. The [future plan proposal](capacity.md#proposed-migration-from-owner-preview) preserves preview assignments without enabling billing.
 
 Workspace suspension · Migration 0029 and local runtime grants passed the upgrade and privilege tests. The [operator drill](worker-operations.md) covers a workspace hold, independent dispatch controls and reviewed recovery. Owners retained access to permitted exports and revocation under capacity restrictions. Hosted migration and operator access checks remain open.

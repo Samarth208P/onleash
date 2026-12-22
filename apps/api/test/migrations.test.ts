@@ -15,11 +15,11 @@ describe('migration ledger compatibility', () => {
     { version: 2, checksum: 'b' },
   ];
 
-  it('ships 0001 through 0030 in order with stable checksums', () => {
+  it('ships 0001 through 0031 in order with stable checksums', () => {
     const migrations = bundledMigrations();
     expect(migrations.map((item) => item.version)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 30,
+      27, 28, 29, 30, 31,
     ]);
     expect(migrations.every((item) => /^[0-9a-f]{64}$/.test(item.checksum))).toBe(true);
     expect(bundledMigrations()).toBe(migrations);
@@ -53,6 +53,40 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
     await admin?.end({ timeout: 1 });
   });
 
+  it('backfills historical delivery acknowledgements without changing pending deliveries', async () => {
+    const rollback = new Error('discard delivery upgrade fixture');
+    await expect(
+      sql.begin(async (tx) => {
+        const migrations = bundledMigrations();
+        for (const migration of migrations.slice(0, 30)) await tx.unsafe(migration.migration);
+        const org = randomUUID(),
+          request = randomUUID();
+        await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (${org},'Retention','test')`;
+        await tx`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+        VALUES (${request},${org},'{}','completed','create','input','token',now(),now())`;
+        for (const state of ['delivered', 'pending', 'dead']) {
+          const run = randomUUID();
+          await tx`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash,state)
+          VALUES (${run},${request},'[]',${run},'input','completed')`;
+          await tx`INSERT INTO outbox(id,request_id,run_id,url,envelope,state,created_at,next_attempt_at)
+          VALUES (gen_random_uuid(),${request},${run},'https://receiver.example/hooks','{}',${state},now()-interval '16 days',now()-interval '15 days')`;
+        }
+        await tx.unsafe(migrations[30]!.migration);
+        expect(
+          await tx`SELECT state,delivered_at=next_attempt_at AS historical,content_expired_at FROM outbox ORDER BY state`,
+        ).toEqual([
+          { state: 'dead', historical: null, content_expired_at: null },
+          { state: 'delivered', historical: true, content_expired_at: null },
+          { state: 'pending', historical: null, content_expired_at: null },
+        ]);
+        await tx`UPDATE outbox SET state='delivered',next_attempt_at=clock_timestamp()+interval '1 hour' WHERE state='pending'`;
+        expect(
+          await tx`SELECT count(*)::int AS n FROM outbox WHERE state='delivered' AND delivered_at<next_attempt_at`,
+        ).toEqual([{ n: 1 }]);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+  });
   it('backfills previous removals without blocking a rejoined user or revoking a fresh grant', async () => {
     const rollback = new Error('discard upgrade fixture');
     await expect(
