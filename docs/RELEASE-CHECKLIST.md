@@ -49,6 +49,8 @@ Research and evidence · [Pinned source fixtures](../apps/api/test/research-fixt
 
 Consent and input modes · Nine Chromium journeys passed at 2f9249b without skips. [Required coverage](../tests/journey-reporter.ts) checks keyboard and touch variants of agent setup and approval decisions separately. Narrow Chromium viewports cover 360 and 390 CSS pixels. Physical devices and screen-reader results remain open. The [previous preview run](https://github.com/Samarth208P/onleash/actions/runs/50860754590) passed before these changes.
 
+Installation budget retention · [Migration 0034 and fixtures](retention.md#github-installation-budgets) cover expired counters, concurrent reservations and delayed provider cooldowns. Refresh runtime grants before rollout.
+
 Participant proof retention · [Migration 0032 and local role fixtures](retention.md#expired-participant-proofs-and-rate-windows) cover bounded expired proof removal, preserved request history and concurrent rate-window updates.
 
 Delivered webhook retention · [Migration 0031 and local fixtures](retention.md#delivered-webhook-maintenance) cover scoped 14-day cleanup of successful delivery payloads, preserve immutable replay markers and skip unresolved deliveries. No live cleanup was activated.
