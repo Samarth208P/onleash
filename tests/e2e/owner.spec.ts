@@ -85,6 +85,7 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
     '/platform/organizations',
   ]) {
     await page.goto(path);
+    await expect(page.locator('[id="main"]')).toHaveCount(1);
     await expect(page.locator('main h1').first()).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

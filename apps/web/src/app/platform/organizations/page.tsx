@@ -7,7 +7,7 @@ export const metadata = { title: 'Set up your organization' };
 export default function Organizations() {
   const receiver = process.env.NEXT_PUBLIC_RECEIVER_URL || 'https://onleash-portal.vercel.app';
   return (
-    <main id="main" className="platform organization-setup">
+    <main className="platform organization-setup">
       <header className="organization-intro">
         <div>
           <h1>
