@@ -54,3 +54,11 @@ Revocation is permanent for that agent/event pair; reconnecting an active grant 
 | Missing GitHub/ENS evidence | Research jobs are separate from sponsor qualification; use the qualification dashboard and configure its adapters |
 
 For webhook qualification, use a private portal database role, organization ID and the signed receiver in the starter. See [portal setup](../apps/sample-portal/README.md) and [deployment operations](vercel-deployment.md). Webhook setup is not required for ordinary agent connections.
+
+## Local webhook trial
+
+With a disposable PostgreSQL database configured as described in [local setup](local-setup.md), run `pnpm exec vitest run apps/api/test/api.test.ts`. The [receiver](../apps/api/test/independent-receiver.ts) uses Node's Web Crypto and SQLite directly. It imports no server or SDK code. The harness pins a public key from the test API, supplies the expected organization, request and run, and routes the worker's serialized body and delivery ID to a loopback HTTP server. Production egress checks stay unchanged.
+
+The receiver records one evidence row only after verifying both signatures, audience, delivery header, run and validity window. It rejects altered, stale or misdirected data before duplicate handling. Authenticity alone grants no access. The in-memory store and test trust configuration are disposable. This exercise covers neither public TLS delivery nor persistence across a receiver restart.
+
+The [lifecycle tests](../apps/api/test/api.test.ts) simulate losing a response after commit. Repeating the same delivery, including two concurrent requests, preserves one effect. A separate test advances the retry schedule after each simulated 503. After eight attempts the API lists redacted failure metadata and automatic sends stop. One authorized manual retry can then deliver the original event while consent and evidence remain valid.
