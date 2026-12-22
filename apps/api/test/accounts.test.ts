@@ -251,6 +251,14 @@ describe.skipIf(!url)('Account upgrade', () => {
         VALUES ('test-passkey',${login.owner_id},'key',0)`;
       await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
         SELECT id::text,id,now()+interval '1 hour' FROM platform_connections`;
+      const sessionId = randomUUID();
+      await sql`INSERT INTO platform_connect_sessions(id,event_id,role,redirect_uri,state,code_challenge,expires_at,consumed_at)
+        SELECT ${sessionId},event_id,role,'https://example.org/return','state','proof',now()+interval '1 hour',now()
+        FROM platform_connections WHERE agent_id=${agent} ORDER BY id LIMIT 1`;
+      await sql`INSERT INTO platform_codes(code_hash,session_id,connection_id,expires_at)
+        SELECT 'pending-code',s.id,c.id,now()+interval '5 minutes' FROM platform_connect_sessions s
+        JOIN platform_connections c ON c.event_id=s.event_id WHERE s.id=${sessionId} AND c.agent_id=${agent}`;
+      expect(await sql`SELECT 1 FROM platform_codes WHERE consumed_at IS NULL`).toHaveLength(1);
       const otherSession = (await signIn(wallet)).json();
       const results = await Promise.all([remove(current.token), remove(otherSession.token)]);
       const removed = results.find((r) => r.statusCode === 200)!;
@@ -266,6 +274,10 @@ describe.skipIf(!url)('Account upgrade', () => {
       expect(await sql`SELECT id FROM platform_agents WHERE disabled_at IS NULL`).toEqual([]);
       expect(await sql`SELECT id FROM platform_connections WHERE revoked_at IS NULL`).toEqual([]);
       expect(await sql`SELECT 1 FROM platform_tokens`).toEqual([]);
+      expect(await sql`SELECT 1 FROM platform_codes`).toEqual([]);
+      expect(
+        await sql`SELECT id FROM platform_connect_sessions WHERE id=${sessionId} AND consumed_at IS NOT NULL`,
+      ).toHaveLength(1);
       expect(await sql`SELECT 1 FROM platform_passkeys`).toEqual([]);
       expect(await sql`SELECT 1 FROM platform_decisions`).toHaveLength(2);
       expect((await signIn(wallet)).statusCode).toBe(403);
