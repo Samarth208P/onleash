@@ -1,4 +1,6 @@
 .platform {
+  --control-height: 44px;
+  --form-gap: 16px;
   max-width: 1440px;
   margin: 0 auto;
   padding: 56px 40px 80px;
@@ -63,7 +65,7 @@
 }
 .platform-form {
   display: grid;
-  gap: 16px;
+  gap: var(--form-gap);
   max-width: 720px;
 }
 /* Submit and secondary buttons size to their label instead of stretching across the form. */
@@ -101,8 +103,18 @@
   cursor: pointer;
 }
 .platform button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.5;
+}
+.platform button[aria-busy='true'] {
+  cursor: wait;
+}
+.platform .platform-form :is(input:not([type='checkbox'], [type='radio']), select) {
+  min-height: var(--control-height);
+}
+.platform .platform-form :is(input, select, textarea) {
+  font-size: 16px;
+  line-height: 1.4;
 }
 .platform button:focus-visible,
 .platform input:focus-visible,
@@ -499,13 +511,14 @@
   gap: 16px;
 }
 .platform-dialog-head h2 {
+  overflow-wrap: anywhere;
   margin: 0;
 }
 .dialog-close {
   flex: none;
-  width: 40px;
-  height: 40px;
-  border: 1px solid #000;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 1px solid var(--text, #000);
   border-radius: 50%;
   background: var(--panel, #fff);
   font-size: 22px;
@@ -533,7 +546,7 @@
 /* Each role in the event form is its own bordered group. */
 .platform-form fieldset {
   display: grid;
-  gap: 14px;
+  gap: var(--form-gap);
   min-width: 0;
   margin: 0;
   padding: 16px 18px 18px;

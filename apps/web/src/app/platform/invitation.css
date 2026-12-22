@@ -235,10 +235,7 @@
   .invitation .mock.invite-card {
     font-size: 14px;
   }
-  .invitation .invite-field select {
-    font-size: 14px;
-  }
   .invite-card .mock-chip {
-    font-size: 9px;
+    font-size: 12px;
   }
 }

@@ -707,7 +707,7 @@ function RegisterAgent({ done }: { done: (id: string) => Promise<void> }) {
             Ed25519 public key
             <textarea name="public_key" required placeholder="-----BEGIN PUBLIC KEY-----" />
           </label>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
             {busy ? 'Preparing proof…' : 'Create ownership challenge'}
           </Button>
         </form>
@@ -744,7 +744,7 @@ function RegisterAgent({ done }: { done: (id: string) => Promise<void> }) {
             Agent signature
             <textarea required value={signature} onChange={(e) => setSignature(e.target.value)} />
           </label>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
             {busy ? 'Verifying…' : error ? 'Retry' : 'Verify and register'}
           </Button>
           <button type="button" className="btn" onClick={() => setChallenge(null)}>
@@ -1297,7 +1297,7 @@ function CreateEvent({ done, workspaceId }: { done: () => Promise<void>; workspa
           Add role
         </button>
         <small>Offchain · Published permissions cannot expand.</small>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy} aria-busy={busy}>
           {busy ? 'Publishing…' : error ? 'Retry' : 'Publish event rules'}
         </Button>
         <Notice text={error} error />

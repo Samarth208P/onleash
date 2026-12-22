@@ -298,7 +298,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [x] UX-001 · P0 · Done · BASE-008 — Map entry routes → Inventory links, stale redirects, demo, legacy portal and current workspace destinations.
   - Codex · 19 December 2026 · c90483f · [Entry map](entry-routes.md) covers 24 pages and handlers. The documentation check rejects stale or missing routes.
-- [ ] UX-002 · P1 · Ready · UX-001 — Unify interface components → Review forms, dialogs, type, spacing, status labels and interaction feedback across core routes.
+- [ ] UX-002 · P1 · In progress · UX-001 — Unify interface components → Review forms, dialogs, type, spacing, status labels and interaction feedback across core routes.
+  - Codex · 22 December 2026 · Shared workspace dialog and form review.
 - [x] UX-003 · P0 · Done · UX-001 — Clarify landing page → One primary path leads to real onboarding with legacy experiences clearly identified.
   - Codex · 21 December 2026 · 7aa57e1 · [Chromium](../tests/e2e/owner.spec.ts) followed the primary link to sign-in and checked legacy labels.
 - [x] UX-004 · P0 · Done · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
