@@ -574,7 +574,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
 
   it('expires reviewed dispatch pairs without changing active workspace or global stops', async () => {
     const scope = org.organization_id;
-    async function pair(target: string, hours: number) {
+    async function pair(target: string, hours: number): Promise<[string, string]> {
       const stop = await dispatchCommand(sql, ['stop', target]);
       const resume = await dispatchCommand(sql, ['resume', target, stop.id!, '--reviewed']);
       await sql`UPDATE platform_dispatch_events SET created_at=now()-${hours}*interval '1 hour'
