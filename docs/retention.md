@@ -53,6 +53,18 @@ The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify ol
 
 [Concurrency tests](../apps/api/test/platform.test.ts) and [runtime grants](../apps/api/test/privileges.test.ts) cover disposable PostgreSQL. Hosted rollout and backup expiry remain unverified.
 
+## First-day workspace onboarding
+
+An operator can run [onboarding.sql](../scripts/onboarding.sql) as a single read-only query with the [local snapshot command](worker-operations.md#start-and-check), substituting the script name. Use a restricted reader with a statement timeout for an authorized environment. Keep results private, particularly for small groups. The report creates no analytics records. Discard the output after inspection.
+
+The unit is a workspace, including API-created workspaces. The query counts workspaces aged at least 24 hours and less than 336 hours. It reads existing creation times and joins on workspace and event IDs. Each workspace contributes once to `started` and one first-day outcome.
+
+- `no_event` means no event was created in the first 24 hours.
+- `no_connection` means an event was created but no agent connected to a qualifying event within those same 24 hours.
+- `connected` means at least one such connection was granted. Later revocation does not undo completion.
+
+Divide `connected` by `started` for completion. An empty cohort has no rate. These counts measure setup through consent. They cannot measure visitors before workspace creation, explain why someone stopped, or establish successful execution.
+
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.

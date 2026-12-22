@@ -2,12 +2,12 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 121 of 219 tasks complete.** 98 remain, including 17 future options. These counts measure completion of this backlog.
+**22 December 2026 · Owner preview · 122 of 219 tasks complete.** 97 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
 | P0 · Required for launch | 187 | 111 | 76 |
-| P1 · Production improvements | 15 | 10 | 5 |
+| P1 · Production improvements | 15 | 11 | 4 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
@@ -329,7 +329,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] DATA-005 · P1 · Done · DATA-004 — Define snapshot guarantees → Document page consistency and require stable membership for evidence-grade exports.
   - Codex · 19 December 2026 · c90483f · [Export consistency](../apps/api/src/services/agents/README.md#export-consistency) requires independent reconciliation against a stable source.
 - [ ] DATA-006 · P0 · Verification · AGENT-006 — Validate key history → Independent verifier identifies issuing key and affected compromise periods.
-- [ ] DATA-007 · P1 · Ready · SEC-009 — Measure onboarding → Track aggregate completion and drop-off using approved fields and retention.
+- [x] DATA-007 · P1 · Done · SEC-009 — Measure onboarding → Track aggregate completion and drop-off using approved fields and retention.
+  - Codex · 22 December 2026 · 1be82cf · [First-day counts](retention.md#first-day-workspace-onboarding) passed empty, duplicate, late, revoked and expired workspace fixtures on PostgreSQL.
 - [x] DATA-008 · P1 · Done · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
   - Codex · 21 December 2026 · ed93eaf · [Timing reconciliation](../apps/api/test/metrics-reconciliation.test.ts) separates approval and completion windows, counts retries once and checks four failure categories.
 - [ ] DATA-009 · P0 · Verification · OPS-018 — Reconcile usage → Compare provider measurements with internal counters and explain discrepancies.
