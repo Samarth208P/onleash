@@ -276,6 +276,31 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     return row!.json_build_object;
   };
 
+  it('counts onboarding once per workspace with a full first day inside retention', async () => {
+    const report = readFileSync(
+      new URL('../../../scripts/onboarding.sql', import.meta.url),
+      'utf8',
+    );
+    const readCounts = async () => {
+      const [row] = await sql.unsafe(report);
+      return row!.onboarding;
+    };
+    expect(await readCounts()).toEqual({ started: 0, no_event: 0, no_connection: 0, connected: 0 });
+    await connected();
+    await connected();
+    await connected(5, ['research:run'], undefined, undefined, other);
+    await sql`UPDATE organizations SET created_at=now()-interval '48 hours'`;
+    await sql`INSERT INTO organizations(id,name,api_key_hash,created_at) VALUES
+      (gen_random_uuid(),'no event','fixture-none',now()-interval '25 hours'),
+      (gen_random_uuid(),'expired','fixture-old',now()-interval '337 hours')`;
+    await sql`UPDATE platform_events SET created_at=now()-interval '47 hours'`;
+    // The other workspace connected too late. Revocation does not erase prior consent.
+    await sql`UPDATE platform_connections c SET created_at=now()-interval '46 hours',revoked_at=now()
+      FROM platform_events e WHERE e.id=c.event_id AND e.organization_id=${org.organization_id}`;
+    expect(await readCounts()).toEqual({ started: 3, no_event: 1, no_connection: 1, connected: 1 });
+    await sql`UPDATE organizations SET created_at=now()-interval '337 hours' WHERE id=${org.organization_id}`;
+    expect(await readCounts()).toEqual({ started: 2, no_event: 1, no_connection: 1, connected: 0 });
+  });
   it('measures database pressure and the tightest live provider budget without identifiers', async () => {
     const empty = await snapshot();
     expect(empty.database.size_bytes).toBeGreaterThan(0);
