@@ -1,3 +1,4 @@
+import { trialRotation } from './rotation-client.js';
 import { installationBudget } from '../src/services/actions/budget.js';
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -243,6 +244,19 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     await expectStopped(disabled);
     await change(paused, 'resume');
     expect((await authorize(paused, randomUUID())).json().allowed).toBe(true);
+  });
+  it('rotates an external agent over HTTP and requires fresh consent for the next grant', async () => {
+    const first = await event(),
+      second = await event();
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    await trialRotation(
+      address,
+      ownerToken,
+      operator.address.toLowerCase(),
+      org.api_key,
+      first.id,
+      second.id,
+    );
   });
   it('pauses every owned agent and rotates an external key only with both proofs', async () => {
     const c = await connected();
