@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Account suppression review](retention.md#account-suppression-review) at 932e543 passed account isolation, age boundary, repeat and write refusal checks.
+
 23 December 2026 · Codex · SEC-010. [Signed report replay](retention.md#signed-report-replay-rehearsal) at 22d7f98 passed with a disposable database and simulated delivery.
 
 23 December 2026 · Codex · SEC-010. [Local backup inventory](retention.md#local-archive-expiry) at 3f8eafc passed a fresh isolated capture, inventory, restore and retention preview.

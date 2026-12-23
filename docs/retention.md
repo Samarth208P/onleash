@@ -168,6 +168,19 @@ Registration, key rotation, pause, resume, enable and disable events become elig
 
 [Disposable tests](../apps/api/test/platform-workflows.test.ts) cover owner and agent isolation, locks, holds, disputed actions and completion deadlines. No runtime schedule or route applies this batch.
 
+## Account suppression review
+
+Every 14 days, review each account in the private closure or recovery register. In the [operator session](#operator-command) run `node apps/api/dist/cli.js retention suppression-review ACCOUNT_ID` with its UUID. This read-only command rejects apply flags and unknown accounts. It returns four counts from a single database snapshot.
+
+| Count | What to review |
+| --- | --- |
+| `retiredIdentities` | Provider identity markers for accounts closed at least 336 hours ago. Check that registration replay remains a risk. |
+| `disabledMethods` | Disabled sign-in methods at least 336 hours old. Refused recovery attempts are excluded. |
+| `providerSuspensions` | Confirmed provider restrictions at least 336 hours old. Match them to the original private incident. |
+| `unexpectedIdentities` | Identity entries outside the expected digest format on a closed account, even before 336 hours. Investigate immediately without copying values into reports. |
+
+Counts can overlap. A single person can have multiple records. A marker stays visible on repeated checks. Record the decision, operator, reason and next review date in the private register. The [review command](../apps/api/src/recovery-retention.ts) does not schedule reminders, record decisions or remove markers. The [fixture](../apps/api/test/recovery.test.ts) covers the age boundary, immediate format checks, account isolation, repeat review and refusal to write.
+
 ## Recovery claims
 
 [Recovery maintenance](../apps/api/src/recovery-retention.ts) previews up to 100 unsuccessful claims per account by default, with a maximum of 500. The suspended outcome records a refused request. It does not suspend the identity. Claims expire after 720 hours, subject to explicit hold clearance. Apply skips locked rows and requires maintenance access. There is no runtime endpoint or scheduled purge.
