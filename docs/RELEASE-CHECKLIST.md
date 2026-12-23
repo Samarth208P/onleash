@@ -17,7 +17,7 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
-23 December 2026 · Codex · SEC-010. The [retention CLI rehearsal](retention.md#operator-command) passed at 155361a. Hold clearance remains manual.
+23 December 2026 · Codex · SEC-010. [Grant and event maintenance](retention.md#grants-and-events) at a149153 checks outstanding references. The [retention CLI rehearsal](retention.md#operator-command) passed at 155361a. Hold clearance remains manual.
 
 23 December 2026 · Codex · SEC-010. [Research job cleanup](retention.md#terminal-research-jobs) at 43e1c5e passed on disposable data. No hosted deletion ran.
 

@@ -2033,6 +2033,53 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect((await enqueue(c, key)).statusCode).toBe(403);
   });
 
+  it('keeps a revoked grant until its event closes and every dependent record clears', async () => {
+    const c = await connected();
+    const sibling = await connected(5, undefined, undefined, c.agent_id, other);
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;
+    const [grant] = await sql`SELECT event_id FROM platform_connections WHERE id=${c.id}`;
+    const event = grant!.event_id;
+    const scope = [org.organization_id, account!.id, c.agent_id];
+    const review = ['--apply', '--workspace-cleared', '--agent-cleared'];
+    const grants = () => retentionCommand(sql, ['grants', ...scope, ...review]);
+    const events = () =>
+      retentionCommand(sql, ['events', org.organization_id, '--apply', '--workspace-cleared']);
+    await sql`UPDATE platform_connections SET created_at=now()-interval '33 days',revoked_at=now()-interval '31 days' WHERE id IN (${c.id},${sibling.id})`;
+    await sql`UPDATE platform_agent_audit SET occurred_at=now()-interval '31 days' WHERE connection_id IN (${c.id},${sibling.id})`;
+    await sql`DELETE FROM platform_tokens WHERE connection_id IN (${c.id},${sibling.id})`;
+    await sql`UPDATE platform_events SET closed_at=now()-interval '15 days' WHERE id=${event}`;
+    expect(await events()).toMatchObject({ events: 0 });
+    expect(await grants()).toMatchObject({ grants: 0 });
+    expect(await retentionCommand(sql, ['connections', ...scope, ...review])).toMatchObject({
+      events: 2,
+    });
+    await sql`UPDATE platform_events SET closed_at=NULL WHERE id=${event}`;
+    expect(await grants()).toMatchObject({ grants: 0 });
+    await sql`UPDATE platform_events SET closed_at=now()-interval '15 days' WHERE id=${event}`;
+    await sql`INSERT INTO platform_tokens VALUES('expired',${c.id},now()-interval '1 hour')`;
+    expect(await grants()).toMatchObject({ grants: 0 });
+    await sql`DELETE FROM platform_tokens WHERE connection_id=${c.id}`;
+    expect(await retentionCommand(sql, ['grants', ...scope])).toEqual({
+      applied: false,
+      grants: 1,
+    });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_events WHERE id=${event} FOR UPDATE`;
+      expect(await grants()).toMatchObject({ grants: 0 });
+    });
+    expect(await grants()).toMatchObject({ grants: 1 });
+    expect(await grants()).toMatchObject({ grants: 0 });
+    await sql`INSERT INTO platform_connect_sessions(id,event_id,role,redirect_uri,state,code_challenge,expires_at) VALUES(gen_random_uuid(),${event},'role','https://example.org','state','code',now())`;
+    expect(await events()).toMatchObject({ events: 0 });
+    await sql`DELETE FROM platform_connect_sessions WHERE event_id=${event}`;
+    await sql`UPDATE platform_events SET closed_at=now()-interval '335 hours' WHERE id=${event}`;
+    expect(await events()).toMatchObject({ events: 0 });
+    await sql`UPDATE platform_events SET closed_at=now()-interval '336 hours' WHERE id=${event}`;
+    expect(await events()).toMatchObject({ events: 1 });
+    expect(await events()).toMatchObject({ events: 0 });
+    expect(await sql`SELECT id FROM platform_connections WHERE id=${sibling.id}`).toHaveLength(1);
+  });
+
   it('requires exact scope and hold flags before maintenance writes', async () => {
     const c = await connected();
     const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;

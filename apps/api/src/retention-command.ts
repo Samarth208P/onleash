@@ -10,10 +10,12 @@ import { qualificationRetention } from './qualification-retention.js';
 import { receiptRetention } from './receipt-retention.js';
 import { recoveryRetention } from './recovery-retention.js';
 import { researchRetention } from './research-retention.js';
+import { eventRetention, grantRetention } from './retention-grant.js';
 import { teamRetention } from './team-retention.js';
 import { usageRetention } from './usage-retention.js';
 
 const workspaceJobs = {
+  events: eventRetention,
   usage: usageRetention,
   team: teamRetention,
   deliveries: deliveryRetention,
@@ -22,6 +24,7 @@ const workspaceJobs = {
   dispatch: dispatchRetention,
 };
 const scopedJobs = {
+  grants: grantRetention,
   actions: actionRetention,
   receipts: receiptRetention,
   jobs: jobRetention,
@@ -33,8 +36,16 @@ const id = z
   .uuid()
   .transform((value) => value.toLowerCase());
 const scope = z.union([
-  z.tuple([z.enum(['usage', 'team', 'deliveries', 'research', 'qualification', 'dispatch']), id]),
-  z.tuple([z.enum(['actions', 'receipts', 'jobs', 'decisions', 'connections']), id, id, id]),
+  z.tuple([
+    z.enum(['events', 'usage', 'team', 'deliveries', 'research', 'qualification', 'dispatch']),
+    id,
+  ]),
+  z.tuple([
+    z.enum(['grants', 'actions', 'receipts', 'jobs', 'decisions', 'connections']),
+    id,
+    id,
+    id,
+  ]),
   z.tuple([z.literal('agent'), id, id]),
   z.tuple([z.literal('recovery'), id]),
   z.tuple([z.literal('dispatch'), z.literal('global')]),

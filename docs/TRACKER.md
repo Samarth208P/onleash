@@ -244,6 +244,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · 6263f84 · [Terminal GitHub actions](retention.md#terminal-github-actions) cover proposals, transitions and attempts after grant closure. Review records remain open.
   - Partial · Codex · 23 December 2026 · 43e1c5e · [Terminal research jobs](retention.md#terminal-research-jobs) passed replay and evidence preservation checks.
   - Partial · Codex · 23 December 2026 · 155361a · [Operator command](retention.md#operator-command) previews 13 collections. The local apply rehearsal preserved the active dispatch stop.
+  - Partial · Codex · 23 December 2026 · a149153 · [Grants and events](retention.md#grants-and-events) add two maintenance collections with checks for replay and outstanding references.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.
