@@ -33,15 +33,15 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, research, qualification, dispatch | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, research, qualification, dispatch, events | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
-| receipts, actions, jobs, decisions, connections | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
+| receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent | account ID, agent ID | `--apply --agent-cleared` |
 | recovery | account ID | `--apply --account-cleared` |
 
 Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
 
-On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all thirteen collections. No schedule or hosted purge was enabled.
+On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all fifteen collections. No schedule or hosted purge was enabled.
 
 ## Workspace maintenance rehearsal
 
@@ -154,6 +154,12 @@ The batch skips locked grants and actions, leases, missing terminal transitions,
 Run [usage cleanup](#execution-charges) and [research cleanup](#research-result-maintenance) before [job maintenance](../apps/api/src/job-retention.ts). Preview one owner's agent in one workspace. Clear both holds before applying. The [closed grant checks](../apps/api/src/retention-grant.ts) are shared with action and decision maintenance. Creation and completion must both be at least 720 hours old. Only succeeded, failed and cancelled jobs with no lease, results, evidence or charges qualify. Locked jobs and grants are skipped.
 
 The [database fixture](../apps/api/test/platform-workflows.test.ts) verifies a replay while the grant is active, refusal after revocation and cleanup, preservation of pending work and separate expiry of research evidence. Decisions remain for [decision maintenance](#standalone-decisions).
+
+## Grants and events
+
+Run `connections` to expire eligible audit history before running `grants`. The [grant batch](../apps/api/src/retention-grant.ts) waits for the event to close or expire and for at least 720 hours since grant expiry or revocation. While an event is open, the unique grant row prevents a second connection. Even after closure, remaining tokens, codes, decisions, jobs, actions and audit entries protect the grant. Review retained dependencies before retrying.
+
+Run `events` last. A workspace event must be closed or expired for 336 hours and have no grants or handoff sessions left. A [PostgreSQL test](../apps/api/test/platform-workflows.test.ts) covers an open and a locked event, revocation history, an expired token, a remaining session, a second workspace, repeat runs and the 335 and 336 hour boundary.
 
 ## Local archive expiry
 
