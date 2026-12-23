@@ -125,6 +125,12 @@ The [platform fixture](../apps/api/test/platform.test.ts) checks a second worksp
 
 The [database test](../apps/api/test/platform-workflows.test.ts) covers the owner endpoint, locked actions, recent verification, unresolved outcomes, batch size, scope and repeated runs. Only verified actions with no lease qualify. No hosted cleanup ran.
 
+## Terminal GitHub actions
+
+Run [usage cleanup](#execution-charges) and [receipt cleanup](#github-receipts) before [action maintenance](../apps/api/src/action-retention.ts). Scope the preview to one owner, agent and workspace. Apply only after clearing both holds. The grant must have expired or been revoked at least 720 hours ago. Any unexpired token or usable code protects the proposal against replay.
+
+The batch skips locked grants and actions, leases, missing terminal transitions, unresolved outcomes and operations with charges, receipts or reviews. The proposal, transitions and attempts must all be at least 720 hours old. Attempts and transitions are deleted before the proposal in the same transaction. Run [decision maintenance](#standalone-decisions) afterwards. The [database fixture](../apps/api/test/platform-workflows.test.ts) checks dependency order, isolation and repeat runs. Reviewed actions and open grants remain separate work.
+
 ## Local archive expiry
 
 The [backup command](local-operations.md#local-backup-expiry) enforces the seven-day window for new local archives. On 22 December 2026, the ledger 0037 rehearsal passed capture, scratch restore, stored verification and preview with a temporary home directory. The [expiry fixture](../apps/api/test/backup-expiry.test.ts) exercised 167 and 168 hours, future and missing timestamps, altered data, shared keys, renamed pairs, preview and explicit deletion. No owner backups were expired. Scheduling, independent copies, legacy age review and hosted expiry remain open.

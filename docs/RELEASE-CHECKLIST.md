@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Terminal action cleanup](retention.md#terminal-github-actions) at 6263f84 preserves unresolved actions and outstanding usage evidence.
+
 23 December 2026 · Codex · SEC-010. [GitHub receipt cleanup](retention.md#github-receipts) at 30b8d15 targets verified outcomes only. Hosted scheduling remains open.
 
 22 December 2026 · Codex · SEC-010. [Local backup expiry](retention.md#local-archive-expiry) passed with a disposable pair at 7cc3de8. Hosted lifecycle and scheduling remain open.
