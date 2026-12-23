@@ -33,7 +33,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, research, qualification, dispatch, events, checks | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -41,7 +41,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
 
-On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all seventeen collections. No schedule or hosted purge was enabled.
+On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all eighteen collections. No schedule or hosted purge was enabled.
 
 ## Workspace maintenance rehearsal
 
@@ -68,6 +68,14 @@ The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify ol
 [Migration 0032](../apps/api/migrations/0032_expired_proofs.sql) indexes participant challenge expiry and rate bucket windows. The existing scheduled [credential cleanup](../apps/api/src/database.ts) now deletes participant wallet and agent challenge proofs one hour after expiry, regardless of consumption, in oldest-first bounded batches. IDs in request history and normalized verification outcomes remain available. Fresh challenges and the one-hour grace period remain intact. For rate windows, cleanup skips rows locked by concurrent requests, preserving the count when a stale bucket is refreshed.
 
 [API](../apps/api/test/api.test.ts), [platform](../apps/api/test/platform.test.ts) and [restricted role](../apps/api/test/privileges.test.ts) fixtures verify eligible proof deletion, request history preservation, bounded repeat execution, active rate counters and permission in both local and hosted grant configurations. These are local database results. Hosted migration and scheduled cleanup verification remain pending.
+
+## GitHub binding cleanup
+
+Archiving a workspace clears pending GitHub setup and revokes its active binding in the archive transaction. The installation can then go through verification and consent in a new workspace. Nothing is uninstalled at GitHub.
+
+For older archives, preview `bindings` with the workspace ID. [Binding maintenance](../apps/api/src/binding-retention.ts) releases a live installation only if the workspace has an archive timestamp. Revocation starts the retention clock. Unreferenced legacy bindings without recorded authorization expire after 336 hours. Bindings with an authorizing subject retain consent evidence for 720 hours. A proposal referencing a binding protects it until action cleanup. For legacy proposals without a binding UUID, the app and installation IDs protect matching records in the same workspace.
+
+The [PostgreSQL tests](../apps/api/test/platform-workflows.test.ts) verify archive confirmation, installation reuse, workspace isolation, lock handling and both expiry windows. Provider budgets and webhook replay markers remain separate.
 
 ## GitHub installation budgets
 

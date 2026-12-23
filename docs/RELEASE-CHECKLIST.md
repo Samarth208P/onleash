@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Binding cleanup](retention.md#github-binding-cleanup) at a819197 passed local archive and expiry checks. No live installation changed.
+
 23 December 2026 · Codex · SEC-010. [Disabled profile cleanup](retention.md#disabled-agent-profiles) passed PostgreSQL tests at db0a716. No hosted cleanup ran.
 
 23 December 2026 · Codex · SEC-010. [Superseded check cleanup](retention.md#superseded-check-results) at 64a0085 passed PostgreSQL fixture tests. Current evidence remains protected.
