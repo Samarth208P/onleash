@@ -242,6 +242,19 @@ Each batch counts runs. It clears the signed report and replaces check outcomes 
 
 The [fixture](../apps/api/test/qualification-retention.test.ts) reads the resulting request through the application and validates the markers against the shared schema. A forced failure on the final write rolls back both marker creation and participant cleanup.
 
+### Signed report replay rehearsal
+
+On 23 December 2026 a disposable schema running the compiled API rejected premature cleanup. After simulated aging, each of the following commands processed one record in order and zero on repeat.
+
+1. `deliveries` removed the acknowledged webhook content.
+2. `webhook-targets` cleared its destination from the original request.
+3. `approval-setup` removed the duplicate setup copy.
+4. `approval-history` retired the settled observation.
+5. `consents` expired the unrevoked proof.
+6. `final-reports` cleared the signed result and replaced observations.
+
+The [API regression test](../apps/api/test/api.test.ts) covers a request without separate publication approvals. A test operator signs consent and the worker produces a signed report. A simulated receiver acknowledges delivery once. After cleanup the original input returns the same request, a changed destination returns HTTP 409, and a second delivery pass sends nothing. The request detail returns no signature and reports the expired runtime check as unavailable.
+
 ## Local archive expiry
 
 The [backup command](local-operations.md#local-backup-expiry) enforces the seven-day window for new local archives. On 22 December 2026, the ledger 0037 rehearsal passed capture, scratch restore, stored verification and preview with a temporary home directory. The [expiry fixture](../apps/api/test/backup-expiry.test.ts) exercised 167 and 168 hours, future and missing timestamps, altered data, shared keys, renamed pairs, preview and explicit deletion. No owner backups were expired. Scheduling, independent copies, legacy age review and hosted expiry remain open.
