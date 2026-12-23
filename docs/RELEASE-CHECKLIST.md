@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Local backup inventory](retention.md#local-archive-expiry) at 3f8eafc passed a fresh isolated capture, inventory, restore and retention preview.
+
 23 December 2026 · Codex · SEC-010. [Final report expiry](retention.md#final-qualification-reports) at 5e62ebf passed nine qualification tests including a forced transaction rollback.
 
 23 December 2026 · Codex · SEC-010. [Approval history cleanup](retention.md#approval-history) at c640b02 passed eight qualification tests on disposable PostgreSQL.
