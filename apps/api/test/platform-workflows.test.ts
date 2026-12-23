@@ -639,6 +639,56 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     for (const id of [fresh, unresolved, foreign, late])
       expect((await get('/receipts/' + id, ownerToken)).json().receipt.title).toBe('private');
   });
+  it('expires closed reviews atomically without reopening unresolved actions', async () => {
+    const c = await connected(5, ['github:comment']);
+    const scope = org.organization_id;
+    const seed = async (outcome: string, hours: number) => {
+      const id = randomUUID();
+      await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,issue,digest,state,created_at,expires_at)
+        VALUES (${id},${scope},${c.id},${c.agent_id},'token','123:11',1,${id},'github:comment','example/fixture',1,'digest','manual_review',now()-interval '32 days',now()-interval '31 days')`;
+      await sql`UPDATE platform_action_transitions SET created_at=now()-interval '31 days' WHERE action_id=${id}`;
+      await sql`INSERT INTO platform_action_reviews(action_id,reviewer,outcome,evidence,created_at)
+        VALUES(${id},${owner},'inconclusive','early',now()-interval '31 days'),
+        (${id},${owner},${outcome},'latest',now()-${hours}*interval '1 hour')`;
+      await sql`INSERT INTO platform_execution_usage VALUES(${scope},${id},'comment',now()-interval '31 days')`;
+      return id;
+    };
+    const closed = await seed('confirmed', 720),
+      pending = await seed('inconclusive', 721),
+      recent = await seed('not_found', 719);
+    await sql`UPDATE platform_connections SET revoked_at=now()-interval '31 days' WHERE id=${c.id}`;
+    await sql`UPDATE platform_tokens SET expires_at=now()-interval '1 hour' WHERE connection_id=${c.id}`;
+    const run = () =>
+      actionRetention(sql, owner, c.agent_id, scope, {
+        mode: 'apply',
+        hold: false,
+        workspaceHold: false,
+      });
+    expect((await run()).actions).toBe(0);
+    expect((await usageRetention(sql, scope, { mode: 'apply', hold: false })).charges).toBe(1);
+    await expect(
+      sql`DELETE FROM platform_action_reviews WHERE action_id=${closed}`,
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`SELECT set_config('onleash.review_retention',${scope},true)`;
+        await tx`DELETE FROM platform_action_reviews WHERE action_id=${closed} AND outcome='confirmed'`;
+      }),
+    ).rejects.toThrow('parent action');
+    expect(
+      await sql`SELECT id FROM platform_action_reviews WHERE action_id=${closed}`,
+    ).toHaveLength(2);
+    expect((await run()).actions).toBe(1);
+    expect((await run()).actions).toBe(0);
+    expect(
+      await sql`SELECT id FROM platform_action_reviews WHERE action_id=${closed}`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT id FROM platform_action_reviews WHERE action_id IN (${pending},${recent})`,
+    ).toHaveLength(4);
+    expect(await sql`SELECT operation_id FROM platform_execution_usage`).toHaveLength(2);
+  });
+
   it('retires terminal action history only after replay and charge dependencies clear', async () => {
     const c = await connected(5, ['github:issue']);
     const seed = async (state: string) => {
