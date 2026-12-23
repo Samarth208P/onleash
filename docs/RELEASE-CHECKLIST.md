@@ -17,6 +17,10 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Superseded check cleanup](retention.md#superseded-check-results) at 64a0085 passed PostgreSQL fixture tests. Current evidence remains protected.
+
+23 December 2026 · Codex · SEC-010. [Closed review retention](retention.md#manual-reviews) passed at 56d0b1e. Ledger 0038 passed rollback, application and replay on empty staging.
+
 23 December 2026 · Codex · SEC-010. [Grant and event maintenance](retention.md#grants-and-events) at a149153 checks outstanding references. The [retention CLI rehearsal](retention.md#operator-command) passed at 155361a. Hold clearance remains manual.
 
 23 December 2026 · Codex · SEC-010. [Research job cleanup](retention.md#terminal-research-jobs) at 43e1c5e passed on disposable data. No hosted deletion ran.
@@ -87,7 +91,7 @@ Accessible controls · [Five Chromium journeys](../tests/e2e/owner.spec.ts) chec
 
 Decision accessibility · [Desktop and narrow touch journeys](../tests/e2e/owner.spec.ts) verified ten approval labels, contrast and reduced motion. All nine Chromium journeys passed locally. The screen-reader trial is still open.
 
-Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) initially found no verified staging environment. The [staging database](environment-boundaries.md#staging-database-rehearsal) now has ledger 0037. [Separate logins](environment-boundaries.md#restricted-staging-logins) passed empty queue and synthetic proposal checks. Full service deployment remains open.
+Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) initially found no verified staging environment. The [staging database](environment-boundaries.md#staging-database-rehearsal) now has ledger 0038. [Separate logins](environment-boundaries.md#restricted-staging-logins) passed empty queue and synthetic proposal checks. Full service deployment remains open.
 
 Workspace onboarding · [Aggregate counts](retention.md#first-day-workspace-onboarding) use existing timestamps, exclude incomplete and expired observation windows, and store no new analytics records.
 

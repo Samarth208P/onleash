@@ -32,6 +32,8 @@ On 22 December 2026 both restricted logins verified ledger 0034 directly over TL
 
 ## Staging update
 
+On 23 December 2026 the isolated staging database reached ledger 0038. A rollback rehearsal verified removal of the new review function. Application, grants, replay and readiness passed. Neither runtime role could update or delete action reviews. The organization and account tables were empty. No hosted retention job ran.
+
 On 22 December 2026 staging reached ledger 0035 after a transactional rollback rehearsal. Both runtime roles still lacked execution charge deletion rights. The application projects have distinct assigned origins and scoped credentials. No application rollout or external dispatch was performed.
 
 The historical hosted API returned success on two readiness requests. Aggregate ledger reads on the linked hosted project increased by two and stayed stable during the surrounding control samples. The legacy deployment still has a shared database credential slot for API and worker. Inventory validation remains blocked until separate production bindings are verified.

@@ -33,7 +33,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, research, qualification, dispatch, events | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, research, qualification, dispatch, events, checks | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent | account ID, agent ID | `--apply --agent-cleared` |
@@ -41,7 +41,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
 
-On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all fifteen collections. No schedule or hosted purge was enabled.
+On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all sixteen collections. No schedule or hosted purge was enabled.
 
 ## Workspace maintenance rehearsal
 
@@ -147,7 +147,13 @@ The [database test](../apps/api/test/platform-workflows.test.ts) covers the owne
 
 Run [usage cleanup](#execution-charges) and [receipt cleanup](#github-receipts) before [action maintenance](../apps/api/src/action-retention.ts). Scope the preview to one owner, agent and workspace. Apply only after clearing both holds. The grant must have expired or been revoked at least 720 hours ago. Any unexpired token or usable code protects the proposal against replay.
 
-The batch skips locked grants and actions, leases, missing terminal transitions, unresolved outcomes and operations with charges, receipts or reviews. The proposal, transitions and attempts must all be at least 720 hours old. Attempts and transitions are deleted before the proposal in the same transaction. Run [decision maintenance](#standalone-decisions) afterwards. The [database fixture](../apps/api/test/platform-workflows.test.ts) checks dependency order, isolation and repeat runs. Reviewed actions and open grants remain separate work.
+The batch skips locked grants and actions, leases, missing terminal transitions, unresolved outcomes and operations with charges, receipts or outstanding reviews. The proposal, transitions and attempts must all be at least 720 hours old. Attempts and transitions are deleted before the proposal in the same transaction. Run [decision maintenance](#standalone-decisions) afterwards. The [database fixture](../apps/api/test/platform-workflows.test.ts) checks dependency order, isolation and repeat runs. Open grants retain their replay records.
+
+## Manual reviews
+
+[Migration 0038](../apps/api/migrations/0038_review_retention.sql) allows a manually reviewed operation to enter charge cleanup only after a confirmed or not-found decision and at least 720 hours since the last review. The observation does not create a provider receipt. Unknown outcomes and inconclusive reviews alone remain protected.
+
+Run usage cleanup before action cleanup. Both holds must be cleared for the action. The grant, evidence and lease checks above still apply. Inconclusive notes are removed before the closing decision. A deferred database check rolls back deletion if the parent action survives, preventing a closed case from reappearing in the review queue. [Tests](../apps/api/test/platform-workflows.test.ts) cover the 719 and 720 hour boundary, unresolved cases and rollback.
 
 ## Terminal research jobs
 
@@ -160,6 +166,12 @@ The [database fixture](../apps/api/test/platform-workflows.test.ts) verifies a r
 Run `connections` to expire eligible audit history before running `grants`. The [grant batch](../apps/api/src/retention-grant.ts) waits for the event to close or expire and for at least 720 hours since grant expiry or revocation. While an event is open, the unique grant row prevents a second connection. Even after closure, remaining tokens, codes, decisions, jobs, actions and audit entries protect the grant. Review retained dependencies before retrying.
 
 Run `events` last. A workspace event must be closed or expired for 336 hours and have no grants or handoff sessions left. A [PostgreSQL test](../apps/api/test/platform-workflows.test.ts) covers an open and a locked event, revocation history, an expired token, a remaining session, a second workspace, repeat runs and the 335 and 336 hour boundary.
+
+## Superseded check results
+
+Use the workspace `checks` command for [older qualification runs](../apps/api/src/check-history-retention.ts). It clears the prior signed result after 720 hours when a newer completed run is current and no checks are active. If the prior run has a delivery, it must have been delivered at least 720 hours ago and its payload must have expired. An unresolved delivery protects its run.
+
+Each observation remains until a strictly newer completed run has the same check name. This preserves partial refreshes and ties. The [database fixture](../apps/api/test/qualification-retention.test.ts) covers delayed replacement, current results, delivery failures, another workspace, locked requests and reruns. Run IDs and idempotency records remain intact.
 
 ## Local archive expiry
 
