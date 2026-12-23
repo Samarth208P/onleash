@@ -1541,6 +1541,12 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
 
   it('archives only a confirmed workspace, blocks grants and dispatch, and preserves owner-only history', async () => {
     await teamFixture();
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id)
+      VALUES (${org.organization_id},123,11,'acme/first',1),(${other.organization_id},123,22,'acme/second',2)`;
+    await sql`INSERT INTO platform_github_setup(state_hash,organization_id,actor,app_id,app_slug,expires_at)
+      VALUES('pending',${org.organization_id},${stranger},123,'fixture',now()+interval '5 minutes')`;
+    const activeBindings = () =>
+      sql`SELECT installation_id::int AS id FROM platform_github_bindings WHERE revoked_at IS NULL ORDER BY id`;
     const path = '/organizations/' + org.organization_id;
     const c = await connected();
     const job = (await enqueue(c)).json();
@@ -1553,9 +1559,23 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       (await post(settings, strangerToken, { action: 'archive', name: 'Organizer' })).statusCode,
     ).toBe(409);
     expect((await get('/organization/context', session)).json().name).toBe('Renamed');
+    expect(await activeBindings()).toMatchObject([{ id: 11 }, { id: 22 }]);
+    expect(
+      await sql`SELECT state_hash FROM platform_github_setup WHERE organization_id=${org.organization_id}`,
+    ).toHaveLength(1);
     expect(
       (await post(settings, strangerToken, { action: 'archive', name: 'Renamed' })).statusCode,
     ).toBe(200);
+    expect(await activeBindings()).toMatchObject([{ id: 22 }]);
+    expect(
+      await sql`SELECT state_hash FROM platform_github_setup WHERE organization_id=${org.organization_id}`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT id FROM platform_github_bindings WHERE installation_id=11 AND revoked_at IS NOT NULL`,
+    ).toHaveLength(1);
+    const replacement = await createOrganization(sql, 'Replacement');
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id)
+      VALUES (${replacement.organization_id},123,11,'acme/first',1)`;
     expect((await get('/events', session)).statusCode).toBe(401);
     expect((await get('/events', org.api_key)).statusCode).toBe(401);
     expect((await get('/events', other.api_key)).statusCode).toBe(200);
