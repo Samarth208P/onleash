@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { connectDatabase, createOrganization, migrate, type Database } from '../src/database.js';
 import { deliveryRetention } from '../src/delivery-retention.js';
+import { retentionCommand } from '../src/retention-command.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)('Delivered webhook retention', () => {
-  const schema = 'test_' + randomUUID().replaceAll('-', '');
+  let schema: string;
   let admin: Database, sql: Database, organization: string, other: string;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    schema = 'test_' + randomUUID().replaceAll('-', '');
     admin = connectDatabase(url!);
     await admin.unsafe(`CREATE SCHEMA ${schema}`);
     sql = connectDatabase(url!, schema);
@@ -17,7 +19,7 @@ describe.skipIf(!url)('Delivered webhook retention', () => {
     organization = (await createOrganization(sql, 'Retention')).organization_id;
     other = (await createOrganization(sql, 'Other')).organization_id;
   });
-  afterAll(async () => {
+  afterEach(async () => {
     await sql?.end();
     if (admin) {
       await admin.unsafe(`DROP SCHEMA ${schema} CASCADE`);
@@ -39,6 +41,53 @@ describe.skipIf(!url)('Delivered webhook retention', () => {
     await sql`UPDATE outbox SET delivered_at=now()-${hours}*interval '1 hour' WHERE id=${delivery} AND state='delivered'`;
     return delivery;
   }
+
+  it('retires the request destination only after runs and deliveries settle', async () => {
+    const workspace = (await createOrganization(sql, 'Destinations')).organization_id;
+    async function target(state = 'delivered', org: string = workspace) {
+      const delivery = await seed(org, state, 400);
+      const [row] = await sql<{ id: string }[]>`UPDATE agent_requests SET
+        input='{"reference":"keep","webhook_url":"https://receiver.example/hooks"}',
+        deadline=now()-interval '360 hours',setup_expires_at=now()-interval '361 hours'
+        WHERE id=(SELECT request_id FROM outbox WHERE id=${delivery}) RETURNING id`;
+      await sql`UPDATE check_runs SET completed_at=now()-interval '401 hours' WHERE request_id=${row!.id}`;
+      return row!.id;
+    }
+    const eligible = await target();
+    const recent = await target();
+    const running = await target();
+    const undated = await target();
+    const recentRun = await target();
+    await sql`UPDATE check_runs SET completed_at=NULL WHERE request_id=${undated}`;
+    await sql`UPDATE check_runs SET completed_at=now() WHERE request_id=${recentRun}`;
+    const foreign = await target('delivered', other);
+    await target('dead');
+    await target('pending');
+    await sql`UPDATE agent_requests SET deadline=now()-interval '335 hours' WHERE id=${recent}`;
+    const run = randomUUID();
+    await sql`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash,state)
+      VALUES (${run},${running},'[]',${run},'input','running')`;
+    const args = ['webhook-targets', workspace];
+    const apply = [...args, '--apply', '--workspace-cleared'];
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, targets: 0 });
+    await deliveryRetention(sql, workspace, { mode: 'apply', hold: false });
+    await deliveryRetention(sql, other, { mode: 'apply', hold: false });
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, targets: 1 });
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow();
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM agent_requests WHERE id=${eligible} FOR UPDATE`;
+      expect(await retentionCommand(sql, apply)).toEqual({ applied: true, targets: 0 });
+    });
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, targets: 1 });
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, targets: 0 });
+    expect(
+      await sql`SELECT input,input_hash,idempotency_key FROM agent_requests WHERE id=${eligible}`,
+    ).toEqual([{ input: { reference: 'keep' }, input_hash: 'input', idempotency_key: eligible }]);
+    expect(
+      await sql`SELECT id FROM agent_requests WHERE (organization_id=${workspace} OR id=${foreign})
+      AND input ? 'webhook_url'`,
+    ).toHaveLength(7);
+  });
 
   it('clears only delivered content beyond its deadline, preserves evidence and skips unresolved or foreign deliveries', async () => {
     const oldest = await seed(organization, 'delivered', 750);
