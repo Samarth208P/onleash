@@ -119,6 +119,48 @@ describe.skipIf(!url)('Qualification step retention', () => {
     );
   });
 
+  it('refuses maintenance against a changed migration ledger before writing', async () => {
+    const workspace = (await createOrganization(sql, 'Preflight')).organization_id;
+    await sql`UPDATE organizations SET disabled=true,archived_at=now()-interval '15 days' WHERE id=${workspace}`;
+    const [migration] =
+      await sql`SELECT version,checksum FROM leash_migrations ORDER BY version DESC LIMIT 1`;
+    await sql`UPDATE leash_migrations SET checksum=repeat('f',64) WHERE version=${migration!.version}`;
+    try {
+      await expect(
+        retentionCommand(sql, ['archives', workspace, '--apply', '--workspace-cleared']),
+      ).rejects.toThrow('ledger');
+      expect(await sql`SELECT name FROM organizations WHERE id=${workspace}`).toMatchObject([
+        { name: 'Preflight' },
+      ]);
+    } finally {
+      await sql`UPDATE leash_migrations SET checksum=${migration!.checksum} WHERE version=${migration!.version}`;
+    }
+  });
+
+  it('previews a bounded workspace inventory without exposing data or accepting apply', async () => {
+    const workspace = (await createOrganization(sql, 'Private label')).organization_id;
+    await sql`UPDATE organizations SET disabled=true,archived_at=now()-interval '15 days' WHERE id=${workspace}`;
+    const args = ['overview', workspace];
+    const report = await retentionCommand(sql, args);
+    expect(report).toMatchObject({
+      applied: false,
+      workspace: {
+        archives: { names: 1 },
+        usage: { charges: 0 },
+        'participant-github': { nonces: 0 },
+      },
+    });
+    expect(JSON.stringify(report)).not.toContain(workspace);
+    expect(JSON.stringify(report)).not.toContain('Private label');
+    await expect(
+      retentionCommand(sql, [...args, '--apply', '--workspace-cleared']),
+    ).rejects.toThrow('Usage');
+    await expect(retentionCommand(sql, ['overview', randomUUID()])).rejects.toThrow('workspace');
+    expect(await sql`SELECT name FROM organizations WHERE id=${workspace}`).toMatchObject([
+      { name: 'Private label' },
+    ]);
+  });
+
   it('expires participant GitHub setup separately from installation access', async () => {
     const setup = async (hours: number, workspace = organization, state = 'completed') => {
       const request = await seed(workspace, hours, state);

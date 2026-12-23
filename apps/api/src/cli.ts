@@ -23,8 +23,6 @@ if (command === 'keygen') {
   try {
     const sql = connectDatabase(url, schema);
     try {
-      const [active] = await sql`SELECT current_schema() AS name`;
-      if (active?.name !== schema) throw new RetentionInputError('Unexpected maintenance schema');
       process.stdout.write(
         JSON.stringify(await retentionCommand(sql, process.argv.slice(3))) + '\n',
       );
@@ -36,7 +34,7 @@ if (command === 'keygen') {
     console.error(
       error instanceof RetentionInputError
         ? error.message
-        : 'Retention failed. Check database access and schema.',
+        : 'Retention failed. Check database access, schema and migration ledger.',
     );
     process.exitCode = 1;
   }
