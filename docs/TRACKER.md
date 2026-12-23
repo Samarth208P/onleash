@@ -2,7 +2,7 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**22 December 2026 · Owner preview · 140 of 219 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
+**23 December 2026 · Owner preview · 140 of 219 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
@@ -240,6 +240,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 22 December 2026 · 7c75771 · [Dispatch history](retention.md#dispatch-history) passed scoped pair expiry, active stop and unresolved review tests.
   - Partial · Codex · 22 December 2026 · 849480c · [Standalone decisions](retention.md#standalone-decisions) passed aged grant, linked evidence, replay and workspace isolation checks.
   - Partial · Codex · 22 December 2026 · 7cc3de8 · [Local archive expiry](retention.md#local-archive-expiry) passed. Hosted and independent copies remain open.
+  - Partial · Codex · 23 December 2026 · 30b8d15 · [GitHub receipts](retention.md#github-receipts) separate content removal from evidence expiry. Action history remains open.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.

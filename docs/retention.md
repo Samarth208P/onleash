@@ -119,6 +119,12 @@ The [PostgreSQL fixture](../apps/api/test/platform-workflows.test.ts) exercises 
 
 The [platform fixture](../apps/api/test/platform.test.ts) checks a second workspace, an active grant for the same agent, aged approvals and denials, fresh evidence, action and job references, concurrent locks, repeat runs and refusal of a revoked credential.
 
+## GitHub receipts
+
+[Receipt maintenance](../apps/api/src/receipt-retention.ts) previews one owner's agent in one workspace. Apply requires clearance of both holds. Count from the later of receipt creation and the last verified transition. At 336 hours, remove issue titles and repository descriptions while retaining the ID and URL. At 720 hours, remove the receipt. The receipt endpoint then returns 404. Proposal state, idempotency keys and usage counters stay intact.
+
+The [database test](../apps/api/test/platform-workflows.test.ts) covers the owner endpoint, locked actions, recent verification, unresolved outcomes, batch size, scope and repeated runs. Only verified actions with no lease qualify. No hosted cleanup ran.
+
 ## Local archive expiry
 
 The [backup command](local-operations.md#local-backup-expiry) enforces the seven-day window for new local archives. On 22 December 2026, the ledger 0037 rehearsal passed capture, scratch restore, stored verification and preview with a temporary home directory. The [expiry fixture](../apps/api/test/backup-expiry.test.ts) exercised 167 and 168 hours, future and missing timestamps, altered data, shared keys, renamed pairs, preview and explicit deletion. No owner backups were expired. Scheduling, independent copies, legacy age review and hosted expiry remain open.
