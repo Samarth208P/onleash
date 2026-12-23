@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Maintenance checks](retention.md#operator-command) at 80f6a00 prevented a write after a fixture ledger checksum changed.
+
 23 December 2026 · Codex · SEC-010. [Participant GitHub cleanup](retention.md#participant-github-records) at 15c6507 passed local rollback and expiry checks.
 
 23 December 2026 · Codex · SEC-010. [Archive cleanup](retention.md#archived-workspace-settings) at f7c9314 preserved owner history and the second workspace.

@@ -27,7 +27,9 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 
 ## Operator command
 
-Build the API with `pnpm --filter @leash/api build` after building its workspace dependencies. In an isolated operator session, supply `RETENTION_DATABASE_URL` and `RETENTION_DATABASE_SCHEMA` from the approved maintenance configuration. Keep maintenance credentials out of application and worker environments. The [command](../apps/api/src/cli.ts) requires both values and checks the selected schema. It has no fallback to the API connection.
+Build the API with `pnpm --filter @leash/api build` after building its workspace dependencies. In an isolated operator session, supply `RETENTION_DATABASE_URL` and `RETENTION_DATABASE_SCHEMA` from the approved maintenance configuration. Keep maintenance credentials out of application and worker environments. The [command](../apps/api/src/cli.ts) requires both values. Before preview or apply, it verifies the selected schema and compares every migration version and checksum with the bundled ledger. It has no fallback to the API connection.
+
+From the repository root, run `node apps/api/dist/cli.js retention overview WORKSPACE_ID` with a workspace UUID to preview all workspace-only collections. The [overview](../apps/api/src/retention-command.ts) rejects apply flags and unknown workspaces. It returns counts for one batch of each collection, with no names or identifiers. The queries run in separate transactions, so the counts can change during inspection. Agent, account and global scopes require separate previews.
 
 From the repository root, preview a single collection with `node apps/api/dist/cli.js retention COLLECTION SCOPE`. Replace COLLECTION with one name below. Replace SCOPE with the listed arguments in order. Use UUIDs for IDs. Only dispatch accepts the literal `global`.
 
