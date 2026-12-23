@@ -865,7 +865,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(tail.items).toHaveLength(7);
     expect(tail.items.at(-1).id).toBe(parts[1].last_id);
     expect(tail.next_cursor).toBeNull();
-  });
+  }, 15_000); // Includes seeding 20,007 decisions with workspace checks on each row.
   it('paginates tied owner lists and preserves scoped boundaries', async () => {
     await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
       SELECT gen_random_uuid(),${owner},'Agent','','','key-'||i FROM generate_series(1,201) i`;
