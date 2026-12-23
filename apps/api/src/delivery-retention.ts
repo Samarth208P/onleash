@@ -24,3 +24,28 @@ export async function deliveryRetention(
     return { applied: apply, deliveries: deliveries.length };
   });
 }
+
+// Keep the original scope digest for consent and idempotent create retries.
+export async function webhookTargetRetention(
+  sql: Database,
+  organization: string,
+  options: RetentionOptions = {},
+) {
+  const { apply, batch } = retentionOptions(options, 'Workspace');
+  return sql.begin(async (tx) => {
+    const targets = await tx<{ id: string }[]>`SELECT r.id FROM agent_requests r
+      WHERE r.organization_id=${organization} AND jsonb_typeof(r.input)='object'
+        AND r.input ? 'webhook_url' AND r.state<>'provisioning'
+        AND greatest(r.deadline,r.setup_expires_at)<=now()-interval '336 hours'
+        AND NOT EXISTS (SELECT 1 FROM check_runs c WHERE c.request_id=r.id
+          AND (c.state NOT IN ('completed','failed') OR c.completed_at IS NULL
+            OR c.completed_at>now()-interval '336 hours'))
+        AND NOT EXISTS (SELECT 1 FROM outbox b WHERE b.request_id=r.id
+          AND (b.state<>'delivered' OR b.content_expired_at IS NULL))
+      ORDER BY r.deadline,r.id LIMIT ${batch} ${apply ? tx`FOR UPDATE OF r SKIP LOCKED` : tx``}`;
+    if (apply && targets.length)
+      await tx`UPDATE agent_requests SET input=input-'webhook_url'
+        WHERE id IN ${tx(targets.map((row) => row.id))}`;
+    return { applied: apply, targets: targets.length };
+  });
+}

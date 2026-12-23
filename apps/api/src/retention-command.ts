@@ -6,7 +6,7 @@ import { checkHistoryRetention } from './check-history-retention.js';
 import { agentAuditRetention, connectionAuditRetention } from './agent-audit-retention.js';
 import { assertMigrationReady, type Database } from './database.js';
 import { decisionRetention } from './decision-retention.js';
-import { deliveryRetention } from './delivery-retention.js';
+import { deliveryRetention, webhookTargetRetention } from './delivery-retention.js';
 import { dispatchRetention } from './dispatch-retention.js';
 import { jobRetention } from './job-retention.js';
 import { profileRetention } from './profile-retention.js';
@@ -29,6 +29,7 @@ const workspaceJobs = {
   usage: usageRetention,
   team: teamRetention,
   deliveries: deliveryRetention,
+  'webhook-targets': webhookTargetRetention,
   research: researchRetention,
   qualification: qualificationRetention,
   dispatch: dispatchRetention,
@@ -58,6 +59,7 @@ const scope = z.union([
       'usage',
       'team',
       'deliveries',
+      'webhook-targets',
       'research',
       'qualification',
       'dispatch',
