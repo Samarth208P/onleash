@@ -33,7 +33,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings, archives | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -41,7 +41,13 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
 
-On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all eighteen collections. No schedule or hosted purge was enabled.
+On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all nineteen collections. No schedule or hosted purge was enabled.
+
+## Archived workspace settings
+
+The workspace `archives` command [replaces the workspace name](../apps/api/src/archive-retention.ts) with "Archived workspace" and the first eight characters of its ID after 336 hours of archive. It removes admin and member relationships in bounded batches. Owners keep read-only access to remaining history. Disabling a workspace without archiving it does not start this clock.
+
+The [archive fixture](../apps/api/test/platform-workflows.test.ts) checks age, locking, owner access and a separate workspace. A pending setup or transfer protects a related membership from cascading deletion. Run the dedicated expiry routines first, then preview again. Team history follows its separate evidence window.
 
 ## Workspace maintenance rehearsal
 
