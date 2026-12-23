@@ -1590,6 +1590,52 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     ).toHaveLength(1);
   });
 
+  it('retires archived names and inactive memberships while keeping owner history', async () => {
+    const { path } = await teamFixture();
+    const scope = org.organization_id;
+    const apply = () =>
+      retentionCommand(sql, ['archives', scope, '--apply', '--workspace-cleared']);
+    const empty = { applied: true, names: 0, memberships: 0 };
+    await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES(${other.organization_id},${owner},'admin')`;
+    await expect(retentionCommand(sql, ['archives', scope, '--apply'])).rejects.toThrow('Usage');
+    expect(await apply()).toEqual(empty);
+    const settings = '/organizations/' + scope + '/settings';
+    expect(
+      (await post(settings, strangerToken, { action: 'archive', name: 'Organizer' })).statusCode,
+    ).toBe(200);
+    await sql`UPDATE organizations SET archived_at=now()-interval '335 hours' WHERE id=${scope}`;
+    expect(await apply()).toEqual(empty);
+    await sql`UPDATE organizations SET archived_at=now()-interval '336 hours' WHERE id=${scope}`;
+    expect(await retentionCommand(sql, ['archives', scope])).toEqual({
+      applied: false,
+      names: 1,
+      memberships: 1,
+    });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM organizations WHERE id=${scope} FOR UPDATE`;
+      expect(await apply()).toEqual(empty);
+    });
+    await sql`INSERT INTO platform_github_setup(state_hash,organization_id,actor,app_id,app_slug,expires_at)
+      VALUES('pending',${scope},${owner},123,'fixture',now()+interval '5 minutes')`;
+    expect(await apply()).toEqual({ ...empty, names: 1 });
+    expect(
+      await sql`SELECT state_hash FROM platform_github_setup WHERE organization_id=${scope}`,
+    ).toHaveLength(1);
+    await sql`DELETE FROM platform_github_setup WHERE organization_id=${scope}`;
+    expect(await apply()).toEqual({ ...empty, memberships: 1 });
+    expect(await apply()).toEqual(empty);
+    expect((await get('/organizations', strangerToken)).json().archived).toMatchObject([
+      { organization_id: scope, name: 'Archived workspace ' + scope.slice(0, 8) },
+    ]);
+    expect((await get(path, strangerToken)).json().history.items).toMatchObject([
+      { operation: 'workspace_archive' },
+    ]);
+    expect((await get(path, ownerToken)).statusCode).toBe(404);
+    expect(await sql`SELECT role FROM platform_memberships WHERE subject=${owner}`).toMatchObject([
+      { role: 'admin' },
+    ]);
+  });
+
   it('archives only a confirmed workspace, blocks grants and dispatch, and preserves owner-only history', async () => {
     await teamFixture();
     await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id)

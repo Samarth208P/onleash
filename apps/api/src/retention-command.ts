@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { actionRetention } from './action-retention.js';
+import { archiveRetention } from './archive-retention.js';
 import { bindingRetention } from './binding-retention.js';
 import { checkHistoryRetention } from './check-history-retention.js';
 import { agentAuditRetention, connectionAuditRetention } from './agent-audit-retention.js';
@@ -18,6 +19,7 @@ import { teamRetention } from './team-retention.js';
 import { usageRetention } from './usage-retention.js';
 
 const workspaceJobs = {
+  archives: archiveRetention,
   bindings: bindingRetention,
   checks: checkHistoryRetention,
   events: eventRetention,
@@ -43,6 +45,7 @@ const id = z
 const scope = z.union([
   z.tuple([
     z.enum([
+      'archives',
       'bindings',
       'checks',
       'events',
