@@ -1539,6 +1539,57 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     ).toHaveLength(3);
   });
 
+  it('releases legacy archived bindings and retains consent and linked proposals', async () => {
+    const c = await connected();
+    const scope = org.organization_id;
+    const seed = async (
+      installation: number,
+      hours: number | null,
+      consent = true,
+      workspace = scope,
+    ) => {
+      const [row] =
+        await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,authorized_by,revoked_at)
+        VALUES(${workspace},123,${installation},'acme/first',1,${consent ? owner : null},now()-${hours}::int*interval '1 hour') RETURNING id`;
+      return row!.id as string;
+    };
+    const active = await seed(11, null),
+      legacy = await seed(12, 336, false),
+      fresh = await seed(13, 335, false),
+      consent = await seed(14, 719),
+      old = await seed(15, 720),
+      linked = await seed(16, 800),
+      foreign = await seed(17, 800, true, other.organization_id);
+    const proposal = randomUUID();
+    await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,issue,digest,state,expires_at)
+        VALUES (${proposal},${scope},${c.id},${c.agent_id},'token',${'123:16:' + linked + ':1'},1,${proposal},'github:issue','acme/first',1,'digest','unknown',now())`;
+    const apply = () =>
+      retentionCommand(sql, ['bindings', scope, '--apply', '--workspace-cleared']);
+    await expect(retentionCommand(sql, ['bindings', scope, '--apply'])).rejects.toThrow('Usage');
+    expect(await retentionCommand(sql, ['bindings', scope])).toEqual({
+      applied: false,
+      revoked: 0,
+      expired: 2,
+    });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_github_bindings WHERE id=${old} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 1 });
+    });
+    expect(await sql`SELECT id FROM platform_github_bindings WHERE id=${legacy}`).toHaveLength(0);
+    expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 1 });
+    expect(
+      await sql`SELECT id FROM platform_github_bindings WHERE id IN ${sql([active, fresh, consent, linked, foreign])}`,
+    ).toHaveLength(5);
+    await sql`UPDATE organizations SET disabled=true WHERE id=${scope}`;
+    expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 0 });
+    await sql`UPDATE organizations SET archived_at=now() WHERE id=${scope}`;
+    expect(await apply()).toEqual({ applied: true, revoked: 1, expired: 0 });
+    expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 0 });
+    expect(
+      await sql`SELECT id FROM platform_github_bindings WHERE id=${active} AND revoked_at IS NOT NULL`,
+    ).toHaveLength(1);
+  });
+
   it('archives only a confirmed workspace, blocks grants and dispatch, and preserves owner-only history', async () => {
     await teamFixture();
     await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id)
