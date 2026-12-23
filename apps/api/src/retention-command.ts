@@ -7,6 +7,7 @@ import { decisionRetention } from './decision-retention.js';
 import { deliveryRetention } from './delivery-retention.js';
 import { dispatchRetention } from './dispatch-retention.js';
 import { jobRetention } from './job-retention.js';
+import { profileRetention } from './profile-retention.js';
 import { qualificationRetention } from './qualification-retention.js';
 import { receiptRetention } from './receipt-retention.js';
 import { recoveryRetention } from './recovery-retention.js';
@@ -57,7 +58,7 @@ const scope = z.union([
     id,
     id,
   ]),
-  z.tuple([z.literal('agent'), id, id]),
+  z.tuple([z.enum(['agent', 'profiles']), id, id]),
   z.tuple([z.literal('recovery'), id]),
   z.tuple([z.literal('dispatch'), z.literal('global')]),
 ]);
@@ -90,9 +91,10 @@ export async function retentionCommand(sql: Database, argv: string[]) {
     return { mode: 'apply' as const, hold: false };
   };
   if (args[0] === 'recovery') return recoveryRetention(sql, args[1], options('--account-cleared'));
-  if (args[0] === 'agent') {
+  if (args.length === 3) {
     const review = options('--agent-cleared');
-    return agentAuditRetention(sql, await ownerFor(sql, args[1], args[2]), args[2], review);
+    const run = args[0] === 'profiles' ? profileRetention : agentAuditRetention;
+    return run(sql, await ownerFor(sql, args[1], args[2]), args[2], review);
   }
   if (args.length === 4) {
     const [name, workspace, account, agent] = args;

@@ -1051,6 +1051,66 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       (await get('/agents/' + second.agent_id + '/metrics', ownerToken)).json().evaluations,
     ).toEqual([]);
   });
+  it('clears disabled profiles without releasing key or registration replay protection', async () => {
+    const key = randomUUID();
+    const register = () => post('/agents/managed', ownerToken, { name: 'Private profile' }, key);
+    const { id } = (await register()).json();
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;
+    const [original] = await sql`SELECT public_key FROM platform_agents WHERE id=${id}`;
+    const command = ['profiles', account!.id, id];
+    const apply = () => retentionCommand(sql, [...command, '--apply', '--agent-cleared']);
+    await expect(retentionCommand(sql, [...command, '--apply'])).rejects.toThrow('Usage');
+    await expect(retentionCommand(sql, ['profiles', randomUUID(), id])).rejects.toThrow('scope');
+    await sql`UPDATE platform_agents SET description='personal details',paused_at=now()-interval '500 hours' WHERE id=${id}`;
+    expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    await sql`UPDATE platform_agents SET disabled_at=now()-interval '335 hours' WHERE id=${id}`;
+    expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    await sql`UPDATE platform_agents SET disabled_at=now()-interval '336 hours' WHERE id=${id}`;
+    const [before] =
+      await sql`SELECT disabled_at,name,description FROM platform_agents WHERE id=${id}`;
+    expect(await retentionCommand(sql, command)).toEqual({ applied: false, profiles: 1 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_agents WHERE id=${id} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    });
+    expect(await sql`SELECT name,description FROM platform_agents WHERE id=${id}`).toMatchObject([
+      { name: 'Private profile', description: 'personal details' },
+    ]);
+    expect(await apply()).toEqual({ applied: true, profiles: 1 });
+    expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    expect(
+      await sql`SELECT name,description,endpoint,disabled_at,public_key FROM platform_agents WHERE id=${id}`,
+    ).toMatchObject([
+      {
+        name: 'Deleted agent',
+        description: '',
+        endpoint: '',
+        disabled_at: before!.disabled_at,
+        public_key: original!.public_key,
+      },
+    ]);
+    expect((await register()).statusCode).toBe(409);
+  });
+
+  it('retains disabled profiles until outstanding work and manual review are settled', async () => {
+    const c = await connected();
+    const job = (await enqueue(c)).json().id;
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;
+    const apply = () =>
+      retentionCommand(sql, ['profiles', account!.id, c.agent_id, '--apply', '--agent-cleared']);
+    await sql`UPDATE platform_agents SET disabled_at=now()-interval '350 hours' WHERE id=${c.agent_id}`;
+    expect(await apply()).toMatchObject({ profiles: 0 });
+    await sql`UPDATE platform_jobs SET state='cancelled' WHERE id=${job}`;
+    const id = randomUUID();
+    await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,issue,digest,state,expires_at)
+      VALUES (${id},${org.organization_id},${c.id},${c.agent_id},'token','123:11',1,${id},'github:comment','example/fixture',1,'digest','manual_review',now())`;
+    await sql`INSERT INTO platform_action_reviews(action_id,reviewer,outcome,evidence) VALUES(${id},${owner},'inconclusive','first review')`;
+    expect(await apply()).toMatchObject({ profiles: 0 });
+    await sql`INSERT INTO platform_action_reviews(action_id,reviewer,outcome,evidence) VALUES(${id},${owner},'confirmed','final review')`;
+    expect(await apply()).toMatchObject({ profiles: 1 });
+    expect(await sql`SELECT id FROM platform_action_reviews WHERE action_id=${id}`).toHaveLength(2);
+  });
+
   it('expires only settled owner lifecycle history and skips locked entries', async () => {
     const { agent_id: id } = await connected();
     const second = await connected();
