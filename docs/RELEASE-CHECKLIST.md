@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Approval history cleanup](retention.md#approval-history) at c640b02 passed eight qualification tests on disposable PostgreSQL.
+
 23 December 2026 · Codex · SEC-010. [Consent maintenance](retention.md#expired-consent-proofs) at da14427 passed seven qualification tests on disposable PostgreSQL.
 
 23 December 2026 · Codex · SEC-010. [Webhook cleanup](retention.md#delivered-webhook-maintenance) at 4aea7a9 passed eight delivery and qualification tests against disposable PostgreSQL schemas.

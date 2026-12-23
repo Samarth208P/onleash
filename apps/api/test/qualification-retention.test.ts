@@ -42,23 +42,76 @@ describe.skipIf(!url)('Qualification step retention', () => {
     return request;
   }
 
-  it('expires closed consent proofs but preserves withdrawals and unsettled requests', async () => {
-    const workspace = (await createOrganization(sql, 'Consent')).organization_id;
-    async function proof(org: string = workspace, hours = 721) {
-      const id = randomUUID();
-      await sql`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+  async function proof(org: string, hours = 721) {
+    const id = randomUUID();
+    await sql`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
         VALUES (${id},${org},'{}','participant_action_required',${id},'scope',${id},now()-interval '800 hours',now()-interval '721 hours')`;
-      await sql`INSERT INTO consent_records(request_id,organization_id,operator,statement_sha256,signature,verified_at,expires_at)
+    await sql`INSERT INTO consent_records(request_id,organization_id,operator,statement_sha256,signature,verified_at,expires_at)
         VALUES (${id},${org},'0x'||repeat('a',40),repeat('b',64),'fixture',now()-interval '810 hours',now()-${hours}*interval '1 hour')`;
+    return id;
+  }
+
+  it('expires signed observations before their consent proof only after reconciliation', async () => {
+    const workspace = (await createOrganization(sql, 'Approvals')).organization_id;
+    async function observation(org: string = workspace, hours = 721, purpose = 'publication') {
+      const id = await proof(org);
+      const acceptedAt = Math.floor(Date.now() / 1000) - 805 * 3600;
+      const challenge = {
+        requestId: id,
+        organizationId: org,
+        operator: '0x' + 'a'.repeat(40),
+        purpose,
+        issuedAt: acceptedAt - 1,
+        expiresAt: acceptedAt + 60,
+      };
+      await sql`INSERT INTO steps(request_id,name,data,completed_at) VALUES
+        (${id},${'approved-observation:' + purpose},${sql.json({ challenge, signature: 'fixture', acceptedAt })},now()-${hours}*interval '1 hour')`;
       return id;
     }
-    const eligible = await proof();
+    const publication = await observation();
+    const policy = await observation(workspace, 721, 'account_policy');
+    const pending = await observation();
+    const mismatch = await observation();
+    const withdrawn = await observation();
+    const held = [
+      pending,
+      mismatch,
+      withdrawn,
+      await observation(other),
+      await observation(workspace, 719),
+      await observation(workspace, 721, 'unknown'),
+    ];
+    await sql`INSERT INTO steps(request_id,name,data) VALUES (${pending},'approval:publication','{}')`;
+    await sql`UPDATE steps SET data=jsonb_set(data,'{challenge,operator}','"different"') WHERE request_id=${mismatch}`;
+    await sql`UPDATE consent_records SET revoked_at=now() WHERE request_id=${withdrawn}`;
+    const args = ['approval-history', workspace];
+    const apply = [...args, '--apply', '--workspace-cleared'];
+    const consents = ['consents', workspace, '--apply', '--workspace-cleared'];
+    expect(await retentionCommand(sql, consents)).toEqual({ applied: true, consents: 0 });
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, steps: 2 });
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow('Usage');
+    await sql.begin(async (tx) => {
+      await tx`SELECT request_id FROM steps WHERE request_id=${publication} FOR UPDATE`;
+      expect(await retentionCommand(sql, apply)).toEqual({ applied: true, steps: 1 });
+      expect(await sql`SELECT name FROM steps WHERE request_id=${policy}`).toHaveLength(0);
+    });
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, steps: 1 });
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, steps: 0 });
+    expect(await retentionCommand(sql, consents)).toEqual({ applied: true, consents: 2 });
+    expect(
+      await sql`SELECT request_id FROM steps WHERE request_id IN ${sql(held)} AND name LIKE 'approved-observation:%'`,
+    ).toHaveLength(held.length);
+  });
+
+  it('expires closed consent proofs but preserves withdrawals and unsettled requests', async () => {
+    const workspace = (await createOrganization(sql, 'Consent')).organization_id;
+    const eligible = await proof(workspace);
     const foreign = await proof(other);
     const recent = await proof(workspace, 719);
-    const withdrawn = await proof();
-    const queued = await proof();
-    const approval = await proof();
-    const active = await proof();
+    const withdrawn = await proof(workspace);
+    const queued = await proof(workspace);
+    const approval = await proof(workspace);
+    const active = await proof(workspace);
     await sql`UPDATE consent_records SET revoked_at=now()-interval '750 hours' WHERE request_id=${withdrawn}`;
     await sql`UPDATE agent_requests SET deadline=now()+interval '1 hour' WHERE id=${active}`;
     await sql`INSERT INTO steps(request_id,name,data) VALUES (${approval},'approved-observation:publication','{}')`;

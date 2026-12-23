@@ -35,7 +35,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, consents, bindings, archives, participant-github, approval-setup | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -85,9 +85,15 @@ The workspace command `approval-setup` removes unused publication and account po
 
 The [fixture](../apps/api/test/qualification-retention.test.ts) covers a missing observation, mismatched signatures, locked requests, a second workspace and repeated cleanup. Signed observations and transaction journals remain available for reconciliation.
 
+## Approval history
+
+Run `approval-history` after `approval-setup` and before `consents`. [Maintenance](../apps/api/src/qualification-retention.ts) applies the same 720-hour request, consent, run and delivery checks as consent cleanup. It keeps withdrawals and requests with remaining approval setup records. Both the observation and its challenge expiry must be at least 720 hours old.
+
+Only publication and account policy observations qualify. The stored request, workspace, purpose and operator must match. The signature field must contain a nonempty string and the acceptance time must fall inside the challenge window. These checks select records for expiry and do not authenticate a signature. The [fixture](../apps/api/test/qualification-retention.test.ts) verifies the cleanup order and preservation of locked, recent, mismatched, withdrawn, unfamiliar and foreign records.
+
 ## Expired consent proofs
 
-Run `consents` after delivery and approval setup cleanup. The [workspace batch](../apps/api/src/qualification-retention.ts) deletes an unrevoked consent record only when consent expiry, setup expiry, the request deadline and all terminal run and delivery times are at least 720 hours old. The request and its scope digest remain. Withdrawal markers, approval steps and observations, provisioning, undated or active runs, and unsettled or unredacted deliveries block deletion.
+Run `consents` after delivery, approval setup and approval history cleanup. The [workspace batch](../apps/api/src/qualification-retention.ts) deletes an unrevoked consent record only when consent expiry, setup expiry, the request deadline and all terminal run and delivery times are at least 720 hours old. The request and its scope digest remain. Withdrawal markers, approval steps and observations, provisioning, undated or active runs, and unsettled or unredacted deliveries block deletion.
 
 The [fixture](../apps/api/test/qualification-retention.test.ts) verifies the expiry boundary, workspace scope, hold clearance, locked proofs, repeat execution and preservation of withdrawals and approval evidence.
 
