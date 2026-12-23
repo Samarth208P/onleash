@@ -10,6 +10,7 @@ import { dispatchRetention } from '../src/dispatch-retention.js';
 import { receiptRetention } from '../src/receipt-retention.js';
 import { actionRetention } from '../src/action-retention.js';
 import { jobRetention } from '../src/job-retention.js';
+import { retentionCommand } from '../src/retention-command.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -2030,6 +2031,44 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       6,
     );
     expect((await enqueue(c, key)).statusCode).toBe(403);
+  });
+
+  it('requires exact scope and hold flags before maintenance writes', async () => {
+    const c = await connected();
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;
+    const scope = [org.organization_id, account!.id, c.agent_id];
+    const run = (...args: string[]) => retentionCommand(sql, args);
+    for (const collection of ['decisions', 'connections', 'actions', 'jobs', 'receipts'])
+      expect(await run(collection, ...scope)).toMatchObject({ applied: false });
+    for (const collection of [
+      'usage',
+      'team',
+      'deliveries',
+      'research',
+      'qualification',
+      'dispatch',
+    ])
+      expect(await run(collection, org.organization_id)).toMatchObject({ applied: false });
+    expect(await run('dispatch', 'global')).toEqual({ applied: false, pairs: 0 });
+    expect(await run('agent', account!.id, c.agent_id)).toMatchObject({ applied: false });
+    expect(await run('recovery', account!.id)).toMatchObject({ applied: false });
+    for (const args of [
+      ['usage', 'global'],
+      ['__proto__', org.organization_id],
+      ['usage', org.organization_id, '--apply'],
+      ['jobs', ...scope, '--apply', '--workspace-cleared'],
+      ['jobs', ...scope, '--apply', '--agent-cleared'],
+      ['jobs', ...scope, '--apply', '--workspace-cleared', '--agent-cleared', 'extra'],
+      ['dispatch', 'global', '--apply', '--workspace-cleared'],
+      ['recovery', account!.id, '--apply', '--agent-cleared'],
+    ])
+      await expect(run(...args)).rejects.toThrow('Usage');
+    await expect(run('jobs', org.organization_id, randomUUID(), c.agent_id)).rejects.toThrow(
+      'scope',
+    );
+    expect(
+      await run('jobs', ...scope, '--apply', '--workspace-cleared', '--agent-cleared'),
+    ).toEqual({ applied: true, jobs: 0 });
   });
 
   it('expires research content and bounded evidence separately without changing live metrics', async () => {

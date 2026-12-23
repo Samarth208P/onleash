@@ -1,0 +1,89 @@
+import { z } from 'zod';
+import { actionRetention } from './action-retention.js';
+import { agentAuditRetention, connectionAuditRetention } from './agent-audit-retention.js';
+import type { Database } from './database.js';
+import { decisionRetention } from './decision-retention.js';
+import { deliveryRetention } from './delivery-retention.js';
+import { dispatchRetention } from './dispatch-retention.js';
+import { jobRetention } from './job-retention.js';
+import { qualificationRetention } from './qualification-retention.js';
+import { receiptRetention } from './receipt-retention.js';
+import { recoveryRetention } from './recovery-retention.js';
+import { researchRetention } from './research-retention.js';
+import { teamRetention } from './team-retention.js';
+import { usageRetention } from './usage-retention.js';
+
+const workspaceJobs = {
+  usage: usageRetention,
+  team: teamRetention,
+  deliveries: deliveryRetention,
+  research: researchRetention,
+  qualification: qualificationRetention,
+  dispatch: dispatchRetention,
+};
+const scopedJobs = {
+  actions: actionRetention,
+  receipts: receiptRetention,
+  jobs: jobRetention,
+  decisions: decisionRetention,
+  connections: connectionAuditRetention,
+};
+const id = z
+  .string()
+  .uuid()
+  .transform((value) => value.toLowerCase());
+const scope = z.union([
+  z.tuple([z.enum(['usage', 'team', 'deliveries', 'research', 'qualification', 'dispatch']), id]),
+  z.tuple([z.enum(['actions', 'receipts', 'jobs', 'decisions', 'connections']), id, id, id]),
+  z.tuple([z.literal('agent'), id, id]),
+  z.tuple([z.literal('recovery'), id]),
+  z.tuple([z.literal('dispatch'), z.literal('global')]),
+]);
+
+export class RetentionInputError extends Error {}
+
+function invalid(): never {
+  throw new RetentionInputError(
+    'Usage: retention <collection> <scope IDs> [--apply <hold clearances>]. See docs/retention.md',
+  );
+}
+
+async function ownerFor(sql: Database, account: string, agent: string) {
+  const [row] = await sql<{ subject: string }[]>`SELECT a.subject FROM platform_accounts a
+    JOIN platform_agents g ON g.owner=a.subject WHERE a.id=${account} AND g.id=${agent}`;
+  if (!row) throw new RetentionInputError('Invalid account and agent scope');
+  return row.subject;
+}
+
+export async function retentionCommand(sql: Database, argv: string[]) {
+  const separator = argv.indexOf('--apply');
+  const parsed = scope.safeParse(separator < 0 ? argv : argv.slice(0, separator));
+  if (!parsed.success) return invalid();
+  const args = parsed.data;
+  const options = (...required: string[]) => {
+    if (separator < 0) return { mode: 'preview' as const };
+    const flags = argv.slice(separator + 1);
+    if (flags.length !== required.length || required.some((flag, i) => flags[i] !== flag))
+      return invalid();
+    return { mode: 'apply' as const, hold: false };
+  };
+  if (args[0] === 'recovery') return recoveryRetention(sql, args[1], options('--account-cleared'));
+  if (args[0] === 'agent') {
+    const review = options('--agent-cleared');
+    return agentAuditRetention(sql, await ownerFor(sql, args[1], args[2]), args[2], review);
+  }
+  if (args.length === 4) {
+    const [name, workspace, account, agent] = args;
+    const review = options('--workspace-cleared', '--agent-cleared');
+    return scopedJobs[name](sql, await ownerFor(sql, account, agent), agent, workspace, {
+      ...review,
+      workspaceHold: review.mode !== 'apply',
+    });
+  }
+  const [name, workspace] = args;
+  return workspaceJobs[name](
+    sql,
+    workspace,
+    options(workspace === 'global' ? '--global-cleared' : '--workspace-cleared'),
+  );
+}

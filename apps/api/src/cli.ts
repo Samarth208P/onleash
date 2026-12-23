@@ -14,6 +14,32 @@ if (command === 'keygen') {
   process.stdout.write(
     `Signing key created. Store this setup secret securely:\n${randomBytes(32).toString('base64url')}\n`,
   );
+} else if (command === 'retention') {
+  const url = process.env.RETENTION_DATABASE_URL;
+  const schema = process.env.RETENTION_DATABASE_SCHEMA;
+  if (!url || !schema)
+    throw new Error('RETENTION_DATABASE_URL and RETENTION_DATABASE_SCHEMA are required');
+  const { retentionCommand, RetentionInputError } = await import('./retention-command.js');
+  try {
+    const sql = connectDatabase(url, schema);
+    try {
+      const [active] = await sql`SELECT current_schema() AS name`;
+      if (active?.name !== schema) throw new RetentionInputError('Unexpected maintenance schema');
+      process.stdout.write(
+        JSON.stringify(await retentionCommand(sql, process.argv.slice(3))) + '\n',
+      );
+    } finally {
+      await sql.end();
+    }
+  } catch (error) {
+    // Database errors can contain connection details and private row data.
+    console.error(
+      error instanceof RetentionInputError
+        ? error.message
+        : 'Retention failed. Check database access and schema.',
+    );
+    process.exitCode = 1;
+  }
 } else {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
   const sql = connectDatabase(process.env.DATABASE_URL, process.env.DATABASE_SCHEMA ?? 'public');
