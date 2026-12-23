@@ -73,6 +73,7 @@ it.skipIf(!local)(
                   'platform_research_evidence',
                   'platform_action_reviews',
                   'platform_recovery_events',
+                  'platform_provider_suspensions',
                   'platform_execution_usage',
                   'platform_organization_owners',
                   'platform_github_bindings',
@@ -193,6 +194,11 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
             charge: role === worker,
             dispatch: false,
           });
+          expect(
+            (
+              await tx`SELECT has_table_privilege('platform_provider_suspensions','INSERT') AS allowed`
+            )[0]?.allowed,
+          ).toBe(false);
           if (role === worker) {
             expect(await pruneExpired(tx)).toBe(0);
             await tx`SELECT id FROM organizations FOR SHARE`;

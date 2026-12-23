@@ -1,4 +1,4 @@
-import { lockSessionAccount } from './recovery.js';
+import { disabledMethods, lockSessionAccount } from './recovery.js';
 import { deviceLabel } from './device.js';
 import {
   generateRegistrationOptions,
@@ -43,7 +43,7 @@ export function registerPasskeys(
         await tx`DELETE FROM platform_passkeys WHERE credential_id=${input.credential_id} AND account_id=${a.id} RETURNING credential_id`;
       if (!removed.length) return;
       const remaining = await tx`SELECT 1 FROM platform_identities i WHERE account_id=${a.id}
-        AND NOT EXISTS (SELECT 1 FROM platform_recovery_events e WHERE e.account_id=i.account_id AND e.lost=i.provider AND e.outcome='disabled')
+        AND i.provider NOT IN (SELECT lost FROM (${disabledMethods(tx, a.id)}) disabled)
         AND (provider='wallet' OR (provider='github' AND ${githubEnabled}))
         UNION ALL SELECT 1 FROM platform_passkeys WHERE account_id=${a.id} LIMIT 1`;
       if (!remaining.length)

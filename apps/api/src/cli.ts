@@ -23,6 +23,11 @@ if (command === 'keygen') {
       process.stdout.write(
         JSON.stringify(await workspaceControl(sql, process.argv.slice(3))) + '\n',
       );
+    } else if (command === 'suspend-github') {
+      const { suspendGithubLogin } = await import('./provider-suspension.js');
+      process.stdout.write(
+        JSON.stringify(await suspendGithubLogin(sql, process.argv.slice(3))) + '\n',
+      );
     } else if (command === 'dispatch') {
       const { dispatchCommand } = await import('./dispatch-command.js');
       process.stdout.write(
@@ -67,7 +72,7 @@ if (command === 'keygen') {
       );
     else
       throw new Error(
-        'Commands: workspace status|suspend|resume, dispatch status|stop|resume, migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
+        'Commands: suspend-github <account-uuid> <github-id> <case-uuid> --provider-confirmed, workspace status|suspend|resume, dispatch status|stop|resume, migrate, organization <name>, keygen <path>, chain <action> <request-id>; chain complete <request-id> --broadcast',
       );
   } finally {
     await sql.end();

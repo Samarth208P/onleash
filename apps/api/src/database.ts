@@ -115,6 +115,7 @@ const migrationFiles = [
   '0034_budget_expiry.sql',
   '0035_usage_retention.sql',
   '0036_recovery_retention.sql',
+  '0037_provider_suspension.sql',
 ] as const;
 interface BundledMigration {
   version: number;

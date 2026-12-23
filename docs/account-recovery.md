@@ -43,3 +43,19 @@ The [platform tests](../apps/api/test/platform.test.ts) and [MCP tests](../apps/
 On 22 December 2026 the disposable [closure test](../apps/api/test/accounts.test.ts) verified that a portable profile excludes credentials, last-owner deletion fails and two concurrent deletion requests close the account once. Closure removes available wallet login, linking, passkey enrollment and agent registration challenges associated with the account. An unrelated account keeps its pending link. An in-flight wallet challenge cannot create a session after closure even when its row is locked. Expiry removes that row later.
 
 The test also verified that the login map holds only provider-specific digests in place of both former identifiers. Removing these markers would permit re-registration while historical agent ownership and grant references still exist. Keep them under the [suppression review policy](retention.md#exceptions-and-restoration). Account closure is an access decision. Recurring marker review, eventual evidence erasure and backup expiry remain under SEC-010.
+
+## Confirmed provider suspension
+
+An operator can retire a GitHub sign-in after independently confirming loss with the provider. This is a permanent sign-in restriction. A support message, a username, an outage or a repository installation change is insufficient. The [GitHub App authorization event](https://docs.github.com/en/webhooks/webhook-events-and-payloads#github_app_authorization) concerns the app whose authorization was revoked. The repository app cannot attest to loss of the separate owner OAuth login.
+
+1. In a private incident record, verify the stable numeric GitHub user ID, the matching Onleash account UUID and the source of the provider confirmation. Assign a unique opaque case UUID. Stop if the association is uncertain.
+2. Verify ledger 0037 and the intended database. Use the maintenance role in a private administrative shell. Keep secrets and evidence out of command arguments. From the repository root run the following with the three identifiers.
+
+   ```sh
+   node apps/api/dist/cli.js suspend-github ACCOUNT_UUID GITHUB_NUMERIC_ID CASE_UUID --provider-confirmed
+   ```
+
+3. A new record ends all owner sessions and their derived sessions. A repeat for the same account returns `changed: false` and leaves subsequent recovery sessions intact. Check the private record before closing the case. Review agent grants separately.
+4. The owner can sign in with a previously enrolled wallet or passkey. Verify the disabled method in Settings. There is no administrative login bypass if no alternate proof remains.
+
+The [migration](../apps/api/migrations/0037_provider_suspension.sql) stores an immutable restriction, operator name, time and case reference. No provider response is stored. [Tests](../apps/api/test/recovery.test.ts) simulate the provider and use a real disposable database. They cover wrong-account rejection, duplicate confirmation, derived session termination, alternate recovery and last-passkey protection. The operator must verify provider evidence outside the application.

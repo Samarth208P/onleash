@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+22 December 2026 · Codex · AUTH-011. [Operator suspension](account-recovery.md#confirmed-provider-suspension) passed 17 recovery, migration and privilege checks at 05967f3. Ledger 0037 rolled back in rehearsal, then passed local health checks and staging database replay. The provider confirmation was simulated.
+
 22 December 2026 · Codex · UX-019 and QA-018. [Published help](https://onleash-pearl.vercel.app/help) returned HTTP 200 after 5728e7b. All 11 browser journeys passed, including mobile recovery navigation. [Support guidance](support.md) links both enabled GitHub channels. No report was submitted. SEC-010 [dispatch maintenance](retention.md#dispatch-history) passed on disposable PostgreSQL at 7c75771. [Standalone decision expiry](retention.md#standalone-decisions) passed on the same database service at 849480c.
 
 22 December 2026 · Codex · GH-010, AGENT-003 and INT-003 passed the [live read and stdio trial](local-operations.md#isolated-github-and-mcp-read-trial) at ff624d1. One selected private repository, no provider writes. Independent installation revocation remains open.
@@ -75,7 +77,7 @@ Accessible controls · [Five Chromium journeys](../tests/e2e/owner.spec.ts) chec
 
 Decision accessibility · [Desktop and narrow touch journeys](../tests/e2e/owner.spec.ts) verified ten approval labels, contrast and reduced motion. All nine Chromium journeys passed locally. The screen-reader trial is still open.
 
-Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) initially found no verified staging environment. The [staging database](environment-boundaries.md#staging-database-rehearsal) now has ledger 0036. [Separate logins](environment-boundaries.md#restricted-staging-logins) passed empty queue and synthetic proposal checks. Full service deployment remains open.
+Environment separation · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) initially found no verified staging environment. The [staging database](environment-boundaries.md#staging-database-rehearsal) now has ledger 0037. [Separate logins](environment-boundaries.md#restricted-staging-logins) passed empty queue and synthetic proposal checks. Full service deployment remains open.
 
 Workspace onboarding · [Aggregate counts](retention.md#first-day-workspace-onboarding) use existing timestamps, exclude incomplete and expired observation windows, and store no new analytics records.
 

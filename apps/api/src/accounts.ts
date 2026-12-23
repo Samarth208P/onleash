@@ -1,6 +1,6 @@
 import { deleteAccount } from './delete-account.js';
 import { admit } from './capacity.js';
-import { lockSessionAccount, recoverAccount, recoveryInput } from './recovery.js';
+import { disabledMethods, lockSessionAccount, recoverAccount, recoveryInput } from './recovery.js';
 import { deviceLabel } from './device.js';
 import { pageOrder, pageOf } from './paging.js';
 import { registerPasskeys } from './passkeys.js';
@@ -69,7 +69,7 @@ export async function authenticateIdentity(
     if (!locked || locked.deleted_at) throw invalid();
     if (
       (
-        await tx`SELECT 1 FROM platform_recovery_events WHERE account_id=${existing.id} AND lost=${provider} AND outcome='disabled'`
+        await tx`SELECT 1 FROM (${disabledMethods(tx, existing.id)}) disabled WHERE lost=${provider}`
       ).length
     )
       throw invalid();
@@ -206,9 +206,7 @@ export function registerAccounts(
     const identities = account
       ? await sql`SELECT provider,provider_id FROM platform_identities WHERE account_id=${account.id}`
       : [];
-    const disabled = account
-      ? await sql`SELECT lost,created_at FROM platform_recovery_events WHERE account_id=${account.id} AND outcome='disabled'`
-      : [];
+    const disabled = account ? await disabledMethods(sql, account.id) : [];
     return { owner: subject, owner_id: account?.id, identities, disabled_methods: disabled };
   });
   app.post(prefix + '/auth/delete-account', async (request, reply) => {
