@@ -35,7 +35,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings, archives, participant-github | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings, archives, participant-github, approval-setup | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -76,6 +76,12 @@ The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify ol
 [Migration 0032](../apps/api/migrations/0032_expired_proofs.sql) indexes participant challenge expiry and rate bucket windows. The existing scheduled [credential cleanup](../apps/api/src/database.ts) now deletes participant wallet and agent challenge proofs one hour after expiry, regardless of consumption, in oldest-first bounded batches. IDs in request history and normalized verification outcomes remain available. Fresh challenges and the one-hour grace period remain intact. For rate windows, cleanup skips rows locked by concurrent requests, preserving the count when a stale bucket is refreshed.
 
 [API](../apps/api/test/api.test.ts), [platform](../apps/api/test/platform.test.ts) and [restricted role](../apps/api/test/privileges.test.ts) fixtures verify eligible proof deletion, request history preservation, bounded repeat execution, active rate counters and permission in both local and hosted grant configurations. These are local database results. Hosted migration and scheduled cleanup verification remain pending.
+
+## Approval setup
+
+The workspace command `approval-setup` removes unused publication and account policy challenges and redundant setup copies. The setup window, challenge and last update must each be at least 336 hours past expiry or completion. [Maintenance](../apps/api/src/qualification-retention.ts) verifies the challenge request, organization and purpose. It skips signed setup records unless the matching observation contains exactly the same data.
+
+The [fixture](../apps/api/test/qualification-retention.test.ts) covers a missing observation, mismatched signatures, locked requests, a second workspace and repeated cleanup. Signed observations and transaction journals remain available for reconciliation.
 
 ## Participant GitHub records
 

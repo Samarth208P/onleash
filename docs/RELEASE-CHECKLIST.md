@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Approval setup cleanup](retention.md#approval-setup) at 3144c44 passed six qualification retention tests.
+
 23 December 2026 · Codex · SEC-010. [Research grant rehearsal](retention.md#research-grant-rehearsal) at 1f37697 preserved the second workspace through cleanup.
 
 23 December 2026 · Codex · SEC-010. [Maintenance checks](retention.md#operator-command) at 80f6a00 prevented a write after a fixture ledger checksum changed.
