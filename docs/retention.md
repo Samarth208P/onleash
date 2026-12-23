@@ -25,6 +25,24 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 
 [Scheduled cleanup](../apps/api/src/database.ts) accepts 1 to 1,000 rows per collection, with a default of 1,000. The operator batches below accept 1 to 500 per collection and default to a preview of 100. Individual collections can impose a smaller limit. Cascading deletions can affect additional rows. [Input checks](../apps/api/test/retention-options.test.ts) reject null, fractional and oversized limits before SQL runs. Applying a maintenance batch requires explicit hold clearance.
 
+## Operator command
+
+Build the API with `pnpm --filter @leash/api build` after building its workspace dependencies. In an isolated operator session, supply `RETENTION_DATABASE_URL` and `RETENTION_DATABASE_SCHEMA` from the approved maintenance configuration. Keep maintenance credentials out of application and worker environments. The [command](../apps/api/src/cli.ts) requires both values and checks the selected schema. It has no fallback to the API connection.
+
+From the repository root, preview a single collection with `node apps/api/dist/cli.js retention COLLECTION SCOPE`. Replace COLLECTION with one name below. Replace SCOPE with the listed arguments in order. Use UUIDs for IDs. Only dispatch accepts the literal `global`.
+
+| Collection | Scope arguments | Required suffix for a reviewed deletion |
+| --- | --- | --- |
+| usage, team, deliveries, research, qualification, dispatch | workspace ID | `--apply --workspace-cleared` |
+| dispatch | `global` | `--apply --global-cleared` |
+| receipts, actions, jobs, decisions, connections | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
+| agent | account ID, agent ID | `--apply --agent-cleared` |
+| recovery | account ID | `--apply --account-cleared` |
+
+Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
+
+On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all thirteen collections. No schedule or hosted purge was enabled.
+
 ## Workspace maintenance rehearsal
 
 The [team retention batch](../apps/api/src/team-retention.ts) defaults to a count-only preview. It considers invitations and transfers 336 hours after expiry and team history 720 hours after creation. Each transaction targets one workspace, at most 100 invitations and 100 history entries by default, plus one transfer. The maximum per collection is 500. An apply call requires explicit confirmation that no hold applies. Locked candidates are skipped. Repeat the preview after outstanding transactions finish.
