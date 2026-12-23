@@ -1,4 +1,5 @@
 import type { Database } from './database.js';
+import { closedGrant } from './retention-grant.js';
 import { retentionOptions, type RetentionOptions } from './retention-options.js';
 
 export async function actionRetention(
@@ -18,12 +19,10 @@ export async function actionRetention(
       JOIN platform_connections c ON c.id=p.connection_id
       JOIN platform_agents a ON a.id=p.agent_id
       WHERE p.organization_id=${workspace} AND a.owner=${owner} AND a.id=${agent}
-        AND least(c.revoked_at,c.expires_at)<=now()-interval '720 hours'
+        AND ${closedGrant(tx)}
         AND p.created_at<=now()-interval '720 hours'
         AND p.state IN ('verified','failed','cancelled','expired','rejected')
         AND p.lease_token IS NULL AND p.lease_until IS NULL
-        AND NOT EXISTS (SELECT FROM platform_tokens WHERE connection_id=c.id AND expires_at>now())
-        AND NOT EXISTS (SELECT FROM platform_codes WHERE connection_id=c.id AND consumed_at IS NULL AND expires_at>now())
         AND EXISTS (SELECT FROM platform_action_transitions WHERE action_id=p.id AND state=p.state)
         AND NOT EXISTS (SELECT FROM platform_action_transitions WHERE action_id=p.id AND created_at>now()-interval '720 hours')
         AND NOT EXISTS (SELECT FROM platform_action_attempts WHERE action_id=p.id AND created_at>now()-interval '720 hours')
