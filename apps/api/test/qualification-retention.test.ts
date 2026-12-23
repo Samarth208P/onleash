@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectDatabase, createOrganization, migrate, type Database } from '../src/database.js';
 import { qualificationRetention } from '../src/qualification-retention.js';
+import { checkHistoryRetention } from '../src/check-history-retention.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -39,6 +40,48 @@ describe.skipIf(!url)('Qualification step retention', () => {
       FROM unnest(ARRAY['wallet:owner','provision','challenge:agent','approval:publish','approved-observation:publish','other']) AS name`;
     return request;
   }
+
+  it('removes obsolete results without losing carried checks or delivery evidence', async () => {
+    const request = await seed(organization, 1);
+    const [latest] = await sql`SELECT latest_run_id AS id FROM agent_requests WHERE id=${request}`;
+    await sql`UPDATE check_runs SET result='{"current":true}' WHERE id=${latest!.id}`;
+    await sql`INSERT INTO check_outcomes VALUES (${latest!.id},'runtime','{"current":true}')`;
+    const prior = async (hours: number, orgRequest = request) => {
+      const id = randomUUID();
+      await sql`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash,state,created_at,completed_at,result)
+        VALUES(${id},${orgRequest},'[]',${id},'input','completed',date_trunc('day',now())-interval '40 days',now()-${hours}*interval '1 hour','{"old":true}')`;
+      await sql`INSERT INTO check_outcomes VALUES (${id},'runtime','{}'),(${id},'sample_task','{}')`;
+      return id;
+    };
+    const old = await prior(720),
+      recent = await prior(719),
+      foreign = await prior(800, await seed(other, 1)),
+      dead = await prior(800);
+    await sql`INSERT INTO outbox(id,request_id,run_id,url,envelope,state) VALUES(gen_random_uuid(),${request},${dead},'https://example.org','{}','dead')`;
+    const apply = () => checkHistoryRetention(sql, organization, { mode: 'apply', hold: false });
+    await expect(checkHistoryRetention(sql, organization, { mode: 'apply' })).rejects.toThrow(
+      'hold',
+    );
+    expect(await checkHistoryRetention(sql, organization)).toEqual({ applied: false, runs: 1 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM agent_requests WHERE id=${request} FOR UPDATE`;
+      expect((await apply()).runs).toBe(0);
+    });
+    expect((await apply()).runs).toBe(1);
+    expect((await apply()).runs).toBe(0);
+    expect(await sql`SELECT result,idempotency_key FROM check_runs WHERE id=${old}`).toMatchObject([
+      { result: null, idempotency_key: old },
+    ]);
+    expect(await sql`SELECT name FROM check_outcomes WHERE run_id=${old}`).toMatchObject([
+      { name: 'sample_task' },
+    ]);
+    await sql`INSERT INTO check_outcomes VALUES (${latest!.id},'sample_task','{"current":true}')`;
+    expect((await apply()).runs).toBe(1);
+    expect(await sql`SELECT name FROM check_outcomes WHERE run_id=${old}`).toHaveLength(0);
+    expect(
+      await sql`SELECT id FROM check_runs WHERE id IN ${sql([latest!.id, recent, dead, foreign])} AND result IS NOT NULL`,
+    ).toHaveLength(4);
+  });
 
   it('expires redundant setup steps without removing approvals or unfinished provisioning', async () => {
     const old = await seed(organization, 337);
