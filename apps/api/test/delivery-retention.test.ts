@@ -44,7 +44,7 @@ describe.skipIf(!url)('Delivered webhook retention', () => {
 
   it('retires the request destination only after runs and deliveries settle', async () => {
     const workspace = (await createOrganization(sql, 'Destinations')).organization_id;
-    async function target(state = 'delivered', org = workspace) {
+    async function target(state = 'delivered', org: string = workspace) {
       const delivery = await seed(org, state, 400);
       const [row] = await sql<{ id: string }[]>`UPDATE agent_requests SET
         input='{"reference":"keep","webhook_url":"https://receiver.example/hooks"}',
@@ -56,6 +56,10 @@ describe.skipIf(!url)('Delivered webhook retention', () => {
     const eligible = await target();
     const recent = await target();
     const running = await target();
+    const undated = await target();
+    const recentRun = await target();
+    await sql`UPDATE check_runs SET completed_at=NULL WHERE request_id=${undated}`;
+    await sql`UPDATE check_runs SET completed_at=now() WHERE request_id=${recentRun}`;
     const foreign = await target('delivered', other);
     await target('dead');
     await target('pending');
@@ -82,7 +86,7 @@ describe.skipIf(!url)('Delivered webhook retention', () => {
     expect(
       await sql`SELECT id FROM agent_requests WHERE (organization_id=${workspace} OR id=${foreign})
       AND input ? 'webhook_url'`,
-    ).toHaveLength(5);
+    ).toHaveLength(7);
   });
 
   it('clears only delivered content beyond its deadline, preserves evidence and skips unresolved or foreign deliveries', async () => {
