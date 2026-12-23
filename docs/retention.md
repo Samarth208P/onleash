@@ -147,7 +147,13 @@ The [database test](../apps/api/test/platform-workflows.test.ts) covers the owne
 
 Run [usage cleanup](#execution-charges) and [receipt cleanup](#github-receipts) before [action maintenance](../apps/api/src/action-retention.ts). Scope the preview to one owner, agent and workspace. Apply only after clearing both holds. The grant must have expired or been revoked at least 720 hours ago. Any unexpired token or usable code protects the proposal against replay.
 
-The batch skips locked grants and actions, leases, missing terminal transitions, unresolved outcomes and operations with charges, receipts or reviews. The proposal, transitions and attempts must all be at least 720 hours old. Attempts and transitions are deleted before the proposal in the same transaction. Run [decision maintenance](#standalone-decisions) afterwards. The [database fixture](../apps/api/test/platform-workflows.test.ts) checks dependency order, isolation and repeat runs. Reviewed actions and open grants remain separate work.
+The batch skips locked grants and actions, leases, missing terminal transitions, unresolved outcomes and operations with charges, receipts or outstanding reviews. The proposal, transitions and attempts must all be at least 720 hours old. Attempts and transitions are deleted before the proposal in the same transaction. Run [decision maintenance](#standalone-decisions) afterwards. The [database fixture](../apps/api/test/platform-workflows.test.ts) checks dependency order, isolation and repeat runs. Open grants retain their replay records.
+
+## Manual reviews
+
+[Migration 0038](../apps/api/migrations/0038_review_retention.sql) allows a manually reviewed operation to enter charge cleanup only after a confirmed or not-found decision and at least 720 hours since the last review. The observation does not create a provider receipt. Unknown outcomes and inconclusive reviews alone remain protected.
+
+Run usage cleanup before action cleanup. Both holds must be cleared for the action. The grant, evidence and lease checks above still apply. Inconclusive notes are removed before the closing decision. A deferred database check rolls back deletion if the parent action survives, preventing a closed case from reappearing in the review queue. [Tests](../apps/api/test/platform-workflows.test.ts) cover the 719 and 720 hour boundary, unresolved cases and rollback.
 
 ## Terminal research jobs
 

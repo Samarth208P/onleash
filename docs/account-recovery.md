@@ -49,7 +49,7 @@ The test also verified that the login map holds only provider-specific digests i
 An operator can retire a GitHub sign-in after independently confirming loss with the provider. This is a permanent sign-in restriction. A support message, a username, an outage or a repository installation change is insufficient. The [GitHub App authorization event](https://docs.github.com/en/webhooks/webhook-events-and-payloads#github_app_authorization) concerns the app whose authorization was revoked. The repository app cannot attest to loss of the separate owner OAuth login.
 
 1. In a private incident record, verify the stable numeric GitHub user ID, the matching Onleash account UUID and the source of the provider confirmation. Assign a unique opaque case UUID. Stop if the association is uncertain.
-2. Verify ledger 0037 and the intended database. Use the maintenance role in a private administrative shell. Keep secrets and evidence out of command arguments. From the repository root run the following with the three identifiers.
+2. Verify ledger 0038 and the intended database. Use the maintenance role in a private administrative shell. Keep secrets and evidence out of command arguments. From the repository root run the following with the three identifiers.
 
    ```sh
    node apps/api/dist/cli.js suspend-github ACCOUNT_UUID GITHUB_NUMERIC_ID CASE_UUID --provider-confirmed
