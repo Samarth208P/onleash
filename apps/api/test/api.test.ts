@@ -16,6 +16,7 @@ import { createRuntimeAdapters } from '../src/services/runtime.js';
 import { sqlParticipantStore } from '../src/participant-store.js';
 import { createAdapters } from '../src/integrations.js';
 import { buildApp } from '../src/app.js';
+import { retentionCommand } from '../src/retention-command.js';
 import {
   connectDatabase,
   createOrganization,
@@ -1038,6 +1039,53 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
       headers: { authorization: 'Bearer ' + key },
       payload,
     });
+  it('keeps request replay safe after a signed report and its delivery expire', async () => {
+    adapters.verifyConsent = createAdapters({}, { sql }).verifyConsent!;
+    const auth = headers();
+    const payload = { ...input(), webhook_url: 'https://receiver.example/hooks' };
+    const submit = (body: typeof payload) =>
+      app.inject({ method: 'POST', url: '/v1/agent-requests', headers: auth, payload: body });
+    const initial = await submit(payload);
+    expect(initial.statusCode).toBe(201);
+    const created = initial.json<{ request_id: string; setup_url: string }>();
+    await consent(created, privateKeyToAccount(generatePrivateKey()));
+    await runOnce(sql, adapters, signer);
+    const send = vi.fn().mockResolvedValue(204);
+    await deliverOnce(sql, send);
+    expect(send).toHaveBeenCalledOnce();
+    expect((await detail(created.request_id)).signed_result.signature).toBeTruthy();
+
+    // Age the isolated fixture only after the real worker and delivery transactions finish.
+    await sql`UPDATE agent_requests SET deadline=now()-interval '721 hours',setup_expires_at=now()-interval '800 hours'`;
+    await sql`UPDATE check_runs SET completed_at=now()-interval '790 hours'`;
+    await sql`UPDATE consent_records SET verified_at=now()-interval '810 hours',expires_at=now()-interval '721 hours'`;
+    await sql`UPDATE outbox SET delivered_at=now()-interval '789 hours'`;
+    const apply = (name: string) =>
+      retentionCommand(sql, [name, org.organization_id, '--apply', '--workspace-cleared']);
+    expect(await apply('final-reports')).toMatchObject({ runs: 0 });
+    expect(await apply('consents')).toMatchObject({ consents: 0 });
+    expect(await apply('webhook-targets')).toMatchObject({ targets: 0 });
+    for (const count of [1, 0]) {
+      expect(await apply('deliveries')).toMatchObject({ deliveries: count });
+      expect(await apply('webhook-targets')).toMatchObject({ targets: count });
+      expect(await apply('consents')).toMatchObject({ consents: count });
+      expect(await apply('final-reports')).toMatchObject({ runs: count });
+    }
+    const replay = await submit(payload);
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json().request_id).toBe(created.request_id);
+    expect(
+      (await submit({ ...payload, webhook_url: 'https://receiver.example/other' })).statusCode,
+    ).toBe(409);
+    expect(await detail(created.request_id)).toMatchObject({
+      signed_result: null,
+      checks: { runtime: { result: 'unavailable', method: 'retention_expired' } },
+    });
+    await deliverOnce(sql, send);
+    expect(send).toHaveBeenCalledOnce();
+    expect(await sql`SELECT id FROM agent_requests WHERE input ? 'webhook_url'`).toHaveLength(0);
+  });
+
   async function failedDelivery() {
     const operator = privateKeyToAccount(generatePrivateKey());
     adapters.verifyConsent = createAdapters({}, { sql }).verifyConsent!;
