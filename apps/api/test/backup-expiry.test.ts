@@ -16,7 +16,7 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       encoding: 'utf8',
       timeout: 5000,
     });
-  const create = (age?: number, corrupt = false, wrongId = false) => {
+  const create = (age?: number, corrupt = false, wrongId = false, legacy = false) => {
     const id = randomBytes(16).toString('hex');
     const archive = join(root, 'backups', id + '.enc');
     const keyFile = join(root, 'recovery-keys', id + '.key');
@@ -24,7 +24,7 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     const payload = JSON.stringify({
-      id: wrongId ? randomBytes(16).toString('hex') : id,
+      id: legacy ? undefined : wrongId ? randomBytes(16).toString('hex') : id,
       createdAt: age === undefined ? undefined : Date.now() - age * 3600000,
       before: 'synthetic',
       archive: 'fixture',
@@ -37,6 +37,10 @@ it('requires authenticated age and explicit expiry of one local archive and its 
     return { id, archive, keyFile, exists: () => [existsSync(archive), existsSync(keyFile)] };
   };
   try {
+    const missing = run('inventory');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain('Backup inventory unavailable');
+    expect(missing.stderr).not.toContain(home);
     for (const folder of ['backups', 'recovery-keys'])
       mkdirSync(join(root, folder), { recursive: true });
     const old = create(168);
@@ -58,6 +62,27 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       expect(run('expire', guarded.id, '--apply').status).toBe(1);
       expect(guarded.exists()).toEqual([true, true]);
     }
+    const legacy = create(undefined, false, false, true);
+    const orphanKey = create(100);
+    const orphanArchive = create(100);
+    rmSync(orphanKey.archive);
+    rmSync(orphanArchive.keyFile);
+    writeFileSync(join(root, 'backups', 'private-name.enc'), 'unexpected');
+    const inventory = run('inventory');
+    expect(inventory.status).toBe(0);
+    expect(inventory.stderr).toBe('');
+    expect(JSON.parse(inventory.stdout)).toEqual({
+      retained: 1,
+      expired: 1,
+      legacy: 1,
+      invalid: 5,
+      missingKeys: 1,
+      missingArchives: 1,
+      unexpected: 1,
+    });
+    expect(run('inventory', '--apply').status).toBe(1);
+    expect(legacy.exists()).toEqual([true, true]);
+    expect(old.exists()).toEqual([true, true]);
     const applied = run('expire', old.id, '--apply');
     expect(applied.status).toBe(0);
     expect(applied.stdout).toContain('Expired');

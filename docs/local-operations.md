@@ -35,6 +35,10 @@ The archive lives in `~/.onleash/backups`. Its matching AES-256-GCM key is in `~
 
 ### Local backup expiry
 
+Run `node scripts/docker-restore-check.mjs inventory` in a private operator session. It reads both local directories and opens matching encrypted archives one at a time. It prints only counts and accepts no additional arguments. It never starts a restore or deletes a file. Missing or inaccessible directories fail the command.
+
+Review `expired` pairs individually. `retained` counts pairs inside the seven-day window. `legacy` requires independent age evidence. Resolve `invalid`, `missingKeys`, `missingArchives` and `unexpected` entries privately before relying on coverage. Invalid pairs include unsafe links and unreadable archives. Unexpected entries are files or directories outside the naming convention. Counts alone cannot prove restorability or identify remote copies.
+
 New archives include the original creation time and the backup identifier inside the authenticated payload. Verify refuses these archives at 168 hours. A copy keeps its original deadline. Use the same identifier on each authorized storage location. Preview one pair before deletion.
 
 ```sh
