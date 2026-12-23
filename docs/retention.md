@@ -111,11 +111,24 @@ Divide `connected` by `started` for completion. An empty cohort has no rate. The
 
 ## Execution charges
 
-[Migration 0035](../apps/api/migrations/0035_usage_retention.sql) protects the charge ledger from updates. Deletion requires a workspace selected inside the transaction, a charge at least 336 hours old and a matching terminal operation of the same kind. Unknown, running, missing and manual-review operations stay protected. A review record alone does not change the action state.
+[Migration 0035](../apps/api/migrations/0035_usage_retention.sql) protects the charge ledger from updates. Deletion requires a workspace selected inside the transaction, a charge at least 336 hours old and a matching terminal operation of the same kind. Unknown, running and missing operations stay protected. [Migration 0038](#manual-reviews) adds an exception for resolved manual reviews after their evidence window. A review record alone does not change the action state.
 
 [Operator maintenance](../apps/api/src/usage-retention.ts) previews one workspace, with a default batch of 100 and a maximum of 500. Apply requires explicit hold clearance and a maintenance login with row-lock and deletion rights. Neither staging runtime login has deletion rights. Recheck skipped locks on later runs. This batch is not scheduled or exposed through HTTP.
 
 [Disposable fixtures](../apps/api/test/platform-workflows.test.ts) cover locked charges, fresh and expired work, another workspace, hold checks, rollback and repeat execution. Operation records, transitions and receipts survive charge cleanup. The staging rehearsal applied and replayed the migration on an empty workspace inventory. No hosted cleanup ran.
+
+## Research grant rehearsal
+
+On 23 December 2026 the [end-to-end fixture](../apps/api/test/platform-workflows.test.ts) used one agent with two independent workspace grants and a simulated research runtime. It completed a job, aged its records and confirmed that early attempts to remove the job, decision, grant and event did nothing.
+
+For an eligible closed grant, follow this order. Preview each collection and check the relevant holds before applying a batch.
+
+1. Let scheduled credential cleanup remove expired tokens and handoff codes.
+2. Run `usage` and `research` for the workspace. Check for outstanding evidence and charges.
+3. Run `jobs`, `decisions`, `connections` and `grants` with the workspace, account and agent IDs. If the grant also authorized GitHub operations, complete [action cleanup](#terminal-github-actions) before decisions.
+4. Run `events` for the workspace only after all grants and setup sessions have cleared.
+
+The second pass removed no additional grants or events. The expired credential could no longer submit work. The same agent completed a fresh job in the other workspace. The fixture used disposable data and made no provider requests.
 
 ## Verification status
 
