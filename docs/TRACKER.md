@@ -255,6 +255,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · 1f37697 · [Research grant rehearsal](retention.md#research-grant-rehearsal) passed early refusal, ordered cleanup, repeat execution and sibling workspace checks.
   - Partial · Codex · 23 December 2026 · 3144c44 · [Approval setup expiry](retention.md#approval-setup) preserves signed evidence and excludes mismatched observations.
   - Partial · Codex · 23 December 2026 · 4aea7a9 · [Request destination cleanup](retention.md#delivered-webhook-maintenance) preserves the consent digest and skips unresolved deliveries.
+  - Partial · Codex · 23 December 2026 · da14427 · [Expired consent proofs](retention.md#expired-consent-proofs) retain withdrawal markers and skip unsettled requests.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.

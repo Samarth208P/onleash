@@ -35,7 +35,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, bindings, archives, participant-github, approval-setup | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, consents, bindings, archives, participant-github, approval-setup | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -84,6 +84,12 @@ The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify ol
 The workspace command `approval-setup` removes unused publication and account policy challenges and redundant setup copies. The setup window, challenge and last update must each be at least 336 hours past expiry or completion. [Maintenance](../apps/api/src/qualification-retention.ts) verifies the challenge request, organization and purpose. It skips signed setup records unless the matching observation contains exactly the same data.
 
 The [fixture](../apps/api/test/qualification-retention.test.ts) covers a missing observation, mismatched signatures, locked requests, a second workspace and repeated cleanup. Signed observations and transaction journals remain available for reconciliation.
+
+## Expired consent proofs
+
+Run `consents` after delivery and approval setup cleanup. The [workspace batch](../apps/api/src/qualification-retention.ts) deletes an unrevoked consent record only when consent expiry, setup expiry, the request deadline and all terminal run and delivery times are at least 720 hours old. The request and its scope digest remain. Withdrawal markers, approval steps and observations, provisioning, undated or active runs, and unsettled or unredacted deliveries block deletion.
+
+The [fixture](../apps/api/test/qualification-retention.test.ts) verifies the expiry boundary, workspace scope, hold clearance, locked proofs, repeat execution and preservation of withdrawals and approval evidence.
 
 ## Participant GitHub records
 
@@ -140,7 +146,7 @@ The second pass removed no additional grants or events. The expired credential c
 
 ## Verification status
 
-The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.
+The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. Disposable PostgreSQL fixtures exercise bounded maintenance, foreign-key safety, tenant isolation, hold behavior and repeat execution. Local archive expiry is tested separately. Hosted backup expiry, recurring suppression reviews, unresolved cases and final qualification evidence still need verification. No hosted maintenance schedule is enabled.
 
 ## Disabled agent profiles
 
