@@ -161,6 +161,50 @@ describe.skipIf(!url)('Qualification step retention', () => {
     ]);
   });
 
+  it('expires only stale approval challenges or exact duplicates of preserved evidence', async () => {
+    const workspace = (await createOrganization(sql, 'Approvals')).organization_id;
+    const setup = async (hours: number, kind: string, org = workspace) => {
+      const request = await seed(org, 400);
+      await sql`UPDATE agent_requests SET setup_expires_at=now()-${hours}*interval '1 hour' WHERE id=${request}`;
+      await sql`INSERT INTO steps(request_id,name,data,completed_at)
+        SELECT ${request},'approval:publication',jsonb_build_object('challenge',jsonb_build_object(
+        'requestId',${request}::text,'organizationId',${org}::text,'purpose','publication',
+        'expiresAt',floor(extract(epoch FROM now()-interval '400 hours')))),now()-interval '400 hours'`;
+      if (kind !== 'unsigned')
+        await sql`UPDATE steps SET data=data||'{"signature":"fixture","acceptedAt":1}'::jsonb WHERE request_id=${request} AND name='approval:publication'`;
+      if (kind === 'duplicate' || kind === 'different')
+        await sql`INSERT INTO steps(request_id,name,data,completed_at)
+        SELECT request_id,'approved-observation:publication',data,completed_at FROM steps WHERE request_id=${request} AND name='approval:publication'`;
+      if (kind === 'different')
+        await sql`UPDATE steps SET data=data||'{"signature":"other"}'::jsonb WHERE request_id=${request} AND name='approved-observation:publication'`;
+      return request;
+    };
+    const unsigned = await setup(336, 'unsigned'),
+      duplicate = await setup(337, 'duplicate');
+    const keep = [
+      await setup(335, 'unsigned'),
+      await setup(338, 'signed'),
+      await setup(338, 'different'),
+      await setup(338, 'unsigned', other),
+    ];
+    const args = ['approval-setup', workspace];
+    const apply = () => retentionCommand(sql, [...args, '--apply', '--workspace-cleared']);
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow('Usage');
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, steps: 2 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM agent_requests WHERE id=${unsigned} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, steps: 1 });
+    });
+    expect(await apply()).toEqual({ applied: true, steps: 1 });
+    expect(await apply()).toEqual({ applied: true, steps: 0 });
+    expect(
+      await sql`SELECT name FROM steps WHERE request_id IN ${sql(keep)} AND name='approval:publication'`,
+    ).toHaveLength(4);
+    expect(
+      await sql`SELECT name FROM steps WHERE request_id=${duplicate} AND name='approved-observation:publication'`,
+    ).toHaveLength(1);
+  });
+
   it('expires participant GitHub setup separately from installation access', async () => {
     const setup = async (hours: number, workspace = organization, state = 'completed') => {
       const request = await seed(workspace, hours, state);
