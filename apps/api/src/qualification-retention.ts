@@ -1,6 +1,37 @@
 import type { Database } from './database.js';
 import { retentionOptions, type RetentionOptions } from './retention-options.js';
 
+// Withdrawals suppress future attempts. Approval evidence may still need its signer.
+export async function consentRetention(
+  sql: Database,
+  organization: string,
+  options: RetentionOptions = {},
+) {
+  const { apply, batch } = retentionOptions(options, 'Workspace');
+  return sql.begin(async (tx) => {
+    const rows = await tx<{ request_id: string }[]>`
+      SELECT c.request_id FROM consent_records c
+      JOIN agent_requests r ON r.id=c.request_id AND r.organization_id=c.organization_id
+      WHERE c.organization_id=${organization} AND c.revoked_at IS NULL
+        AND r.state<>'provisioning'
+        AND greatest(c.expires_at,r.deadline,r.setup_expires_at)<=now()-interval '720 hours'
+        AND NOT EXISTS (SELECT FROM steps s WHERE s.request_id=c.request_id
+          AND (s.name LIKE 'approval:%' OR s.name LIKE 'approved-observation:%'))
+        AND NOT EXISTS (SELECT FROM check_runs q WHERE q.request_id=c.request_id
+          AND (q.state NOT IN ('completed','failed') OR q.completed_at IS NULL
+            OR q.completed_at>now()-interval '720 hours'))
+        AND NOT EXISTS (SELECT FROM outbox b WHERE b.request_id=c.request_id
+          AND (b.state<>'delivered' OR b.content_expired_at IS NULL
+            OR b.delivered_at IS NULL OR b.delivered_at>now()-interval '720 hours'))
+      ORDER BY c.expires_at,c.request_id LIMIT ${batch}
+      ${apply ? tx`FOR UPDATE OF r,c SKIP LOCKED` : tx``}`;
+    if (apply && rows.length)
+      await tx`DELETE FROM consent_records WHERE revoked_at IS NULL
+        AND request_id IN ${tx(rows.map((row) => row.request_id))}`;
+    return { applied: apply, consents: rows.length };
+  });
+}
+
 // Provisioning and approval data have separate evidence requirements.
 export async function qualificationRetention(
   sql: Database,

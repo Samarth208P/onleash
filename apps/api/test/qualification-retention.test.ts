@@ -42,6 +42,48 @@ describe.skipIf(!url)('Qualification step retention', () => {
     return request;
   }
 
+  it('expires closed consent proofs but preserves withdrawals and unsettled requests', async () => {
+    const workspace = (await createOrganization(sql, 'Consent')).organization_id;
+    async function proof(org: string = workspace, hours = 721) {
+      const id = randomUUID();
+      await sql`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+        VALUES (${id},${org},'{}','participant_action_required',${id},'scope',${id},now()-interval '800 hours',now()-interval '721 hours')`;
+      await sql`INSERT INTO consent_records(request_id,organization_id,operator,statement_sha256,signature,verified_at,expires_at)
+        VALUES (${id},${org},'0x'||repeat('a',40),repeat('b',64),'fixture',now()-interval '810 hours',now()-${hours}*interval '1 hour')`;
+      return id;
+    }
+    const eligible = await proof();
+    const foreign = await proof(other);
+    const recent = await proof(workspace, 719);
+    const withdrawn = await proof();
+    const queued = await proof();
+    const approval = await proof();
+    const active = await proof();
+    await sql`UPDATE consent_records SET revoked_at=now()-interval '750 hours' WHERE request_id=${withdrawn}`;
+    await sql`UPDATE agent_requests SET deadline=now()+interval '1 hour' WHERE id=${active}`;
+    await sql`INSERT INTO steps(request_id,name,data) VALUES (${approval},'approved-observation:publication','{}')`;
+    await sql`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash) VALUES (${randomUUID()},${queued},'[]','queued','scope')`;
+    const args = ['consents', workspace];
+    const apply = [...args, '--apply', '--workspace-cleared'];
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, consents: 1 });
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow('Usage');
+    await sql.begin(async (tx) => {
+      await tx`SELECT request_id FROM consent_records WHERE request_id=${eligible} FOR UPDATE`;
+      expect(await retentionCommand(sql, apply)).toEqual({ applied: true, consents: 0 });
+    });
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, consents: 1 });
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, consents: 0 });
+    expect(await sql`SELECT input_hash FROM agent_requests WHERE id=${eligible}`).toEqual([
+      { input_hash: 'scope' },
+    ]);
+    expect(
+      await sql`SELECT request_id FROM consent_records WHERE request_id=${eligible}`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT request_id FROM consent_records WHERE request_id IN ${sql([foreign, recent, withdrawn, queued, approval, active])}`,
+    ).toHaveLength(6);
+  });
+
   it('removes obsolete results without losing carried checks or delivery evidence', async () => {
     const request = await seed(organization, 1);
     const [latest] = await sql`SELECT latest_run_id AS id FROM agent_requests WHERE id=${request}`;
