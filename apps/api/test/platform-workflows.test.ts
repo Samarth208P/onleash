@@ -9,6 +9,7 @@ import { dispatchCommand } from '../src/dispatch-command.js';
 import { dispatchRetention } from '../src/dispatch-retention.js';
 import { receiptRetention } from '../src/receipt-retention.js';
 import { actionRetention } from '../src/action-retention.js';
+import { jobRetention } from '../src/job-retention.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -1970,6 +1971,67 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     ).toEqual(retained.sort());
     expect(await sql`SELECT id FROM platform_action_transitions`).toHaveLength(4);
   });
+  it('keeps job replay protection until grant, charge and research cleanup finish', async () => {
+    const c = await connected(8);
+    const scope = org.organization_id;
+    const key = randomUUID();
+    const seed = async (k = randomUUID()) => {
+      const response = await enqueue(c, k);
+      expect(response.statusCode).toBe(202);
+      const id = response.json().id as string;
+      await sql`UPDATE platform_jobs SET state='failed' WHERE id=${id}`;
+      await sql`UPDATE platform_jobs SET created_at=now()-interval '32 days',finished_at=now()-interval '31 days' WHERE id=${id}`;
+      return id;
+    };
+    const id = await seed(key),
+      fresh = await seed(),
+      charged = await seed(),
+      content = await seed(),
+      evidence = await seed();
+    await sql`INSERT INTO platform_research_evidence(job_id,verified,category) VALUES(${evidence},false,'research')`;
+    const pending = (await enqueue(c)).json().id;
+    await sql`UPDATE platform_jobs SET finished_at=now() WHERE id=${fresh}`;
+    await sql`UPDATE platform_jobs SET result='{"detail":"private"}' WHERE id=${content}`;
+    await sql`INSERT INTO platform_execution_usage VALUES(${scope},${charged},'research',now()-interval '31 days')`;
+    const apply = () =>
+      jobRetention(sql, owner, c.agent_id, scope, {
+        mode: 'apply',
+        hold: false,
+        workspaceHold: false,
+      });
+    expect((await apply()).jobs).toBe(0);
+    expect((await enqueue(c, key)).json().id).toBe(id);
+    await sql`UPDATE platform_connections SET revoked_at=now()-interval '31 days' WHERE id=${c.id}`;
+    expect((await apply()).jobs).toBe(0);
+    await sql`UPDATE platform_tokens SET expires_at=now()-interval '1 second' WHERE connection_id=${c.id}`;
+    await sql`UPDATE platform_codes SET expires_at=now()-interval '1 second' WHERE connection_id=${c.id}`;
+    await expect(
+      jobRetention(sql, owner, c.agent_id, scope, { mode: 'apply', hold: false }),
+    ).rejects.toThrow('hold');
+    expect((await jobRetention(sql, owner, c.agent_id, other.organization_id)).jobs).toBe(0);
+    expect(await jobRetention(sql, owner, c.agent_id, scope)).toEqual({ applied: false, jobs: 1 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_jobs WHERE id=${id} FOR UPDATE`;
+      expect((await apply()).jobs).toBe(0);
+    });
+    expect((await apply()).jobs).toBe(1);
+    expect((await apply()).jobs).toBe(0);
+    await usageRetention(sql, scope, { mode: 'apply', hold: false });
+    expect((await apply()).jobs).toBe(1);
+    expect(
+      await sql`SELECT job_id FROM platform_research_evidence WHERE job_id=${evidence}`,
+    ).toHaveLength(1);
+    await researchRetention(sql, scope, { mode: 'apply', hold: false });
+    expect((await apply()).jobs).toBe(2);
+    expect(
+      await sql`SELECT id FROM platform_jobs WHERE id IN ${sql([fresh, pending])}`,
+    ).toHaveLength(2);
+    expect(await sql`SELECT id FROM platform_decisions WHERE connection_id=${c.id}`).toHaveLength(
+      6,
+    );
+    expect((await enqueue(c, key)).statusCode).toBe(403);
+  });
+
   it('expires research content and bounded evidence separately without changing live metrics', async () => {
     const c = await connected();
     const sibling = await connected(5, ['research:run'], undefined, c.agent_id, other);
