@@ -2,6 +2,53 @@ import type { TransactionSql } from 'postgres';
 import type { Database } from './database.js';
 import { retentionOptions, type RetentionOptions } from './retention-options.js';
 
+function settledHistory(tx: TransactionSql) {
+  return tx`
+        AND NOT EXISTS (SELECT FROM check_runs q WHERE q.request_id=r.id
+          AND (q.state NOT IN ('completed','failed') OR q.completed_at IS NULL
+            OR q.completed_at>now()-interval '720 hours'))
+        AND NOT EXISTS (SELECT FROM outbox b WHERE b.request_id=r.id
+          AND (b.state<>'delivered' OR b.content_expired_at IS NULL
+            OR b.delivered_at IS NULL OR b.delivered_at>now()-interval '720 hours'))`;
+}
+
+// An empty outcome would expose a previous success or look like a pending check.
+// Replace it with a non-authorizing marker using the original run completion time.
+export async function finalReportRetention(
+  sql: Database,
+  organization: string,
+  options: RetentionOptions = {},
+) {
+  const { apply, batch } = retentionOptions(options, 'Workspace');
+  return sql.begin(async (tx) => {
+    const marker = tx`jsonb_build_object('result','unavailable','method','retention_expired',
+      'observed_at',to_char(c.completed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))`;
+    const rows = await tx<{ id: string }[]>`
+      SELECT c.id FROM agent_requests r JOIN check_runs c ON c.request_id=r.id
+      JOIN check_runs latest ON latest.request_id=r.id AND latest.id=r.latest_run_id
+      WHERE r.organization_id=${organization} AND r.state='completed' AND latest.state='completed'
+        AND greatest(r.deadline,r.setup_expires_at)<=now()-interval '720 hours'
+        ${settledHistory(tx)}
+        AND NOT EXISTS (SELECT FROM consent_records consent WHERE consent.request_id=r.id)
+        AND NOT EXISTS (SELECT FROM steps s WHERE s.request_id=r.id
+          AND (s.name LIKE 'approval:%' OR s.name LIKE 'approved-observation:%'))
+        AND (c.result IS NOT NULL
+          OR EXISTS (SELECT FROM check_outcomes o WHERE o.run_id=c.id AND o.outcome<>${marker})
+          OR (c.id=r.latest_run_id AND EXISTS (SELECT FROM participant_checks p WHERE p.request_id=r.id)))
+      ORDER BY c.completed_at,c.id LIMIT ${batch}
+      ${apply ? tx`FOR UPDATE OF r,c SKIP LOCKED` : tx``}`;
+    if (apply && rows.length) {
+      const ids = rows.map((row) => row.id);
+      await tx`UPDATE check_outcomes o SET outcome=${marker}
+        FROM check_runs c WHERE o.run_id=c.id AND c.id IN ${tx(ids)} AND o.outcome<>${marker}`;
+      await tx`DELETE FROM participant_checks p USING agent_requests r
+        WHERE r.id=p.request_id AND r.latest_run_id IN ${tx(ids)}`;
+      await tx`UPDATE check_runs SET result=NULL WHERE id IN ${tx(ids)} AND result IS NOT NULL`;
+    }
+    return { applied: apply, runs: rows.length };
+  });
+}
+
 // Both cleanup passes require the same closed request and delivery history.
 function settledConsent(tx: TransactionSql, organization: string) {
   return tx`
@@ -9,12 +56,7 @@ function settledConsent(tx: TransactionSql, organization: string) {
       WHERE c.organization_id=${organization} AND c.revoked_at IS NULL
         AND r.state<>'provisioning'
         AND greatest(c.expires_at,r.deadline,r.setup_expires_at)<=now()-interval '720 hours'
-        AND NOT EXISTS (SELECT FROM check_runs q WHERE q.request_id=c.request_id
-          AND (q.state NOT IN ('completed','failed') OR q.completed_at IS NULL
-            OR q.completed_at>now()-interval '720 hours'))
-        AND NOT EXISTS (SELECT FROM outbox b WHERE b.request_id=c.request_id
-          AND (b.state<>'delivered' OR b.content_expired_at IS NULL
-            OR b.delivered_at IS NULL OR b.delivered_at>now()-interval '720 hours'))`;
+        ${settledHistory(tx)}`;
 }
 
 export async function approvalHistoryRetention(
