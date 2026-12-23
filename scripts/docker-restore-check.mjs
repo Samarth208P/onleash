@@ -1,4 +1,11 @@
-import { lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  lstatSync,
+  readdirSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -8,8 +15,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 // Restore only into a fresh, randomly named database on this Compose project.
 const mode = process.argv[2] ?? 'drill';
-if (!['drill', 'backup', 'verify', 'expire'].includes(mode))
-  throw Error('Use drill, backup, verify <id> or expire <id> [--apply]');
+if (!['drill', 'backup', 'inventory', 'verify', 'expire'].includes(mode))
+  throw Error('Use drill, backup, inventory, verify <id> or expire <id> [--apply]');
 const stored = mode === 'verify' || mode === 'expire';
 const apply = mode === 'expire' && process.argv[4] === '--apply';
 if (process.argv.length > (stored ? (apply ? 5 : 4) : 3)) throw Error('Unexpected arguments');
@@ -40,10 +47,13 @@ const snapshot = (name) =>
     '-c',
     'SELECT version, checksum FROM leash_migrations ORDER BY version; SELECT count(*) FROM platform_accounts; SELECT count(*) FROM platform_agents; SELECT count(*) FROM platform_connections; SELECT count(*) FROM platform_actions; SELECT count(*) FROM platform_action_attempts; SELECT count(*) FROM platform_action_receipts; SELECT count(*) FROM platform_action_transitions; SELECT count(*) FROM platform_jobs; SELECT count(*) FROM outbox; SELECT count(*) FROM platform_agent_audit; SELECT count(*) FROM platform_agent_keys;',
   ]).toString();
-function checkPair() {
+function checkDirectories() {
   for (const dir of [join(homedir(), '.onleash'), backupDir, keyDir])
     if (!lstatSync(dir).isDirectory()) throw Error('Expected private backup directories');
-  return [archivePath, keyPath].map((path) => {
+}
+function checkPair(archive = archivePath, recovery = keyPath) {
+  checkDirectories();
+  return [archive, recovery].map((path) => {
     const stat = lstatSync(path, { bigint: true });
     if (!stat.isFile() || stat.nlink !== 1n) throw Error('Expected unshared regular backup files');
     return [stat.dev, stat.ino, stat.size, stat.ctimeNs].join('/');
@@ -65,31 +75,90 @@ function capture() {
   const ciphertext = Buffer.concat([encrypt.update(plaintext), encrypt.final()]);
   return Buffer.concat([iv, encrypt.getAuthTag(), ciphertext]);
 }
-function open(bytes) {
-  const decrypt = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
+function open(bytes, recoveryKey = key) {
+  const decrypt = createDecipheriv('aes-256-gcm', recoveryKey, bytes.subarray(0, 12));
   decrypt.setAuthTag(bytes.subarray(12, 28));
   return JSON.parse(
     Buffer.concat([decrypt.update(bytes.subarray(28)), decrypt.final()]).toString(),
   );
 }
+function ageStatus({ createdAt, id: recordedId }, expectedId) {
+  if (recordedId === undefined && createdAt === undefined) return 'legacy';
+  if (
+    recordedId !== expectedId ||
+    !Number.isSafeInteger(createdAt) ||
+    createdAt <= 0 ||
+    createdAt > Date.now()
+  )
+    throw Error('Invalid backup identity or creation time');
+  return Date.now() - createdAt >= 7 * 24 * 60 * 60 * 1000 ? 'expired' : 'retained';
+}
+
+function inventory() {
+  checkDirectories();
+  const counts = {
+    retained: 0,
+    expired: 0,
+    legacy: 0,
+    invalid: 0,
+    missingKeys: 0,
+    missingArchives: 0,
+    unexpected: 0,
+  };
+  function identifiers(dir, suffix) {
+    const ids = new Set();
+    for (const file of readdirSync(dir)) {
+      const name = file.slice(0, -suffix.length);
+      if (file.endsWith(suffix) && /^[a-f0-9]{32}$/.test(name)) ids.add(name);
+      else counts.unexpected++;
+    }
+    return ids;
+  }
+  const archives = identifiers(backupDir, '.enc');
+  const keys = identifiers(keyDir, '.key');
+  for (const name of archives) {
+    if (!keys.delete(name)) {
+      counts.missingKeys++;
+      continue;
+    }
+    const archive = join(backupDir, name + '.enc');
+    const recovery = join(keyDir, name + '.key');
+    let recoveryKey;
+    try {
+      checkPair(archive, recovery);
+      recoveryKey = readFileSync(recovery);
+      const payload = open(readFileSync(archive), recoveryKey);
+      if (
+        typeof payload.before !== 'string' ||
+        typeof payload.archive !== 'string' ||
+        !payload.archive
+      ) {
+        counts.invalid++;
+        continue;
+      }
+      counts[ageStatus(payload, name)]++;
+    } catch {
+      counts.invalid++;
+    } finally {
+      recoveryKey?.fill(0);
+    }
+  }
+  counts.missingArchives = keys.size;
+  return counts;
+}
+
 function run() {
   const sealed = stored ? readFileSync(archivePath) : capture();
-  const { before, archive, createdAt, id: recordedId } = open(sealed);
-  const legacy = recordedId === undefined && createdAt === undefined;
-  if (legacy) {
+  const payload = open(sealed);
+  const { before, archive } = payload;
+  const status = ageStatus(payload, id);
+  if (status === 'legacy') {
     if (mode === 'expire') throw Error('Legacy backup requires independent age review');
     process.stderr.write(
       'Legacy backup without authenticated creation time. Check original capture records.\n',
     );
   } else {
-    if (
-      recordedId !== id ||
-      !Number.isSafeInteger(createdAt) ||
-      createdAt <= 0 ||
-      createdAt > Date.now()
-    )
-      throw Error('Invalid backup identity or creation time');
-    const expired = Date.now() - createdAt >= 7 * 24 * 60 * 60 * 1000;
+    const expired = status === 'expired';
     if (mode === 'expire') {
       if (!apply) {
         process.stdout.write(expired ? 'Backup eligible for expiry\n' : 'Backup retained\n');
@@ -143,7 +212,13 @@ function run() {
   }
 }
 try {
-  run();
+  if (mode === 'inventory') {
+    try {
+      process.stdout.write(JSON.stringify(inventory()) + '\n');
+    } catch {
+      throw Error('Backup inventory unavailable. Check both private directories.');
+    }
+  } else run();
 } finally {
   key.fill(0);
 }
