@@ -1,4 +1,5 @@
 import { recoveryRetention } from '../src/recovery-retention.js';
+import { retentionCommand } from '../src/retention-command.js';
 import { suspendGithubLogin } from '../src/provider-suspension.js';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
@@ -8,6 +9,76 @@ import { connectDatabase, createOrganization, migrate, sha256 } from '../src/dat
 
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('Account recovery', () => {
+  it('reviews aged sign-in restrictions without disclosing or removing them', async () => {
+    const schema = 'review_' + randomUUID().replaceAll('-', '');
+    const admin = connectDatabase(url!);
+    const sql = connectDatabase(url!, schema);
+    try {
+      await admin.unsafe('CREATE SCHEMA ' + schema);
+      await migrate(sql);
+      const account = randomUUID(),
+        other = randomUUID();
+      await sql`INSERT INTO platform_accounts(id,subject,deleted_at) VALUES
+        (${account},'private-owner',now()-interval '336 hours'),
+        (${other},'other-owner',now()-interval '335 hours')`;
+      await sql`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES
+        (${account},'github',${'deleted:' + sha256('github:42')}),
+        (${account},'wallet','unredacted-fixture'),
+        (${other},'github',${'deleted:' + sha256('github:43')})`;
+      await sql`INSERT INTO platform_recovery_events(account_id,lost,proof,outcome,created_at) VALUES
+        (${account},'github','wallet','disabled',now()-interval '336 hours'),
+        (${account},'wallet','github','disabled',now()-interval '335 hours'),
+        (${account},'wallet',NULL,'suspended',now()-interval '900 hours')`;
+      await sql`INSERT INTO platform_provider_suspensions(account_id,case_id,created_at) VALUES
+        (${account},${randomUUID()},now()-interval '335 hours'),
+        (${other},${randomUUID()},now()-interval '336 hours')`;
+      const args = ['suppression-review', account];
+      const report = {
+        applied: false,
+        retiredIdentities: 1,
+        unexpectedIdentities: 1,
+        disabledMethods: 1,
+        providerSuspensions: 0,
+      };
+      expect(await retentionCommand(sql, args)).toEqual(report);
+      await expect(
+        retentionCommand(sql, [...args, '--apply', '--account-cleared']),
+      ).rejects.toThrow('Usage');
+      await expect(retentionCommand(sql, ['suppression-review', randomUUID()])).rejects.toThrow(
+        'Unknown account',
+      );
+      expect(await retentionCommand(sql, ['suppression-review', other])).toEqual({
+        applied: false,
+        retiredIdentities: 0,
+        unexpectedIdentities: 0,
+        disabledMethods: 0,
+        providerSuspensions: 1,
+      });
+      expect(await retentionCommand(sql, args)).toEqual(report);
+      await sql`INSERT INTO platform_identities(account_id,provider,provider_id)
+        VALUES (${other},'wallet','recent-unredacted-fixture')`;
+      expect(await retentionCommand(sql, ['suppression-review', other])).toMatchObject({
+        retiredIdentities: 0,
+        unexpectedIdentities: 1,
+      });
+      const active = randomUUID();
+      await sql`INSERT INTO platform_accounts(id,subject) VALUES (${active},'active')`;
+      await sql`INSERT INTO platform_identities(account_id,provider,provider_id)
+        VALUES (${active},'github','44')`;
+      expect(await retentionCommand(sql, ['suppression-review', active])).toEqual({
+        applied: false,
+        retiredIdentities: 0,
+        unexpectedIdentities: 0,
+        disabledMethods: 0,
+        providerSuspensions: 0,
+      });
+    } finally {
+      await sql.end();
+      await admin.unsafe('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+      await admin.end();
+    }
+  });
+
   it('blocks a confirmed provider loss once, preserves other owners and allows alternate proof', async () => {
     const schema = 'loss_' + randomUUID().replaceAll('-', '');
     const admin = connectDatabase(url!);

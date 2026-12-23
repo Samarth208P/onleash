@@ -19,7 +19,7 @@ import {
   qualificationRetention,
 } from './qualification-retention.js';
 import { receiptRetention } from './receipt-retention.js';
-import { recoveryRetention } from './recovery-retention.js';
+import { recoveryRetention, suppressionReview } from './recovery-retention.js';
 import { researchRetention } from './research-retention.js';
 import { eventRetention, grantRetention } from './retention-grant.js';
 import { teamRetention } from './team-retention.js';
@@ -86,6 +86,7 @@ const scope = z.union([
   ]),
   z.tuple([z.enum(['agent', 'profiles']), id, id]),
   z.tuple([z.literal('recovery'), id]),
+  z.tuple([z.literal('suppression-review'), id]),
   z.tuple([z.literal('dispatch'), z.literal('global')]),
 ]);
 
@@ -110,6 +111,12 @@ export async function retentionCommand(sql: Database, argv: string[]) {
   if (!parsed.success) return invalid();
   const args = parsed.data;
   await assertMigrationReady(sql, AbortSignal.timeout(10000));
+  if (args[0] === 'suppression-review') {
+    if (separator >= 0) return invalid();
+    const counts = await suppressionReview(sql, args[1]);
+    if (!counts) throw new RetentionInputError('Unknown account');
+    return { applied: false, ...counts };
+  }
   if (args[0] === 'overview') {
     if (separator >= 0) return invalid();
     const org = args[1];
