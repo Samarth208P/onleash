@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Disabled profile cleanup](retention.md#disabled-agent-profiles) passed PostgreSQL tests at db0a716. No hosted cleanup ran.
+
 23 December 2026 · Codex · SEC-010. [Superseded check cleanup](retention.md#superseded-check-results) at 64a0085 passed PostgreSQL fixture tests. Current evidence remains protected.
 
 23 December 2026 · Codex · SEC-010. [Closed review retention](retention.md#manual-reviews) passed at 56d0b1e. Ledger 0038 passed rollback, application and replay on empty staging.

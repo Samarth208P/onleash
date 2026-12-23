@@ -36,12 +36,12 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 | usage, team, deliveries, research, qualification, dispatch, events, checks | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
-| agent | account ID, agent ID | `--apply --agent-cleared` |
+| agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
 | recovery | account ID | `--apply --account-cleared` |
 
 Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
 
-On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all sixteen collections. No schedule or hosted purge was enabled.
+On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all seventeen collections. No schedule or hosted purge was enabled.
 
 ## Workspace maintenance rehearsal
 
@@ -98,6 +98,12 @@ Divide `connected` by `started` for completion. An empty cohort has no rate. The
 ## Verification status
 
 The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. A separately scoped retention operation must prove bounded deletion, foreign-key safety, tenant isolation, hold behavior and idempotence on aged fixtures. Verify backup expiry independently. Until those checks pass, report any missed deadlines and avoid claiming automatic compliance.
+
+## Disabled agent profiles
+
+Use `profiles` with an account ID and agent ID. After 336 hours of permanent disablement, [profile maintenance](../apps/api/src/profile-retention.ts) replaces the name with "Deleted agent" and clears the description and endpoint. Pausing does not start this clock. Locked profiles, unfinished jobs, outstanding actions and unresolved manual reviews are skipped. Account deletion already clears these fields immediately.
+
+The disabled identity, registration record and key history remain to prevent accidental reactivation and key reuse. [Tests](../apps/api/test/platform-workflows.test.ts) cover both sides of the time limit, hold review, scope, locking, outstanding work and repeated registration.
 
 ## Agent lifecycle history
 
