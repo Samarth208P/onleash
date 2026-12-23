@@ -33,6 +33,18 @@ The first command records an encrypted PostgreSQL custom archive only after a su
 
 The archive lives in `~/.onleash/backups`. Its matching AES-256-GCM key is in `~/.onleash/recovery-keys`. Both directories are initially on this device. Keep separate protected off-device copies for recovery after a disk loss. The tool operates in memory with a 128 MiB archive limit. It does not include Docker signing, seed or shared-secret volumes, OAuth credentials, grants or roles. Preserve these separately. A database copy alone cannot recover signing authority. Reapply role permissions after a restore and review outstanding actions before enabling workers. Do not replay uncertain provider operations.
 
+### Local backup expiry
+
+New archives include the original creation time and the backup identifier inside the authenticated payload. Verify refuses these archives at 168 hours. A copy keeps its original deadline. Use the same identifier on each authorized storage location. Preview one pair before deletion.
+
+```sh
+node scripts/docker-restore-check.mjs expire BACKUP_ID
+```
+
+Only after checking holds, inventory and independent recovery coverage, repeat the command with `--apply` to delete that expired pair permanently. It removes the per-archive key first. If file removal fails, confirm the state of both files before recording completion. No other copy is removed. The command rejects linked files and mismatched identities. A legacy archive has no authenticated date. Check its original capture record independently before any restoration or manual retirement. Never infer age from the date a file was copied.
+
+The default Compose project is `onleash-owner`. For a disposable rehearsal set `ONLEASH_RESTORE_PROJECT=onleash-rehearsal` and use an isolated home directory for the trial. Both projects use the same per-user backup locations by default. This command does not schedule backups or inspect hosted storage.
+
 ## Managed agent lifecycle
 
 Use an owner bearer token issued within the past five minutes. Read `GET /v1/platform/agents/{id}` and send its current fingerprint as JSON to `POST /v1/platform/agents/{id}/keys/managed`. The runtime proves control of the current key and a newly derived key. The agent ID stays stable, its endpoint changes, active connections are revoked and pending or approved actions are cancelled. Reconnect with fresh consent. A stale fingerprint receives 409. This rotates a derived key under the existing seed. A compromised seed requires separate recovery.
