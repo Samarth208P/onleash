@@ -7,6 +7,7 @@ import { teamRetention } from '../src/team-retention.js';
 import { readFileSync } from 'node:fs';
 import { dispatchCommand } from '../src/dispatch-command.js';
 import { dispatchRetention } from '../src/dispatch-retention.js';
+import { receiptRetention } from '../src/receipt-retention.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -572,6 +573,69 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     });
   });
 
+  it('removes provider content before receipt evidence and protects unresolved operations', async () => {
+    const c = await connected(5, ['github:issue']);
+    const second = await connected(5, ['github:issue'], 'github:example/other', c.agent_id, other);
+    const seed = async (hours: number, state = 'verified', foreign = false) => {
+      const id = randomUUID();
+      await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,issue,digest,state,expires_at)
+        VALUES (${id},${foreign ? other.organization_id : org.organization_id},${foreign ? second.id : c.id},${c.agent_id},'token','123:11',1,${id},'github:issue','example/fixture',1,'digest',${state},now())`;
+      await sql`UPDATE platform_action_transitions SET created_at=now()-${hours}*interval '1 hour' WHERE action_id=${id}`;
+      await sql`INSERT INTO platform_action_receipts(action_id,receipt,created_at)
+        VALUES (${id},'{"id":12,"url":"https://github.com/example/fixture/issues/1","title":"private"}',now()-${hours}*interval '1 hour')`;
+      return id;
+    };
+    const old = await seed(721),
+      aged = await seed(337),
+      fresh = await seed(335),
+      unresolved = await seed(800, 'manual_review'),
+      foreign = await seed(800, 'verified', true);
+    const late = await seed(800);
+    const description = await seed(336);
+    await sql`UPDATE platform_action_receipts SET receipt='{"id":13,"description":"private"}' WHERE action_id=${description}`;
+    await sql`UPDATE platform_action_transitions SET created_at=now() WHERE action_id=${late}`;
+    const run = (mode: 'preview' | 'apply') =>
+      receiptRetention(sql, owner, c.agent_id, org.organization_id, {
+        mode,
+        hold: false,
+        workspaceHold: false,
+      });
+    await expect(
+      receiptRetention(sql, owner, c.agent_id, org.organization_id, { mode: 'apply', hold: false }),
+    ).rejects.toThrow('hold');
+    await expect(
+      receiptRetention(sql, owner, c.agent_id, org.organization_id, {
+        mode: 'apply',
+        workspaceHold: false,
+      }),
+    ).rejects.toThrow('hold');
+    expect(await receiptRetention(sql, stranger, c.agent_id, org.organization_id)).toEqual({
+      applied: false,
+      redacted: 0,
+      expired: 0,
+    });
+    expect(
+      await receiptRetention(sql, owner, c.agent_id, org.organization_id, { batch: 1 }),
+    ).toEqual({ applied: false, redacted: 0, expired: 1 });
+    expect(await run('preview')).toEqual({ applied: false, redacted: 2, expired: 1 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_actions WHERE id=${old} FOR UPDATE`;
+      expect(await run('apply')).toEqual({ applied: true, redacted: 2, expired: 0 });
+    });
+    expect(await run('apply')).toEqual({ applied: true, redacted: 0, expired: 1 });
+    expect(await run('apply')).toEqual({ applied: true, redacted: 0, expired: 0 });
+    expect((await get('/receipts/' + aged, ownerToken)).json().receipt).toEqual({
+      id: 12,
+      url: 'https://github.com/example/fixture/issues/1',
+    });
+    expect((await get('/receipts/' + old, ownerToken)).statusCode).toBe(404);
+    expect((await get('/receipts/' + description, ownerToken)).json().receipt).toEqual({ id: 13 });
+    expect(
+      await sql`SELECT id FROM platform_actions WHERE id=${old} AND state='verified'`,
+    ).toHaveLength(1);
+    for (const id of [fresh, unresolved, foreign, late])
+      expect((await get('/receipts/' + id, ownerToken)).json().receipt.title).toBe('private');
+  });
   it('expires reviewed dispatch pairs without changing active workspace or global stops', async () => {
     const scope = org.organization_id;
     async function pair(target: string, hours: number): Promise<[string, string]> {
