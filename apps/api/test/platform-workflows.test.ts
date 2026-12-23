@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dispatchCommand } from '../src/dispatch-command.js';
 import { dispatchRetention } from '../src/dispatch-retention.js';
 import { receiptRetention } from '../src/receipt-retention.js';
+import { actionRetention } from '../src/action-retention.js';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -636,6 +637,57 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     for (const id of [fresh, unresolved, foreign, late])
       expect((await get('/receipts/' + id, ownerToken)).json().receipt.title).toBe('private');
   });
+  it('retires terminal action history only after replay and charge dependencies clear', async () => {
+    const c = await connected(5, ['github:issue']);
+    const seed = async (state: string) => {
+      const id = randomUUID();
+      await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,issue,digest,state,created_at,expires_at)
+        VALUES (${id},${org.organization_id},${c.id},${c.agent_id},'token','123:11',1,${id},'github:issue','example/fixture',1,'digest',${state},now()-interval '32 days',now()-interval '31 days')`;
+      await sql`UPDATE platform_action_transitions SET created_at=now()-interval '31 days' WHERE action_id=${id}`;
+      return id;
+    };
+    const id = await seed('failed'),
+      charged = await seed('verified'),
+      unknown = await seed('unknown'),
+      recent = await seed('cancelled'),
+      receipt = await seed('verified');
+    await sql`INSERT INTO platform_action_attempts(id,action_id,kind,created_at) VALUES(gen_random_uuid(),${id},'dispatch',now()-interval '31 days'),(gen_random_uuid(),${recent},'dispatch',now())`;
+    await sql`INSERT INTO platform_execution_usage VALUES (${org.organization_id},${charged},'read',now()-interval '31 days')`;
+    await sql`INSERT INTO platform_action_receipts(action_id,receipt) VALUES(${receipt},'{"id":5}')`;
+    const run = () =>
+      actionRetention(sql, owner, c.agent_id, org.organization_id, {
+        mode: 'apply',
+        hold: false,
+        workspaceHold: false,
+      });
+    expect((await run()).actions).toBe(0);
+    await sql`UPDATE platform_connections SET revoked_at=now()-interval '31 days' WHERE id=${c.id}`;
+    expect((await run()).actions).toBe(0);
+    await sql`UPDATE platform_tokens SET expires_at=now()-interval '1 second' WHERE connection_id=${c.id}`;
+    await sql`UPDATE platform_codes SET expires_at=now()-interval '1 second' WHERE connection_id=${c.id}`;
+    await expect(
+      actionRetention(sql, owner, c.agent_id, org.organization_id, { mode: 'apply', hold: false }),
+    ).rejects.toThrow('hold');
+    expect((await actionRetention(sql, owner, c.agent_id, other.organization_id)).actions).toBe(0);
+    expect(await actionRetention(sql, owner, c.agent_id, org.organization_id)).toEqual({
+      applied: false,
+      actions: 1,
+    });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_actions WHERE id=${id} FOR UPDATE`;
+      expect((await run()).actions).toBe(0);
+    });
+    expect((await run()).actions).toBe(1);
+    expect((await run()).actions).toBe(0);
+    expect(await sql`SELECT FROM platform_action_attempts WHERE action_id=${id}`).toHaveLength(0);
+    expect(await sql`SELECT FROM platform_action_transitions WHERE action_id=${id}`).toHaveLength(
+      0,
+    );
+    expect(
+      await sql`SELECT FROM platform_actions WHERE id IN ${sql([unknown, recent, charged, receipt])}`,
+    ).toHaveLength(4);
+  });
+
   it('expires reviewed dispatch pairs without changing active workspace or global stops', async () => {
     const scope = org.organization_id;
     async function pair(target: string, hours: number): Promise<[string, string]> {
@@ -865,7 +917,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(tail.items).toHaveLength(7);
     expect(tail.items.at(-1).id).toBe(parts[1].last_id);
     expect(tail.next_cursor).toBeNull();
-  });
+  }, 15_000); // Includes seeding 20,007 decisions with workspace checks on each row.
   it('paginates tied owner lists and preserves scoped boundaries', async () => {
     await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
       SELECT gen_random_uuid(),${owner},'Agent','','','key-'||i FROM generate_series(1,201) i`;
