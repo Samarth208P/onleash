@@ -4,7 +4,7 @@ import { archiveRetention } from './archive-retention.js';
 import { bindingRetention } from './binding-retention.js';
 import { checkHistoryRetention } from './check-history-retention.js';
 import { agentAuditRetention, connectionAuditRetention } from './agent-audit-retention.js';
-import type { Database } from './database.js';
+import { assertMigrationReady, type Database } from './database.js';
 import { decisionRetention } from './decision-retention.js';
 import { deliveryRetention } from './delivery-retention.js';
 import { dispatchRetention } from './dispatch-retention.js';
@@ -45,6 +45,7 @@ const id = z
   .uuid()
   .transform((value) => value.toLowerCase());
 const scope = z.union([
+  z.tuple([z.literal('overview'), id]),
   z.tuple([
     z.enum([
       'archives',
@@ -92,6 +93,18 @@ export async function retentionCommand(sql: Database, argv: string[]) {
   const parsed = scope.safeParse(separator < 0 ? argv : argv.slice(0, separator));
   if (!parsed.success) return invalid();
   const args = parsed.data;
+  await assertMigrationReady(sql, AbortSignal.timeout(10000));
+  if (args[0] === 'overview') {
+    if (separator >= 0) return invalid();
+    const org = args[1];
+    if (!(await sql`SELECT id FROM organizations WHERE id=${org}`).length)
+      throw new RetentionInputError('Unknown workspace');
+    // Preview each bounded collection independently. Never fan out an apply.
+    const workspace: Record<string, unknown> = {};
+    for (const [name, run] of Object.entries(workspaceJobs))
+      workspace[name] = await run(sql, org, { mode: 'preview' });
+    return { applied: false, workspace };
+  }
   const options = (...required: string[]) => {
     if (separator < 0) return { mode: 'preview' as const };
     const flags = argv.slice(separator + 1);
