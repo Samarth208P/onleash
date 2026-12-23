@@ -163,7 +163,11 @@ describe.skipIf(!url)('Qualification step retention', () => {
 
   it('expires only stale approval challenges or exact duplicates of preserved evidence', async () => {
     const workspace = (await createOrganization(sql, 'Approvals')).organization_id;
-    const setup = async (hours: number, kind: string, org = workspace) => {
+    const setup = async (
+      hours: number,
+      kind: 'unsigned' | 'signed' | 'different' | 'duplicate',
+      org: string = workspace,
+    ) => {
       const request = await seed(org, 400);
       await sql`UPDATE agent_requests SET setup_expires_at=now()-${hours}*interval '1 hour' WHERE id=${request}`;
       await sql`INSERT INTO steps(request_id,name,data,completed_at)
