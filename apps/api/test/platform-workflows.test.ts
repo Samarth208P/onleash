@@ -1051,6 +1051,66 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       (await get('/agents/' + second.agent_id + '/metrics', ownerToken)).json().evaluations,
     ).toEqual([]);
   });
+  it('clears disabled profiles without releasing key or registration replay protection', async () => {
+    const key = randomUUID();
+    const register = () => post('/agents/managed', ownerToken, { name: 'Private profile' }, key);
+    const { id } = (await register()).json();
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;
+    const [original] = await sql`SELECT public_key FROM platform_agents WHERE id=${id}`;
+    const command = ['profiles', account!.id, id];
+    const apply = () => retentionCommand(sql, [...command, '--apply', '--agent-cleared']);
+    await expect(retentionCommand(sql, [...command, '--apply'])).rejects.toThrow('Usage');
+    await expect(retentionCommand(sql, ['profiles', randomUUID(), id])).rejects.toThrow('scope');
+    await sql`UPDATE platform_agents SET description='personal details',paused_at=now()-interval '500 hours' WHERE id=${id}`;
+    expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    await sql`UPDATE platform_agents SET disabled_at=now()-interval '335 hours' WHERE id=${id}`;
+    expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    await sql`UPDATE platform_agents SET disabled_at=now()-interval '336 hours' WHERE id=${id}`;
+    const [before] =
+      await sql`SELECT disabled_at,name,description FROM platform_agents WHERE id=${id}`;
+    expect(await retentionCommand(sql, command)).toEqual({ applied: false, profiles: 1 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_agents WHERE id=${id} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    });
+    expect(await sql`SELECT name,description FROM platform_agents WHERE id=${id}`).toMatchObject([
+      { name: 'Private profile', description: 'personal details' },
+    ]);
+    expect(await apply()).toEqual({ applied: true, profiles: 1 });
+    expect(await apply()).toEqual({ applied: true, profiles: 0 });
+    expect(
+      await sql`SELECT name,description,endpoint,disabled_at,public_key FROM platform_agents WHERE id=${id}`,
+    ).toMatchObject([
+      {
+        name: 'Deleted agent',
+        description: '',
+        endpoint: '',
+        disabled_at: before!.disabled_at,
+        public_key: original!.public_key,
+      },
+    ]);
+    expect((await register()).statusCode).toBe(409);
+  });
+
+  it('retains disabled profiles until outstanding work and manual review are settled', async () => {
+    const c = await connected();
+    const job = (await enqueue(c)).json().id;
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;
+    const apply = () =>
+      retentionCommand(sql, ['profiles', account!.id, c.agent_id, '--apply', '--agent-cleared']);
+    await sql`UPDATE platform_agents SET disabled_at=now()-interval '350 hours' WHERE id=${c.agent_id}`;
+    expect(await apply()).toMatchObject({ profiles: 0 });
+    await sql`UPDATE platform_jobs SET state='cancelled' WHERE id=${job}`;
+    const id = randomUUID();
+    await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,issue,digest,state,expires_at)
+      VALUES (${id},${org.organization_id},${c.id},${c.agent_id},'token','123:11',1,${id},'github:comment','example/fixture',1,'digest','manual_review',now())`;
+    await sql`INSERT INTO platform_action_reviews(action_id,reviewer,outcome,evidence) VALUES(${id},${owner},'inconclusive','first review')`;
+    expect(await apply()).toMatchObject({ profiles: 0 });
+    await sql`INSERT INTO platform_action_reviews(action_id,reviewer,outcome,evidence) VALUES(${id},${owner},'confirmed','final review')`;
+    expect(await apply()).toMatchObject({ profiles: 1 });
+    expect(await sql`SELECT id FROM platform_action_reviews WHERE action_id=${id}`).toHaveLength(2);
+  });
+
   it('expires only settled owner lifecycle history and skips locked entries', async () => {
     const { agent_id: id } = await connected();
     const second = await connected();
@@ -1479,8 +1539,111 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     ).toHaveLength(3);
   });
 
+  it('releases legacy archived bindings and retains consent and linked proposals', async () => {
+    const c = await connected();
+    const scope = org.organization_id;
+    const seed = async (
+      installation: number,
+      hours: number | null,
+      consent = true,
+      workspace = scope,
+    ) => {
+      const [row] =
+        await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,authorized_by,revoked_at)
+        VALUES(${workspace},123,${installation},'acme/first',1,${consent ? owner : null},now()-${hours}::int*interval '1 hour') RETURNING id`;
+      return row!.id as string;
+    };
+    const active = await seed(11, null),
+      legacy = await seed(12, 336, false),
+      fresh = await seed(13, 335, false),
+      consent = await seed(14, 719),
+      old = await seed(15, 720),
+      linked = await seed(16, 800),
+      foreign = await seed(17, 800, true, other.organization_id);
+    const proposal = randomUUID();
+    await sql`INSERT INTO platform_actions(id,organization_id,connection_id,agent_id,token_hash,installation,policy_version,idempotency_key,action,repo,issue,digest,state,expires_at)
+        VALUES (${proposal},${scope},${c.id},${c.agent_id},'token',${'123:16:' + linked + ':1'},1,${proposal},'github:issue','acme/first',1,'digest','unknown',now())`;
+    const apply = () =>
+      retentionCommand(sql, ['bindings', scope, '--apply', '--workspace-cleared']);
+    await expect(retentionCommand(sql, ['bindings', scope, '--apply'])).rejects.toThrow('Usage');
+    expect(await retentionCommand(sql, ['bindings', scope])).toEqual({
+      applied: false,
+      revoked: 0,
+      expired: 2,
+    });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_github_bindings WHERE id=${old} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 1 });
+    });
+    expect(await sql`SELECT id FROM platform_github_bindings WHERE id=${legacy}`).toHaveLength(0);
+    expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 1 });
+    expect(
+      await sql`SELECT id FROM platform_github_bindings WHERE id IN ${sql([active, fresh, consent, linked, foreign])}`,
+    ).toHaveLength(5);
+    await sql`UPDATE organizations SET disabled=true WHERE id=${scope}`;
+    expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 0 });
+    await sql`UPDATE organizations SET archived_at=now() WHERE id=${scope}`;
+    expect(await apply()).toEqual({ applied: true, revoked: 1, expired: 0 });
+    expect(await apply()).toEqual({ applied: true, revoked: 0, expired: 0 });
+    expect(
+      await sql`SELECT id FROM platform_github_bindings WHERE id=${active} AND revoked_at IS NOT NULL`,
+    ).toHaveLength(1);
+  });
+
+  it('retires archived names and inactive memberships while keeping owner history', async () => {
+    const { path } = await teamFixture();
+    const scope = org.organization_id;
+    const apply = () =>
+      retentionCommand(sql, ['archives', scope, '--apply', '--workspace-cleared']);
+    const empty = { applied: true, names: 0, memberships: 0 };
+    await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES(${other.organization_id},${owner},'admin')`;
+    await expect(retentionCommand(sql, ['archives', scope, '--apply'])).rejects.toThrow('Usage');
+    expect(await apply()).toEqual(empty);
+    const settings = '/organizations/' + scope + '/settings';
+    expect(
+      (await post(settings, strangerToken, { action: 'archive', name: 'Organizer' })).statusCode,
+    ).toBe(200);
+    await sql`UPDATE organizations SET archived_at=now()-interval '335 hours' WHERE id=${scope}`;
+    expect(await apply()).toEqual(empty);
+    await sql`UPDATE organizations SET archived_at=now()-interval '336 hours' WHERE id=${scope}`;
+    expect(await retentionCommand(sql, ['archives', scope])).toEqual({
+      applied: false,
+      names: 1,
+      memberships: 1,
+    });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM organizations WHERE id=${scope} FOR UPDATE`;
+      expect(await apply()).toEqual(empty);
+    });
+    await sql`INSERT INTO platform_github_setup(state_hash,organization_id,actor,app_id,app_slug,expires_at)
+      VALUES('pending',${scope},${owner},123,'fixture',now()+interval '5 minutes')`;
+    expect(await apply()).toEqual({ ...empty, names: 1 });
+    expect(
+      await sql`SELECT state_hash FROM platform_github_setup WHERE organization_id=${scope}`,
+    ).toHaveLength(1);
+    await sql`DELETE FROM platform_github_setup WHERE organization_id=${scope}`;
+    expect(await apply()).toEqual({ ...empty, memberships: 1 });
+    expect(await apply()).toEqual(empty);
+    expect((await get('/organizations', strangerToken)).json().archived).toMatchObject([
+      { organization_id: scope, name: 'Archived workspace ' + scope.slice(0, 8) },
+    ]);
+    expect((await get(path, strangerToken)).json().history.items).toMatchObject([
+      { operation: 'workspace_archive' },
+    ]);
+    expect((await get(path, ownerToken)).statusCode).toBe(404);
+    expect(await sql`SELECT role FROM platform_memberships WHERE subject=${owner}`).toMatchObject([
+      { role: 'admin' },
+    ]);
+  });
+
   it('archives only a confirmed workspace, blocks grants and dispatch, and preserves owner-only history', async () => {
     await teamFixture();
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id)
+      VALUES (${org.organization_id},123,11,'acme/first',1),(${other.organization_id},123,22,'acme/second',2)`;
+    await sql`INSERT INTO platform_github_setup(state_hash,organization_id,actor,app_id,app_slug,expires_at)
+      VALUES('pending',${org.organization_id},${stranger},123,'fixture',now()+interval '5 minutes')`;
+    const activeBindings = () =>
+      sql`SELECT installation_id::int AS id FROM platform_github_bindings WHERE revoked_at IS NULL ORDER BY id`;
     const path = '/organizations/' + org.organization_id;
     const c = await connected();
     const job = (await enqueue(c)).json();
@@ -1493,9 +1656,23 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       (await post(settings, strangerToken, { action: 'archive', name: 'Organizer' })).statusCode,
     ).toBe(409);
     expect((await get('/organization/context', session)).json().name).toBe('Renamed');
+    expect(await activeBindings()).toMatchObject([{ id: 11 }, { id: 22 }]);
+    expect(
+      await sql`SELECT state_hash FROM platform_github_setup WHERE organization_id=${org.organization_id}`,
+    ).toHaveLength(1);
     expect(
       (await post(settings, strangerToken, { action: 'archive', name: 'Renamed' })).statusCode,
     ).toBe(200);
+    expect(await activeBindings()).toMatchObject([{ id: 22 }]);
+    expect(
+      await sql`SELECT state_hash FROM platform_github_setup WHERE organization_id=${org.organization_id}`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT id FROM platform_github_bindings WHERE installation_id=11 AND revoked_at IS NOT NULL`,
+    ).toHaveLength(1);
+    const replacement = await createOrganization(sql, 'Replacement');
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id)
+      VALUES (${replacement.organization_id},123,11,'acme/first',1)`;
     expect((await get('/events', session)).statusCode).toBe(401);
     expect((await get('/events', org.api_key)).statusCode).toBe(401);
     expect((await get('/events', other.api_key)).statusCode).toBe(200);

@@ -17,6 +17,12 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Archive cleanup](retention.md#archived-workspace-settings) at f7c9314 preserved owner history and the second workspace.
+
+23 December 2026 · Codex · SEC-010. [Binding cleanup](retention.md#github-binding-cleanup) at a819197 passed local archive and expiry checks. No live installation changed.
+
+23 December 2026 · Codex · SEC-010. [Disabled profile cleanup](retention.md#disabled-agent-profiles) passed PostgreSQL tests at db0a716. No hosted cleanup ran.
+
 23 December 2026 · Codex · SEC-010. [Superseded check cleanup](retention.md#superseded-check-results) at 64a0085 passed PostgreSQL fixture tests. Current evidence remains protected.
 
 23 December 2026 · Codex · SEC-010. [Closed review retention](retention.md#manual-reviews) passed at 56d0b1e. Ledger 0038 passed rollback, application and replay on empty staging.

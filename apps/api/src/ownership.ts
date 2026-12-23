@@ -98,6 +98,11 @@ export function registerOwnership(
               );
             await tx`UPDATE organizations SET disabled=true,archived_at=clock_timestamp() WHERE id=${org}`;
             await replaceKey(tx, org);
+            // Setup authorization shares the workspace lock. Clear pending consent
+            // before releasing the installation, in the same order as webhooks.
+            await tx`DELETE FROM platform_github_setup WHERE organization_id=${org}`;
+            await tx`UPDATE platform_github_bindings SET revoked_at=clock_timestamp()
+              WHERE organization_id=${org} AND revoked_at IS NULL`;
             await tx`DELETE FROM platform_transfers WHERE organization_id=${org}`;
             await tx`UPDATE platform_invitations SET cancelled_at=clock_timestamp() WHERE organization_id=${org} AND accepted_at IS NULL AND cancelled_at IS NULL`;
             await tx`UPDATE outbox b SET state='dead',lease_token=NULL,lease_until=NULL FROM agent_requests r WHERE r.id=b.request_id AND r.organization_id=${org} AND b.state IN ('pending','delivering')`;
