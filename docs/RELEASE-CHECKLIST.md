@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Webhook cleanup](retention.md#delivered-webhook-maintenance) at 4aea7a9 passed eight delivery and qualification tests against disposable PostgreSQL schemas.
+
 23 December 2026 · Codex · SEC-010. [Approval setup cleanup](retention.md#approval-setup) at 3144c44 passed six qualification retention tests.
 
 23 December 2026 · Codex · SEC-010. [Research grant rehearsal](retention.md#research-grant-rehearsal) at 1f37697 preserved the second workspace through cleanup.

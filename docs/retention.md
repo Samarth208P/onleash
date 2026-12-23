@@ -35,7 +35,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings, archives, participant-github, approval-setup | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, bindings, archives, participant-github, approval-setup | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -68,6 +68,8 @@ Each batch considers up to 100 finished result payloads and 100 expired evidence
 [Migration 0031](../apps/api/migrations/0031_delivery_completion.sql) records successful delivery separately from backoff scheduling. For pre-migration delivered rows it uses the later of creation and the final scheduled retry time as a conservative upper bound on acknowledgement. New acknowledgements record the database clock when the state changes to delivered.
 
 [Delivery retention](../apps/api/src/delivery-retention.ts) counts eligible deliveries for one workspace by default. A batch with confirmed hold clearance clears the signed envelope, destination, attempts, status and retry metadata at 336 hours from delivery. It preserves the delivery ID, request and run references, terminal state and timestamps needed to prevent duplicates. The database rejects changes to an expired delivery marker. A marker remains while its source run could be replayed. Locked rows are skipped, and a repeated batch does no additional work. Dead or in-flight deliveries remain available for reconciliation.
+
+Run `webhook-targets` after `deliveries` to clear the optional destination from the original request. The workspace batch waits until the deadline, setup expiry and every completed or failed run are at least 336 hours old. Provisioning requests, active or undated runs and any delivery without a settled, expired marker prevent cleanup. Requests that never produced a delivery can still qualify. The original scope digest and idempotency key remain available for consent verification and replay handling.
 
 The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify old and fresh records, a locked candidate, another workspace, held records, repeat execution and foreign-key preservation. The [migration fixture](../apps/api/test/migrations.test.ts) verifies the historical acknowledgement backfill and a new successful state transition. The source report, request metadata, unresolved deliveries, evidence expiry and backup expiry still need separate cleanup. This maintenance is not currently scheduled or exposed to API callers.
 
