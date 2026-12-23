@@ -33,7 +33,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings, archives | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, research, qualification, dispatch, events, checks, bindings, archives, participant-github | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -41,7 +41,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
 
-On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [database tests](../apps/api/test/platform-workflows.test.ts) exercise all nineteen collections. No schedule or hosted purge was enabled.
+On 23 December 2026, a compiled [retention command](../apps/api/src/retention-command.ts) rehearsal in a disposable schema previewed one old global dispatch pair, rejected workspace clearance, removed the pair after global clearance, returned zero on repeat and preserved the current stop. A missing schema failed closed. The [platform](../apps/api/test/platform-workflows.test.ts) and [qualification](../apps/api/test/qualification-retention.test.ts) fixtures cover the maintenance collections. No schedule or hosted purge was enabled.
 
 ## Archived workspace settings
 
@@ -74,6 +74,12 @@ The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify ol
 [Migration 0032](../apps/api/migrations/0032_expired_proofs.sql) indexes participant challenge expiry and rate bucket windows. The existing scheduled [credential cleanup](../apps/api/src/database.ts) now deletes participant wallet and agent challenge proofs one hour after expiry, regardless of consumption, in oldest-first bounded batches. IDs in request history and normalized verification outcomes remain available. Fresh challenges and the one-hour grace period remain intact. For rate windows, cleanup skips rows locked by concurrent requests, preserving the count when a stale bucket is refreshed.
 
 [API](../apps/api/test/api.test.ts), [platform](../apps/api/test/platform.test.ts) and [restricted role](../apps/api/test/privileges.test.ts) fixtures verify eligible proof deletion, request history preservation, bounded repeat execution, active rate counters and permission in both local and hosted grant configurations. These are local database results. Hosted migration and scheduled cleanup verification remain pending.
+
+## Participant GitHub records
+
+The workspace command `participant-github` [cleans up participant verification](../apps/api/src/participant-github-retention.ts). A used nonce expires 336 hours after the later of its use and setup expiry. A verified installation can support refreshes beyond setup. Its removal requires 336 hours since verification, setup expiry, the request deadline and the last completed check. An active or undated run or an unresolved webhook delivery protects the installation.
+
+The [PostgreSQL fixture](../apps/api/test/qualification-retention.test.ts) checks the time boundary, workspace isolation, fresh nonces, locks and repeat execution. A foreign-key failure rolls back both collections. Workspace bindings, provider installations and the original request are unaffected.
 
 ## GitHub binding cleanup
 

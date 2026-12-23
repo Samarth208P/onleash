@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectDatabase, createOrganization, migrate, type Database } from '../src/database.js';
 import { qualificationRetention } from '../src/qualification-retention.js';
 import { checkHistoryRetention } from '../src/check-history-retention.js';
+import { retentionCommand } from '../src/retention-command.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -116,5 +117,51 @@ describe.skipIf(!url)('Qualification step retention', () => {
     expect(await sql`SELECT * FROM steps WHERE request_id IN ${sql(protectedIds)}`).toHaveLength(
       24,
     );
+  });
+
+  it('expires participant GitHub setup separately from installation access', async () => {
+    const setup = async (hours: number, workspace = organization, state = 'completed') => {
+      const request = await seed(workspace, hours, state);
+      await sql`UPDATE agent_requests SET setup_expires_at=now()-interval '340 hours',
+        deadline=now()-${hours}*interval '1 hour' WHERE id=${request}`;
+      await sql`INSERT INTO github_install_nonces(nonce,request_id,used_at)
+        VALUES(${request},${request},now()-interval '340 hours')`;
+      await sql`INSERT INTO github_installations(request_id,installation_id,github_user_id,github_login,repo,permissions,repository_selection,verified_at)
+        VALUES (${request},42,123,'private-login','org/repo','{}','selected',now()-interval '340 hours')`;
+      return request;
+    };
+    const old = await setup(336),
+      fresh = await setup(335),
+      running = await setup(337, organization, 'running'),
+      foreign = await setup(337, other),
+      dead = await setup(337);
+    await sql`INSERT INTO outbox(id,request_id,run_id,url,envelope,state)
+      SELECT gen_random_uuid(),id,latest_run_id,'https://example.org','{}','dead' FROM agent_requests WHERE id=${dead}`;
+    await sql`INSERT INTO github_install_nonces(nonce,request_id) VALUES(${randomUUID()},${old})`;
+    const args = ['participant-github', organization];
+    const apply = () => retentionCommand(sql, [...args, '--apply', '--workspace-cleared']);
+    await sql`CREATE TABLE installation_hold (request_id uuid PRIMARY KEY REFERENCES github_installations(request_id))`;
+    await sql`INSERT INTO installation_hold VALUES (${old})`;
+    await expect(apply()).rejects.toMatchObject({ code: '23503' });
+    await sql`DELETE FROM installation_hold WHERE request_id=${old}`;
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow('Usage');
+    expect(await retentionCommand(sql, args)).toEqual({
+      applied: false,
+      nonces: 4,
+      installations: 1,
+    });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM agent_requests WHERE id=${old} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, nonces: 3, installations: 0 });
+    });
+    expect(await apply()).toEqual({ applied: true, nonces: 1, installations: 1 });
+    expect(await apply()).toEqual({ applied: true, nonces: 0, installations: 0 });
+    expect(
+      await sql`SELECT request_id FROM github_installations WHERE request_id IN ${sql([fresh, running, foreign, dead])}`,
+    ).toHaveLength(4);
+    expect(
+      await sql`SELECT request_id FROM github_install_nonces WHERE request_id IN ${sql([old, foreign])}`,
+    ).toHaveLength(2);
+    expect(await sql`SELECT id FROM agent_requests WHERE id=${old}`).toHaveLength(1);
   });
 });
