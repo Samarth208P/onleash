@@ -252,6 +252,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · f7c9314 · [Archived settings](retention.md#archived-workspace-settings) preserve owner access and protect outstanding references.
   - Partial · Codex · 23 December 2026 · 15c6507 · [Participant GitHub records](retention.md#participant-github-records) passed expiry, isolation and rollback checks.
   - Partial · Codex · 23 December 2026 · 80f6a00 · [Operator preflight](retention.md#operator-command) rejects incompatible migration ledgers and offers a count-only workspace preview.
+  - Partial · Codex · 23 December 2026 · 1f37697 · [Research grant rehearsal](retention.md#research-grant-rehearsal) passed early refusal, ordered cleanup, repeat execution and sibling workspace checks.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.

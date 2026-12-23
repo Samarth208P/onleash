@@ -18,6 +18,7 @@ import {
   connectDatabase,
   createOrganization,
   migrate,
+  pruneExpired,
   sha256,
   type Database,
 } from '../src/database.js';
@@ -2199,6 +2200,59 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     ).toEqual(retained.sort());
     expect(await sql`SELECT id FROM platform_action_transitions`).toHaveLength(4);
   });
+  it('retires a completed research grant end to end and keeps its sibling usable', async () => {
+    const c = await connected();
+    const sibling = await connected(5, ['research:run'], undefined, c.agent_id, other);
+    const job = (await enqueue(c)).json();
+    const workspace = org.organization_id;
+    // Seed the original reservation before the worker resumes this job.
+    await sql`INSERT INTO platform_execution_usage VALUES(${workspace},${job.id},'research',now()-interval '31 days')`;
+    await runPlatformJobOnce(sql, runtime);
+    const [account] = await sql`SELECT id FROM platform_accounts WHERE subject=${owner}`;
+    const apply = (collection: string, agent = false) =>
+      retentionCommand(sql, [
+        collection,
+        workspace,
+        ...(agent ? [account!.id, c.agent_id] : []),
+        '--apply',
+        '--workspace-cleared',
+        ...(agent ? ['--agent-cleared'] : []),
+      ]);
+    const [grant] = await sql`UPDATE platform_connections SET revoked_at=now()-interval '31 days'
+      WHERE id=${c.id} RETURNING event_id`;
+    await sql`UPDATE platform_events SET closed_at=now()-interval '31 days' WHERE id=${grant!.event_id}`;
+    await sql`UPDATE platform_agent_audit SET occurred_at=now()-interval '31 days' WHERE connection_id=${c.id}`;
+    await sql`UPDATE platform_decisions SET created_at=now()-interval '32 days' WHERE connection_id=${c.id}`;
+    await sql`UPDATE platform_jobs SET created_at=now()-interval '32 days',finished_at=now()-interval '31 days' WHERE id=${job.id}`;
+    await sql`UPDATE platform_tokens SET expires_at=now()-interval '2 hours' WHERE connection_id=${c.id}`;
+    await pruneExpired(sql);
+    expect(await apply('events')).toMatchObject({ events: 0 });
+    expect(await apply('grants', true)).toMatchObject({ grants: 0 });
+    expect(await apply('decisions', true)).toMatchObject({ decisions: 0 });
+    expect(await apply('jobs', true)).toMatchObject({ jobs: 0 });
+    expect(await apply('usage')).toMatchObject({ charges: 1 });
+    expect(await apply('research')).toMatchObject({ results: 1 });
+    expect(await apply('jobs', true)).toMatchObject({ jobs: 1 });
+    expect(await apply('decisions', true)).toMatchObject({ decisions: 1 });
+    expect(await apply('connections', true)).toMatchObject({ events: 2 });
+    expect(await apply('grants', true)).toMatchObject({ grants: 1 });
+    expect(await apply('events')).toMatchObject({ events: 1 });
+    expect(await apply('grants', true)).toMatchObject({ grants: 0 });
+    expect(await apply('events')).toMatchObject({ events: 0 });
+    expect((await enqueue(c)).statusCode).toBe(404);
+    const fresh = await post(
+      '/jobs',
+      other.api_key,
+      { connection_id: sibling.id, access_token: sibling.token },
+      randomUUID(),
+    );
+    expect(fresh.statusCode).toBe(202);
+    await runPlatformJobOnce(sql, runtime);
+    expect(await sql`SELECT state FROM platform_jobs WHERE id=${fresh.json().id}`).toMatchObject([
+      { state: 'succeeded' },
+    ]);
+  });
+
   it('keeps job replay protection until grant, charge and research cleanup finish', async () => {
     const c = await connected(8);
     const scope = org.organization_id;
