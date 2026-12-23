@@ -242,6 +242,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 22 December 2026 · 7cc3de8 · [Local archive expiry](retention.md#local-archive-expiry) passed. Hosted and independent copies remain open.
   - Partial · Codex · 23 December 2026 · 30b8d15 · [GitHub receipts](retention.md#github-receipts) separate content removal from evidence expiry. Action history remains open.
   - Partial · Codex · 23 December 2026 · 6263f84 · [Terminal GitHub actions](retention.md#terminal-github-actions) cover proposals, transitions and attempts after grant closure. Review records remain open.
+  - Partial · Codex · 23 December 2026 · 43e1c5e · [Terminal research jobs](retention.md#terminal-research-jobs) passed replay and evidence preservation checks.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.

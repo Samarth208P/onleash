@@ -131,6 +131,12 @@ Run [usage cleanup](#execution-charges) and [receipt cleanup](#github-receipts) 
 
 The batch skips locked grants and actions, leases, missing terminal transitions, unresolved outcomes and operations with charges, receipts or reviews. The proposal, transitions and attempts must all be at least 720 hours old. Attempts and transitions are deleted before the proposal in the same transaction. Run [decision maintenance](#standalone-decisions) afterwards. The [database fixture](../apps/api/test/platform-workflows.test.ts) checks dependency order, isolation and repeat runs. Reviewed actions and open grants remain separate work.
 
+## Terminal research jobs
+
+Run [usage cleanup](#execution-charges) and [research cleanup](#research-result-maintenance) before [job maintenance](../apps/api/src/job-retention.ts). Preview one owner's agent in one workspace. Clear both holds before applying. The [closed grant checks](../apps/api/src/retention-grant.ts) are shared with action and decision maintenance. Creation and completion must both be at least 720 hours old. Only succeeded, failed and cancelled jobs with no lease, results, evidence or charges qualify. Locked jobs and grants are skipped.
+
+The [database fixture](../apps/api/test/platform-workflows.test.ts) verifies a replay while the grant is active, refusal after revocation and cleanup, preservation of pending work and separate expiry of research evidence. Decisions remain for [decision maintenance](#standalone-decisions).
+
 ## Local archive expiry
 
 The [backup command](local-operations.md#local-backup-expiry) enforces the seven-day window for new local archives. On 22 December 2026, the ledger 0037 rehearsal passed capture, scratch restore, stored verification and preview with a temporary home directory. The [expiry fixture](../apps/api/test/backup-expiry.test.ts) exercised 167 and 168 hours, future and missing timestamps, altered data, shared keys, renamed pairs, preview and explicit deletion. No owner backups were expired. Scheduling, independent copies, legacy age review and hosted expiry remain open.
