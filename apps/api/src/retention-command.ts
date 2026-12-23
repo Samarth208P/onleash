@@ -11,7 +11,11 @@ import { dispatchRetention } from './dispatch-retention.js';
 import { jobRetention } from './job-retention.js';
 import { profileRetention } from './profile-retention.js';
 import { participantGithubRetention } from './participant-github-retention.js';
-import { approvalSetupRetention, qualificationRetention } from './qualification-retention.js';
+import {
+  approvalSetupRetention,
+  consentRetention,
+  qualificationRetention,
+} from './qualification-retention.js';
 import { receiptRetention } from './receipt-retention.js';
 import { recoveryRetention } from './recovery-retention.js';
 import { researchRetention } from './research-retention.js';
@@ -25,6 +29,7 @@ const workspaceJobs = {
   archives: archiveRetention,
   bindings: bindingRetention,
   checks: checkHistoryRetention,
+  consents: consentRetention,
   events: eventRetention,
   usage: usageRetention,
   team: teamRetention,
@@ -55,6 +60,7 @@ const scope = z.union([
       'participant-github',
       'bindings',
       'checks',
+      'consents',
       'events',
       'usage',
       'team',
