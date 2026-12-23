@@ -250,6 +250,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · db0a716 · [Disabled agent profiles](retention.md#disabled-agent-profiles) clear personal fields after 14 days while preserving replay protection.
   - Partial · Codex · 23 December 2026 · a819197 · [GitHub binding cleanup](retention.md#github-binding-cleanup) covers archived workspaces and preserves proposal references.
   - Partial · Codex · 23 December 2026 · f7c9314 · [Archived settings](retention.md#archived-workspace-settings) preserve owner access and protect outstanding references.
+  - Partial · Codex · 23 December 2026 · 15c6507 · [Participant GitHub records](retention.md#participant-github-records) passed expiry, isolation and rollback checks.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.

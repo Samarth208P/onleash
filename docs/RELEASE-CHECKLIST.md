@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+23 December 2026 · Codex · SEC-010. [Participant GitHub cleanup](retention.md#participant-github-records) at 15c6507 passed local rollback and expiry checks.
+
 23 December 2026 · Codex · SEC-010. [Archive cleanup](retention.md#archived-workspace-settings) at f7c9314 preserved owner history and the second workspace.
 
 23 December 2026 · Codex · SEC-010. [Binding cleanup](retention.md#github-binding-cleanup) at a819197 passed local archive and expiry checks. No live installation changed.
