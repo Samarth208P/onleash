@@ -15,6 +15,7 @@ import {
   approvalHistoryRetention,
   approvalSetupRetention,
   consentRetention,
+  finalReportRetention,
   qualificationRetention,
 } from './qualification-retention.js';
 import { receiptRetention } from './receipt-retention.js';
@@ -31,6 +32,7 @@ const workspaceJobs = {
   archives: archiveRetention,
   bindings: bindingRetention,
   checks: checkHistoryRetention,
+  'final-reports': finalReportRetention,
   consents: consentRetention,
   events: eventRetention,
   usage: usageRetention,
@@ -63,6 +65,7 @@ const scope = z.union([
       'participant-github',
       'bindings',
       'checks',
+      'final-reports',
       'consents',
       'events',
       'usage',

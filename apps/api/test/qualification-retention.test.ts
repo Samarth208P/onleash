@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { connectDatabase, createOrganization, migrate, type Database } from '../src/database.js';
+import {
+  connectDatabase,
+  createOrganization,
+  migrate,
+  requestView,
+  type RequestRow,
+  type Database,
+} from '../src/database.js';
 import { qualificationRetention } from '../src/qualification-retention.js';
 import { checkHistoryRetention } from '../src/check-history-retention.js';
 import { retentionCommand } from '../src/retention-command.js';
+import { checkOutcomeSchema } from '@leash/shared';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -135,6 +143,85 @@ describe.skipIf(!url)('Qualification step retention', () => {
     expect(
       await sql`SELECT request_id FROM consent_records WHERE request_id IN ${sql([foreign, recent, withdrawn, queued, approval, active])}`,
     ).toHaveLength(6);
+  });
+
+  it('retires final evidence without exposing previous results or resetting a check to pending', async () => {
+    const workspace = (await createOrganization(sql, 'Reports')).organization_id;
+    async function report(org: string = workspace, hours = 721) {
+      const id = await seed(org, hours);
+      await sql`DELETE FROM steps WHERE request_id=${id}`;
+      await sql`UPDATE agent_requests SET input='{"checks":["runtime","sample_task"],"reference":"fixture"}',
+        deadline=now()-interval '721 hours', setup_expires_at=now()-interval '800 hours' WHERE id=${id}`;
+      await sql`UPDATE check_runs SET result='{"signature":"private"}' WHERE request_id=${id}`;
+      await sql`INSERT INTO check_outcomes SELECT latest_run_id,'runtime','{"result":"reachable","detail":{"url":"private"}}'
+        FROM agent_requests WHERE id=${id}`;
+      await sql`INSERT INTO participant_checks VALUES (${id},'operator_consent','{"result":"verified"}')`;
+      return id;
+    }
+    const eligible = await report();
+    const prior = randomUUID();
+    await sql`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash,state,created_at,completed_at)
+      VALUES (${prior},${eligible},'[]','early','early','completed',now()-interval '801 hours',now()-interval '800 hours')`;
+    await sql`INSERT INTO check_outcomes VALUES (${prior},'sample_task','{"result":"passed","detail":{"value":"private"}}')`;
+    const pending = await report();
+    const approval = await report();
+    const unsettled = await report();
+    await sql`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash)
+      VALUES (${randomUUID()},${pending},'[]','active','active')`;
+    await sql`INSERT INTO steps(request_id,name,data) VALUES (${approval},'approved-observation:publication','{}')`;
+    await sql`INSERT INTO outbox(id,request_id,run_id,url,envelope,state)
+      SELECT ${randomUUID()},id,latest_run_id,'https://example.org','{}','dead' FROM agent_requests WHERE id=${unsettled}`;
+    const withdrawn = await report();
+    await sql`INSERT INTO consent_records(request_id,organization_id,operator,statement_sha256,signature,verified_at,expires_at,revoked_at)
+      VALUES (${withdrawn},${workspace},'0x'||repeat('a',40),repeat('b',64),'fixture',now()-interval '810 hours',now()-interval '721 hours',now()-interval '750 hours')`;
+    const keep = [
+      pending,
+      approval,
+      unsettled,
+      withdrawn,
+      await report(other),
+      await report(workspace, 719),
+    ];
+    const args = ['final-reports', workspace];
+    const apply = [...args, '--apply', '--workspace-cleared'];
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, runs: 2 });
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow('Usage');
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM agent_requests WHERE id=${eligible} FOR UPDATE`;
+      expect(await retentionCommand(sql, apply)).toEqual({ applied: true, runs: 0 });
+    });
+    // Force the final write to fail after the markers and participant deletion.
+    await sql`ALTER TABLE check_runs ADD CONSTRAINT fixture_keep_result CHECK (result IS NOT NULL) NOT VALID`;
+    try {
+      await expect(retentionCommand(sql, apply)).rejects.toMatchObject({ code: '23514' });
+      expect(
+        await sql`SELECT request_id FROM participant_checks WHERE request_id=${eligible}`,
+      ).toHaveLength(1);
+      expect(
+        await sql`SELECT run_id FROM check_outcomes WHERE run_id=${prior} AND outcome->>'result'='passed'`,
+      ).toHaveLength(1);
+    } finally {
+      await sql`ALTER TABLE check_runs DROP CONSTRAINT fixture_keep_result`;
+    }
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, runs: 2 });
+    expect(await retentionCommand(sql, apply)).toEqual({ applied: true, runs: 0 });
+    const [request] = await sql<RequestRow[]>`SELECT * FROM agent_requests WHERE id=${eligible}`;
+    const view = await requestView(sql, request!);
+    for (const check of [view.checks.runtime, view.checks.sample_task])
+      expect(checkOutcomeSchema.parse(check)).toEqual({
+        result: 'unavailable',
+        method: 'retention_expired',
+        observed_at: expect.any(String),
+      });
+    expect(await sql`SELECT * FROM participant_checks WHERE request_id=${eligible}`).toHaveLength(
+      0,
+    );
+    expect(
+      await sql`SELECT id FROM check_runs WHERE request_id=${eligible} AND result IS NULL`,
+    ).toHaveLength(2);
+    expect(
+      await sql`SELECT id FROM check_runs WHERE request_id IN ${sql(keep)} AND result IS NOT NULL`,
+    ).toHaveLength(keep.length);
   });
 
   it('removes obsolete results without losing carried checks or delivery evidence', async () => {

@@ -35,7 +35,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, final-reports, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -71,7 +71,7 @@ Each batch considers up to 100 finished result payloads and 100 expired evidence
 
 Run `webhook-targets` after `deliveries` to clear the optional destination from the original request. The workspace batch waits until the deadline, setup expiry and every completed or failed run are at least 336 hours old. Provisioning requests, active or undated runs and any delivery without a settled, expired marker prevent cleanup. Requests that never produced a delivery can still qualify. The original scope digest and idempotency key remain available for consent verification and replay handling.
 
-The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify old and fresh records, a locked candidate, another workspace, held records, repeat execution and foreign-key preservation. The [migration fixture](../apps/api/test/migrations.test.ts) verifies the historical acknowledgement backfill and a new successful state transition. The source report, request metadata, unresolved deliveries, evidence expiry and backup expiry still need separate cleanup. This maintenance is not currently scheduled or exposed to API callers.
+The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify old and fresh records, a locked candidate, another workspace, held records, repeat execution and foreign-key preservation. The [migration fixture](../apps/api/test/migrations.test.ts) verifies the historical acknowledgement backfill and a new successful state transition. The [source report](#final-qualification-reports) has its own maintenance pass. Request metadata, unresolved deliveries and backups need separate review. This maintenance is not currently scheduled or exposed to API callers.
 
 ## Expired participant proofs and rate windows
 
@@ -152,7 +152,7 @@ The second pass removed no additional grants or events. The expired credential c
 
 ## Verification status
 
-The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. Disposable PostgreSQL fixtures exercise bounded maintenance, foreign-key safety, tenant isolation, hold behavior and repeat execution. Local archive expiry is tested separately. Hosted backup expiry, recurring suppression reviews, unresolved cases and final qualification evidence still need verification. No hosted maintenance schedule is enabled.
+The [worker cleanup](../apps/api/src/database.ts) already removes selected expired authentication records after a one-hour grace period and clears old rate buckets in batches. Runtime permissions protect append-only evidence. Disposable PostgreSQL fixtures exercise bounded maintenance, foreign-key safety, tenant isolation, hold behavior and repeat execution. Local archive expiry is tested separately. Hosted backup expiry, recurring suppression reviews, unresolved cases and retention of request metadata still need verification. No hosted maintenance schedule is enabled.
 
 ## Disabled agent profiles
 
@@ -233,6 +233,14 @@ Run `events` last. A workspace event must be closed or expired for 336 hours and
 Use the workspace `checks` command for [older qualification runs](../apps/api/src/check-history-retention.ts). It clears the prior signed result after 720 hours when a newer completed run is current and no checks are active. If the prior run has a delivery, it must have been delivered at least 720 hours ago and its payload must have expired. An unresolved delivery protects its run.
 
 Each observation remains until a strictly newer completed run has the same check name. This preserves partial refreshes and ties. The [database fixture](../apps/api/test/qualification-retention.test.ts) covers delayed replacement, current results, delivery failures, another workspace, locked requests and reruns. Run IDs and idempotency records remain intact.
+
+## Final qualification reports
+
+Run `final-reports` after delivery, approval and consent cleanup. [Maintenance](../apps/api/src/qualification-retention.ts) requires a completed request and latest run. The request deadline, setup expiry, all terminal runs and all delivered acknowledgements must be at least 720 hours old. Pending or undated work, unexpired delivery content, consent records including withdrawals, and approval records prevent cleanup.
+
+Each batch counts runs. It clears the signed report and replaces check outcomes with `unavailable`, method `retention_expired` and the UTC run completion time. These markers prevent older successes from resurfacing and keep expired checks distinct from pending work. The latest run also clears duplicate participant checks. Request metadata, agent registration, run IDs and replay keys remain. Repeat until the preview is empty and recheck skipped locks.
+
+The [fixture](../apps/api/test/qualification-retention.test.ts) reads the resulting request through the application and validates the markers against the shared schema. A forced failure on the final write rolls back both marker creation and participant cleanup.
 
 ## Local archive expiry
 
