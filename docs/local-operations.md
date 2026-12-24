@@ -45,7 +45,7 @@ New archives include the original creation time and the backup identifier inside
 node scripts/docker-restore-check.mjs expire BACKUP_ID
 ```
 
-Only after checking holds, inventory and independent recovery coverage, repeat the command with `--apply` to delete that expired pair permanently. It removes the per-archive key first. If file removal fails, confirm the state of both files before recording completion. No other copy is removed. The command rejects linked files and mismatched identities. A legacy archive has no authenticated date. Check its original capture record independently before any restoration or manual retirement. Never infer age from the date a file was copied.
+Only after checking holds, inventory and independent recovery coverage, repeat the command with `--apply` to delete that expired pair permanently. It removes the per-archive key first. If file removal fails, confirm the state of both files before recording completion. No other copy is removed. The command rejects linked files and mismatched identities. A legacy envelope lacks a bound identifier and creation time. Compare [dump header evidence](retention.md#legacy-capture-review) with the original capture record before any restoration or manual retirement. Never infer age from the date a file was copied.
 
 The default Compose project is `onleash-owner`. For a disposable rehearsal set `ONLEASH_RESTORE_PROJECT=onleash-rehearsal` and use an isolated home directory for the trial. Both projects use the same per-user backup locations by default. This command does not schedule backups or inspect hosted storage.
 
@@ -59,7 +59,7 @@ Read `GET /v1/platform/agents/{id}/audit` with an optional `before` cursor from 
 
 Use only a dedicated private repository named `onleash-local-fixture` with issue number 1 in the personal account. Start the local registration helper with `node scripts/github-local.mjs YOUR_LOGIN` and open http://127.0.0.1:3199. It listens for 30 minutes. Register the private app and install it on **Only select repositories**, choosing the fixture alone. It requests issue access for the approved-comment flow. Verification uses a read token and does not post comments.
 
-Start the local stack with all bundled migrations through 0041 and actions disabled first. For an existing fixture, revisit the helper and verify the installation again. Legacy environment IDs do not activate a binding. On successful verification, the helper records the binding in the local Compose database for the fixture organization and writes ignored files `.leash/github-local.json`, `.leash/fixture-org.json` and `.env.github-local`. Treat them as secrets. To activate the configured app, stop the worker first and run the following from this checkout.
+Start the local stack with all bundled migrations through 0042 and actions disabled first. For an existing fixture, revisit the helper and verify the installation again. Legacy environment IDs do not activate a binding. On successful verification, the helper records the binding in the local Compose database for the fixture organization and writes ignored files `.leash/github-local.json`, `.leash/fixture-org.json` and `.env.github-local`. Treat them as secrets. To activate the configured app, stop the worker first and run the following from this checkout.
 
 ```sh
 docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml stop worker

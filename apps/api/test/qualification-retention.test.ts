@@ -5,6 +5,7 @@ import {
   createOrganization,
   migrate,
   requestView,
+  sha256,
   type RequestRow,
   type Database,
 } from '../src/database.js';
@@ -58,9 +59,19 @@ describe.skipIf(!url)('Qualification step retention', () => {
     });
     expect(await apply()).toEqual({ applied: true, requests: 1 });
     expect(await apply()).toEqual({ applied: true, requests: 0 });
-    expect(await sql`SELECT input,input_hash FROM agent_requests WHERE id=${target}`).toEqual([
-      { input: null, input_hash: 'hash' },
+    expect(
+      await sql`SELECT input,input_hash,idempotency_key,key_digest FROM agent_requests WHERE id=${target}`,
+    ).toEqual([
+      {
+        input: null,
+        input_hash: 'hash',
+        idempotency_key: null,
+        key_digest: sha256(workspace + ':' + target),
+      },
     ]);
+    await expect(
+      sql`UPDATE agent_requests SET key_digest='changed' WHERE id=${target}`,
+    ).rejects.toThrow();
     expect(
       await sql`SELECT id FROM agent_requests WHERE id IN ${sql(protectedIds)} AND input IS NOT NULL`,
     ).toHaveLength(3);

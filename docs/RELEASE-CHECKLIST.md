@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+24 December 2026 · Codex · SEC-010 at 4b36fcb. [Header review](retention.md#legacy-capture-review) dated all six legacy dumps. One exceeded seven days. Hold review, independent recovery and hosted expiry remain open.
+
 24 December 2026 · Codex · def76fa. The combined application passed 673 tests across 80 files. The one skipped live GitHub read test passed separately against the selected private fixture. The [ledger 0041 rollback drill](tenant-isolation.md#ledger-0041-rehearsal) at da6220c passed upgrades from 11 and 15 and rejected a stale candidate. [Local backup checks](retention.md#local-archive-expiry) leave six undated legacy pairs for review.
 
 24 December 2026 · Codex · SEC-010. Account closure at a399150 passed 115 tests. Migration 0041 at c306225 passed 108 tests across recovery, controls, migrations and grants. Each run skipped the external read fixture. [Suspension history](retention.md#workspace-suspensions) retains the latest decision.
@@ -74,6 +76,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 22 December 2026 · Codex · GH-010, AGENT-003 and INT-003 passed the [live read and stdio trial](local-operations.md#isolated-github-and-mcp-read-trial) at ff624d1. One selected private repository, no provider writes. Independent installation revocation remains open.
 
 22 December 2026 · Codex · AUTH-010. At 89eff2a, 105 tests across six suites passed including [account closure](account-recovery.md#closure-and-replay-checks), pending proof denial and expiry. At bc7fada, [issuance tests](account-recovery.md#revocation-during-issuance) passed four revocation races and a concurrent pairing replay on disposable PostgreSQL. Hosted enforcement remains open.
+
+24 December 2026 · Codex · SEC-010 at 638c25a passed populated upgrades from 0011 and 0015 to 0042 and an isolated 0041 request upgrade. The older writer cannot use the new conflict target. Verify a matching restore before any cutover.
 
 24 December 2026 · Codex · SEC-017 at ad8e8f6 preserved malformed archive pairs and passed a scratch restore. Six legacy pairs still need capture evidence under SEC-010.
 

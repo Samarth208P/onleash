@@ -422,6 +422,7 @@ export function buildApp(options: AppOptions) {
       'qualification.manage',
     );
     const key = idempotencySchema.parse(request.headers['idempotency-key']);
+    const keyDigest = sha256(orgId + ':' + key);
     const input = createRequestSchema.parse(request.body);
     const hash = sha256(JSON.stringify(input));
     // Replay lookup precedes time validation so a successful create can be retried after its deadline.
@@ -433,7 +434,7 @@ export function buildApp(options: AppOptions) {
         await sql<
           Replay[]
         >`SELECT id,organization_id,input_hash,setup_expires_at,input IS NULL AS expired
-        FROM agent_requests WHERE organization_id = ${orgId} AND idempotency_key = ${key}`
+        FROM agent_requests WHERE organization_id = ${orgId} AND key_digest = ${keyDigest}`
       )[0];
     let row = await lookup();
     let created = false;
@@ -452,7 +453,7 @@ export function buildApp(options: AppOptions) {
       const expiry = new Date(Math.min(deadline, Date.now() + 3600_000));
       const inserted =
         await sql`INSERT INTO agent_requests(id, organization_id, input, state, idempotency_key, input_hash, setup_token_hash, setup_expires_at, deadline)
-        VALUES (${id}, ${orgId}, ${sql.json(jsonValue(input))}, 'participant_action_required', ${key}, ${hash}, ${sha256(tokenFor(id))}, ${expiry}, ${new Date(deadline)}) ON CONFLICT(organization_id, idempotency_key) DO NOTHING RETURNING id`;
+        VALUES (${id}, ${orgId}, ${sql.json(jsonValue(input))}, 'participant_action_required', ${key}, ${hash}, ${sha256(tokenFor(id))}, ${expiry}, ${new Date(deadline)}) ON CONFLICT(organization_id, key_digest) DO NOTHING RETURNING id`;
       created = inserted.length === 1;
       row = await lookup();
     }

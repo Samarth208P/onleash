@@ -82,7 +82,7 @@ describe.skipIf(!url)('Delivered webhook retention', () => {
     expect(await retentionCommand(sql, apply)).toEqual({ applied: true, targets: 0 });
     expect(
       await sql`SELECT input,input_hash,idempotency_key FROM agent_requests WHERE id=${eligible}`,
-    ).toEqual([{ input: { reference: 'keep' }, input_hash: 'input', idempotency_key: eligible }]);
+    ).toEqual([{ input: { reference: 'keep' }, input_hash: 'input', idempotency_key: null }]);
     expect(
       await sql`SELECT id FROM agent_requests WHERE (organization_id=${workspace} OR id=${foreign})
       AND input ? 'webhook_url'`,

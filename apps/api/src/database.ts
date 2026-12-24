@@ -120,6 +120,7 @@ const migrationFiles = [
   '0039_retired_keys.sql',
   '0040_request_content.sql',
   '0041_control_history.sql',
+  '0042_request_keys.sql',
 ] as const;
 interface BundledMigration {
   version: number;
