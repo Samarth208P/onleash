@@ -3,7 +3,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import process from 'node:process';
 
 // Supplied on stdin by tenant-drill.mjs, relative to the image working directory.
-const [phase, start] = process.argv.slice(2);
+const [phase, start, expectedLedger] = process.argv.slice(2);
 assert.equal(process.argv[1], '-');
 const { connectDatabase, bundledMigrations, migrate, sha256 } =
   await import('./apps/api/dist/database.js');
@@ -19,10 +19,7 @@ const sql = connectDatabase(
     '@127.0.0.1:5432/postgres',
 );
 const token = 'X'.repeat(43);
-const snapshot = async () =>
-  sha256(
-    JSON.stringify(
-      await sql`
+const snapshot = async () => sql`
  SELECT (SELECT jsonb_agg(a ORDER BY id) FROM platform_agents a) agents,
  (SELECT jsonb_agg(c ORDER BY id) FROM platform_connections c) grants,
  (SELECT jsonb_agg(d ORDER BY id) FROM platform_decisions d) decisions,
@@ -30,14 +27,21 @@ const snapshot = async () =>
  (SELECT jsonb_agg(j ORDER BY id) FROM platform_jobs j) jobs,
  (SELECT jsonb_agg(t ORDER BY id) FROM platform_action_transitions t) transitions,
  (SELECT jsonb_agg(r ORDER BY action_id) FROM platform_action_receipts r) receipts,
- (SELECT jsonb_agg(b ORDER BY id) FROM outbox b) deliveries,
+ -- Older ledgers lack retry and completion fields. Add only missing
+ -- defaults so a retry, acknowledgement or expiry still fails the drill.
+ (SELECT jsonb_agg(jsonb_build_object('delivered_at',NULL,'content_expired_at',NULL,
+   'retried_at',NULL,'retry_attempt',NULL,'retry_expires_at',NULL)
+   || to_jsonb(b) ORDER BY id) FROM outbox b) deliveries,
  (SELECT jsonb_agg(o ORDER BY organization_id) FROM platform_organization_owners o) owners,
- (SELECT count(*) FROM platform_action_attempts) attempts`,
-    ),
-  );
+ (SELECT count(*) FROM platform_action_attempts) attempts`;
 try {
   if (upgrade) {
-    assert.equal(bundledMigrations().length, 30);
+    const checksums = bundledMigrations().map((migration) => migration.checksum);
+    assert.equal(
+      sha256(JSON.stringify(checksums)),
+      expectedLedger,
+      'Candidate ledger differs from checkout',
+    );
     await sql.begin(async (tx) => {
       await tx`CREATE TABLE leash_migrations(version integer PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz DEFAULT now())`;
       for (const m of bundledMigrations().slice(0, Number(start))) {
@@ -77,7 +81,14 @@ try {
     const before = await snapshot();
     await migrate(sql);
     await migrate(sql);
-    assert.equal(await snapshot(), before);
+    const after = await snapshot();
+    for (const name of Object.keys(before[0])) {
+      assert.equal(
+        sha256(JSON.stringify(after[0][name])),
+        sha256(JSON.stringify(before[0][name])),
+        'Upgrade changed ' + name,
+      );
+    }
     await sql.unsafe("CREATE ROLE reader LOGIN PASSWORD '" + sha256(password) + "'");
     await sql`GRANT SELECT ON ALL TABLES IN SCHEMA public TO reader`;
     await sql`GRANT INSERT,UPDATE ON rate_buckets TO reader`;
@@ -110,7 +121,7 @@ try {
       await app.close();
     }
   }
-  process.stdout.write(await snapshot());
+  process.stdout.write(sha256(JSON.stringify(await snapshot())));
 } finally {
   await sql.end();
 }

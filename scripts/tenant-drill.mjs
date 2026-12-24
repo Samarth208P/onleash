@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
@@ -8,6 +8,19 @@ import { URL } from 'node:url';
 // Never join Compose or accept DATABASE_URL. Only a temporary loopback network.
 const previous = process.argv[2] ?? 'onleash-owner:rollback-0015-f75e8cf6';
 const candidate = process.argv[3] ?? 'onleash-owner:local';
+// Derive the expected ledger from this checkout independently of the image.
+const directory = new URL('../apps/api/migrations/', import.meta.url);
+const files = readdirSync(directory)
+  .filter((name) => name.endsWith('.sql'))
+  .sort();
+if (!files.length) throw Error('Missing migration files');
+const checksums = files.map((name, index) => {
+  if (!name.startsWith(String(index + 1).padStart(4, '0') + '_'))
+    throw Error('Unexpected migration order');
+  const sql = readFileSync(new URL(name, directory), 'utf8').replace(/\r\n/g, '\n');
+  return createHash('sha256').update(sql).digest('hex');
+});
+const ledger = createHash('sha256').update(JSON.stringify(checksums)).digest('hex');
 const postgres =
   'postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325';
 const password = randomBytes(32).toString('hex');
@@ -31,6 +44,7 @@ docker(
     'FROM ' + candidate + ' AS release',
     'FROM ' + previous,
     'COPY --from=release /workspace/apps/api/dist/database.js /workspace/apps/api/dist/database.js',
+    'COPY --from=release /workspace/apps/api/dist/retention-options.js /workspace/apps/api/dist/retention-options.js',
     'COPY --from=release /workspace/apps/api/migrations/ /workspace/apps/api/migrations/',
     '',
   ].join('\n'),
@@ -77,6 +91,7 @@ try {
             '-',
             phase,
             String(version),
+            ledger,
           ],
           fixture,
         );
@@ -93,7 +108,9 @@ try {
       process.stdout.write(
         'Schema ' +
           version +
-          ' to 30 passed. Previous build rejected, compatible reader and candidate matched. Dispatch stayed off.\n',
+          ' to ' +
+          files.length +
+          ' passed. Previous build rejected, compatible reader and candidate matched. Dispatch stayed off.\n',
       );
     } finally {
       docker(['rm', '-f', db]);
