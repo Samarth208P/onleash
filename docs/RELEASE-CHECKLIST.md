@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+24 December 2026 · Codex · SEC-010. [Request expiry](retention.md#request-content) at b78b2a6 passed 72 API, retention, privilege and migration tests. Deploy compatible readers before clearing any payload.
+
 24 December 2026 · Codex · SEC-010. [Retired key cleanup](retention.md#retired-agent-keys) at 3761fa1 passed 42 migration and platform tests plus two privilege tests on disposable PostgreSQL. Rehearse the backfill before hosted rollout.
 
 23 December 2026 · Codex · SEC-010. [Account suppression review](retention.md#account-suppression-review) at 932e543 passed account isolation, age boundary, repeat and write refusal checks.

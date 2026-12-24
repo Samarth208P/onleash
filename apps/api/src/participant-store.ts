@@ -112,6 +112,10 @@ export function sqlParticipantStore(sql: Database): ParticipantStore {
         : null;
     },
     getRequest: async (requestId) =>
-      (await sql<RequestRow[]>`SELECT * FROM agent_requests WHERE id = ${requestId}`)[0] ?? null,
+      (
+        await sql<
+          RequestRow[]
+        >`SELECT * FROM agent_requests WHERE id = ${requestId} AND input IS NOT NULL`
+      )[0] ?? null,
   };
 }

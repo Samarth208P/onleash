@@ -35,6 +35,38 @@ describe.skipIf(!url)('Qualification step retention', () => {
     }
   });
 
+  it('expires abandoned input in its workspace after 14 days without reviving a request', async () => {
+    const workspace = (await createOrganization(sql, 'Abandoned')).organization_id;
+    const create = async (org: string, age: number, state = 'participant_action_required') => {
+      const id = randomUUID();
+      await sql`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+        VALUES (${id},${org},'{"reference":"private"}',${state},${id},'hash',${id},now()-interval '400 hours',now()-${age}*interval '1 hour')`;
+      return id;
+    };
+    const target = await create(workspace, 336);
+    const protectedIds = [
+      await create(other, 400),
+      await create(workspace, 335),
+      await create(workspace, 400, 'provisioning'),
+    ];
+    const args = ['request-content', workspace];
+    const apply = () => retentionCommand(sql, [...args, '--apply', '--workspace-cleared']);
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, requests: 1 });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM agent_requests WHERE id=${target} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, requests: 0 });
+    });
+    expect(await apply()).toEqual({ applied: true, requests: 1 });
+    expect(await apply()).toEqual({ applied: true, requests: 0 });
+    expect(await sql`SELECT input,input_hash FROM agent_requests WHERE id=${target}`).toEqual([
+      { input: null, input_hash: 'hash' },
+    ]);
+    expect(
+      await sql`SELECT id FROM agent_requests WHERE id IN ${sql(protectedIds)} AND input IS NOT NULL`,
+    ).toHaveLength(3);
+    await expect(sql`UPDATE agent_requests SET input='{}' WHERE id=${target}`).rejects.toThrow();
+  });
+
   async function seed(org: string, hours: number, state = 'completed', registered = true) {
     const request = randomUUID(),
       run = randomUUID();

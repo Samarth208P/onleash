@@ -2,6 +2,34 @@ import type { TransactionSql } from 'postgres';
 import type { Database } from './database.js';
 import { retentionOptions, type RetentionOptions } from './retention-options.js';
 
+// A request that never ran still contains a repository, roster and callback.
+// Keep the idempotency record after removing the original submission.
+export async function requestContentRetention(
+  sql: Database,
+  organization: string,
+  options: RetentionOptions = {},
+) {
+  const { apply, batch } = retentionOptions(options, 'Workspace');
+  return sql.begin(async (tx) => {
+    const rows = await tx<{ id: string }[]>`SELECT r.id FROM agent_requests r
+      WHERE r.organization_id=${organization} AND r.input IS NOT NULL AND r.state<>'provisioning'
+        AND greatest(r.deadline,r.setup_expires_at)<=now()-interval '336 hours'
+        AND NOT EXISTS (SELECT FROM check_runs c WHERE c.request_id=r.id
+          AND (c.state NOT IN ('completed','failed') OR c.completed_at IS NULL
+            OR c.completed_at>now()-interval '336 hours' OR c.result IS NOT NULL))
+        AND NOT EXISTS (SELECT FROM outbox b WHERE b.request_id=r.id
+          AND (b.state<>'delivered' OR b.content_expired_at IS NULL))
+        AND NOT EXISTS (SELECT FROM consent_records c WHERE c.request_id=r.id)
+        AND NOT EXISTS (SELECT FROM steps s WHERE s.request_id=r.id
+          AND (s.name LIKE 'approval:%' OR s.name LIKE 'approved-observation:%'))
+      ORDER BY r.deadline,r.id LIMIT ${batch} ${apply ? tx`FOR UPDATE OF r SKIP LOCKED` : tx``}`;
+    if (apply && rows.length)
+      await tx`UPDATE agent_requests SET input=NULL WHERE organization_id=${organization}
+        AND id IN ${tx(rows.map((row) => row.id))}`;
+    return { applied: apply, requests: rows.length };
+  });
+}
+
 function settledHistory(tx: TransactionSql) {
   return tx`
         AND NOT EXISTS (SELECT FROM check_runs q WHERE q.request_id=r.id
