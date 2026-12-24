@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { it, expect } from 'vitest';
 import { connectDatabase, migrate, pruneExpired } from '../src/database.js';
+import { checkStagingPrivileges } from '../src/staging-binding.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const local = url && ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
@@ -212,6 +213,11 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
         for (const role of [api, worker]) {
           await tx`SET LOCAL ROLE ${tx(role)}`;
           await tx`SELECT version FROM leash_migrations`;
+          const service = role === api ? 'api' : 'worker';
+          await checkStagingPrivileges(tx, service);
+          await expect(
+            checkStagingPrivileges(tx, service === 'api' ? 'worker' : 'api'),
+          ).rejects.toThrow('privileges');
           expect(
             (
               await tx`SELECT
