@@ -11,6 +11,25 @@ DECLARE
 BEGIN
   PERFORM set_config('onleash.fixture_action', proposal::text, true);
   INSERT INTO organizations(id,name,api_key_hash) VALUES (org,'Grant fixture',org::text);
+  -- Exercise the API's real conflict target, including a retry after the trigger
+  -- has removed the caller's key. Both dates are old enough for maintenance.
+  FOR attempt IN 1..2 LOOP
+    INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,
+      setup_token_hash,setup_expires_at,deadline)
+      VALUES (gen_random_uuid(),org,'{}','completed','fixture-key','fixture-hash',
+        gen_random_uuid()::text,now()-interval '15 days',now()-interval '15 days')
+      ON CONFLICT (organization_id,key_digest) DO NOTHING;
+    IF FOUND <> (attempt=1) THEN RAISE EXCEPTION 'Unexpected request replay'; END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT FROM agent_requests WHERE organization_id=org
+      AND idempotency_key IS NULL
+      AND key_digest=encode(sha256(convert_to(org::text || ':fixture-key','UTF8')),'hex'))
+  THEN RAISE EXCEPTION 'Missing request replay digest'; END IF;
+  BEGIN
+    UPDATE agent_requests SET input=NULL WHERE organization_id=org;
+    RAISE EXCEPTION 'API expired request content';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
   INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
     VALUES (agent,agent::text,'Synthetic','','https://example.invalid',agent::text);
   INSERT INTO platform_events(id,organization_id,input,expires_at)
@@ -34,6 +53,13 @@ DECLARE
   work platform_actions%ROWTYPE;
 BEGIN
   SELECT * INTO STRICT work FROM platform_actions WHERE id=proposal AND state='approved' FOR UPDATE;
+  UPDATE agent_requests SET state='action_required' WHERE organization_id=work.organization_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Missing request for worker'; END IF;
+  BEGIN
+    UPDATE agent_requests SET input=NULL WHERE organization_id=work.organization_id;
+    RAISE EXCEPTION 'Worker expired request content';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
     VALUES (work.organization_id,proposal,'read',now());
   INSERT INTO platform_action_attempts(id,action_id,kind) VALUES (gen_random_uuid(),proposal,'dispatch');
