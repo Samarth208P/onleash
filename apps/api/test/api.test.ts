@@ -668,6 +668,15 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
       ).statusCode,
     ).toBe(409);
     const stored = JSON.stringify(await sql`SELECT * FROM agent_requests`);
+    expect(stored).not.toContain(h['idempotency-key']);
+    const independent = await app.inject({
+      method: 'POST',
+      url: '/v1/agent-requests',
+      headers: { ...h, authorization: 'Bearer ' + other.api_key },
+      payload: body,
+    });
+    expect(independent.statusCode).toBe(201);
+    expect(await sql`SELECT DISTINCT key_digest FROM agent_requests`).toHaveLength(2);
     expect(stored).not.toContain(
       new URL(responses[0]!.json().setup_url).pathname.split('/').at(-1),
     );

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { requestContentRetention } from '../src/qualification-retention.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   assertMigrationReady,
@@ -16,11 +17,11 @@ describe('migration ledger compatibility', () => {
     { version: 2, checksum: 'b' },
   ];
 
-  it('ships 0001 through 0041 in order with stable checksums', () => {
+  it('ships 0001 through 0042 in order with stable checksums', () => {
     const migrations = bundledMigrations();
     expect(migrations.map((item) => item.version)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+      27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
     ]);
     expect(migrations.every((item) => /^[0-9a-f]{64}$/.test(item.checksum))).toBe(true);
     expect(bundledMigrations()).toBe(migrations);
@@ -52,6 +53,46 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
     await sql?.end({ timeout: 1 });
     await admin?.unsafe(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
     await admin?.end({ timeout: 1 });
+  });
+
+  it('preserves active and expired replay keys until a cleared batch removes the originals', async () => {
+    const upgrade = 'test_' + randomUUID().replaceAll('-', '');
+    await admin`CREATE SCHEMA ${admin(upgrade)}`;
+    const db = connectDatabase(databaseUrl!, upgrade);
+    const org = randomUUID();
+    try {
+      await db.begin(async (tx) => {
+        const migrations = bundledMigrations();
+        for (const m of migrations.slice(0, 41)) await tx.unsafe(m.migration);
+        await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (${org},'Test','test')`;
+        for (const key of ['active-key', 'expired-key']) {
+          await tx`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+            VALUES (gen_random_uuid(),${org},'{}','completed',${key},'hash',${key},now()-interval '15 days',now()-interval '15 days')`;
+        }
+        await tx`UPDATE agent_requests SET input=NULL WHERE idempotency_key='expired-key'`;
+        await tx.unsafe(migrations[41]!.migration);
+      });
+      const expected = ['active-key', 'expired-key'].map((key) => ({
+        idempotency_key: key,
+        key_digest: sha256(org + ':' + key),
+      }));
+      expect(
+        await db`SELECT idempotency_key,key_digest FROM agent_requests ORDER BY idempotency_key`,
+      ).toEqual(expected);
+      expect(await requestContentRetention(db, org)).toEqual({ applied: false, requests: 2 });
+      await expect(requestContentRetention(db, org, { mode: 'apply' })).rejects.toThrow('hold');
+      const apply = () =>
+        requestContentRetention(db, org, { mode: 'apply', hold: false, batch: 1 });
+      expect(await apply()).toEqual({ applied: true, requests: 1 });
+      expect(await apply()).toEqual({ applied: true, requests: 1 });
+      expect(await apply()).toEqual({ applied: true, requests: 0 });
+      expect(
+        await db`SELECT key_digest FROM agent_requests WHERE input IS NULL AND idempotency_key IS NULL ORDER BY setup_token_hash`,
+      ).toEqual(expected.map(({ key_digest }) => ({ key_digest })));
+    } finally {
+      await db.end();
+      await admin`DROP SCHEMA ${admin(upgrade)} CASCADE`;
+    }
   });
 
   it('backfills historical delivery acknowledgements without changing pending deliveries', async () => {

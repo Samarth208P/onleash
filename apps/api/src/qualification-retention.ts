@@ -12,7 +12,8 @@ export async function requestContentRetention(
   const { apply, batch } = retentionOptions(options, 'Workspace');
   return sql.begin(async (tx) => {
     const rows = await tx<{ id: string }[]>`SELECT r.id FROM agent_requests r
-      WHERE r.organization_id=${organization} AND r.input IS NOT NULL AND r.state<>'provisioning'
+      WHERE r.organization_id=${organization} AND (r.input IS NOT NULL OR r.idempotency_key IS NOT NULL)
+        AND r.state<>'provisioning'
         AND greatest(r.deadline,r.setup_expires_at)<=now()-interval '336 hours'
         AND NOT EXISTS (SELECT FROM check_runs c WHERE c.request_id=r.id
           AND (c.state NOT IN ('completed','failed') OR c.completed_at IS NULL
@@ -24,7 +25,7 @@ export async function requestContentRetention(
           AND (s.name LIKE 'approval:%' OR s.name LIKE 'approved-observation:%'))
       ORDER BY r.deadline,r.id LIMIT ${batch} ${apply ? tx`FOR UPDATE OF r SKIP LOCKED` : tx``}`;
     if (apply && rows.length)
-      await tx`UPDATE agent_requests SET input=NULL WHERE organization_id=${organization}
+      await tx`UPDATE agent_requests SET input=NULL,idempotency_key=NULL WHERE organization_id=${organization}
         AND id IN ${tx(rows.map((row) => row.id))}`;
     return { applied: apply, requests: rows.length };
   });
