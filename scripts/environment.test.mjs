@@ -125,6 +125,50 @@ test('process values override the same root key; explicit empty values disable r
   assert.equal(env.GITHUB_APP_CLIENT_SECRET, undefined);
 });
 
+test('renamed inputs preserve scope, caller precedence and explicit disabling', () => {
+  const file = {
+    ONLEASH_API_URL: 'https://root.example',
+    ONLEASH_SIGNING_KEY_FILE: 'keys/result.pem',
+    ONLEASH_RUNTIME_EXECUTOR_SEED: 'excluded',
+    ONLEASH_RUNTIME_PORT: '4141',
+    ONLEASH_MIGRATION_DATABASE_URL: 'postgres://fixture',
+    ONLEASH_MIGRATION_DATABASE_SCHEMA: 'fixture',
+  };
+  assert.deepEqual(serviceEnvironment('web', file, {}, repo), {
+    LEASH_API_URL: file.ONLEASH_API_URL,
+  });
+  assert.deepEqual(serviceEnvironment('web', file, { leash_api_url: '' }, repo), {});
+  assert.deepEqual(serviceEnvironment('web', values, { onleash_api_url: 'caller' }, repo), {
+    ...serviceEnvironment('web', values, {}, repo),
+    LEASH_API_URL: 'caller',
+  });
+  assert.deepEqual(serviceEnvironment('migration', file, {}, repo), {
+    DATABASE_URL: 'postgres://fixture',
+    DATABASE_SCHEMA: 'fixture',
+  });
+  assert.deepEqual(
+    serviceEnvironment('research', file, { onleash_runtime_executor_seed: 'excluded' }, repo),
+    { PORT: '4141' },
+  );
+  assert.equal(
+    serviceEnvironment('api', file, {}, repo).LEASH_SIGNING_KEY_FILE,
+    resolve(repo, 'keys/result.pem'),
+  );
+});
+
+test('conflicting prefixes fail without revealing values or enabling new scopes', () => {
+  const conflict = { LEASH_API_URL: 'first-value', ONLEASH_API_URL: 'second-value' };
+  for (const [root, env] of [
+    [conflict, {}],
+    [{}, conflict],
+  ]) {
+    assert.throws(() => serviceEnvironment('web', root, env, repo), {
+      message: 'Conflicting environment names for LEASH_API_URL',
+    });
+  }
+  assert.deepEqual(serviceEnvironment('api', {}, { LEASH_ACTIONS_ENABLED: 'true' }, repo), {});
+});
+
 test('Windows casing cannot bypass filtering and conflicting casing is rejected', () => {
   const env = serviceEnvironment(
     'research',
