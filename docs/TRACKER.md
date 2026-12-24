@@ -262,6 +262,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · 22d7f98 · [Signed report replay](retention.md#signed-report-replay-rehearsal) preserves the request ID and rejects changed input without sending another webhook.
   - Partial · Codex · 23 December 2026 · 932e543 · [Account suppression review](retention.md#account-suppression-review) flags aged restrictions and unexpected identity formats without returning identifiers.
   - Partial · Codex · 24 December 2026 · 3761fa1 · [Retired agent keys](retention.md#retired-agent-keys) passed populated upgrades, scoped expiry, runtime role restrictions and reuse checks on disposable PostgreSQL. Independent backup expiry remains open.
+  - Partial · Codex · 24 December 2026 · b78b2a6 · [Request content](retention.md#request-content) passed expiry, replay, hold, concurrency and runtime role checks. Hosted copies remain unverified.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.

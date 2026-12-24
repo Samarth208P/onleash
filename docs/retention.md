@@ -35,7 +35,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, final-reports, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, final-reports, request-content, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
@@ -277,6 +277,14 @@ On 23 December 2026 a disposable schema running the compiled API rejected premat
 6. `final-reports` cleared the signed result and replaced observations.
 
 The [API regression test](../apps/api/test/api.test.ts) covers a request without separate publication approvals. A test operator signs consent and the worker produces a signed report. A simulated receiver acknowledges delivery once. After cleanup the original input returns the same request, a changed destination returns HTTP 409, and a second delivery pass sends nothing. The request detail returns no signature and reports the expired runtime check as unavailable.
+
+## Request content
+
+After [migration 0040](../apps/api/migrations/0040_request_content.sql), preview `retention request-content <workspace-id>`. Apply only after checking holds, with `--apply --workspace-cleared`. Upgrade every reader before applying cleanup. Older versions assume every request has a payload.
+
+The [job](../apps/api/src/qualification-retention.ts) removes the submitted payload, including roster, reference, destination and repository. It waits 336 hours after the latest deadline, setup expiry or run completion. Provisioning, unresolved runs, pending delivery content, signed results, consent and approvals prevent removal. For completed requests run the delivery, consent, approval and final report jobs first. Report outstanding holds beyond the target window.
+
+The request ID, workspace, idempotency key and input digest remain. Once the payload expires, lists omit the request and detail reads return 404. An identical submission with the original key returns 410. Changed input still returns 409. Neither retry provisions an agent or sends another webhook. Withdrawal by request ID remains available.
 
 ## Local archive expiry
 
