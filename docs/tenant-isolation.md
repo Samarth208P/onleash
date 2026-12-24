@@ -32,8 +32,12 @@ The append-only guarantee concerns updates and deletes of existing decisions, re
 
 Retain the schema 15 image before rebuilding. The [drill](../scripts/tenant-drill.mjs) accepts a previous image tag and a candidate tag. With both present locally, run `node scripts/tenant-drill.mjs onleash-owner:rollback-0015-f75e8cf6 onleash-owner:local`. The pinned PostgreSQL image must be available to Docker. These tags are local artifacts.
 
-1. Build a temporary compatibility reader using the previous image's API with the candidate's database module and migration files. Preserve the exact ledger check.
+1. Build a temporary compatibility reader using the previous image's API with the candidate's database module, retention options and migration files. The fixture compares the image's ordered checksums to the SQL files in this checkout before seeding. Rebuild the candidate if the ledgers differ.
 2. Start disposable PostgreSQL with no external network or published port. The [fixture](../scripts/tenant-drill-fixture.mjs) runs on that container's loopback. It ignores the owner's database and provider credentials. No worker processes or providers are started.
 3. Seed versions 11 and 15 separately. Hash the owners, agents, grants, decisions, queued research, approved work, attempts, transitions, receipts and pending deliveries. Apply every remaining migration bundled with the candidate and replay migration startup.
 4. Verify candidate reads. Require the unmodified previous API to fail readiness. Switch to the compatible reader, verify owner membership, connections and receipt reads, then return to the candidate. Compare stored state after every phase. The reader can update rate counters only.
 5. Remove the temporary databases and compatibility image. Keep a separately tested application artifact for a real release. This exercise does not restore a live database, downgrade the ledger, test worker resumption or clear the hosted rollback gate.
+
+### Ledger 0041 rehearsal
+
+On 24 December 2026 the drill at da6220c passed both populated upgrades against the image built from eeefbc7, whose tree matched main at def76fa. The candidate and compatible reader returned matching data. The previous image failed readiness as expected. Pending deliveries inherited null retry and completion fields. A separate run rejected a stale ledger 0038 candidate before seeding.

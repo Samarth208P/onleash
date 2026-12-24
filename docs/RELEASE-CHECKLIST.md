@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+24 December 2026 · Codex · def76fa. The combined application passed 673 tests across 80 files. The one skipped live GitHub read test passed separately against the selected private fixture. The [ledger 0041 rollback drill](tenant-isolation.md#ledger-0041-rehearsal) at da6220c passed upgrades from 11 and 15 and rejected a stale candidate. [Local backup checks](retention.md#local-archive-expiry) leave six undated legacy pairs for review.
+
 24 December 2026 · Codex · SEC-010. Account closure at a399150 passed 115 tests. Migration 0041 at c306225 passed 108 tests across recovery, controls, migrations and grants. Each run skipped the external read fixture. [Suspension history](retention.md#workspace-suspensions) retains the latest decision.
 
 24 December 2026 · Codex · SEC-010. [Request expiry](retention.md#request-content) at b78b2a6 passed 72 API, retention, privilege and migration tests. Deploy compatible readers before clearing any payload.
