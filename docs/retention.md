@@ -35,7 +35,7 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, webhook-targets, research, qualification, dispatch, controls, events, checks, final-reports, request-content, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, webhook-targets, research, qualification, dispatch, controls, events, checks, final-reports, request-content, refresh-keys, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
 | agent, profiles, keys | account ID, agent ID | `--apply --agent-cleared` |
@@ -293,6 +293,18 @@ The [job](../apps/api/src/qualification-retention.ts) removes the submitted payl
 Stop request writers before upgrading. The backfill locks the table and replaces the unique constraint. Resume only with a writer that looks up and inserts against the new digest. An older reader passing a compatibility drill does not establish write compatibility. Restoring an earlier writer requires a verified matching database restore.
 
 The request ID, workspace, key digest and input digest remain. Once the payload expires, lists omit the request and detail reads return 404. An identical submission with the original key returns 410. Changed input still returns 409. Neither retry provisions an agent or sends another webhook. Withdrawal by request ID remains available.
+
+### Refresh keys
+
+Deploy all request writers together. New refreshes store a digest scoped to the request. The updated writer recognizes both existing raw keys and new digests while the request is available. Older writers cannot recognize the new format.
+
+After `request-content`, preview `retention refresh-keys <workspace-id>`. Once holds are cleared add `--apply --workspace-cleared`. Repeat until empty, checking for skipped locks. Each batch replaces refresh keys with run IDs prefixed by `expired:`. The job requires an expired parent payload, a terminal run completed at least 336 hours ago and no remaining signed result. Initial runs retain their marker. The request can no longer be refreshed.
+
+### Recovery copy inventory
+
+On 24 December 2026, local metadata showed six archive pairs, an empty prior restore directory and four project PostgreSQL volumes. Two volumes belonged to the running owner and rehearsal projects. One unused milestone volume reported zero bytes. A separate unattached volume reported 85.2 MB. Its purpose and contents are unverified. Preserve it pending owner review. Volume creation dates do not establish the age of database records or prove a backup exists.
+
+The linked historical Supabase project reported WAL-G enabled, point-in-time recovery disabled and a null backup list. This does not establish whether provider copies exist or when they expire. No hosted backup was downloaded or changed. Obtain provider retention and expiry evidence for each database, including staging. Off-device copies of archives and recovery keys remain unconfirmed.
 
 ### Legacy capture review
 

@@ -441,6 +441,33 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
       fetch.mockRestore();
     }
   });
+  it('replays refresh keys across the storage upgrade without retaining new caller keys', async () => {
+    adapters.verifyConsent = createAdapters({}, { sql }).verifyConsent!;
+    const created = await create(['operator_consent', 'runtime']);
+    await consent(created, privateKeyToAccount(generatePrivateKey()));
+    await runOnce(sql, adapters, signer);
+    const auth = headers();
+    const refresh = (checks = ['runtime']) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/agent-requests/${created.request_id}/refresh`,
+        headers: auth,
+        payload: { checks },
+      });
+    const [first, retry] = await Promise.all([refresh(), refresh()]);
+    expect([first.statusCode, retry.statusCode]).toEqual([202, 202]);
+    const run = first.json<{ run_id: string }>().run_id;
+    expect(retry.json().run_id).toBe(run);
+    expect((await refresh(['operator_consent'])).statusCode).toBe(409);
+    const [stored] = await sql`SELECT idempotency_key FROM check_runs WHERE id=${run}`;
+    expect(stored?.idempotency_key).toMatch(/^refresh-digest:[a-f0-9]{64}$/);
+    expect(stored?.idempotency_key).not.toContain(auth['idempotency-key']);
+
+    // Simulate an existing run recorded by a pre-upgrade writer.
+    await sql`UPDATE check_runs SET idempotency_key=${'refresh:' + auth['idempotency-key']} WHERE id=${run}`;
+    expect((await refresh()).json().run_id).toBe(run);
+    expect((await refresh(['operator_consent'])).statusCode).toBe(409);
+  });
   it('discloses only whether a matching signed result is current and consent remains active', async () => {
     const operator = privateKeyToAccount(generatePrivateKey());
     adapters.verifyConsent = createAdapters({}, { sql }).verifyConsent!;

@@ -19,6 +19,7 @@ import {
   consentRetention,
   finalReportRetention,
   requestContentRetention,
+  refreshKeyRetention,
   qualificationRetention,
 } from './qualification-retention.js';
 import { receiptRetention } from './receipt-retention.js';
@@ -37,6 +38,7 @@ const workspaceJobs = {
   checks: checkHistoryRetention,
   'final-reports': finalReportRetention,
   'request-content': requestContentRetention,
+  'refresh-keys': refreshKeyRetention,
   consents: consentRetention,
   controls: controlRetention,
   events: eventRetention,
@@ -60,37 +62,16 @@ const id = z
   .string()
   .uuid()
   .transform((value) => value.toLowerCase());
+// The same registered jobs drive argument validation and execution.
+function jobNames<T extends Record<string, unknown>>(jobs: T) {
+  const names = Object.keys(jobs);
+  if (!names.length) throw new Error('Empty retention job registry');
+  return names as [keyof T & string, ...(keyof T & string)[]];
+}
 const scope = z.union([
   z.tuple([z.literal('overview'), id]),
-  z.tuple([
-    z.enum([
-      'archives',
-      'approval-history',
-      'approval-setup',
-      'participant-github',
-      'bindings',
-      'checks',
-      'final-reports',
-      'request-content',
-      'consents',
-      'controls',
-      'events',
-      'usage',
-      'team',
-      'deliveries',
-      'webhook-targets',
-      'research',
-      'qualification',
-      'dispatch',
-    ]),
-    id,
-  ]),
-  z.tuple([
-    z.enum(['grants', 'actions', 'receipts', 'jobs', 'decisions', 'connections']),
-    id,
-    id,
-    id,
-  ]),
+  z.tuple([z.enum(jobNames(workspaceJobs)), id]),
+  z.tuple([z.enum(jobNames(scopedJobs)), id, id, id]),
   z.tuple([z.enum(['agent', 'profiles', 'keys']), id, id]),
   z.tuple([z.literal('recovery'), id]),
   z.tuple([z.literal('suppression-review'), id]),

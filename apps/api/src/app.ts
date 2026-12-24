@@ -560,6 +560,7 @@ export function buildApp(options: AppOptions) {
         request.params.requestId,
       );
       const key = idempotencySchema.parse(request.headers['idempotency-key']);
+      const replayKey = 'refresh-digest:' + sha256(row.id + ':' + key);
       const { checks } = refreshSchema.parse(request.body);
       if (checks.some((name) => !row.input.checks.includes(name)))
         throw new ApiError(
@@ -571,12 +572,15 @@ export function buildApp(options: AppOptions) {
       const runId = await sql.begin(async (tx) => {
         const [locked] = await tx<
           RequestRow[]
-        >`SELECT * FROM agent_requests WHERE id = ${row.id} FOR UPDATE`;
-        const [prior] = await tx<
+        >`SELECT * FROM agent_requests WHERE id = ${row.id} AND input IS NOT NULL FOR UPDATE`;
+        if (!locked) throw new ApiError(404, 'not_found', 'Request not found');
+        // Retry a pre-upgrade run without storing the original header on new runs.
+        const [prior, duplicate] = await tx<
           { id: string; input_hash: string }[]
-        >`SELECT id, input_hash FROM check_runs WHERE request_id = ${row.id} AND idempotency_key = ${`refresh:${key}`}`;
+        >`SELECT id, input_hash FROM check_runs WHERE request_id = ${row.id}
+            AND idempotency_key IN (${replayKey}, ${'refresh:' + key})`;
         if (prior) {
-          if (prior.input_hash !== hash)
+          if (duplicate || prior.input_hash !== hash)
             throw new ApiError(
               409,
               'idempotency_conflict',
@@ -584,7 +588,7 @@ export function buildApp(options: AppOptions) {
             );
           return prior.id;
         }
-        if (!locked?.latest_run_id)
+        if (!locked.latest_run_id)
           throw new ApiError(409, 'participant_required', 'Participant setup must finish first');
         if (locked.deadline <= new Date())
           throw new ApiError(410, 'expired', 'Request deadline has passed');
@@ -592,7 +596,7 @@ export function buildApp(options: AppOptions) {
           await tx`SELECT id FROM check_runs WHERE request_id = ${row.id} AND state IN ('queued', 'running')`;
         if (active) throw new ApiError(409, 'run_active', 'A check run is already active');
         const id = randomUUID();
-        await tx`INSERT INTO check_runs(id, request_id, checks, idempotency_key, input_hash) VALUES (${id}, ${row.id}, ${tx.json(checks)}, ${`refresh:${key}`}, ${hash})`;
+        await tx`INSERT INTO check_runs(id, request_id, checks, idempotency_key, input_hash) VALUES (${id}, ${row.id}, ${tx.json(checks)}, ${replayKey}, ${hash})`;
         await tx`UPDATE agent_requests SET latest_run_id = ${id}, state = 'provisioning' WHERE id = ${row.id}`;
         return id;
       });
