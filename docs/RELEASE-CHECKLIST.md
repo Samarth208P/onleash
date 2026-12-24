@@ -75,6 +75,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 22 December 2026 · Codex · AUTH-010. At 89eff2a, 105 tests across six suites passed including [account closure](account-recovery.md#closure-and-replay-checks), pending proof denial and expiry. At bc7fada, [issuance tests](account-recovery.md#revocation-during-issuance) passed four revocation races and a concurrent pairing replay on disposable PostgreSQL. Hosted enforcement remains open.
 
+24 December 2026 · Codex · BASE-013 at b6c65f4 rejected 16 unsafe staging role configurations on disposable PostgreSQL 17. Verify hosted bindings separately under BASE-009.
+
 22 December 2026 · Codex · SEC-010 and BASE-009 remain open. [Qualification steps](retention.md#qualification-setup-steps) passed at 8873e8c. The [isolated rollback](environment-boundaries.md#production-rollback-rehearsal) verified the historical database only.
 
 22 December 2026 · Codex · AGENT-005, AGENT-006 and DATA-006. At 586381e, 35 tests passed across platform, runtime and agent suites. The [rotation and historical evidence trial](agent-platform.md#external-key-continuity) used disposable keys, loopback HTTP and synthetic incident windows. Production key custody and recovery remain open.

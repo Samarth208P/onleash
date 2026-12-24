@@ -4,6 +4,10 @@
 
 Recorded 18 December 2026. Accepted product decisions describe the intended release. Implementation defaults can change with evidence. Document a dated replacement and link affected tasks when a decision changes.
 
+## Verification scope on 24 December 2026
+
+BASE-013 separates repeatable staging role checks from BASE-009. Testing role restrictions locally leaves hosted environment verification open.
+
 ## Accepted product decisions
 
 | Decision | Consequence |
