@@ -64,15 +64,12 @@ const links = [
   ['/evidence', 'Evidence'],
   ['/guide', 'Guide'],
 ] as const;
-/** The strap-loop mark: a loop you hold (also the "o"), the lead, and the agent at its end. */
+/** The held mark: an "o" whose opening curves around the agent, the dot, without touching it. */
 export function Logo() {
   return (
-    <svg viewBox="0 0 64 48" fill="none" stroke="currentColor" aria-hidden>
-      <path
-        strokeWidth="7"
-        d="M26 26C13 28 3.5 24 3.5 14.5A11 11 0 0 1 25.5 14.5C25.5 19 25 22 26 26C30 42 44 43 54 31"
-      />
-      <circle cx="57" cy="27" r="4.5" strokeWidth="5" />
+    <svg viewBox="3.5 3.5 56 56" fill="currentColor" aria-hidden>
+      <path d="M24.553 4.376A28 28 0 1 1 7.406 17.236A11.5 11.5 0 0 0 19.257 25.616A13 17.5 0 1 0 29.982 14.12A11.5 11.5 0 0 0 24.553 4.376Z" />
+      <circle cx="18.482" cy="14.142" r="6.5" />
     </svg>
   );
 }
