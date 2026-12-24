@@ -101,6 +101,20 @@ it.skipIf(!local)(
             await tx`INSERT INTO challenges(id,request_id,kind,data,expires_at) VALUES
               (${expired},${request},'wallet','{}',now()-interval '2 hours'),(${live},${request},'wallet','{}',now()+interval '1 hour')`;
             await tx`SET LOCAL ROLE ${tx(role)}`;
+            await tx`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
+              VALUES (gen_random_uuid(),'owner','Agent','','','original')`;
+            await tx`UPDATE platform_agents SET public_key='replacement' WHERE public_key='original'`;
+            await tx`INSERT INTO platform_agent_keys(agent_id,public_key,valid_from,retired_at)
+              SELECT id,'aged',now()-interval '32 days',now()-interval '31 days' FROM platform_agents`;
+            await tx`DO $$ BEGIN
+              UPDATE platform_agent_keys SET agent_id=NULL,public_key=NULL,valid_from=NULL,retired_at=NULL
+                WHERE public_key='aged';
+              RAISE EXCEPTION 'Runtime role cleared key history';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END $$`;
+            expect(
+              await tx`SELECT id FROM platform_agent_keys WHERE retired_at IS NOT NULL`,
+            ).toHaveLength(2);
             await tx`INSERT INTO platform_github_budgets(installation_id,window_start) VALUES ('11',now()-interval '15 days')`;
             expect(await pruneExpired(tx, 1)).toBe(2);
             expect(await tx`SELECT installation_id FROM platform_github_budgets`).toEqual([]);

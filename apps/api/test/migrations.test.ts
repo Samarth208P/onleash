@@ -6,6 +6,7 @@ import {
   connectDatabase,
   isCompatibleLedger,
   migrate,
+  sha256,
   type Database,
 } from '../src/database.js';
 
@@ -15,11 +16,11 @@ describe('migration ledger compatibility', () => {
     { version: 2, checksum: 'b' },
   ];
 
-  it('ships 0001 through 0038 in order with stable checksums', () => {
+  it('ships 0001 through 0039 in order with stable checksums', () => {
     const migrations = bundledMigrations();
     expect(migrations.map((item) => item.version)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
+      27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
     ]);
     expect(migrations.every((item) => /^[0-9a-f]{64}$/.test(item.checksum))).toBe(true);
     expect(bundledMigrations()).toBe(migrations);
@@ -124,7 +125,7 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
       }),
     ).rejects.toBe(rollback);
   });
-  it.each([11, 15, 16, 27, 28, 29])(
+  it.each([11, 15, 16, 27, 28, 29, 38])(
     'preserves workspace ownership and counts upgrading from %i',
     async (version) => {
       const name = 'upgrade_' + randomUUID().replaceAll('-', '');
@@ -149,10 +150,19 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
           }
           if (version >= 12)
             await tx`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${ids[0]!},'owner-1','member')`;
+          await tx`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
+            VALUES (gen_random_uuid(),'owner-0','Existing','','','previous')`;
+          await tx`UPDATE platform_agents SET public_key='current' WHERE owner='owner-0'`;
         });
         for (let pass = 0; pass < 2; pass++) {
           await migrate(db);
           await assertMigrationReady(db, new AbortController().signal);
+          expect(
+            await db`SELECT fingerprint,retired_at IS NULL AS active FROM platform_agent_keys ORDER BY public_key`,
+          ).toEqual([
+            { fingerprint: sha256('current'), active: true },
+            { fingerprint: sha256('previous'), active: false },
+          ]);
           expect(
             await db`SELECT organization_id,subject FROM platform_memberships WHERE role='owner' ORDER BY subject`,
           ).toEqual(ids.map((organization_id, i) => ({ organization_id, subject: 'owner-' + i })));
