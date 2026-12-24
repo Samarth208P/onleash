@@ -31,6 +31,29 @@ export async function requestContentRetention(
   });
 }
 
+// Expired requests can no longer be refreshed. Keep the non-null run marker
+// unique without retaining a caller-provided value or changing initial runs.
+export async function refreshKeyRetention(
+  sql: Database,
+  organization: string,
+  options: RetentionOptions = {},
+) {
+  const { apply, batch } = retentionOptions(options, 'Workspace');
+  return sql.begin(async (tx) => {
+    const rows = await tx<{ id: string }[]>`SELECT c.id FROM check_runs c
+      JOIN agent_requests r ON r.id=c.request_id
+      WHERE r.organization_id=${organization} AND r.input IS NULL
+        AND c.state IN ('completed','failed') AND c.result IS NULL
+        AND c.completed_at<=now()-interval '336 hours'
+        AND (c.idempotency_key LIKE 'refresh:%' OR c.idempotency_key LIKE 'refresh-digest:%')
+      ORDER BY c.completed_at,c.id LIMIT ${batch} ${apply ? tx`FOR UPDATE OF c SKIP LOCKED` : tx``}`;
+    if (apply && rows.length)
+      await tx`UPDATE check_runs SET idempotency_key='expired:'||id::text
+        WHERE id IN ${tx(rows.map((row) => row.id))}`;
+    return { applied: apply, runs: rows.length };
+  });
+}
+
 function settledHistory(tx: TransactionSql) {
   return tx`
         AND NOT EXISTS (SELECT FROM check_runs q WHERE q.request_id=r.id

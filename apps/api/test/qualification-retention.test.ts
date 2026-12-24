@@ -78,6 +78,43 @@ describe.skipIf(!url)('Qualification step retention', () => {
     await expect(sql`UPDATE agent_requests SET input='{}' WHERE id=${target}`).rejects.toThrow();
   });
 
+  it('clears refresh keys only after scoped request expiry and hold review', async () => {
+    const workspace = (await createOrganization(sql, 'Refresh keys')).organization_id;
+    const create = async (org: string, key: string, expired = true) => {
+      const request = randomUUID(),
+        run = randomUUID();
+      await sql`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+        VALUES (${request},${org},'{}','completed',${request},'hash',${request},now()-interval '40 days',now()-interval '40 days')`;
+      await sql`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash,state,completed_at)
+        VALUES (${run},${request},'[]',${key},'input','completed',now()-interval '40 days')`;
+      if (expired) await sql`UPDATE agent_requests SET input=NULL WHERE id=${request}`;
+      return run;
+    };
+    const target = await create(workspace, 'refresh:legacy-key');
+    const digest = await create(workspace, 'refresh-digest:' + sha256('new'));
+    const protectedRuns = [
+      await create(other, 'refresh:foreign-key'),
+      await create(workspace, 'refresh:live-key', false),
+      await create(workspace, 'initial'),
+    ];
+    const args = ['refresh-keys', workspace];
+    const apply = () => retentionCommand(sql, [...args, '--apply', '--workspace-cleared']);
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, runs: 2 });
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow();
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM check_runs WHERE id=${target} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, runs: 1 });
+    });
+    expect(await apply()).toEqual({ applied: true, runs: 1 });
+    expect(await apply()).toEqual({ applied: true, runs: 0 });
+    expect(
+      await sql`SELECT id FROM check_runs WHERE id IN ${sql([target, digest])} AND idempotency_key='expired:'||id::text`,
+    ).toHaveLength(2);
+    expect(
+      await sql`SELECT id FROM check_runs WHERE id IN ${sql(protectedRuns)} AND idempotency_key NOT LIKE 'expired:%'`,
+    ).toHaveLength(3);
+  });
+
   async function seed(org: string, hours: number, state = 'completed', registered = true) {
     const request = randomUUID(),
       run = randomUUID();
