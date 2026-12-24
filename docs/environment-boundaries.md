@@ -8,6 +8,12 @@ The [owner preview](owner-preview.md) runs locally. The [example inventory](envi
 | Staging | Independent HTTPS web and API origins with matching callback registrations | Separate database, synthetic users, test installations, staging secret namespace and isolated backups. Provisioning remains open under OPS-002. |
 | Production | Separate HTTPS origins and production-only provider registrations | Independent database, access policies, credential namespace and backups. Confirm resource IDs and grants before cutover. |
 
+## Launcher compatibility
+
+The [scoped launcher](../scripts/environment.mjs) accepts `ONLEASH_` in place of `LEASH_` for existing service inputs. For example, `ONLEASH_API_URL` in the root file supplies `LEASH_API_URL` to the web process. Use one spelling per source. Conflicting values within one source stop startup. Process settings override the root file, including explicit empty values. The launcher still filters each service independently.
+
+Settings already named `ONLEASH_`, including action enablement, keep their exact names. Direct deployments, Compose and tools that bypass the launcher still need their documented environment names.
+
 ## Boundary review on 22 December 2026
 
 The local owner preview used its own Compose database volume. The dashboard and API responded at the historical hosted origins, and the published API signing keys differed from preview. The hosting inventory showed production variables and a linked database project. A matching project name or successful health response does not prove which database an application uses.

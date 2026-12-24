@@ -138,6 +138,22 @@ const fileVariables = new Set([
   'LEASH_OPERATIONAL_WALLETS_FILE',
 ]);
 
+// Translate only keys the selected service already accepts. In particular,
+// never synthesize aliases for ONLEASH_ACTIONS_ENABLED or GitHub app credentials.
+function scopedValues(scope, source) {
+  const values = {};
+  for (const name of scopes[scope]) {
+    const alias = name.startsWith('LEASH_') ? 'ON' + name : name;
+    const original = source[name];
+    const renamed = source[alias];
+    if (original !== undefined && renamed !== undefined && original !== renamed)
+      throw new Error('Conflicting environment names for ' + name);
+    const value = renamed ?? original;
+    if (value !== undefined) values[name] = value;
+  }
+  return values;
+}
+
 /** Keep OS/tooling settings, remove inherited application credentials, then select the scope. */
 export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) {
   if (!Object.hasOwn(scopes, scope)) throw new Error('Unknown Leash environment scope');
@@ -149,14 +165,16 @@ export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) 
       throw new Error(`Conflicting environment variable casing for ${canonical}`);
     configured[canonical] = value;
   }
+  const file = scopedValues(scope, rootValues);
+  const overrides = scopedValues(scope, configured);
   const selected = Object.fromEntries(
     Object.entries(inherited).filter(
       ([name, value]) => value !== undefined && !projectVariable.test(name),
     ),
   );
   for (const name of scopes[scope]) {
-    const fromProcess = Object.hasOwn(configured, name);
-    const value = fromProcess ? configured[name] : rootValues[name];
+    const fromProcess = Object.hasOwn(overrides, name);
+    const value = fromProcess ? overrides[name] : file[name];
     // Empty values explicitly disable a root value. Required fields still fail service validation.
     if (value === undefined || value === '') continue;
     selected[name] =
@@ -174,8 +192,8 @@ export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) 
     for (const suffix of ['HOST', 'PORT']) {
       const source = `LEASH_RUNTIME_${suffix}`;
       // Platform-provided listener settings apply only when explicitly inherited.
-      const value = Object.hasOwn(configured, source)
-        ? configured[source]
+      const value = Object.hasOwn(overrides, source)
+        ? overrides[source]
         : Object.hasOwn(configured, suffix)
           ? configured[suffix]
           : selected[source];
