@@ -18,8 +18,8 @@ export default function Organizations() {
             </em>
           </h1>
           <p>
-            Define access once. Share a hosted invitation, or add “Connect with Leash” to your app.
-            Leash hosts consent and checks permissions; your server protects the resource.
+            Define access once, then share a hosted invitation or connect your own app. onleash
+            hosts consent and checks permissions; your server protects the resource.
           </p>
           <div className="platform-actions">
             <a className="btn black" href="#organization-access">
@@ -64,21 +64,34 @@ export default function Organizations() {
       </div>
       <section className="platform-section">
         <h2>Choose your first connection</h2>
-        <p>
-          <strong>Hosted invitation:</strong> publish an event, copy its invitation and let owners
-          approve in Leash. Your backend still checks authorization before each operation.
-        </p>
-        <p>
-          <strong>Website integration:</strong> use the receiving portal starter. It handles the
-          consent redirect, one-time code exchange, server cookies and protected resource checks.
-        </p>
-        <p>
-          <strong>On-chain qualification:</strong>{' '}
-          <Link href="/dashboard/new">create a qualification request</Link> when you need GitHub,
-          ENS and governed-account evidence. This requires additional setup and separate participant
-          approvals.
-        </p>
-        <a href="https://github.com/Samarth208P/onleash/blob/main/docs/organization-quickstart.md">
+        <ul className="organization-options">
+          <li>
+            <h3>Hosted invitation</h3>
+            <p>
+              Publish an event, copy its invitation and let owners approve in onleash. Your backend
+              still checks authorization before each operation.
+            </p>
+          </li>
+          <li>
+            <h3>Website integration</h3>
+            <p>
+              Use the receiving portal starter. It handles the consent redirect, one-time code
+              exchange, server cookies and protected resource checks.
+            </p>
+          </li>
+          <li>
+            <h3>Onchain qualification</h3>
+            <p>
+              <Link href="/dashboard/new">Create a qualification request</Link> when you need
+              GitHub, ENS and governed-account evidence. This needs additional setup and separate
+              participant approvals.
+            </p>
+          </li>
+        </ul>
+        <a
+          className="btn"
+          href="https://github.com/Samarth208P/onleash/blob/main/docs/organization-quickstart.md"
+        >
           Read the integration quickstart
         </a>
       </section>

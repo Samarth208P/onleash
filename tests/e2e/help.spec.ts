@@ -27,3 +27,36 @@ test('signed-out owners can find recovery and separate public and private contac
     true,
   );
 });
+
+test('dead ends explain themselves and offer a way on', async ({ page }) => {
+  const missing = await page.goto('/no-such-page');
+  expect(missing?.status()).toBe(404);
+  await expect(page).toHaveTitle('Page not found · onleash');
+  await expect(page.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute(
+    'href',
+    '/',
+  );
+  await page.goto('/platform/connect');
+  await expect(page.locator('main').getByRole('alert')).toContainText('This link is incomplete.');
+  await expect(page.getByRole('link', { name: 'Back to workspace' })).toBeVisible();
+});
+
+test('the home menu does not open over the headline', async ({ page }) => {
+  for (const width of [1024, 1280, 1360, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const menu = page.getByRole('navigation', { name: 'Main navigation' });
+    if (width < 1360) {
+      await expect(menu).toBeHidden();
+      continue;
+    }
+    await expect(menu).toBeVisible();
+    const [nav, title, logo] = await Promise.all([
+      menu.boundingBox(),
+      page.locator('.h-title').boundingBox(),
+      page.getByRole('link', { name: 'onleash home' }).boundingBox(),
+    ]);
+    expect(nav!.y + nav!.height, `${width}px`).toBeLessThanOrEqual(title!.y);
+    expect(nav!.x, `${width}px`).toBeGreaterThan(logo!.x + logo!.width);
+  }
+});

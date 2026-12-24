@@ -1,5 +1,6 @@
 'use client';
 import { Rise } from '../rise';
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { sample, status, decide } from '../../features/agents/owner';
 import { Review, useClock } from '../../features/agents/review';
@@ -23,7 +24,7 @@ export default function Demo() {
   return (
     <>
       <DeskBar>
-        <a href="/platform">Open platform ↗</a>
+        <Link href="/platform">Open platform ↗</Link>
       </DeskBar>
       <main className="owner-area owner-demo">
         <div className="owner-meta">

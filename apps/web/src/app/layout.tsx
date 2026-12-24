@@ -13,7 +13,10 @@ export const metadata = {
   description:
     'Register agents, connect to organizations, and govern access with scoped permissions and usage history.',
   referrer: 'no-referrer' as const,
+  openGraph: { type: 'website' as const, siteName: 'onleash' },
+  twitter: { card: 'summary_large_image' as const },
 };
+export const viewport = { themeColor: '#000000' };
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">

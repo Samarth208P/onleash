@@ -568,12 +568,16 @@ input[type='text'] {
 .skip {
   position: fixed;
   top: -100px;
-  z-index: 40;
+  left: 16px;
+  z-index: 60;
   background: white;
-  padding: 12px;
+  border: 1px solid #000;
+  border-radius: 40px;
+  padding: 14px 20px;
+  font-weight: 700;
 }
 .skip:focus {
-  top: 0;
+  top: 16px;
 }
 .grid {
   display: grid;
@@ -624,7 +628,10 @@ details {
 }
 summary {
   cursor: pointer;
-  min-height: 32px;
+  min-height: 44px;
+}
+.card > details:first-child {
+  border-top: 0;
 }
 button:disabled {
   opacity: 0.45;
@@ -802,7 +809,13 @@ button:disabled {
   background: #fff;
 }
 .connection {
-  padding: 16px 4px;
+  margin: 16px 0;
+  padding: 10px clamp(17px, 2vw, 28px);
+  border: 1px solid #000;
+  border-radius: clamp(22px, 2vw, 30px);
+}
+.connection label {
+  flex: 0 1 340px;
 }
 .connection summary {
   font-size: 15px;

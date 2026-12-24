@@ -44,7 +44,7 @@ type Notice = { tone: 'error' | 'info'; text: string };
 function explain(result: Extract<ApiResult<unknown>, { ok: false }>): string {
   switch (result.code) {
     case 'adapter_unavailable':
-      return "Leash can't verify this step yet: the server isn't set up for it. Nothing was recorded.";
+      return "onleash can't verify this step yet: the server isn't set up for it. Nothing was recorded.";
     case 'consent_mismatch':
       return 'The request changed since this page loaded. Reload the page and sign again.';
     case 'challenge_used_or_expired':
@@ -55,7 +55,7 @@ function explain(result: Extract<ApiResult<unknown>, { ok: false }>): string {
     case 'not_found':
       return "This setup link isn't valid any more. Ask the organizer for a new one.";
     case 'api_unreachable':
-      return 'Leash is unreachable right now. Try again in a moment.';
+      return 'onleash is unreachable right now. Try again in a moment.';
     case 'rate_limited':
       return 'Too many attempts. Wait a minute and try again.';
     default:
@@ -157,7 +157,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
       settle(
         'operator_consent',
         await submitConsent(token, view.consent_statement, signature, address ?? ''),
-        "Leash couldn't verify that signature. Sign again with the wallet you connected.",
+        "onleash couldn't verify that signature. Sign again with the wallet you connected.",
       );
     });
 
@@ -223,7 +223,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
           </ol>
         ) : (
           <p className="mt-3">
-            Leash is about to start.
+            onleash is about to start.
             {hasChainApprovals &&
               ' Return here after setup to review the separate identity and account approvals requested below.'}
           </p>
@@ -235,7 +235,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
 
       <Card title="Connect your wallet" done={isConnected} keepOpen>
         <p className="muted text-sm">
-          Your wallet identifies you as the agent&apos;s operator. Leash never asks for your keys.
+          Your wallet identifies you as the agent&apos;s operator. onleash never asks for your keys.
           {consentDone && ' Use the same wallet that signed consent for approvals or withdrawal.'}
         </p>
         {isConnected ? (
@@ -264,7 +264,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
           notice={notices.operator_consent}
         >
           <p className="muted text-sm">
-            Read the statement below. Signing it lets Leash set up a read-only agent for this
+            Read the statement below. Signing it lets onleash set up a read-only agent for this
             request and share its check results with the organizer. It does not approve any
             transaction or public listing.
           </p>
@@ -309,7 +309,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
         <details className="card">
           <summary>Withdraw operator consent</summary>
           <p>
-            This stops new Leash operations for this request. Published chain history remains
+            This stops new onleash operations for this request. Published chain history remains
             public. The organizer can revoke the receipt permission separately.
           </p>
           <pre className="whitespace-pre-wrap break-all">{view.revocation_statement}</pre>
@@ -368,13 +368,13 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
                 <p>
                   GitHub will ask you to choose repositories and sign in. Select only{' '}
                   {view.resource_scope.repo}; you come back here afterwards. If the App is already
-                  installed, authorize that installation instead. Leash checks that your GitHub
+                  installed, authorize that installation instead. onleash checks that your GitHub
                   account can access this exact repository.
                 </p>
               </div>
             ) : (
               <p>
-                The GitHub App isn&apos;t set up on this Leash server yet, so this step can&apos;t
+                The GitHub App isn&apos;t set up on this onleash server yet, so this step can&apos;t
                 be completed here.
               </p>
             )
@@ -456,7 +456,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
       ) : null}
 
       <section className="card">
-        <h2 className="text-lg font-semibold">What the organizer asked Leash to check</h2>
+        <h2 className="text-lg font-semibold">What the organizer asked onleash to check</h2>
         <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
           {view.checks.map((check) => (
             <li key={check}>• {checkLabels[check]}</li>

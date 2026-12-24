@@ -90,7 +90,9 @@ async function call(
       ok: false,
       unconfirmed: true,
       error:
-        'The Leash API is unavailable. Your changes have not been confirmed. Check activity before trying again.',
+        method === 'GET'
+          ? 'onleash is unavailable right now. Wait a moment and try again.'
+          : 'onleash is unavailable right now. Your change has not been confirmed. Check activity before trying again.',
     };
   }
 }

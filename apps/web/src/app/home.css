@@ -102,9 +102,9 @@
   left: 50%;
   bottom: 18px;
   translate: -50% 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .h-scroll::after {
@@ -234,8 +234,8 @@
   padding: clamp(24px, 3vw, 40px) clamp(4px, 1vw, 12px) 0;
 }
 .h-big {
-  font-size: clamp(48px, 8.6vw, 148px);
-  line-height: 0.86;
+  font-size: clamp(48px, 7.6vw, 132px);
+  line-height: 1.02;
   text-transform: uppercase;
 }
 .h-feat-copy p {
@@ -251,8 +251,8 @@
   padding: 3px 10px;
   border: 1px solid #000;
   border-radius: 20px;
-  font-size: 11px;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .mock-state::before {
@@ -339,6 +339,52 @@
 }
 .h-tile.ember {
   background: var(--sticker-ember);
+}
+
+/* Proof: two recorded outcomes next to the claim. --------------------------------------------- */
+.h-proof {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 80px);
+  padding: clamp(56px, 7vw, 110px) clamp(16px, 3vw, 44px);
+}
+.h-proof-copy {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+}
+.h-proof-copy p {
+  max-width: 44ch;
+  font-size: clamp(16px, 1.25vw, 19px);
+}
+.h-proof-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: clamp(8px, 1vw, 14px);
+}
+.h-proof-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(20px, 2vw, 30px);
+  border: 1px solid #000;
+  border-radius: clamp(24px, 2.6vw, 40px);
+}
+.h-proof-list h3 {
+  font-size: clamp(26px, 2.3vw, 36px);
+  text-transform: uppercase;
+}
+.h-proof-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: auto;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* Audiences ---------------------------------------------------------------------------------- */
@@ -437,8 +483,12 @@
 
 /* Small screens -------------------------------------------------------------------------------- */
 @media (max-width: 900px) {
-  .h-side-grid {
+  .h-side-grid,
+  .h-proof {
     grid-template-columns: 1fr;
+  }
+  .h-card {
+    height: 520px;
   }
   .h-side {
     min-height: 0;
@@ -454,9 +504,6 @@
   }
 }
 @media (max-width: 600px) {
-  .h-big {
-    line-height: 1.05;
-  }
   .h-title {
     font-size: 16.6vw;
   }

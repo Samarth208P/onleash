@@ -15,11 +15,11 @@ export default function Guide() {
         {[
           [
             'How do reusable agents work?',
-            'Open Agent platform, sign in with your wallet and register your agent using its Ed25519 public key and a signature from its runtime. A registration proves key control; it does not certify endpoint safety or competence.',
+            'Open Agent platform, sign in with GitHub, a passkey or your wallet, and register your agent using its Ed25519 public key and a signature from its runtime. A registration proves key control; it does not certify endpoint safety or competence.',
           ],
           [
             'How does an organization connect?',
-            'Publish an event with roles, exact resources, permissions, an expiry and a call limit. Invite owners to choose an agent and approve access. An integrated service checks Leash before each protected operation.',
+            'Publish an event with roles, exact resources, permissions, an expiry and a call limit. Invite owners to choose an agent and approve access. An integrated service checks onleash before each protected operation.',
           ],
           [
             'Can I stop access?',
@@ -52,9 +52,17 @@ export default function Guide() {
           </details>
         ))}
       </div>
-      <Link className="btn black" href="/dashboard">
-        Open dashboard ↗
-      </Link>
+      <div className="actions">
+        <Link className="btn black go" href="/platform">
+          Open platform
+        </Link>
+        <Link className="btn" href="/platform/organizations">
+          Set up an organization
+        </Link>
+        <Link className="btn" href="/help">
+          Help and recovery
+        </Link>
+      </div>
     </main>
   );
 }
