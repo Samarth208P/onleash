@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+24 December 2026 · Codex · BASE-009 at ff683c6. [Staging builds](environment-boundaries.md#staging-project-bindings) verified the isolated database endpoint and both restricted service logins at ledger 0042. Runtime and historical production checks remain open.
+
 24 December 2026 · Codex · BASE-009 at bfe3a97. [Staging ledger 0042](environment-boundaries.md#staging-ledger-0042) passed rollback, restricted request replay, migration replay and readiness. Verify deployed service identities and production separation before closing the gate.
 
 24 December 2026 · Codex · SEC-010 at a93234f passed refresh replay and cleanup tests. The [recovery inventory](retention.md#recovery-copy-inventory) leaves hosted retention, independent copies and one unattached local volume unresolved.
