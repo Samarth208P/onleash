@@ -1,5 +1,22 @@
 -- Apply transactionally as migration owner to dedicated, non-inheriting roles.
 -- These grants cover the staging service only. Chain adapters remain disabled.
+-- Revoking schema privileges cannot remove ownership or SET ROLE authority.
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM pg_catalog.pg_roles r
+      WHERE r.rolname IN ('onleash_api', 'onleash_worker')
+        AND NOT (r.rolsuper OR r.rolinherit OR r.rolcreatedb OR r.rolcreaterole
+                 OR r.rolreplication OR r.rolbypassrls)
+        AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member = r.oid)
+        AND NOT EXISTS (
+          SELECT FROM pg_catalog.pg_shdepend
+          WHERE refclassid = 'pg_catalog.pg_authid'::regclass
+            AND refobjid = r.oid AND deptype = 'o'
+        )) <> 2 THEN
+    RAISE EXCEPTION 'Unsafe staging runtime role' USING ERRCODE = '42501';
+  END IF;
+END $$;
+
 REVOKE ALL ON SCHEMA leash FROM PUBLIC, onleash_api, onleash_worker;
 REVOKE ALL ON ALL TABLES IN SCHEMA leash FROM PUBLIC, onleash_api, onleash_worker;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA leash FROM PUBLIC, onleash_api, onleash_worker;

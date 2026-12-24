@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**24 December 2026 · Owner preview · 140 of 219 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
+**24 December 2026 · Owner preview · 142 of 221 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 187 | 126 | 61 |
+| P0 · Required for launch | 189 | 128 | 61 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -54,6 +54,9 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 22 December 2026 · b9c2a15 · [Wallet dependency review](change-review.md#wallet-connector-review-on-22-december-2026) traces all seven warnings and the upgrade path. Chromium verified injected sign-in after refusal and retry. Physical pairing remains under AUTH-009.
 - [x] BASE-012 · P0 · Done · BASE-001 — Set update and migration process → Assign review cadence, exception expiry, upgrade tests and rollback owner.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Change review](change-review.md) defines weekly checks, exception expiry, upgrade tests and rollback ownership.
+
+- [x] BASE-013 · P0 · Done · BASE-001 — Automate the BASE-009 staging role preflight → Reject elevated attributes, memberships and persistent object ownership before applying grants. Preserve repeat application for isolated roles.
+  - Codex · 24 December 2026 · b6c65f4 · [PostgreSQL 17 fixture](../apps/api/test/privileges.test.ts) rejected 16 unsafe configurations and applied grants twice. Hosted bindings remain under BASE-009.
 
 ## 1 · Multi-tenant architecture
 
@@ -274,6 +277,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · a5cdcbd · [Release guard](../scripts/release-guards.test.mjs) passed inert credential, expiry and mandatory audit checks. [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/50501191988) passed both audit commands on the preceding revision.
 - [ ] SEC-015 · P0 · Ready · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.
 - [ ] SEC-016 · P0 · Blocked · SEC-002, SEC-013 — Arrange independent security review → Record scope, reviewer and disposition before accepting sensitive workloads.
+- [x] SEC-017 · P0 · Done · SEC-009 — Align local archive inspection and expiry under SEC-010 → Reject empty snapshots, invalid encoding and missing dump signatures before verification or expiry. Preserve both files.
+  - Codex · 24 December 2026 · ad8e8f6 · [Archive tests](../apps/api/test/backup-expiry.test.ts) passed four invalid fixtures. The Compose rehearsal restored a valid dump. Legacy dates and independent copies remain under SEC-010.
 
 ## 7 · Hosting, monitoring and recovery
 

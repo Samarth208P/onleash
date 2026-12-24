@@ -36,6 +36,8 @@ The API can authenticate users and create proposals. Only the worker can charge 
 
 On 22 December 2026 both restricted logins verified ledger 0034 directly over TLS. The API read an empty account set. The worker ran bounded cleanup, check claims, delivery claims and research polling against empty queues. Neither login could modify the ledger or create schema objects. [Disposable fixtures](../apps/api/test/privileges.test.ts) verify role separation, repeated grant application and rejection of lock-only updates. A [synthetic proposal](../apps/api/test/staging-grant-fixture.sql) used both roles in a transaction on the isolated staging database. The API approved a proposal, the worker recorded usage and a receipt, and the API read back the decision and four transitions. Rollback left no organization or receipt. There was no provider call. Full service workflows and backup controls remain open. Do not enable external dispatch.
 
+The grant script checks both roles before its first revoke. It rejects missing roles, elevated attributes, inheritance, membership in any other role and ownership recorded anywhere in the cluster. A role with inheritance disabled can still use an authorized role switch. Inspect the reported configuration with the database owner and provision dedicated roles if needed. Review direct grants and actual connection identities separately.
+
 ## Staging update
 
 On 23 December 2026 the isolated staging database reached ledger 0038. A rollback rehearsal verified removal of the new review function. Application, grants, replay and readiness passed. Neither runtime role could update or delete action reviews. The organization and account tables were empty. No hosted retention job ran.

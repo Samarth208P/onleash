@@ -16,7 +16,18 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       encoding: 'utf8',
       timeout: 5000,
     });
-  const create = (age?: number, corrupt = false, wrongId = false, legacy = false) => {
+  const dump = Buffer.from('PGDMPfixture').toString('base64');
+  const create = (
+    age?: number,
+    options: {
+      corrupt?: boolean;
+      wrongId?: boolean;
+      legacy?: boolean;
+      before?: string;
+      archive?: string;
+    } = {},
+  ) => {
+    const { corrupt, wrongId, legacy, before = 'synthetic', archive: contents = dump } = options;
     const id = randomBytes(16).toString('hex');
     const archive = join(root, 'backups', id + '.enc');
     const keyFile = join(root, 'recovery-keys', id + '.key');
@@ -26,8 +37,8 @@ it('requires authenticated age and explicit expiry of one local archive and its 
     const payload = JSON.stringify({
       id: legacy ? undefined : wrongId ? randomBytes(16).toString('hex') : id,
       createdAt: age === undefined ? undefined : Date.now() - age * 3600000,
-      before: 'synthetic',
-      archive: 'fixture',
+      before,
+      archive: contents,
     });
     const ciphertext = Buffer.concat([cipher.update(payload), cipher.final()]);
     const tag = cipher.getAuthTag();
@@ -55,14 +66,27 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       create(167),
       create(-1),
       create(),
-      create(169, true),
-      create(169, false, true),
+      create(169, { corrupt: true }),
+      create(169, { wrongId: true }),
       shared,
     ]) {
       expect(run('expire', guarded.id, '--apply').status).toBe(1);
       expect(guarded.exists()).toEqual([true, true]);
     }
-    const legacy = create(undefined, false, false, true);
+    for (const invalid of [
+      create(169, { before: '' }),
+      create(169, { archive: '' }),
+      create(169, { archive: dump + '!' }),
+      create(169, { archive: Buffer.from('unrelated').toString('base64') }),
+    ]) {
+      for (const [command, ...args] of [['verify'], ['expire'], ['expire', '--apply']] as const) {
+        const result = run(command, invalid.id, ...args);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('Invalid backup payload');
+        expect(invalid.exists()).toEqual([true, true]);
+      }
+    }
+    const legacy = create(undefined, { legacy: true });
     const orphanKey = create(100);
     const orphanArchive = create(100);
     rmSync(orphanKey.archive);
@@ -75,7 +99,7 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       retained: 1,
       expired: 1,
       legacy: 1,
-      invalid: 5,
+      invalid: 9,
       missingKeys: 1,
       missingArchives: 1,
       unexpected: 1,

@@ -78,9 +78,26 @@ function capture() {
 function open(bytes, recoveryKey = key) {
   const decrypt = createDecipheriv('aes-256-gcm', recoveryKey, bytes.subarray(0, 12));
   decrypt.setAuthTag(bytes.subarray(12, 28));
-  return JSON.parse(
-    Buffer.concat([decrypt.update(bytes.subarray(28)), decrypt.final()]).toString(),
-  );
+  const plaintext = Buffer.concat([decrypt.update(bytes.subarray(28)), decrypt.final()]);
+  try {
+    const payload = JSON.parse(plaintext.toString());
+    if (typeof payload?.before !== 'string' || !payload.before.trim()) throw Error();
+    if (typeof payload.archive !== 'string') throw Error();
+    const archive = Buffer.from(payload.archive, 'base64');
+    // The decoder tolerates stray characters. Capture always emits canonical base64.
+    if (
+      archive.toString('base64') !== payload.archive ||
+      !archive.subarray(0, 5).equals(Buffer.from('PGDMP')) ||
+      archive.length <= 5
+    )
+      throw Error();
+    return { ...payload, archive };
+  } catch {
+    // Parser diagnostics can include private backup contents.
+    throw Error('Invalid backup payload');
+  } finally {
+    plaintext.fill(0);
+  }
 }
 function ageStatus({ createdAt, id: recordedId }, expectedId) {
   if (recordedId === undefined && createdAt === undefined) return 'legacy';
@@ -128,14 +145,6 @@ function inventory() {
       checkPair(archive, recovery);
       recoveryKey = readFileSync(recovery);
       const payload = open(readFileSync(archive), recoveryKey);
-      if (
-        typeof payload.before !== 'string' ||
-        typeof payload.archive !== 'string' ||
-        !payload.archive
-      ) {
-        counts.invalid++;
-        continue;
-      }
       counts[ageStatus(payload, name)]++;
     } catch {
       counts.invalid++;
@@ -178,7 +187,6 @@ function run() {
     }
     if (expired) throw Error('Backup expired');
   }
-  const restored = Buffer.from(archive, 'base64');
   pg(['createdb', '-U', 'leash', db]);
   try {
     pg(
@@ -194,7 +202,7 @@ function run() {
         '-d',
         db,
       ],
-      restored,
+      archive,
     );
     if (before !== snapshot(db)) throw Error('Restored ledger or row counts differ');
     if (mode === 'backup') {

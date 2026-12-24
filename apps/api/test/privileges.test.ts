@@ -184,8 +184,28 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
     await migrate(sql);
     await expect(
       sql.begin(async (tx) => {
-        await tx`CREATE ROLE ${tx(api)} NOLOGIN`;
-        await tx`CREATE ROLE ${tx(worker)} NOLOGIN`;
+        await tx`CREATE ROLE ${tx(api)} NOLOGIN NOINHERIT`;
+        await tx`CREATE ROLE ${tx(worker)} NOLOGIN NOINHERIT`;
+        // Role names are generated from UUIDs. Each rejected setup rolls back independently.
+        for (const role of [api, worker]) {
+          for (const setup of [
+            `ALTER ROLE ${role} INHERIT`,
+            `ALTER ROLE ${role} CREATEDB`,
+            `ALTER ROLE ${role} CREATEROLE`,
+            `ALTER ROLE ${role} BYPASSRLS`,
+            `ALTER ROLE ${role} REPLICATION`,
+            `ALTER ROLE ${role} SUPERUSER`,
+            `GRANT pg_read_all_data TO ${role}`,
+            `ALTER TABLE leash_migrations OWNER TO ${role}`,
+          ]) {
+            await expect(
+              tx.savepoint(async (nested) => {
+                await nested.unsafe(setup);
+                await nested.unsafe(grants);
+              }),
+            ).rejects.toMatchObject({ code: '42501', message: 'Unsafe staging runtime role' });
+          }
+        }
         await tx.unsafe(grants);
         await tx.unsafe(grants);
         await tx.unsafe(fixture);
