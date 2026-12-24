@@ -292,6 +292,8 @@ The request ID, workspace, idempotency key and input digest remain. Once the pay
 
 ## Local archive expiry
 
+On 24 December 2026 the compiled maintenance commands at def76fa cleared synthetic request input, a retired key and an aged recovery proof in disposable PostgreSQL. A custom-format dump restored into a second scratch database passed all 41 ledger checks. The disabled method remained blocked, the old key was still reserved and the expired request rejected content restoration. This tests a logical restore on one host. The local inventory counted six legacy pairs without authenticated ages, zero invalid entries and no missing counterparts. No real archives or keys were deleted.
+
 The [backup command](local-operations.md#local-backup-expiry) enforces the seven-day window for new local archives. On 22 December 2026, the ledger 0037 rehearsal passed capture, scratch restore, stored verification and preview with a temporary home directory. The [expiry fixture](../apps/api/test/backup-expiry.test.ts) exercised 167 and 168 hours, future and missing timestamps, altered data, shared keys, renamed pairs, preview and explicit deletion. No owner backups were expired. Scheduling, independent copies, legacy age review and hosted expiry remain open.
 
 On 23 December 2026 the isolated ledger 0038 rehearsal inventoried one fresh pair, restored it with matching ledger and entity counts, and confirmed the expiry preview retained it. The [inventory fixture](../apps/api/test/backup-expiry.test.ts) also distinguishes legacy pairs, missing counterparts, failed validation and unexpected entries without emitting identifiers. The inventory covers only the two local directories.

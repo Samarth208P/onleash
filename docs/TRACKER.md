@@ -13,7 +13,7 @@
 
 ### Work queue
 
-**Current focus · SEC-010** — Verify remaining retention gaps and backup expiry beyond the local archive.
+**Current focus · SEC-010 verification** — Confirm original capture dates for legacy archives and verify expiry for independent copies. No hosted deletion is authorized by this tracker.
 
 | Next eligible work | First action |
 | --- | --- |
@@ -45,6 +45,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
 - [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+  - Codex · 24 December 2026 · def76fa · The [inventory check](environment-boundaries.md#verify-a-candidate-inventory) rejected a repeated production API and worker database reference. Actual bindings still require verification.
   - Codex · 19 December 2026 · 4190974 · [Inventory checks](environment-boundaries.md) passed with synthetic inputs. Verify actual hosted origins, databases and credential namespaces before closing.
   - Codex · 22 December 2026 · 44d5f5d · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) found distinct public signing keys. Inventory validation failed on missing staging. Hosted grants and database bindings remain unverified.
   - Partial · Codex · 22 December 2026 · [Database rollback rehearsal](environment-boundaries.md#production-rollback-rehearsal) passed. Production runtime credentials still share one project slot.
@@ -227,7 +228,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 661cb2f · [Redaction canaries](redaction.md) covered API logs, router errors, metrics and exports. Browser analytics and hosted logs remain unverified.
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
-- [ ] SEC-010 · P0 · In progress · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+- [ ] SEC-010 · P0 · Verification · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - Codex · 24 December 2026 · def76fa · [Scratch restore](retention.md#local-archive-expiry) preserved request expiry, recovery blocks and retired key suppression. Six legacy pairs lack authenticated capture dates. Hosted copies and unresolved holds remain open.
   - Partial · d2894cb · [Team batch](retention.md#workspace-maintenance-rehearsal) verified on disposable PostgreSQL. Codex · 21 December 2026 · 27b580a · [Research maintenance](retention.md#research-result-maintenance) passed aged fixtures, concurrent cleanup and privilege checks. Other classes and backup expiry remain open.
   - Partial · Codex · 22 December 2026 · [Delivered webhook maintenance](retention.md#delivered-webhook-maintenance) verifies acknowledgement backfill, bounded cleanup and immutable replay markers on disposable PostgreSQL. Unresolved deliveries, remaining qualification content and backup expiry remain open.
   - Partial · Codex · 22 December 2026 · [Expired participant proof cleanup](retention.md#expired-participant-proofs-and-rate-windows) passes bounded credential expiry, concurrent rate-window updates and runtime grant fixtures. Hosted enforcement remains pending.
