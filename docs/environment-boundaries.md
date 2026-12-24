@@ -56,6 +56,18 @@ The final transaction locked and checked every application table except the ledg
 
 The staging projects keep their service credentials hidden. The role fixture verifies database privileges. Actual service login identities, provider backup expiry and production separation remain open. No staging service was deployed or external operation dispatched.
 
+## Staging project bindings
+
+On 24 December 2026, separate unpromoted builds in the staging API and worker projects ran the [read-only binding check](../apps/api/src/staging-binding.ts). Each project used its own configured database secret. The API authenticated as `onleash_api` and the worker as `onleash_worker`. Both connections matched the staging migration endpoint, database, schema and all 42 migration checksums. Neither login had role memberships, elevated attributes, schema creation rights, ledger mutation rights or request deletion rights. The API could insert sessions. Only the worker could insert receipts and execution charges. Actions were disabled.
+
+To repeat the check on an approved staging candidate:
+
+1. Build the API. In the staging migration context, compute `stagingEndpoint` from the direct database URL. Strip provider query options from this reference URL first. Export only the resulting fingerprint and the ordered `version` and `checksum` values from `bundledMigrations()`. Never transfer the migration credential to service builds.
+2. Bundle the compiled staging binding module for Node with its dependencies. In each staging project, call `verifyStagingBinding(service, endpoint, ledger)` with the expected service set independently to `api` or `worker`. Fail the build on any exception. Print only the service, ledger length and outcome. Keep the bundle and inputs outside the static output.
+3. Use the staging projects' production environment slots with automatic domain promotion disabled. The verification builds produced only an empty static 404 page. Check both build logs independently. No application process or background job ran.
+
+This establishes the build environment's database authority. Verify runtime identity and routing during the full service rollout. The historical production project still shares one database configuration between the API and worker.
+
 ## Verify a candidate inventory
 
 Run the included synthetic check with `node scripts/check-environments.mjs docs/environments.example.json`. For a candidate, use a separately maintained, redacted JSON inventory outside the repository with the same fields. Pass only its file path. Never supply an environment file, DSN, credential, personal identifier or private key. The checker does not load environment files, resolve references or contact providers.
