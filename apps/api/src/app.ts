@@ -272,7 +272,7 @@ export function buildApp(options: AppOptions) {
     idSchema.parse(id);
     const [row] = await sql<
       RequestRow[]
-    >`SELECT * FROM agent_requests WHERE id = ${id} AND organization_id = ${orgId}`;
+    >`SELECT * FROM agent_requests WHERE id = ${id} AND organization_id = ${orgId} AND input IS NOT NULL`;
     if (!row) throw new ApiError(404, 'not_found', 'Request not found');
     return row;
   };
@@ -425,10 +425,17 @@ export function buildApp(options: AppOptions) {
     const input = createRequestSchema.parse(request.body);
     const hash = sha256(JSON.stringify(input));
     // Replay lookup precedes time validation so a successful create can be retried after its deadline.
-    const [prior] = await sql<
-      RequestRow[]
-    >`SELECT * FROM agent_requests WHERE organization_id = ${orgId} AND idempotency_key = ${key}`;
-    let row = prior;
+    type Replay = Pick<RequestRow, 'id' | 'organization_id' | 'input_hash' | 'setup_expires_at'> & {
+      expired: boolean;
+    };
+    const lookup = async () =>
+      (
+        await sql<
+          Replay[]
+        >`SELECT id,organization_id,input_hash,setup_expires_at,input IS NULL AS expired
+        FROM agent_requests WHERE organization_id = ${orgId} AND idempotency_key = ${key}`
+      )[0];
+    let row = await lookup();
     let created = false;
     if (!row) {
       const deadline = Date.parse(input.deadline);
@@ -447,9 +454,7 @@ export function buildApp(options: AppOptions) {
         await sql`INSERT INTO agent_requests(id, organization_id, input, state, idempotency_key, input_hash, setup_token_hash, setup_expires_at, deadline)
         VALUES (${id}, ${orgId}, ${sql.json(jsonValue(input))}, 'participant_action_required', ${key}, ${hash}, ${sha256(tokenFor(id))}, ${expiry}, ${new Date(deadline)}) ON CONFLICT(organization_id, idempotency_key) DO NOTHING RETURNING id`;
       created = inserted.length === 1;
-      [row] = await sql<
-        RequestRow[]
-      >`SELECT * FROM agent_requests WHERE organization_id = ${orgId} AND idempotency_key = ${key}`;
+      row = await lookup();
     }
     if (!row || row.input_hash !== hash)
       throw new ApiError(
@@ -457,6 +462,7 @@ export function buildApp(options: AppOptions) {
         'idempotency_conflict',
         'Idempotency-Key was used with different input',
       );
+    if (row.expired) throw new ApiError(410, 'expired', 'Request content has expired');
     return reply.code(created ? 201 : 200).send({
       ...(await requestView(sql, row)),
       setup_url: `${publicUrl.origin}/participant/${tokenFor(row.id)}`,
@@ -506,7 +512,7 @@ export function buildApp(options: AppOptions) {
     const anchor = query.before ? await owned(orgId, query.before) : null;
     const rows = await sql<
       RequestRow[]
-    >`SELECT * FROM agent_requests WHERE organization_id = ${orgId}
+    >`SELECT * FROM agent_requests WHERE organization_id = ${orgId} AND input IS NOT NULL
       ${anchor ? sql`AND (created_at, id) < (SELECT created_at, id FROM agent_requests WHERE id = ${anchor.id} AND organization_id = ${orgId})` : sql``}
       ORDER BY created_at DESC, id DESC LIMIT ${query.limit + 1}`;
     // Keep one list request from queuing a transaction for every item on the shared pool.

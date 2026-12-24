@@ -100,7 +100,13 @@ it.skipIf(!local)(
               VALUES (${request},${org},'{}','participant_action_required',${request},'input',${request},now(),now())`;
             await tx`INSERT INTO challenges(id,request_id,kind,data,expires_at) VALUES
               (${expired},${request},'wallet','{}',now()-interval '2 hours'),(${live},${request},'wallet','{}',now()+interval '1 hour')`;
+            await tx`UPDATE agent_requests SET deadline=now()-interval '15 days',setup_expires_at=now()-interval '15 days'`;
             await tx`SET LOCAL ROLE ${tx(role)}`;
+            await tx`DO $$ BEGIN
+              UPDATE agent_requests SET input=NULL;
+              RAISE EXCEPTION 'Runtime role cleared request content';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END $$`;
             await tx`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
               VALUES (gen_random_uuid(),'owner','Agent','','','original')`;
             await tx`UPDATE platform_agents SET public_key='replacement' WHERE public_key='original'`;

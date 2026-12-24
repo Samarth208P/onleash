@@ -16,11 +16,11 @@ describe('migration ledger compatibility', () => {
     { version: 2, checksum: 'b' },
   ];
 
-  it('ships 0001 through 0039 in order with stable checksums', () => {
+  it('ships 0001 through 0040 in order with stable checksums', () => {
     const migrations = bundledMigrations();
     expect(migrations.map((item) => item.version)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+      27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
     ]);
     expect(migrations.every((item) => /^[0-9a-f]{64}$/.test(item.checksum))).toBe(true);
     expect(bundledMigrations()).toBe(migrations);
@@ -125,7 +125,7 @@ describe.skipIf(!databaseUrl)('PostgreSQL migration upgrade', () => {
       }),
     ).rejects.toBe(rollback);
   });
-  it.each([11, 15, 16, 27, 28, 29, 38])(
+  it.each([11, 15, 16, 27, 28, 29, 38, 39])(
     'preserves workspace ownership and counts upgrading from %i',
     async (version) => {
       const name = 'upgrade_' + randomUUID().replaceAll('-', '');
