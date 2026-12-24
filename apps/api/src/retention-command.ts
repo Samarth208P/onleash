@@ -9,6 +9,7 @@ import { decisionRetention } from './decision-retention.js';
 import { deliveryRetention, webhookTargetRetention } from './delivery-retention.js';
 import { dispatchRetention } from './dispatch-retention.js';
 import { jobRetention } from './job-retention.js';
+import { keyRetention } from './key-retention.js';
 import { profileRetention } from './profile-retention.js';
 import { participantGithubRetention } from './participant-github-retention.js';
 import {
@@ -84,7 +85,7 @@ const scope = z.union([
     id,
     id,
   ]),
-  z.tuple([z.enum(['agent', 'profiles']), id, id]),
+  z.tuple([z.enum(['agent', 'profiles', 'keys']), id, id]),
   z.tuple([z.literal('recovery'), id]),
   z.tuple([z.literal('suppression-review'), id]),
   z.tuple([z.literal('dispatch'), z.literal('global')]),
@@ -138,7 +139,9 @@ export async function retentionCommand(sql: Database, argv: string[]) {
   if (args[0] === 'recovery') return recoveryRetention(sql, args[1], options('--account-cleared'));
   if (args.length === 3) {
     const review = options('--agent-cleared');
-    const run = args[0] === 'profiles' ? profileRetention : agentAuditRetention;
+    const run = { profiles: profileRetention, agent: agentAuditRetention, keys: keyRetention }[
+      args[0]
+    ];
     return run(sql, await ownerFor(sql, args[1], args[2]), args[2], review);
   }
   if (args.length === 4) {

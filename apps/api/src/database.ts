@@ -117,6 +117,7 @@ const migrationFiles = [
   '0036_recovery_retention.sql',
   '0037_provider_suspension.sql',
   '0038_review_retention.sql',
+  '0039_retired_keys.sql',
 ] as const;
 interface BundledMigration {
   version: number;

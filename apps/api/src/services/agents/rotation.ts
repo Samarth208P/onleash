@@ -1,8 +1,7 @@
 import { createPublicKey, verify, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Database } from '../../database.js';
-import { sha256 } from '../../database.js';
+import { sha256, type Database } from '../../database.js';
 import { bearer, freshAccount } from '../../accounts.js';
 import { ApiError } from '../../errors.js';
 const invalid = () =>
@@ -85,7 +84,9 @@ export function registerRotation(
         throw invalid();
       await tx`SELECT pg_advisory_xact_lock(hashtextextended(${c.data.replacement},0))`;
       if (
-        (await tx`SELECT 1 FROM platform_agent_keys WHERE public_key=${c.data.replacement}`).length
+        (
+          await tx`SELECT 1 FROM platform_agent_keys WHERE fingerprint=${sha256(c.data.replacement)}`
+        ).length
       )
         throw invalid();
       const rows =

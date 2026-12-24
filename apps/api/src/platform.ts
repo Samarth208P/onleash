@@ -275,6 +275,12 @@ export function registerPlatform(
       admit('registration');
       const id = randomUUID(),
         a = c.data;
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${a.public_key},0))`;
+      if (
+        (await tx`SELECT 1 FROM platform_agent_keys WHERE fingerprint=${sha256(a.public_key)}`)
+          .length
+      )
+        throw invalid('This agent key is already registered');
       const rows =
         await tx`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key) VALUES (${id},${who},${a.name},${a.description},${a.endpoint},${a.public_key}) ON CONFLICT(public_key) DO NOTHING RETURNING id`;
       if (!rows.length) throw invalid('This agent key is already registered');

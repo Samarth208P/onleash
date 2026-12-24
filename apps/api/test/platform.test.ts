@@ -1,3 +1,5 @@
+import { retentionCommand } from '../src/retention-command.js';
+import { keyRetention } from '../src/key-retention.js';
 import { duringRevocation } from './during-revocation.js';
 import { decisionRetention } from '../src/decision-retention.js';
 import { inspectHistoricalProof, verifyProof } from '@leash/agent';
@@ -405,6 +407,46 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     expect(() =>
       inspectHistoricalProof(receipt, job, Date.parse(current.valid_from), history, []),
     ).toThrow();
+  });
+  it('expires retired keys without allowing reuse or exposing another owner', async () => {
+    const a = await agent();
+    const account = (await get('/me', ownerToken)).json().owner_id;
+    const other = (await get('/me', strangerToken)).json().owner_id;
+    const old = generateKeyPairSync('ed25519');
+    const key = old.publicKey.export({ format: 'pem', type: 'spki' }).toString();
+    await sql`INSERT INTO platform_agent_keys(agent_id,public_key,valid_from,retired_at)
+      VALUES (${a.id},${key},now()-interval '800 hours',now()-interval '720 hours'),
+             (${a.id},'recent',now()-interval '800 hours',now()-interval '719 hours')`;
+    const args = ['keys', account, a.id];
+    const apply = () => retentionCommand(sql, [...args, '--apply', '--agent-cleared']);
+    await expect(retentionCommand(sql, ['keys', other, a.id])).rejects.toThrow('scope');
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow('Usage');
+    await expect(keyRetention(sql, 'owner', a.id, { mode: 'apply' })).rejects.toThrow('hold');
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, keys: 1 });
+    await expect(sql`DELETE FROM platform_agent_keys WHERE public_key=${key}`).rejects.toThrow();
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_agent_keys WHERE public_key=${key} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, keys: 0 });
+    });
+    expect(await apply()).toEqual({ applied: true, keys: 1 });
+    expect(await apply()).toEqual({ applied: true, keys: 0 });
+    expect(await sql`SELECT id FROM platform_agent_keys WHERE public_key=${key}`).toHaveLength(0);
+    expect((await get('/agents/' + a.id, ownerToken)).json().keys).toHaveLength(2);
+    const reg = (
+      await post('/agents/challenge', strangerToken, { ...a.input, public_key: key })
+    ).json();
+    expect(
+      (
+        await post('/agents', strangerToken, {
+          challenge_id: reg.challenge_id,
+          signature: sign(null, Buffer.from(reg.message), old.privateKey).toString('base64url'),
+        })
+      ).statusCode,
+    ).toBe(409);
+    await expect(
+      sql`UPDATE platform_agents SET public_key=${key} WHERE id=${a.id}`,
+    ).rejects.toThrow();
+    expect((await get('/agents/' + a.id, ownerToken)).json().public_key).toBe(a.input.public_key);
   });
   it('pauses every owned agent and rotates an external key only with both proofs', async () => {
     const c = await connected();

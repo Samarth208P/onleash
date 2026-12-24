@@ -2,7 +2,7 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**23 December 2026 · Owner preview · 140 of 219 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
+**24 December 2026 · Owner preview · 140 of 219 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
@@ -13,7 +13,7 @@
 
 ### Work queue
 
-**Current focus · SEC-010** — Extend tested team and research cleanup to the remaining operational data and audit classes.
+**Current focus · SEC-010** — Verify remaining retention gaps and backup expiry beyond the local archive.
 
 | Next eligible work | First action |
 | --- | --- |
@@ -261,6 +261,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · 3f8eafc · [Local backup inventory](retention.md#local-archive-expiry) reports counts without identifiers. Hosted copies and legacy age review remain open.
   - Partial · Codex · 23 December 2026 · 22d7f98 · [Signed report replay](retention.md#signed-report-replay-rehearsal) preserves the request ID and rejects changed input without sending another webhook.
   - Partial · Codex · 23 December 2026 · 932e543 · [Account suppression review](retention.md#account-suppression-review) flags aged restrictions and unexpected identity formats without returning identifiers.
+  - Partial · Codex · 24 December 2026 · 3761fa1 · [Retired agent keys](retention.md#retired-agent-keys) passed populated upgrades, scoped expiry, runtime role restrictions and reuse checks on disposable PostgreSQL. Independent backup expiry remains open.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.
