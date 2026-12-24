@@ -260,6 +260,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · 5e62ebf · [Final report expiry](retention.md#final-qualification-reports) clears signed results and preserves replay keys and explicit unavailable outcomes.
   - Partial · Codex · 23 December 2026 · 3f8eafc · [Local backup inventory](retention.md#local-archive-expiry) reports counts without identifiers. Hosted copies and legacy age review remain open.
   - Partial · Codex · 23 December 2026 · 22d7f98 · [Signed report replay](retention.md#signed-report-replay-rehearsal) preserves the request ID and rejects changed input without sending another webhook.
+  - Partial · Codex · 23 December 2026 · 932e543 · [Account suppression review](retention.md#account-suppression-review) flags aged restrictions and unexpected identity formats without returning identifiers.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.
