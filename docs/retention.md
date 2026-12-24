@@ -288,7 +288,11 @@ After [migration 0040](../apps/api/migrations/0040_request_content.sql), preview
 
 The [job](../apps/api/src/qualification-retention.ts) removes the submitted payload, including roster, reference, destination and repository. It waits 336 hours after the latest deadline, setup expiry or run completion. Provisioning, unresolved runs, pending delivery content, signed results, consent and approvals prevent removal. For completed requests run the delivery, consent, approval and final report jobs first. Report outstanding holds beyond the target window.
 
-The request ID, workspace, idempotency key and input digest remain. Once the payload expires, lists omit the request and detail reads return 404. An identical submission with the original key returns 410. Changed input still returns 409. Neither retry provisions an agent or sends another webhook. Withdrawal by request ID remains available.
+[Migration 0042](../apps/api/migrations/0042_request_keys.sql) changes request creation to retain a workspace-scoped digest of the idempotency key. The migration backfills the digest while preserving existing keys for hold review. The next cleared `request-content` batch removes eligible original keys, including those on requests whose input was already removed. New requests discard the original key on insertion. Treat digests as sensitive and keep personal information out of keys.
+
+Stop request writers before upgrading. The backfill locks the table and replaces the unique constraint. Resume only with a writer that looks up and inserts against the new digest. An older reader passing a compatibility drill does not establish write compatibility. Restoring an earlier writer requires a verified matching database restore.
+
+The request ID, workspace, key digest and input digest remain. Once the payload expires, lists omit the request and detail reads return 404. An identical submission with the original key returns 410. Changed input still returns 409. Neither retry provisions an agent or sends another webhook. Withdrawal by request ID remains available.
 
 ## Local archive expiry
 
