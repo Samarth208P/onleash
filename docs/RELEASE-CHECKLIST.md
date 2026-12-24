@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+24 December 2026 · Codex · SEC-010 at 4564f4d passed refresh replay and cleanup tests. The [recovery inventory](retention.md#recovery-copy-inventory) leaves hosted retention, independent copies and one unattached local volume unresolved.
+
 24 December 2026 · Codex · SEC-010 at 4b36fcb. [Header review](retention.md#legacy-capture-review) dated all six legacy dumps. One exceeded seven days. Hold review, independent recovery and hosted expiry remain open.
 
 24 December 2026 · Codex · def76fa. The combined application passed 673 tests across 80 files. The one skipped live GitHub read test passed separately against the selected private fixture. The [ledger 0041 rollback drill](tenant-isolation.md#ledger-0041-rehearsal) at da6220c passed upgrades from 11 and 15 and rejected a stale candidate. [Local backup checks](retention.md#local-archive-expiry) leave six undated legacy pairs for review.
