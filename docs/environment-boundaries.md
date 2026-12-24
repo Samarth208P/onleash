@@ -46,6 +46,16 @@ On 22 December 2026 staging reached ledger 0035 after a transactional rollback r
 
 The historical hosted API returned success on two readiness requests. Aggregate ledger reads on the linked hosted project increased by two and stayed stable during the surrounding control samples. The legacy deployment still has a shared database credential slot for API and worker. Inventory validation remains blocked until separate production bindings are verified.
 
+## Staging ledger 0042
+
+On 24 December 2026 the staging migration project connected directly to the isolated Neon database. The client verified its endpoint certificate over TLS 1.3. The server-side connection view reported no TLS on the backend leg. The client check covers the connection to the proxy only. Confirm provider transport controls before using sensitive data.
+
+The ledger matched migrations 0001–0038. The staging API and worker projects had no deployments or active database sessions. The [role fixture](../apps/api/test/staging-grant-fixture.sql) ran against migrations 0039–0042 and the updated grants inside a rollback transaction. The database administrator temporarily enabled role switching for its own session in the transaction. The API created one request across two submissions and could read the digest. The worker changed request state. Neither could erase the payload. The proposal, usage, receipt and transition checks passed. Rollback restored ledger 0038, removed the fixture and restored the administrator's original memberships.
+
+The final transaction locked and checked every application table except the ledger and action cursor for emptiness, applied the four migrations and reapplied grants. Migration replay and readiness passed. A new connection confirmed ledger 0042 and zero accounts, organizations and requests. Only the API could insert sessions and only the worker could insert receipts. Neither could update the ledger or delete requests.
+
+The staging projects keep their service credentials hidden. The role fixture verifies database privileges. Actual service login identities, provider backup expiry and production separation remain open. No staging service was deployed or external operation dispatched.
+
 ## Verify a candidate inventory
 
 Run the included synthetic check with `node scripts/check-environments.mjs docs/environments.example.json`. For a candidate, use a separately maintained, redacted JSON inventory outside the repository with the same fields. Pass only its file path. Never supply an environment file, DSN, credential, personal identifier or private key. The checker does not load environment files, resolve references or contact providers.
