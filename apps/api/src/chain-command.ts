@@ -68,7 +68,9 @@ export async function runChainCommand(sql: Database, argv: string[], env = proce
     .parse(env);
   const client = createIdentityClient(config.LEASH_SEPOLIA_RPC_URL);
   await assertMigrationReady(sql, AbortSignal.timeout(10000));
-  const [row] = await sql<RequestRow[]>`SELECT * FROM agent_requests WHERE id=${requestId}`;
+  const [row] = await sql<
+    RequestRow[]
+  >`SELECT * FROM agent_requests WHERE id=${requestId} AND (input IS NOT NULL OR ${action === 'revoke'})`;
   if (!row) throw Error('Request does not exist');
   if (action === 'predict') {
     const operator = getAddress(z.string().parse(argv[2]));

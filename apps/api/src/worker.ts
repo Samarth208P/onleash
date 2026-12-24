@@ -31,7 +31,9 @@ export async function processRun(
   adapters: Adapters,
   signer: ReturnType<typeof createResultSigner>,
 ) {
-  const [row] = await sql<RequestRow[]>`SELECT * FROM agent_requests WHERE id = ${run.request_id}`;
+  const [row] = await sql<
+    RequestRow[]
+  >`SELECT * FROM agent_requests WHERE id = ${run.request_id} AND input IS NOT NULL`;
   if (!row) throw new Error('Missing request');
   const withLease = async (operation: (tx: TransactionSql) => Promise<void>) => {
     await sql.begin(async (tx) => {

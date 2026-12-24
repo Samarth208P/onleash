@@ -17,6 +17,7 @@ import {
   approvalSetupRetention,
   consentRetention,
   finalReportRetention,
+  requestContentRetention,
   qualificationRetention,
 } from './qualification-retention.js';
 import { receiptRetention } from './receipt-retention.js';
@@ -34,6 +35,7 @@ const workspaceJobs = {
   bindings: bindingRetention,
   checks: checkHistoryRetention,
   'final-reports': finalReportRetention,
+  'request-content': requestContentRetention,
   consents: consentRetention,
   events: eventRetention,
   usage: usageRetention,
@@ -67,6 +69,7 @@ const scope = z.union([
       'bindings',
       'checks',
       'final-reports',
+      'request-content',
       'consents',
       'events',
       'usage',

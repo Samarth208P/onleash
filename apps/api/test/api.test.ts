@@ -1084,6 +1084,24 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
     await deliverOnce(sql, send);
     expect(send).toHaveBeenCalledOnce();
     expect(await sql`SELECT id FROM agent_requests WHERE input ? 'webhook_url'`).toHaveLength(0);
+    expect(await apply('request-content')).toMatchObject({ requests: 1 });
+    expect(await apply('request-content')).toMatchObject({ requests: 0 });
+    expect((await submit(payload)).statusCode).toBe(410);
+    expect((await submit({ ...payload, reference: 'Different request' })).statusCode).toBe(409);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/v1/agent-requests/' + created.request_id,
+          headers: auth,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(await sql`SELECT id FROM agent_requests WHERE input IS NULL`).toEqual([
+      { id: created.request_id },
+    ]);
+    await deliverOnce(sql, send);
+    expect(send).toHaveBeenCalledOnce();
   });
 
   async function failedDelivery() {

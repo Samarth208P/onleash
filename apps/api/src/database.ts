@@ -118,6 +118,7 @@ const migrationFiles = [
   '0037_provider_suspension.sql',
   '0038_review_retention.sql',
   '0039_retired_keys.sql',
+  '0040_request_content.sql',
 ] as const;
 interface BundledMigration {
   version: number;
@@ -252,11 +253,14 @@ export function throttled(intervalMs: number, task: () => Promise<unknown>) {
     await task();
   };
 }
-export async function requestView(sql: Database, row: RequestRow): Promise<RequestView> {
+export async function requestView(
+  sql: Database,
+  row: Pick<RequestRow, 'id' | 'organization_id'>,
+): Promise<RequestView> {
   return sql.begin('isolation level repeatable read read only', async (tx) => {
     const [current] = await tx<
       RequestRow[]
-    >`SELECT * FROM agent_requests WHERE id = ${row.id} AND organization_id = ${row.organization_id}`;
+    >`SELECT * FROM agent_requests WHERE id = ${row.id} AND organization_id = ${row.organization_id} AND input IS NOT NULL`;
     if (!current) throw new ApiError(404, 'not_found', 'Request not found');
     return readView(tx, current);
   });
