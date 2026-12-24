@@ -34,7 +34,7 @@
   gap: 10px;
 }
 .desk-brand svg {
-  width: 44px;
+  width: 32px;
   color: var(--sticker-sun);
 }
 .desk-bar > div {
@@ -498,7 +498,7 @@
     gap: 6px;
   }
   .desk-brand svg {
-    width: 34px;
+    width: 26px;
   }
   .desk-bar button,
   .desk-bar > div a {
