@@ -17,7 +17,7 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
-24 December 2026 · Codex · SEC-010 at 4564f4d passed refresh replay and cleanup tests. The [recovery inventory](retention.md#recovery-copy-inventory) leaves hosted retention, independent copies and one unattached local volume unresolved.
+24 December 2026 · Codex · SEC-010 at a93234f passed refresh replay and cleanup tests. The [recovery inventory](retention.md#recovery-copy-inventory) leaves hosted retention, independent copies and one unattached local volume unresolved.
 
 24 December 2026 · Codex · SEC-010 at 4b36fcb. [Header review](retention.md#legacy-capture-review) dated all six legacy dumps. One exceeded seven days. Hold review, independent recovery and hosted expiry remain open.
 
