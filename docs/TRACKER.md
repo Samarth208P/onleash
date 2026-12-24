@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**24 December 2026 · Owner preview · 141 of 220 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
+**24 December 2026 · Owner preview · 142 of 221 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 188 | 127 | 61 |
+| P0 · Required for launch | 189 | 128 | 61 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -277,6 +277,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · a5cdcbd · [Release guard](../scripts/release-guards.test.mjs) passed inert credential, expiry and mandatory audit checks. [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/50501191988) passed both audit commands on the preceding revision.
 - [ ] SEC-015 · P0 · Ready · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.
 - [ ] SEC-016 · P0 · Blocked · SEC-002, SEC-013 — Arrange independent security review → Record scope, reviewer and disposition before accepting sensitive workloads.
+- [x] SEC-017 · P0 · Done · SEC-009 — Align local archive inspection and expiry under SEC-010 → Reject empty snapshots, invalid encoding and missing dump signatures before verification or expiry. Preserve both files.
+  - Codex · 24 December 2026 · ad8e8f6 · [Archive tests](../apps/api/test/backup-expiry.test.ts) passed four invalid fixtures. The Compose rehearsal restored a valid dump. Legacy dates and independent copies remain under SEC-010.
 
 ## 7 · Hosting, monitoring and recovery
 

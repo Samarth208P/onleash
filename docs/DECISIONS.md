@@ -8,6 +8,8 @@ Recorded 18 December 2026. Accepted product decisions describe the intended rele
 
 BASE-013 separates repeatable staging role checks from BASE-009. Testing role restrictions locally leaves hosted environment verification open.
 
+SEC-017 covers local archive validation before expiry. SEC-010 still requires reliable age evidence and expiry checks for independent copies.
+
 ## Accepted product decisions
 
 | Decision | Consequence |
