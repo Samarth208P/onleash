@@ -266,6 +266,21 @@ describe.skipIf(!url)('Account upgrade', () => {
         SELECT 'pending-code',s.id,c.id,now()+interval '5 minutes' FROM platform_connect_sessions s
         JOIN platform_connections c ON c.event_id=s.event_id WHERE s.id=${sessionId} AND c.agent_id=${agent}`;
       expect(await sql`SELECT 1 FROM platform_codes WHERE consumed_at IS NULL`).toHaveLength(1);
+      await sql`INSERT INTO platform_jobs(id,organization_id,connection_id,agent_id,decision_id,
+        token_hash,idempotency_key,repo,state,lease_token,lease_until,expires_at)
+        SELECT gen_random_uuid(),e.organization_id,c.id,c.agent_id,d.id,c.id::text,'request','demo/repo',
+          'running',gen_random_uuid(),now()+interval '1 minute',now()+interval '1 hour'
+        FROM platform_decisions d JOIN platform_connections c ON c.id=d.connection_id
+        JOIN platform_events e ON e.id=c.event_id WHERE c.agent_id=${agent}`;
+      await sql.begin(async (tx) => {
+        await tx`SELECT id FROM platform_jobs WHERE agent_id=${agent} LIMIT 1 FOR UPDATE`;
+        expect((await remove(current.token)).statusCode).toBe(409);
+      });
+      expect((await get('me', current.token)).statusCode).toBe(200);
+      expect(await sql`SELECT id FROM platform_jobs WHERE state='running'`).toHaveLength(2);
+      expect(
+        await sql`SELECT id FROM platform_agent_keys WHERE public_key='test-key' AND retired_at IS NULL`,
+      ).toHaveLength(1);
       const otherSession = (await signIn(wallet)).json();
       const pending = (await post('challenge', { address: wallet.address })).json();
       const signedBeforeClosure = {
@@ -327,6 +342,13 @@ describe.skipIf(!url)('Account upgrade', () => {
         { subject: stranger.owner },
       ]);
       expect(await sql`SELECT id FROM platform_agents WHERE disabled_at IS NULL`).toEqual([]);
+      expect(
+        await sql`SELECT id FROM platform_agent_keys WHERE public_key='test-key' AND retired_at IS NOT NULL`,
+      ).toHaveLength(1);
+      expect(
+        await sql`SELECT id FROM platform_jobs WHERE state='cancelled' AND error='owner_cancelled'
+        AND lease_token IS NULL AND lease_until IS NULL AND finished_at IS NOT NULL`,
+      ).toHaveLength(2);
       expect(await sql`SELECT id FROM platform_connections WHERE revoked_at IS NULL`).toEqual([]);
       expect(await sql`SELECT 1 FROM platform_tokens`).toEqual([]);
       expect(await sql`SELECT 1 FROM platform_codes`).toEqual([]);

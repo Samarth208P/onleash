@@ -741,6 +741,46 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     ).toHaveLength(4);
   });
 
+  it('expires only complete superseded suspension pairs and preserves the active hold', async () => {
+    const workspace = org.organization_id;
+    async function pair(scope: string, hours: number) {
+      const start = randomUUID(),
+        end = randomUUID();
+      await sql`INSERT INTO platform_workspace_controls(id,organization_id,suspended,reason,case_ref,reviewed_id,created_at)
+        VALUES (${start},${scope},true,'maintenance','CASE-1',NULL,now()-interval '800 hours'),
+          (${end},${scope},false,'cleared','CASE-1',${start},now()-${hours}*interval '1 hour')`;
+      return { start, end };
+    }
+    const expired = await pair(workspace, 720);
+    const args = ['controls', workspace];
+    const apply = () => retentionCommand(sql, [...args, '--apply', '--workspace-cleared']);
+    expect(await apply()).toEqual({ applied: true, pairs: 0 });
+    await pair(workspace, 719);
+    await pair(other.organization_id, 725);
+    await workspaceControl(sql, ['suspend', workspace, 'security', 'CASE-2']);
+    await workspaceControl(sql, ['suspend', other.organization_id, 'capacity', 'CASE-3']);
+    await expect(retentionCommand(sql, [...args, '--apply'])).rejects.toThrow('Usage');
+    expect(await retentionCommand(sql, args)).toEqual({ applied: false, pairs: 1 });
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`SELECT set_config('onleash.control_retention',${workspace},true)`;
+        await tx`DELETE FROM platform_workspace_controls WHERE id=${expired.end}`;
+      }),
+    ).rejects.toMatchObject({ code: '23514' });
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM platform_workspace_controls WHERE id=${expired.start} FOR UPDATE`;
+      expect(await apply()).toEqual({ applied: true, pairs: 0 });
+    });
+    expect(await apply()).toEqual({ applied: true, pairs: 1 });
+    expect(await apply()).toEqual({ applied: true, pairs: 0 });
+    for (const scope of [workspace, other.organization_id]) {
+      expect(await sql`SELECT workspace_suspended(${scope}) AS held`).toEqual([{ held: true }]);
+      expect(
+        await sql`SELECT id FROM platform_workspace_controls WHERE organization_id=${scope}`,
+      ).toHaveLength(3);
+    }
+  });
+
   it('expires reviewed dispatch pairs without changing active workspace or global stops', async () => {
     const scope = org.organization_id;
     async function pair(target: string, hours: number): Promise<[string, string]> {

@@ -290,7 +290,14 @@ describe.skipIf(!url)('Account recovery', () => {
           await tx`DELETE FROM platform_recovery_events WHERE outcome='disabled' AND lost='github'`;
         }),
       ).rejects.toMatchObject({ code: '23514' });
-      expect(await recoveryRetention(sql, account)).toEqual({ applied: false, claims: 2 });
+      expect(await recoveryRetention(sql, account)).toEqual({
+        applied: false,
+        claims: 2,
+        proofs: 1,
+      });
+      await expect(
+        sql`UPDATE platform_recovery_events SET proof=NULL WHERE outcome='disabled'`,
+      ).rejects.toThrow();
       await sql.begin(async (tx) => {
         await tx`SELECT id FROM platform_recovery_events WHERE id=${first} FOR UPDATE`;
         expect((await apply()).claims).toBe(1);
@@ -298,6 +305,15 @@ describe.skipIf(!url)('Account recovery', () => {
       });
       expect((await apply()).claims).toBe(1);
       expect((await recoveryRetention(sql, other.owner_id)).claims).toBe(1);
+      expect((await apply()).proofs).toBe(0);
+      expect(
+        await sql`SELECT lost,proof FROM platform_recovery_events
+        WHERE account_id=${account} AND outcome='disabled' ORDER BY lost`,
+      ).toEqual([
+        { lost: 'github', proof: null },
+        { lost: 'wallet', proof: 'github' },
+      ]);
+      expect((await github()).statusCode).toBe(403);
       expect(
         await sql`SELECT id FROM platform_recovery_events WHERE account_id=${account}`,
       ).toHaveLength(4);

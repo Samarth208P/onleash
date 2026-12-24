@@ -45,6 +45,13 @@ export async function recoveryRetention(
       await tx`DELETE FROM platform_recovery_events WHERE account_id=${account}
         AND id IN ${tx(rows.map((row) => row.id))}`;
     }
-    return { applied: apply, claims: rows.length };
+    const proofs = await tx<{ id: string }[]>`SELECT id FROM platform_recovery_events
+      WHERE account_id=${account} AND outcome='disabled' AND proof IS NOT NULL
+        AND created_at<=now()-interval '720 hours'
+      ORDER BY created_at,id LIMIT ${batch} ${apply ? tx`FOR UPDATE SKIP LOCKED` : tx``}`;
+    if (apply && proofs.length)
+      await tx`UPDATE platform_recovery_events SET proof=NULL WHERE account_id=${account}
+        AND id IN ${tx(proofs.map((row) => row.id))}`;
+    return { applied: apply, claims: rows.length, proofs: proofs.length };
   });
 }

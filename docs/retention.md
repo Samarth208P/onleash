@@ -35,10 +35,10 @@ From the repository root, preview a single collection with `node apps/api/dist/c
 
 | Collection | Scope arguments | Required suffix for a reviewed deletion |
 | --- | --- | --- |
-| usage, team, deliveries, webhook-targets, research, qualification, dispatch, events, checks, final-reports, request-content, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
+| usage, team, deliveries, webhook-targets, research, qualification, dispatch, controls, events, checks, final-reports, request-content, consents, bindings, archives, participant-github, approval-setup, approval-history | workspace ID | `--apply --workspace-cleared` |
 | dispatch | `global` | `--apply --global-cleared` |
 | receipts, actions, jobs, decisions, connections, grants | workspace ID, account ID, agent ID | `--apply --workspace-cleared --agent-cleared` |
-| agent, profiles | account ID, agent ID | `--apply --agent-cleared` |
+| agent, profiles, keys | account ID, agent ID | `--apply --agent-cleared` |
 | recovery | account ID | `--apply --account-cleared` |
 
 Review outstanding holds and the target environment before using a suffix. The flags record the operator's decision for this invocation only. They do not check an external case system. Each call processes one bounded batch. Preview again after applying and after locks clear. Counts can change between preview and apply. Zero candidates can also mean a scope has no matching records. Follow the dependency order below and retain only sanitized counts and the private review reference.
@@ -195,7 +195,11 @@ Counts can overlap. A single person can have multiple records. A marker stays vi
 
 [Recovery maintenance](../apps/api/src/recovery-retention.ts) previews up to 100 unsuccessful claims per account by default, with a maximum of 500. The suspended outcome records a refused request. It does not suspend the identity. Claims expire after 720 hours, subject to explicit hold clearance. Apply skips locked rows and requires maintenance access. There is no runtime endpoint or scheduled purge.
 
-[Migration 0036](../apps/api/migrations/0036_recovery_retention.sql) protects disabled identities indefinitely while their suppression is required. It rejects updates and prevents deleting recent claims or claims outside the selected account. The [account recovery test](../apps/api/test/recovery.test.ts) verifies a lost wallet still cannot sign in after cleanup. Expiring the final suppression marker requires separate proof that reactivation and backup replay risks have ended.
+[Migration 0036](../apps/api/migrations/0036_recovery_retention.sql) protects disabled identities and restricts claim removal to the selected account. [Migration 0041](../apps/api/migrations/0041_control_history.sql) lets the maintenance role clear only the proof method on disabled records after 720 hours. Preview and apply report separate bounded counts for claims and proof methods. The [account recovery test](../apps/api/test/recovery.test.ts) verifies that disabled wallet and GitHub sign-ins stay blocked. Expiring the final suppression marker requires separate proof that reactivation and backup replay risks have ended.
+
+## Workspace suspensions
+
+Preview `retention controls <workspace-id>` and review all holds before adding `--apply --workspace-cleared`. [Control maintenance](../apps/api/src/control-retention.ts) removes complete suspension and clearance pairs after 720 hours when a later decision exists. It preserves the latest decision and skips locked pairs. Running writes, unknown outcomes and manual reviews block removal. Migration 0041 rejects partial removal even if an operator attempts to delete a clearance directly.
 
 ## Closed grant history
 

@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+24 December 2026 · Codex · SEC-010. Account closure at a399150 passed 115 tests. Migration 0041 at c306225 passed 108 tests across recovery, controls, migrations and grants. Each run skipped the external read fixture. [Suspension history](retention.md#workspace-suspensions) retains the latest decision.
+
 24 December 2026 · Codex · SEC-010. [Request expiry](retention.md#request-content) at b78b2a6 passed 72 API, retention, privilege and migration tests. Deploy compatible readers before clearing any payload.
 
 24 December 2026 · Codex · SEC-010. [Retired key cleanup](retention.md#retired-agent-keys) at 3761fa1 passed 42 migration and platform tests plus two privilege tests on disposable PostgreSQL. Rehearse the backfill before hosted rollout.
