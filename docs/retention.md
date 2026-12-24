@@ -168,6 +168,16 @@ Registration, key rotation, pause, resume, enable and disable events become elig
 
 [Disposable tests](../apps/api/test/platform-workflows.test.ts) cover owner and agent isolation, locks, holds, disputed actions and completion deadlines. No runtime schedule or route applies this batch.
 
+## Retired agent keys
+
+[Migration 0039](../apps/api/migrations/0039_retired_keys.sql) fingerprints existing key versions and builds a unique index. Measure the backfill and table lock on a representative copy before rollout. Apply the migration before starting the matching API.
+
+1. Preview `retention keys <account-id> <agent-id>` with the maintenance role.
+2. Review holds across every workspace using this agent. Preserve any keys still required to verify evidence. If cleared, repeat with `--apply --agent-cleared`.
+3. Preview again after any concurrent rotations finish. The [bounded job](../apps/api/src/key-retention.ts) skips locked rows. A zero count can also mean that work still needs resolution.
+
+After 720 hours, eligible retired versions lose their key material, dates and agent reference. Outstanding jobs and actions that predate retirement keep their keys through the resolution window. Current keys remain intact. A unique fingerprint prevents reuse during registration and rotation. The [platform fixture](../apps/api/test/platform.test.ts) checks isolation, retries, lock contention and reuse denial. The [privilege fixture](../apps/api/test/privileges.test.ts) confirms that runtime roles can rotate keys and cannot clear history.
+
 ## Account suppression review
 
 Every 14 days, review each account in the private closure or recovery register. In the [operator session](#operator-command) run `node apps/api/dist/cli.js retention suppression-review ACCOUNT_ID` with its UUID. This read-only command rejects apply flags and unknown accounts. It returns four counts from a single database snapshot.
