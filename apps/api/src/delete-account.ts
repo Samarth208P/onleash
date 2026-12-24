@@ -73,6 +73,9 @@ export async function deleteAccount(
     await tx`DELETE FROM platform_memberships WHERE subject=${subject}`;
     await tx`UPDATE platform_agents SET disabled_at=coalesce(disabled_at,clock_timestamp()),
      name='Deleted agent',description='',endpoint='' WHERE owner=${subject}`;
+    // Enter normal retired-key retention without minting a usable replacement.
+    // Keep the disable and rotation events distinct in the audit history.
+    await tx`UPDATE platform_agents SET public_key='deleted:'||id WHERE owner=${subject}`;
     await tx`UPDATE platform_connections c SET revoked_at=clock_timestamp() FROM platform_agents a
      WHERE c.agent_id=a.id AND a.owner=${subject} AND c.revoked_at IS NULL`;
     await tx`DELETE FROM platform_tokens t USING platform_connections c,platform_agents a
@@ -81,8 +84,15 @@ export async function deleteAccount(
      WHERE t.connection_id=c.id AND c.agent_id=a.id AND a.owner=${subject}`;
     await tx`UPDATE platform_actions p SET state='cancelled' FROM platform_agents a
      WHERE p.agent_id=a.id AND a.owner=${subject} AND p.state IN ('pending','approved')`;
-    await tx`UPDATE platform_jobs j SET state='cancelled' FROM platform_agents a
-     WHERE j.agent_id=a.id AND a.owner=${subject} AND j.state='queued'`;
+    // Workers lock jobs before checking the grant. Never wait for their row
+    // locks while holding the grant. Roll back closure if any are finishing.
+    const active = tx`SELECT j.id FROM platform_jobs j JOIN platform_agents a ON a.id=j.agent_id
+      WHERE a.owner=${subject} AND j.state IN ('queued','running')`;
+    await tx`UPDATE platform_jobs SET state='cancelled',error='owner_cancelled',result=NULL,
+      lease_token=NULL,lease_until=NULL,updated_at=clock_timestamp()
+      WHERE id IN (${active} FOR UPDATE OF j SKIP LOCKED)`;
+    if ((await tx`${active} LIMIT 1`).length)
+      throw new ApiError(409, 'changed', 'Research is finishing. Try deleting your account again.');
     return { ok: true };
   });
 }
