@@ -771,9 +771,9 @@ function Metrics({ m }: { m: RuntimeMetrics | null }) {
           ))}
           {m.cost && <p className="muted">{m.cost.note}</p>}
           <Info label="About these numbers">
-            Leash measures these from its own records. Participant setup runs from request creation
-            to the participant finishing; provisioning from then until the agent was ready. Latest
-            run includes time waiting in the queue.
+            onleash measures these from its own records. Participant setup runs from request
+            creation to the participant finishing; provisioning from then until the agent was ready.
+            Latest run includes time waiting in the queue.
           </Info>
         </>
       )}

@@ -1,9 +1,11 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { notify } from '../../chrome';
 import { reloadRequest } from './actions';
-export function RequestControls({ token }: { token: string }) {
+/** The request could not be loaded: say why and offer one way to try again. */
+export function RequestControls({ token, message }: { token: string; message: string }) {
   const [busy, set] = useState(false),
     router = useRouter();
   async function resume() {
@@ -25,14 +27,15 @@ export function RequestControls({ token }: { token: string }) {
   }
   return (
     <section className="card">
-      <h2>Setup actions</h2>
-      <p>Each action loads the current request and its authorized scope before continuing.</p>
+      <h2>Your request didn’t load</h2>
+      <p role="alert">{message}</p>
       <div className="actions">
-        {['Review consent', 'Connect wallet', 'Connect GitHub', 'Verify agent control'].map((s) => (
-          <button key={s} className="btn" disabled={busy} onClick={() => void resume()}>
-            {s}
-          </button>
-        ))}
+        <button className="btn black" disabled={busy} onClick={() => void resume()}>
+          {busy ? 'Loading…' : 'Try again'}
+        </button>
+        <Link className="btn" href="/setup">
+          Use another invitation
+        </Link>
       </div>
     </section>
   );

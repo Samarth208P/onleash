@@ -46,7 +46,13 @@
   background: none;
   color: white;
   font: 600 14px/1.2 var(--ui);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 10px 0;
+}
+.desk-brand {
+  min-height: 44px;
 }
 .desk-bar :is(a, button):hover {
   color: var(--sticker-sun);
@@ -658,14 +664,14 @@
   border: 1px solid #777;
   border-radius: 22px;
   padding: 8px 6px 8px 32px;
-  min-height: 40px;
+  min-height: 44px;
   cursor: pointer;
 }
 @media (max-width: 600px) {
   .desk-shell .desk-theme select {
     appearance: none;
     color: transparent;
-    width: 40px;
+    width: 44px;
     padding: 0;
   }
   .desk-theme option {

@@ -75,6 +75,11 @@
     grid-template-columns: 1fr;
   }
 }
+.work :is(.kv, .setup-tx) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
 .setup-tx {
   margin-top: 16px;
 }

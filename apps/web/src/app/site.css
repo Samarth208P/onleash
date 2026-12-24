@@ -21,7 +21,7 @@ h2,
 h3 {
   font-family: var(--display);
   font-weight: 400;
-  line-height: 0.9;
+  line-height: 1;
   letter-spacing: 0;
 }
 h1 {
@@ -32,7 +32,7 @@ h2 {
 }
 h3 {
   font-size: clamp(22px, 2vw, 28px);
-  line-height: 0.95;
+  line-height: 1.05;
 }
 /* Slanted display, set by skewing the condensed face. */
 .slant {
@@ -141,25 +141,24 @@ button.btn {
 }
 .nav-right {
   position: relative;
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-items: end;
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
 .nav-toggle,
 .nav-cta {
   display: inline-grid;
   place-items: center;
-  height: 40px;
+  height: 44px;
   border: 1px solid #000;
-  border-radius: 40px;
-  font-size: 11px;
+  border-radius: 44px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .nav-toggle {
-  width: 40px;
+  width: 44px;
   padding: 0;
   background: #fff;
   transition:
@@ -191,14 +190,14 @@ button.btn {
 .nav-toggle:active {
   scale: 0.94;
 }
+/* The menu is a row of pills beside the toggle; below 1360px it becomes a panel under it. */
 .nav-menu {
-  grid-column: 1 / -1;
+  position: absolute;
+  top: 0;
+  right: calc(100% + 6px);
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-width: 290px;
   gap: 6px;
-  transform-origin: top right;
+  transform-origin: center right;
   transition:
     opacity 260ms var(--ease-out, ease),
     transform 380ms var(--ease-spring, ease),
@@ -207,12 +206,12 @@ button.btn {
 .nav-menu a {
   display: grid;
   place-items: center;
-  min-height: 36px;
-  padding: 0 18px;
+  min-height: 44px;
+  padding: 0 16px;
   border: 1px solid #000;
-  border-radius: 40px;
+  border-radius: 44px;
   background: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -229,7 +228,7 @@ button.btn {
 .nav[data-open='false'] .nav-menu {
   visibility: hidden;
   opacity: 0;
-  transform: translateY(-10px) scale(0.92);
+  transform: translateX(14px) scale(0.96);
   transition:
     opacity 200ms var(--ease-out, ease),
     transform 260ms var(--ease-out, ease),
@@ -240,7 +239,7 @@ button.btn {
 .site-foot {
   display: grid;
   grid-template-columns: 1.6fr repeat(4, 1fr);
-  grid-template-rows: auto auto;
+  grid-template-rows: 1fr auto;
   gap: var(--gap);
   margin-top: var(--gap);
   padding-bottom: var(--gap);
@@ -285,7 +284,7 @@ button.btn {
   border-radius: 40px;
 }
 .foot-tile span {
-  font: 400 clamp(24px, 2.3vw, 34px) / 0.92 var(--display);
+  font: 400 clamp(24px, 2.3vw, 34px) / 1.02 var(--display);
   text-transform: uppercase;
 }
 .foot-tile i {
@@ -320,12 +319,17 @@ button.btn {
 .foot-base {
   grid-column: 2 / -1;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 6px 4px;
+  gap: 4px 20px;
+  padding: 4px 12px;
   color: #bdbdbd;
-  font-size: 12px;
+  font-size: 13px;
+}
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
 }
 .foot-base a {
   display: inline-flex;
@@ -333,6 +337,13 @@ button.btn {
   min-height: 44px;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.foot-base a:hover {
+  color: #fff;
+}
+.site-foot a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
 }
 
 /* App pages ---------------------------------------------------------------------------------
@@ -367,11 +378,19 @@ main.platform {
 .band h1,
 main.platform > h1 {
   font-size: clamp(54px, 7.6vw, 124px);
-  line-height: 0.86;
+  line-height: 1;
   margin: 12px 0 10px;
 }
 .band .intro {
+  max-width: 48ch;
   font-size: clamp(16px, 1.4vw, 20px);
+}
+.band .btn {
+  margin-top: 16px;
+}
+.band .kv {
+  width: 100%;
+  max-width: 560px;
 }
 .band:before {
   display: none;
@@ -401,6 +420,16 @@ main.platform::after {
 [data-area='setup'] .band::after,
 [data-area='participant'] .band::after {
   background-image: url('/art/pass.webp');
+}
+.lost .actions {
+  margin-top: 4px;
+}
+.lost-ref {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.band.lost::after {
+  background-image: url('/art/agent.webp') !important;
 }
 [data-area='guide'] .band::after {
   width: min(40%, 520px);
@@ -436,6 +465,28 @@ main.platform > p:first-of-type {
   font: 400 clamp(32px, 3vw, 44px) / 1 var(--display);
 }
 
+@media (max-width: 1359px) {
+  .nav-menu {
+    top: calc(100% + 8px);
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 260px;
+    padding: 8px;
+    gap: 2px;
+    border: 1px solid #000;
+    border-radius: 30px;
+    background: #fff;
+    transform-origin: top right;
+  }
+  .nav-menu a {
+    justify-content: start;
+    border-color: transparent;
+  }
+  .nav[data-open='false'] .nav-menu {
+    transform: translateY(-10px) scale(0.92);
+  }
+}
 @media (max-width: 900px) {
   .band h1,
   main.platform > h1 {
@@ -473,24 +524,6 @@ main.platform > p:first-of-type {
   .nav-logo {
     width: 44px;
     height: 44px;
-  }
-  .nav-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    flex-direction: column;
-    align-items: stretch;
-    max-width: none;
-    min-width: 220px;
-    padding: 8px;
-    border: 1px solid #000;
-    border-radius: 26px;
-    background: #fff;
-  }
-  .nav-menu a {
-    min-height: 44px;
-    justify-content: start;
-    font-size: 12px;
   }
   .site-foot {
     grid-template-columns: 1fr 1fr;

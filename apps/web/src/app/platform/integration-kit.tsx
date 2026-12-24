@@ -83,8 +83,8 @@ export function IntegrationKit({ event, api }: { event: PlatformEvent; api: stri
         </li>
         <li>
           {role?.permissions[0] === 'research:run'
-            ? 'Choose Run repository research and review the completed result. Revoke in Leash, then confirm further runs and result reads are denied.'
-            : 'Try the protected resource. Revoke in Leash, then try again: access must be denied.'}
+            ? 'Choose Run repository research and review the completed result. Revoke in onleash, then confirm further runs and result reads are denied.'
+            : 'Try the protected resource. Revoke in onleash, then try again: access must be denied.'}
         </li>
       </ol>
       <p className="platform-muted">

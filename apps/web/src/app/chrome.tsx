@@ -56,13 +56,12 @@ export function ErrorBubble({ text }: { text: string }) {
   ) : null;
 }
 const links = [
-  ['/', 'Home'],
   ['/platform', 'Agent platform'],
   ['/platform/organizations', 'For organizations'],
-  ['/dashboard', 'Legacy qualification'],
-  ['/setup', 'Legacy participant setup'],
   ['/evidence', 'Evidence'],
   ['/guide', 'Guide'],
+  ['/dashboard', 'Legacy qualification'],
+  ['/setup', 'Legacy participant setup'],
 ] as const;
 /** The held mark: an "o" whose opening curves around the agent, the dot, without touching it. */
 export function Logo() {
@@ -74,15 +73,15 @@ export function Logo() {
   );
 }
 /**
- * Floating navigation. On wide screens the menu opens at the top of the homepage and folds into the
- * plus button once the visitor scrolls; the button opens it again. On small screens it starts closed.
+ * Floating navigation. Where the menu fits on one row it opens at the top of the homepage and folds
+ * into the plus button once the visitor scrolls. On smaller screens it is a panel that starts closed.
  */
 function Nav({ path }: { path: string }) {
   const [top, setTop] = useState(true),
     [wide, setWide] = useState(false),
     [choice, setChoice] = useState<boolean | null>(null);
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 901px)');
+    const mq = window.matchMedia('(min-width: 1360px)');
     function measure() {
       const atTop = window.scrollY < 80;
       setTop((was) => {
@@ -106,7 +105,7 @@ function Nav({ path }: { path: string }) {
   useEffect(() => setChoice(null), [path]);
   const open = choice ?? (top && wide && path === '/');
   const current = links
-    .filter(([href]) => href === path || (href !== '/' && path.startsWith(href + '/')))
+    .filter(([href]) => href === path || path.startsWith(href + '/'))
     .sort(([a], [b]) => b.length - a.length)[0]?.[0];
   return (
     <header
@@ -137,9 +136,6 @@ function Nav({ path }: { path: string }) {
             />
           </svg>
         </button>
-        <Link href="/platform" className="nav-cta">
-          Open platform
-        </Link>
         <nav id="nav-menu" className="nav-menu" aria-label="Main navigation">
           {links.map(([href, title]) => (
             <Link
@@ -152,6 +148,9 @@ function Nav({ path }: { path: string }) {
             </Link>
           ))}
         </nav>
+        <Link href="/platform" className="nav-cta">
+          Open platform
+        </Link>
       </div>
     </header>
   );
@@ -169,12 +168,12 @@ function Footer() {
         <span>Agent platform</span>
         <i aria-hidden>↗</i>
       </Link>
-      <Link className="foot-tile mint" href="/dashboard">
-        <span>Legacy qualification</span>
+      <Link className="foot-tile mint" href="/platform/organizations">
+        <span>For organizations</span>
         <i aria-hidden>↗</i>
       </Link>
-      <Link className="foot-tile lav" href="/setup">
-        <span>Legacy participant setup</span>
+      <Link className="foot-tile lav" href="/evidence">
+        <span>Evidence</span>
         <i aria-hidden>↗</i>
       </Link>
       <Link className="foot-tile white" href="/guide">
@@ -183,7 +182,11 @@ function Footer() {
       </Link>
       <div className="foot-base">
         <span>onleash · Agent identity &amp; access</span>
-        <Link href="/help">Help and recovery</Link>
+        <div className="foot-links">
+          <Link href="/dashboard">Legacy qualification</Link>
+          <Link href="/setup">Legacy participant setup</Link>
+          <Link href="/help">Help and recovery</Link>
+        </div>
       </div>
     </footer>
   );

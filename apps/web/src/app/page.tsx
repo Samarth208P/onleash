@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { HomeMotion } from './home-motion';
 import { Logo } from './chrome';
+import { chainEvidence, short, txUrl } from '../lib/chain-evidence';
 import './invitation-base.css';
 import './home.css';
 
@@ -136,15 +137,6 @@ const features = [
     ],
   },
   {
-    tone: 'mint',
-    title: 'Legacy qualification',
-    text: 'Ask participants for GitHub and onchain checks. Every result carries its source and its timestamp.',
-    href: '/dashboard/new',
-    cta: 'Create a legacy request',
-    mock: <EvidenceMock />,
-    art: [['shield', 'f-shield']],
-  },
-  {
     tone: 'sun',
     title: 'Pull the leash any time',
     text: 'Revoke a connection or disable an agent from your workspace. Its credentials stop working at once.',
@@ -152,6 +144,15 @@ const features = [
     cta: 'Manage access',
     mock: <RevokeMock />,
     art: [['leash', 'f-leash']],
+  },
+  {
+    tone: 'mint',
+    title: 'Verify before you trust',
+    text: 'Ask participants for GitHub and onchain checks. Every result carries its source and its timestamp.',
+    href: '/dashboard/new',
+    cta: 'Create a legacy request',
+    mock: <EvidenceMock />,
+    art: [['shield', 'f-shield']],
   },
 ] as const;
 
@@ -184,6 +185,28 @@ const sides = [
     cta: 'Legacy participant setup',
   },
 ] as const;
+
+/** Real recorded outcomes: a scripted policy test appears only once its rejection was mined. */
+const proof = [
+  {
+    tone: 'ok',
+    tag: 'Allowed',
+    title: 'Research receipt submitted',
+    text: 'The agent recorded its verified result. Its governed account permits exactly this call.',
+    hash: chainEvidence.allowed.hash,
+  },
+  ...(chainEvidence.rejected
+    ? [
+        {
+          tone: 'no',
+          tag: 'Stopped',
+          title: 'Forbidden call reverted',
+          text: 'A scripted test called a target outside the policy. The account refused it onchain.',
+          hash: chainEvidence.rejected.transaction_hash,
+        },
+      ]
+    : []),
+];
 
 const tiles = ['sky', 'sun', 'mint', 'lav', 'blue', 'ember'] as const;
 
@@ -221,9 +244,9 @@ export default function Home() {
             <Link href="/platform" className="btn black go">
               Get started
             </Link>
-            <a href="/demo" className="btn">
+            <Link href="/demo" className="btn">
               Try with sample data
-            </a>
+            </Link>
           </div>
         </div>
         <span className="h-scroll" aria-hidden="true">
@@ -285,6 +308,33 @@ export default function Home() {
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="panel h-proof" aria-labelledby="proof-title">
+        <div className="h-proof-copy">
+          <h2 id="proof-title" className="h-big split">
+            See it hold.
+          </h2>
+          <p>
+            One real agent, one real request, run on {chainEvidence.network}. One call went through
+            and one was stopped. Check both on a public explorer.
+          </p>
+          <Link href="/evidence" className="btn black go">
+            See the evidence
+          </Link>
+        </div>
+        <ul className="h-proof-list">
+          {proof.map((p) => (
+            <li key={p.hash}>
+              <b className={`mock-state ${p.tone}`}>{p.tag}</b>
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+              <a href={txUrl(p.hash)} target="_blank" rel="noreferrer noopener">
+                Transaction {short(p.hash)} ↗
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="panel h-sides" aria-labelledby="sides-title">

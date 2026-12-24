@@ -6,7 +6,7 @@ import { callbackStatuses, githubInstallConfig } from '@/lib/participant/github'
 import { ExpiredLinkWithdrawal } from './withdrawal';
 import { RequestControls } from './offline';
 import { ParticipantFlow } from './flow';
-import { ErrorBubble, Info } from '../../chrome';
+import { Info } from '../../chrome';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Agent setup',
@@ -29,24 +29,34 @@ export default async function ParticipantPage({
       <section className="band">
         <span className="chip">Participant setup</span>
         <h1>
-          <Rise>Review your setup request.</Rise>
+          <Rise>
+            {!r.ok && r.status === 404 ? 'This link doesn’t work.' : 'Review your setup request.'}
+          </Rise>
         </h1>
         <p className="intro">
-          {r.ok ? r.data.reference : 'Review access before connecting your agent.'}
+          {r.ok
+            ? r.data.reference
+            : r.status === 404
+              ? 'The invitation is invalid or expired.'
+              : 'Review access before connecting your agent.'}
         </p>
-        <div className="kv">
-          <span>Repository</span>
-          <span>{r.ok ? r.data.resource_scope.repo : '—'}</span>
-        </div>
-        <div className="kv">
-          <span>Requested access</span>
-          <span>
-            {r.ok ? r.data.resource_scope.permissions.join(', ') : '—'}{' '}
-            <Info label="About requested access">
-              Your wallet signature applies to the exact consent statement below.
-            </Info>
-          </span>
-        </div>
+        {r.ok && (
+          <>
+            <div className="kv">
+              <span>Repository</span>
+              <span>{r.data.resource_scope.repo}</span>
+            </div>
+            <div className="kv">
+              <span>Requested access</span>
+              <span>
+                {r.data.resource_scope.permissions.join(', ')}{' '}
+                <Info label="About requested access">
+                  Your wallet signature applies to the exact consent statement below.
+                </Info>
+              </span>
+            </div>
+          </>
+        )}
       </section>
       {r.ok ? (
         <ParticipantFlow
@@ -57,29 +67,23 @@ export default async function ParticipantPage({
         />
       ) : (
         <>
-          <ErrorBubble
-            text={
-              r.status === 404
-                ? 'This invitation is invalid or expired. Ask the organizer for a new link.'
-                : r.message
-            }
-          />
-          <RequestControls token={token} />
+          {r.status === 404 ? (
+            <section className="card">
+              <h2>Get a new link</h2>
+              <p>
+                Setup links last at most one hour. Ask the organizer who invited you for a new one,
+                then open it here.
+              </p>
+              <div className="actions">
+                <Link className="btn black" href="/setup">
+                  Use another invitation
+                </Link>
+              </div>
+            </section>
+          ) : (
+            <RequestControls token={token} message={r.message} />
+          )}
           {r.status === 404 && <ExpiredLinkWithdrawal token={token} />}
-          <div className="card">
-            <h2>Review permissions</h2>
-            <p>
-              Load the organizer’s request to read the consent statement and sign with your wallet.
-            </p>
-            <div className="actions">
-              <a className="btn black" href={'/participant/' + encodeURIComponent(token)}>
-                Load request ↻
-              </a>
-              <Link className="btn" href="/setup">
-                Use another invitation
-              </Link>
-            </div>
-          </div>
         </>
       )}
     </main>

@@ -815,23 +815,14 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
       <>
         <section className="platform-panel">
           <h2>Create your organization</h2>
-          <p>Offchain administration · No gas.</p>
+          <p>Free to set up. No gas and no onchain transaction.</p>
           <WalletProviders>
             <OwnerBoundary invite="organizations">{() => <OwnedOrganizations />}</OwnerBoundary>
           </WalletProviders>
         </section>
         <section className="platform-panel">
           <h2>Organization key</h2>
-          <a
-            href={
-              new URL(
-                '/connect',
-                process.env.NEXT_PUBLIC_RECEIVER_URL || 'https://onleash-portal.vercel.app',
-              ).href
-            }
-          >
-            Connection demo ↗
-          </a>
+          <p>Already have a workspace? Open it with its server key.</p>
           <form
             className="platform-form"
             onSubmit={async (e) => {
@@ -1391,12 +1382,19 @@ export function ConnectionPage({ eventId, sessionId }: { eventId: string; sessio
     </WalletProviders>
   );
 }
+const linkId = /^[0-9a-f-]{36}$/;
 function Connect({ eventId, sessionId }: { eventId: string; sessionId: string }) {
   const [event, setEvent] = useState<PlatformEvent | null>(null),
     [role, setRole] = useState(''),
     [error, setError] = useState(''),
     [callback, setCallback] = useState('');
   useEffect(() => {
+    if (!linkId.test(sessionId || eventId)) {
+      setError(
+        'This link is incomplete. Open the full invitation link, or ask the organization to send it again.',
+      );
+      return;
+    }
     let current = true;
     void (async () => {
       try {
@@ -1468,7 +1466,9 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
           )}
         </div>
         <div className="invite-footer">
-          <Link href="/platform">Back to workspace</Link>
+          <Link className="btn" href="/platform">
+            Back to workspace
+          </Link>
         </div>
       </main>
     </>
