@@ -13,7 +13,7 @@
 
 ### Work queue
 
-**Current focus · SEC-010 verification** — Review the five remaining legacy pairs at their individual deadlines. Verify independent copies and provider deletion timelines. No hosted deletion is authorized by this tracker.
+**Current focus · SEC-010 verification** — All local legacy backup pairs are retired (`onleash-owner` and `onleash-rehearsal` each hold one retained pair). Confirm off-device recovery copies and hosted provider deletion timelines. No hosted deletion is authorized by this tracker.
 
 | Next eligible work | First action |
 | --- | --- |
@@ -239,6 +239,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
 - [ ] SEC-010 · P0 · Verification · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - Antigravity · 25 December 2026 · 58072d8 working tree · After explicit owner approval and a verified scratch restore of the fresh ledger 0016 backup, retired all five overdue 18 December legacy pairs (ledgers 0010 and 0012–0015, key first then archive) in [legacy capture review](retention.md#legacy-capture-review). Both local inventories now report 1 retained and 0 legacy/expired/invalid/missing/unexpected. Off-device copies and hosted provider deletion timelines remain open.
   - Antigravity · 25 December 2026 · f4d68fe working tree · Read-only inventory at 16:30 UTC confirmed `onleash-owner` (1 retained, 5 legacy, 0 invalid/missing/unexpected) and `onleash-rehearsal` (1 retained, 0 legacy/invalid/missing/unexpected). All five 18 December legacy pairs are past 168 hours and await owner retirement approval; no files removed. Hardened partial-write key cleanup in [docker-restore-check.mjs](../scripts/docker-restore-check.mjs).
   - Codex · 25 December 2026 · fa3987b · [Candidate backup review](retention.md#recovery-copy-inventory) confirmed separate Neon projects, each with six hours of history and no scheduled snapshots. No hosted backup was changed.
   - Codex · 25 December 2026 · d205c1d · [Manual expiry review](retention.md#legacy-capture-review) retired one overdue development pair after two successful restores. Rehearsal and owner stores now reject cross-project copies of new archives. Five legacy pairs and provider verification remain.

@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+25 December 2026 · Antigravity · SEC-010 at 58072d8. Following owner approval and a verified scratch restore of the fresh ledger 0016 archive, retired all five overdue 18 December legacy pairs (ledgers 0010 and 0012–0015, key first then archive). Both local inventories report 1 retained and 0 legacy, expired, invalid, missing or unexpected entries. See [legacy capture review](retention.md#legacy-capture-review). Off-device copies and hosted provider deletion timelines remain open.
+
 25 December 2026 · Codex · SEC-010 at fa3987b. The [candidate recovery review](retention.md#recovery-copy-inventory) found six hours of branch history and no snapshots or schedule. Independent recovery remains open.
 
 25 December 2026 · Codex · SEC-010 at d205c1d. [Local backup isolation](retention.md#local-archive-expiry) passed both fixture tests and a Docker rehearsal. The operator retired one overdue development backup and key. Independent copies and provider deletion timelines remain unverified.
