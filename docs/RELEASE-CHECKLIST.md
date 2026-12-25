@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+25 December 2026 · Codex · GH-015 at 19a2b68. [Queued removal](local-operations.md#installation-removal-rehearsal) passed with a simulated provider. The live read verified one installation. Independent live removal remains open.
+
 25 December 2026 · Codex · UX-013 at 3bfe417. [Sign-in notice contrast](account-recovery.md#browser-recovery-after-suspension) passed in both themes. Manual review remains open.
 
 25 December 2026 · Codex · AUTH-011 at e998d36. [Browser recovery](account-recovery.md#browser-recovery-after-suspension) passed with simulated GitHub responses and a disposable wallet. Trusted live provider confirmation remains open.

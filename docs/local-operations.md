@@ -71,6 +71,12 @@ Sign in at http://localhost:3000/platform. Keep the same hostname throughout log
 
 After fixture registration, run `node scripts/github-local.mjs YOUR_LOGIN --check` to verify the selected installation and private issue. Run `node scripts/local-up.mjs --github` and then `node apps/web/test/github-fixture.mjs` with workspace dependencies and SDK built. The latter creates a disposable local owner and managed agent, pairs a scoped client, verifies a live issue receipt, rejects a synthetic comment and checks revocation. It leaves local records for audit and does not approve any GitHub write.
 
+## Installation removal rehearsal
+
+On 25 December 2026 the [two-workspace test](../apps/api/test/github-installations.test.ts) queued a repository read in each workspace, then submitted two simultaneous signed removal deliveries for one installation. PostgreSQL stored one delivery. The affected read was cancelled without an attempt, charge or receipt. A new read was denied. The second installation completed both its queued read and a subsequent read against its own repository.
+
+The provider responses and signed event were simulated. A separate live read verified the single selected private fixture. The local helper deliberately accepts only one installation. To finish GH-015, use two independently authorized installations in the hosted test environment. Record the installation and repository separation, signed removal, revoked read denial and unaffected receipt using sanitized evidence. Keep the personal fixture isolated.
+
 ## Isolated GitHub and MCP read trial
 
 Use a dedicated private fixture with one selected repository and issue 1 as described above. Build the packages with `pnpm build:packages`. Set `TEST_DATABASE_URL` to disposable loopback PostgreSQL and run `node scripts/github-local.mjs YOUR_LOGIN --check-reads` from the checkout with the ignored fixture configuration. The command checks fixture ownership, selection and issue access before launching the [workflow test](../apps/api/test/platform-workflows.test.ts). Ordinary test runs skip this live case.
