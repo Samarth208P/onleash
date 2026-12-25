@@ -1,22 +1,41 @@
 import { randomBytes, createCipheriv } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, existsSync, writeFileSync, rmSync, linkSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  existsSync,
+  writeFileSync,
+  rmSync,
+  linkSync,
+  copyFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { it, expect } from 'vitest';
 
 const script = fileURLToPath(new URL('../../../scripts/docker-restore-check.mjs', import.meta.url));
-it('requires authenticated age and explicit expiry of one local archive and its own key', () => {
+const dump = Buffer.from('PGDMPfixture').toString('base64');
+
+function fixture() {
   const home = mkdtempSync(join(tmpdir(), 'onleash-expiry-'));
   const root = join(home, '.onleash');
-  const run = (...args: string[]) =>
-    spawnSync(process.execPath, [script, ...args], {
-      env: { ...process.env, HOME: home, USERPROFILE: home, PATH: home },
-      encoding: 'utf8',
-      timeout: 5000,
-    });
-  const dump = Buffer.from('PGDMPfixture').toString('base64');
+  const command =
+    (project: string) =>
+    (...args: string[]) =>
+      spawnSync(process.execPath, [script, ...args], {
+        env: {
+          ...process.env,
+          HOME: home,
+          USERPROFILE: home,
+          PATH: home,
+          ONLEASH_RESTORE_PROJECT: project,
+        },
+        encoding: 'utf8',
+        timeout: 5000,
+      });
+  const run = command('onleash-owner');
+  const rehearsal = command('onleash-rehearsal');
   const create = (
     age?: number,
     options: {
@@ -25,6 +44,7 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       legacy?: boolean;
       before?: string;
       archive?: string;
+      project?: string;
     } = {},
   ) => {
     const { corrupt, wrongId, legacy, before = 'synthetic', archive: contents = dump } = options;
@@ -35,6 +55,7 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     const payload = JSON.stringify({
+      project: options.project,
       id: legacy ? undefined : wrongId ? randomBytes(16).toString('hex') : id,
       createdAt: age === undefined ? undefined : Date.now() - age * 3600000,
       before,
@@ -47,13 +68,46 @@ it('requires authenticated age and explicit expiry of one local archive and its 
     writeFileSync(keyFile, key);
     return { id, archive, keyFile, exists: () => [existsSync(archive), existsSync(keyFile)] };
   };
+  const prepare = (dir: string) => {
+    for (const folder of ['backups', 'recovery-keys'])
+      mkdirSync(join(dir, folder), { recursive: true });
+  };
+  return { home, root, prepare, run, rehearsal, create };
+}
+
+it('isolates rehearsals from owner archives, including copied pairs', () => {
+  const { home, root, prepare, run, rehearsal, create } = fixture();
+  try {
+    prepare(root);
+    const old = create(168);
+    expect(rehearsal('expire', old.id, '--apply').status).toBe(1);
+    expect(old.exists()).toEqual([true, true]);
+    const isolated = join(root, 'rehearsal');
+    prepare(isolated);
+    expect(JSON.parse(rehearsal('inventory').stdout).expired).toBe(0);
+    for (const pair of [old, create(169, { project: 'onleash-owner' })]) {
+      copyFileSync(pair.archive, join(isolated, 'backups', pair.id + '.enc'));
+      copyFileSync(pair.keyFile, join(isolated, 'recovery-keys', pair.id + '.key'));
+      expect(rehearsal('expire', pair.id, '--apply').status).toBe(1);
+      expect(rehearsal('verify', pair.id).stderr).toContain('Backup project mismatch');
+      expect(run('expire', pair.id, '--apply').status).toBe(0);
+    }
+    expect(JSON.parse(rehearsal('inventory').stdout).invalid).toBe(2);
+    const foreign = create(169, { project: 'onleash-rehearsal' });
+    expect(run('expire', foreign.id, '--apply').status).toBe(1);
+    expect(foreign.exists()).toEqual([true, true]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 20000);
+it('requires authenticated age and explicit expiry of one local archive and its own key', () => {
+  const { home, root, prepare, run, create } = fixture();
   try {
     const missing = run('inventory');
     expect(missing.status).toBe(1);
     expect(missing.stderr).toContain('Backup inventory unavailable');
     expect(missing.stderr).not.toContain(home);
-    for (const folder of ['backups', 'recovery-keys'])
-      mkdirSync(join(root, folder), { recursive: true });
+    prepare(root);
     const old = create(168);
     expect(run('expire', old.id).stdout).toContain('eligible');
     expect(old.exists()).toEqual([true, true]);
