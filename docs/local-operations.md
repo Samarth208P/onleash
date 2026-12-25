@@ -47,7 +47,9 @@ node scripts/docker-restore-check.mjs expire BACKUP_ID
 
 Only after checking holds, inventory and independent recovery coverage, repeat the command with `--apply` to delete that expired pair permanently. It removes the per-archive key first. If file removal fails, confirm the state of both files before recording completion. No other copy is removed. The command rejects linked files and mismatched identities. A legacy envelope lacks a bound identifier and creation time. Compare [dump header evidence](retention.md#legacy-capture-review) with the original capture record before any restoration or manual retirement. Never infer age from the date a file was copied.
 
-The default Compose project is `onleash-owner`. For a disposable rehearsal set `ONLEASH_RESTORE_PROJECT=onleash-rehearsal` and use an isolated home directory for the trial. Both projects use the same per-user backup locations by default. This command does not schedule backups or inspect hosted storage.
+The default Compose project is `onleash-owner`. Set `ONLEASH_RESTORE_PROJECT=onleash-rehearsal` for rehearsal. Its archives and keys live under `~/.onleash/rehearsal/backups` and `~/.onleash/rehearsal/recovery-keys`. Run inventory separately for each project. A missing directory makes the inventory unavailable.
+
+New backups authenticate the project name. Copying a pair between projects makes it invalid at the destination. Verification and expiry refuse it. Older pairs have no authenticated project name and remain readable only from the original owner paths. Check capture records before processing them because earlier rehearsals could use those paths too. No files move automatically. This command does not schedule backups or inspect hosted storage.
 
 ### Legacy restore verification
 
