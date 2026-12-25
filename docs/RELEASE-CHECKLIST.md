@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+25 December 2026 · Codex · SEC-010 at fa3987b. The [candidate recovery review](retention.md#recovery-copy-inventory) found six hours of branch history and no snapshots or schedule. Independent recovery remains open.
+
 25 December 2026 · Codex · SEC-010 at d205c1d. [Local backup isolation](retention.md#local-archive-expiry) passed both fixture tests and a Docker rehearsal. The operator retired one overdue development backup and key. Independent copies and provider deletion timelines remain unverified.
 
 25 December 2026 · Codex · BASE-009 at 2710662. Both hosted environments passed [service binding checks](environment-boundaries.md#verify-a-service-database-binding) for separate API and worker roles against all 42 shipped migrations. These were unpromoted builds.

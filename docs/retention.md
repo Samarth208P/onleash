@@ -302,6 +302,8 @@ After `request-content`, preview `retention refresh-keys <workspace-id>`. Once h
 
 ### Recovery copy inventory
 
+On 25 December 2026 the production candidate had its own Neon project and one non-expiring branch. Its Backup & Restore panel showed a six-hour history window, no snapshots and no schedule. The candidate and staging project IDs differed. Neither branch history establishes independent disaster recovery.
+
 On 25 December 2026 a read-only, network-disabled inspection of the unattached local volume found a PostgreSQL 17 data directory. A filename scan found no files ending in `.dump`, `.sql`, `.backup`, `.enc` or `.key`. Its records and origin remain unverified. No database server started against it. Preserve it until reviewed.
 
 On 25 December 2026, the Vercel-managed Neon console showed one branch in the staging project. Its Backup & Restore panel reported a six-hour history window, no snapshots and no snapshot schedule. The branch itself has no expiry. The history window is within the seven-day limit for recovery copies. It does not establish when the provider removes underlying data or whether independent exports exist. No settings changed and no restore was run.
