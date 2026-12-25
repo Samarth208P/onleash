@@ -8,6 +8,16 @@ The [owner preview](owner-preview.md) runs locally. The [example inventory](envi
 | Staging | Independent HTTPS web and API origins with matching callback registrations | Separate database, synthetic users, test installations, staging secret namespace and isolated backups. Provisioning remains open under OPS-002. |
 | Production | Separate HTTPS origins and production-only provider registrations | Independent database, access policies, credential namespace and backups. Confirm resource IDs and grants before cutover. |
 
+## Production candidate
+
+On 25 December 2026 the owner approved a separate free candidate with fresh identities and no traffic switch. The historical deployment remains live. Never use candidate credentials to recover historical signatures or decrypt historical data.
+
+At c95389b the candidate had separate Vercel projects for migrations, API, worker, runtime and web. Only the migration project received the new Neon integration. The empty database in Singapore had a distinct direct endpoint from staging. The first transaction created the schema, applied 42 migrations and restricted grants, then rolled back. The schema and both logins were absent afterward. Application, replay and readiness passed with TLS 1.3. Local DNS required a process-only fallback with certificate verification enabled.
+
+Four unpromoted verification builds passed. The API and worker each authenticated using the expected restricted role and checked ledger 0042 and the [service permissions](../apps/api/src/staging-binding.ts). The API required an external worker. Actions were disabled. The builds compared configured origins and fresh credentials against private expectations, checked that the runtime alone received the agent seed and that the web project had no database login. Only an empty 404 page was published at each build URL. None of the five projects had an active production target or a Git link.
+
+The private candidate inventory passed the declaration check. Its disabled GitHub slots reserve names only. The historical inventory still fails because of the shared database login. The local recovery file uses Windows account protection and has no verified independent copy. Before release, verify the running service identities, separate backup destinations, provider registrations and recovery from another device. No application traffic, historical keys or historical data moved.
+
 ## Launcher compatibility
 
 The [scoped launcher](../scripts/environment.mjs) accepts `ONLEASH_` in place of `LEASH_` for existing service inputs. For example, `ONLEASH_API_URL` in the root file supplies `LEASH_API_URL` to the web process. Use one spelling per source. Conflicting values within one source stop startup. Process settings override the root file, including explicit empty values. The launcher still filters each service independently.
