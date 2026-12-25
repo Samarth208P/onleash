@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+25 December 2026 · Codex · SEC-010 at 522bbca. The [staging console review](retention.md#recovery-copy-inventory) found six hours of branch history and no snapshots or schedule. Provider deletion and off-device copies still need evidence.
+
 25 December 2026 · Codex · SEC-010 at 93cbd01. [Legacy age checks](local-operations.md#legacy-restore-verification) passed on a disposable archive. This verifies restore eligibility only. Independent copy expiry and retirement remain open.
 
 25 December 2026 · Codex · GH-015 at 19a2b68. [Queued removal](local-operations.md#installation-removal-rehearsal) passed with a simulated provider. The live read verified one installation. Independent live removal remains open.

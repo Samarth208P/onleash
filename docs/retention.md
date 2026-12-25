@@ -302,6 +302,10 @@ After `request-content`, preview `retention refresh-keys <workspace-id>`. Once h
 
 ### Recovery copy inventory
 
+On 25 December 2026, the Vercel-managed Neon console showed one branch in the staging project. Its Backup & Restore panel reported a six-hour history window, no snapshots and no snapshot schedule. The branch itself has no expiry. The history window is within the seven-day limit for recovery copies. It does not establish when the provider removes underlying data or whether independent exports exist. No settings changed and no restore was run.
+
+To repeat the check, open the staging database through Vercel's **Open in Neon** action. Confirm the project and organization before reviewing **Branches** and each branch's **Postgres database → Backup & Restore** panel. Record the history window, snapshot count, expiry dates and schedule. An empty list of projects in a separately authorized account gives no evidence about the Vercel-managed project.
+
 On 24 December 2026, local metadata showed six archive pairs, an empty prior restore directory and four project PostgreSQL volumes. Two volumes belonged to the running owner and rehearsal projects. One unused milestone volume reported zero bytes. A separate unattached volume reported 85.2 MB. Its purpose and contents are unverified. Preserve it pending owner review. Volume creation dates do not establish the age of database records or prove a backup exists.
 
 The linked historical Supabase project reported WAL-G enabled, point-in-time recovery disabled and a null backup list. This does not establish whether provider copies exist or when they expire. No hosted backup was downloaded or changed. Obtain provider retention and expiry evidence for each database, including staging. Off-device copies of archives and recovery keys remain unconfirmed.
