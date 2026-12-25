@@ -46,6 +46,16 @@ On 22 December 2026 the disposable [closure test](../apps/api/test/accounts.test
 
 The test also verified that the login map holds only provider-specific digests in place of both former identifiers. Removing these markers would permit re-registration while historical agent ownership and grant references still exist. Keep them under the [account suppression review procedure](retention.md#account-suppression-review). Account closure is an access decision. Recurring marker review, eventual evidence erasure and backup expiry remain under SEC-010.
 
+## Browser recovery after suspension
+
+If GitHub sign-in fails, choose **Use passkey** or **Already use a wallet?** and authenticate with a method enrolled on the same account. Open Settings and review **Sign-in and recovery**. A disabled GitHub login stays disabled. Check other sessions and agent grants. A new wallet or passkey cannot prove ownership of the original account.
+
+The required [Chromium journey](../tests/e2e/owner.spec.ts) links a simulated GitHub identity, applies a confirmed suspension in a disposable database and attempts a fresh OAuth sign-in. It checks that no owner session survives, that the failure message does not disclose account status and that a signed wallet challenge returns the original account. The incident identifier stays out of the page. This checks the application after operator confirmation. A real case still requires independent provider evidence.
+
+On 25 December 2026, axe-core 4.14.1 flagged white text on the pale sign-in alert at 1.1:1. The alert now uses the theme foreground. Chromium measured 18.1:1 in light mode and 12.0:1 in dark mode. The required recovery journey checks for a minimum of 4.5:1 in each theme.
+
+The follow-up scan used WCAG A and AA rules through 2.2 at 360 and 1280 pixels in light and dark mode. It covered failed, unavailable and cancelled sign-in, help, signed-out workspaces, the demo and home. No automated violations were reported across those 28 combinations. Some elements including the theme selector, headings and home illustrations still require manual contrast review. The screen-reader trial remains open.
+
 ## Confirmed provider suspension
 
 An operator can retire a GitHub sign-in after independently confirming loss with the provider. This is a permanent sign-in restriction. A support message, a username, an outage or a repository installation change is insufficient. The [GitHub App authorization event](https://docs.github.com/en/webhooks/webhook-events-and-payloads#github_app_authorization) concerns the app whose authorization was revoked. The repository app cannot attest to loss of the separate owner OAuth login.

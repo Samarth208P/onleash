@@ -143,6 +143,7 @@
   font-weight: 600;
 }
 .platform-note {
+  color: var(--ink);
   background: var(--mist);
   border-left: 4px solid black;
   padding: 16px 20px;

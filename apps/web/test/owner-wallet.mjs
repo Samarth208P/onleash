@@ -25,6 +25,11 @@ export async function signInTestOwner(context, p, webOrigin, operator) {
     };
   }, operator.address);
   const response = await p.goto(webOrigin + '/platform', { waitUntil: 'domcontentloaded' });
+  await finishWalletLogin(p);
+  return response;
+}
+
+export async function finishWalletLogin(p) {
   await expect(p.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await p.getByText('Already use a wallet?', { exact: true }).click();
   if (!(await p.getByRole('button', { name: 'Sign in', exact: true }).isVisible())) {
@@ -37,5 +42,4 @@ export async function signInTestOwner(context, p, webOrigin, operator) {
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
   // The agents heading mounts before the owner data and navigation are ready.
   await expect(p.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
-  return response;
 }

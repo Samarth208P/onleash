@@ -1,5 +1,10 @@
 import { checkDemo } from '../../apps/web/test/check-demo.mjs';
-import { temporaryOwner, signInTestOwner } from '../../apps/web/test/owner-wallet.mjs';
+import {
+  temporaryOwner,
+  signInTestOwner,
+  finishWalletLogin,
+} from '../../apps/web/test/owner-wallet.mjs';
+import { suspendGithubLogin } from '../../apps/api/dist/provider-suspension.js';
 import {
   test,
   expect,
@@ -306,6 +311,98 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await admin.end();
   }
 }
+
+test('@provider-recovery a suspended GitHub login offers recovery through the enrolled wallet', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(60000);
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['127.0.0.1', 'localhost'].includes(url.hostname))
+    throw Error('Use local disposable PostgreSQL');
+  const schema = 'recovery_' + randomUUID().replaceAll('-', '');
+  const admin = connectDatabase(url.href);
+  const sql = connectDatabase(url.href, schema);
+  const app = buildApp({
+    sql,
+    githubLogin: { clientId: 'fixture', clientSecret: 'fixture', webOrigin: baseURL! },
+    signingKey: generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'pem', type: 'pkcs8' })
+      .toString(),
+    setupSecret: randomBytes(32).toString('hex'),
+    publicUrl: 'http://127.0.0.1:3292',
+  });
+  const originalFetch = globalThis.fetch;
+  const profile = 'https://api.github.com/user';
+  let lookups = 0;
+  try {
+    await admin`CREATE SCHEMA ${admin(schema)}`;
+    await migrate(sql);
+    await app.listen({ host: '127.0.0.1', port: 3292 });
+    globalThis.fetch = async (input, init) => {
+      if (input === 'https://github.com/login/oauth/access_token')
+        return Response.json({ access_token: 'fixture' });
+      if (input === profile) {
+        lookups++;
+        return Response.json({ id: 42 });
+      }
+      return originalFetch(input, init);
+    };
+    await page.route('https://github.com/login/oauth/authorize**', async (route) => {
+      const authorize = new URL(route.request().url());
+      const callback = new URL('/auth/github/callback', baseURL);
+      expect(authorize.searchParams.get('redirect_uri')).toBe(callback.href);
+      callback.searchParams.set('state', authorize.searchParams.get('state')!);
+      callback.searchParams.set('code', 'fixture');
+      await route.fulfill({ status: 302, headers: { location: callback.href } });
+    });
+
+    await signInTestOwner(context, page, baseURL!, temporaryOwner());
+    const settings = page.getByRole('link', { name: 'Settings', exact: true });
+    await settings.click();
+    await page.getByRole('button', { name: 'Link GitHub' }).click();
+    await expect(page.getByRole('button', { name: 'Disable lost GitHub sign-in' })).toBeVisible();
+    const [account] = await sql`SELECT id FROM platform_accounts`;
+    if (!account) throw Error('Owner account was not created');
+    const incident = randomUUID();
+    expect(
+      await suspendGithubLogin(sql, [account.id, '42', incident, '--provider-confirmed']),
+    ).toEqual({ changed: true });
+    await page.goto('/platform');
+    await page.getByRole('button', { name: 'Continue with GitHub' }).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'GitHub sign-in' });
+    await expect(alert).toBeVisible();
+    expect(lookups).toBe(2);
+    expect(await sql`SELECT id FROM platform_sessions WHERE role='owner'`).toHaveLength(0);
+    await expect(alert).toContainText('linked passkey or wallet');
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const { color, background } = await alert.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { color: style.color, background: style.backgroundColor };
+      });
+      expect(contrastRatio(color, background), colorScheme).toBeGreaterThanOrEqual(4.5);
+    }
+    await expect(alert).not.toContainText(/suspended|disabled/i);
+    await expect(page.getByRole('button', { name: 'Use passkey' })).toBeVisible();
+    await expect(page).toHaveURL('/platform');
+    await finishWalletLogin(page);
+    await expect(alert).toHaveCount(0);
+    await settings.click();
+    await expect(page.getByText(/Sign-in disabled/)).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(incident);
+    expect(
+      await sql`SELECT a.id,s.login_method FROM platform_accounts a JOIN platform_sessions s ON s.owner=a.subject WHERE s.role='owner'`,
+    ).toEqual([{ id: account.id, login_method: 'wallet' }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await app.close();
+    await sql.end();
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+    await admin.end();
+  }
+});
 
 test('@workspace an owner creates and switches between isolated workspaces', async ({
   browser,
@@ -906,6 +1003,21 @@ async function approvalRace(
   }
 }
 
+function contrastRatio(foreground: string, background: string) {
+  function luminance(color: string) {
+    const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+    if (!rgb) throw Error('Expected opaque sRGB, received ' + color);
+    const [r, g, b] = rgb.slice(1).map((channel) => {
+      const value = Number(channel) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  }
+  const a = luminance(foreground),
+    b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
 async function checkDecisionLabels(page: Page) {
   const cards = page.locator('.owner-review').filter({ hasText: 'Visual fixture ' });
   await expect(cards).toHaveCount(10);
@@ -913,19 +1025,8 @@ async function checkDecisionLabels(page: Page) {
   await expect(labels).toHaveCount(10);
   for (const label of await labels.all()) await expect(label).toBeVisible();
   const samples = await labels.evaluateAll((nodes) => {
-    function luminance(color: string) {
-      const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
-      if (!rgb) throw Error('Expected opaque sRGB, received ' + color);
-      const [r, g, b] = rgb.slice(1).map((channel) => {
-        const value = Number(channel) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-    }
     return nodes.map((node) => {
       const style = getComputedStyle(node);
-      const a = luminance(style.color),
-        b = luminance(style.backgroundColor);
       return {
         state: node
           .closest('article')!
@@ -933,14 +1034,17 @@ async function checkDecisionLabels(page: Page) {
           .textContent!.replace('Visual fixture ', ''),
         label: (node as HTMLElement).innerText.toLowerCase(),
         animation: getComputedStyle(node, '::before').animationName,
-        contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        color: style.color,
+        background: style.backgroundColor,
       };
     });
   });
   expect(new Set(samples.map((sample) => sample.state)).size).toBe(10);
   for (const sample of samples) {
     expect(sample.animation, sample.state).toBe('none');
-    expect(sample.contrast, sample.state).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(sample.color, sample.background), sample.state).toBeGreaterThanOrEqual(
+      4.5,
+    );
     if (sample.state === 'pending') expect(sample.label).toMatch(/^expires in \d+:\d{2}$/);
     else expect(sample.label).toBe(sample.state.replaceAll('_', ' '));
   }
