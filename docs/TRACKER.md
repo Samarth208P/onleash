@@ -139,6 +139,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] GH-013 · P0 · Verification · GH-012, WORK-012 — Rehearse lost responses → Read back a unique match, keep ambiguity in review and count exactly one publication.
 - [x] GH-014 · P0 · Done · BASE-001 — Correct recovery guide → [Runbook](worker-operations.md) agrees with the [adapter](../apps/api/src/services/actions/github.ts) on pagination, deadline, ambiguity and no repost.
 - [ ] GH-015 · P0 · Verification · GH-008, ORG-018 — Verify independent installations → Two workspaces use different repositories. Revoking one leaves the other intact.
+  - Codex · 25 December 2026 · 19a2b68 · [Signed removal rehearsal](local-operations.md#installation-removal-rehearsal) cancelled queued work without dispatch or charge. The second workspace retained access. The live fixture still has one installation.
   - Codex · 22 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. The dedicated live fixture has one installation. A second independent installation is still required.
 
 ## 4 · Reliable execution and recovery
