@@ -38,8 +38,10 @@ export function SignInStatus() {
   return (
     <p className="platform-note platform-error" role="alert">
       {status === 'unavailable'
-        ? 'GitHub sign-in is unavailable. Try again or use a linked sign-in method.'
-        : 'GitHub sign-in could not be completed. Use the original sign-in method if that account is already linked.'}
+        ? 'GitHub sign-in is unavailable.'
+        : 'GitHub sign-in could not be completed.'}{' '}
+      Try again or use a linked passkey or wallet. After signing in, open Settings and review
+      Sign-in and recovery.
     </p>
   );
 }

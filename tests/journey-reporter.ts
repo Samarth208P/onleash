@@ -10,6 +10,7 @@ const required = [
   '@workspace',
   '@archive',
   '@passkey',
+  '@provider-recovery',
   '@export',
 ];
 type Journey = { title: string; tags: string[]; passed: boolean; skipped: boolean };

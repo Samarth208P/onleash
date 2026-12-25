@@ -1,5 +1,10 @@
 import { checkDemo } from '../../apps/web/test/check-demo.mjs';
-import { temporaryOwner, signInTestOwner } from '../../apps/web/test/owner-wallet.mjs';
+import {
+  temporaryOwner,
+  signInTestOwner,
+  finishWalletLogin,
+} from '../../apps/web/test/owner-wallet.mjs';
+import { suspendGithubLogin } from '../../apps/api/dist/provider-suspension.js';
 import {
   test,
   expect,
@@ -306,6 +311,90 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await admin.end();
   }
 }
+
+test('@provider-recovery a suspended GitHub login offers recovery through the enrolled wallet', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(60000);
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  if (!['127.0.0.1', 'localhost'].includes(url.hostname))
+    throw Error('Use local disposable PostgreSQL');
+  const schema = 'recovery_' + randomUUID().replaceAll('-', '');
+  const admin = connectDatabase(url.href);
+  const sql = connectDatabase(url.href, schema);
+  const app = buildApp({
+    sql,
+    githubLogin: { clientId: 'fixture', clientSecret: 'fixture', webOrigin: baseURL! },
+    signingKey: generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'pem', type: 'pkcs8' })
+      .toString(),
+    setupSecret: randomBytes(32).toString('hex'),
+    publicUrl: 'http://127.0.0.1:3292',
+  });
+  const originalFetch = globalThis.fetch;
+  const profile = 'https://api.github.com/user';
+  let lookups = 0;
+  try {
+    await admin`CREATE SCHEMA ${admin(schema)}`;
+    await migrate(sql);
+    await app.listen({ host: '127.0.0.1', port: 3292 });
+    globalThis.fetch = async (input, init) => {
+      if (input === 'https://github.com/login/oauth/access_token')
+        return Response.json({ access_token: 'fixture' });
+      if (input === profile) {
+        lookups++;
+        return Response.json({ id: 42 });
+      }
+      return originalFetch(input, init);
+    };
+    await page.route('https://github.com/login/oauth/authorize**', async (route) => {
+      const authorize = new URL(route.request().url());
+      const callback = new URL('/auth/github/callback', baseURL);
+      expect(authorize.searchParams.get('redirect_uri')).toBe(callback.href);
+      callback.searchParams.set('state', authorize.searchParams.get('state')!);
+      callback.searchParams.set('code', 'fixture');
+      await route.fulfill({ status: 302, headers: { location: callback.href } });
+    });
+
+    await signInTestOwner(context, page, baseURL!, temporaryOwner());
+    const settings = page.getByRole('link', { name: 'Settings', exact: true });
+    await settings.click();
+    await page.getByRole('button', { name: 'Link GitHub' }).click();
+    await expect(page.getByRole('button', { name: 'Disable lost GitHub sign-in' })).toBeVisible();
+    const [account] = await sql`SELECT id FROM platform_accounts`;
+    if (!account) throw Error('Owner account was not created');
+    const incident = randomUUID();
+    expect(
+      await suspendGithubLogin(sql, [account.id, '42', incident, '--provider-confirmed']),
+    ).toEqual({ changed: true });
+    await page.goto('/platform');
+    await page.getByRole('button', { name: 'Continue with GitHub' }).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'GitHub sign-in' });
+    await expect(alert).toBeVisible();
+    expect(lookups).toBe(2);
+    expect(await sql`SELECT id FROM platform_sessions WHERE role='owner'`).toHaveLength(0);
+    await expect(alert).toContainText('linked passkey or wallet');
+    await expect(alert).not.toContainText(/suspended|disabled/i);
+    await expect(page.getByRole('button', { name: 'Use passkey' })).toBeVisible();
+    await expect(page).toHaveURL('/platform');
+    await finishWalletLogin(page);
+    await expect(alert).toHaveCount(0);
+    await settings.click();
+    await expect(page.getByText(/Sign-in disabled/)).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(incident);
+    expect(
+      await sql`SELECT a.id,s.login_method FROM platform_accounts a JOIN platform_sessions s ON s.owner=a.subject WHERE s.role='owner'`,
+    ).toEqual([{ id: account.id, login_method: 'wallet' }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await app.close();
+    await sql.end();
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+    await admin.end();
+  }
+});
 
 test('@workspace an owner creates and switches between isolated workspaces', async ({
   browser,
