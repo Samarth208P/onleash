@@ -308,7 +308,9 @@ To repeat the check, open the staging database through Vercel's **Open in Neon**
 
 On 24 December 2026, local metadata showed six archive pairs, an empty prior restore directory and four project PostgreSQL volumes. Two volumes belonged to the running owner and rehearsal projects. One unused milestone volume reported zero bytes. A separate unattached volume reported 85.2 MB. Its purpose and contents are unverified. Preserve it pending owner review. Volume creation dates do not establish the age of database records or prove a backup exists.
 
-The linked historical Supabase project reported WAL-G enabled, point-in-time recovery disabled and a null backup list. This does not establish whether provider copies exist or when they expire. No hosted backup was downloaded or changed. Obtain provider retention and expiry evidence for each database, including staging. Off-device copies of archives and recovery keys remain unconfirmed.
+On 25 December 2026, the historical Supabase project dashboard reported no backups. Under **Database → Backups**, the Scheduled backups panel confirmed that the current Free plan excludes project backups. The Point in time panel offered recovery only as a paid add-on. The earlier CLI result showed WAL-G enabled, point-in-time recovery disabled and a null backup list. Do not count that WAL-G flag as an available recovery copy.
+
+Neither dashboard establishes when providers remove internal copies. No hosted backup was downloaded or changed. Confirm provider deletion timelines separately. Off-device copies of archives and recovery keys remain unconfirmed.
 
 ### Legacy capture review
 

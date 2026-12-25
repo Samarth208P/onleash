@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+25 December 2026 · Codex · SEC-010 at 522bbca. The [historical Supabase dashboard](retention.md#recovery-copy-inventory) showed no project backups and no point-in-time recovery. Verify a separate recovery source before changing the historical database.
+
 25 December 2026 · Codex · SEC-010 at 522bbca. The [staging console review](retention.md#recovery-copy-inventory) found six hours of branch history and no snapshots or schedule. Provider deletion and off-device copies still need evidence.
 
 25 December 2026 · Codex · SEC-010 at 93cbd01. [Legacy age checks](local-operations.md#legacy-restore-verification) passed on a disposable archive. This verifies restore eligibility only. Independent copy expiry and retirement remain open.
