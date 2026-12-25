@@ -16,10 +16,15 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 // Restore only into a fresh, randomly named database on this Compose project.
 const mode = process.argv[2] ?? 'drill';
 if (!['drill', 'backup', 'inventory', 'verify', 'expire'].includes(mode))
-  throw Error('Use drill, backup, inventory, verify <id> or expire <id> [--apply]');
+  throw Error(
+    'Use drill, backup, inventory, verify <id> [--legacy-captured-at <UTC>] or expire <id> [--apply]',
+  );
 const stored = mode === 'verify' || mode === 'expire';
 const apply = mode === 'expire' && process.argv[4] === '--apply';
-if (process.argv.length > (stored ? (apply ? 5 : 4) : 3)) throw Error('Unexpected arguments');
+const reviewed = mode === 'verify' && process.argv[4] === '--legacy-captured-at';
+const args = process.argv.slice(3);
+if (args.length !== (reviewed ? 3 : apply ? 2 : stored ? 1 : 0))
+  throw Error('Unexpected arguments');
 const id = stored ? process.argv[3] : randomBytes(16).toString('hex');
 if (!/^[a-f0-9]{32}$/.test(id ?? '')) throw Error('Invalid backup identifier');
 const backupDir = join(homedir(), '.onleash', 'backups');
@@ -30,9 +35,10 @@ const db = 'restore_' + randomBytes(8).toString('hex');
 const project = process.env.ONLEASH_RESTORE_PROJECT ?? 'onleash-owner';
 if (!['onleash-owner', 'onleash-rehearsal'].includes(project))
   throw Error('Expected a local owner or rehearsal project');
-function pg(args, input) {
+function pg(args, input, { quiet = false } = {}) {
   return execFileSync('docker', ['compose', '-p', project, 'exec', '-T', 'postgres', ...args], {
     input,
+    stdio: ['pipe', 'pipe', quiet ? 'ignore' : 'inherit'],
     maxBuffer: 128 * 1024 * 1024,
   });
 }
@@ -99,6 +105,7 @@ function open(bytes, recoveryKey = key) {
     plaintext.fill(0);
   }
 }
+const retentionMs = 7 * 24 * 60 * 60 * 1000;
 function ageStatus({ createdAt, id: recordedId }, expectedId) {
   if (recordedId === undefined && createdAt === undefined) return 'legacy';
   if (
@@ -108,7 +115,34 @@ function ageStatus({ createdAt, id: recordedId }, expectedId) {
     createdAt > Date.now()
   )
     throw Error('Invalid backup identity or creation time');
-  return Date.now() - createdAt >= 7 * 24 * 60 * 60 * 1000 ? 'expired' : 'retained';
+  return Date.now() - createdAt >= retentionMs ? 'expired' : 'retained';
+}
+
+function verifyLegacyAge(archive, timestamp) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(timestamp))
+    throw Error('Invalid legacy capture time');
+  const captured = Date.parse(timestamp);
+  if (
+    !Number.isFinite(captured) ||
+    captured <= 0 ||
+    captured > Date.now() ||
+    new Date(captured).toISOString() !== timestamp.replace('Z', '.000Z')
+  )
+    throw Error('Invalid legacy capture time');
+  if (Date.now() - captured >= retentionMs) throw Error('Backup expired');
+
+  // Check only the fixed UTC header. Never print the private table of contents.
+  let listing;
+  try {
+    listing = pg(['env', 'TZ=UTC', 'LC_ALL=C', 'pg_restore', '--list'], archive, { quiet: true });
+  } catch {
+    throw Error('Legacy backup header unavailable');
+  }
+  const expected = timestamp.slice(0, 19).replace('T', ' ') + ' UTC';
+  const header = listing.subarray(0, 128).toString('utf8').split(/\r?\n/);
+  if (header[0] !== ';' || header[1] !== '; Archive created at ' + expected)
+    throw Error('Legacy backup capture time mismatch');
+  if (Date.now() - captured >= retentionMs) throw Error('Backup expired');
 }
 
 function inventory() {
@@ -162,11 +196,10 @@ function run() {
   const { before, archive } = payload;
   const status = ageStatus(payload, id);
   if (status === 'legacy') {
-    if (mode === 'expire') throw Error('Legacy backup requires independent age review');
-    process.stderr.write(
-      'Legacy backup without authenticated creation time. Check original capture records.\n',
-    );
+    if (!reviewed) throw Error('Legacy backup requires independent age review');
+    verifyLegacyAge(archive, process.argv[5]);
   } else {
+    if (reviewed) throw Error('Unexpected legacy capture time');
     const expired = status === 'expired';
     if (mode === 'expire') {
       if (!apply) {

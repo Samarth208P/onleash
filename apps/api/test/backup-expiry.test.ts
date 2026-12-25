@@ -12,7 +12,7 @@ it('requires authenticated age and explicit expiry of one local archive and its 
   const root = join(home, '.onleash');
   const run = (...args: string[]) =>
     spawnSync(process.execPath, [script, ...args], {
-      env: { ...process.env, HOME: home, USERPROFILE: home },
+      env: { ...process.env, HOME: home, USERPROFILE: home, PATH: home },
       encoding: 'utf8',
       timeout: 5000,
     });
@@ -87,6 +87,29 @@ it('requires authenticated age and explicit expiry of one local archive and its 
       }
     }
     const legacy = create(undefined, { legacy: true });
+    const capture = (hours: number) =>
+      new Date(Date.now() - hours * 3600000).toISOString().slice(0, 19) + 'Z';
+    expect(run('verify', legacy.id).stderr).toContain(
+      'Legacy backup requires independent age review',
+    );
+    for (const value of [capture(-1), 'invalid', '2026-02-30T00:00:00Z', '']) {
+      expect(run('verify', legacy.id, '--legacy-captured-at', value).stderr).toContain(
+        'Invalid legacy capture time',
+      );
+    }
+    expect(run('verify', legacy.id, '--legacy-captured-at', capture(168)).stderr).toContain(
+      'Backup expired',
+    );
+    expect(run('verify', old.id, '--legacy-captured-at', capture(1)).stderr).toContain(
+      'Unexpected legacy capture time',
+    );
+    expect(run('expire', legacy.id, '--apply').stderr).toContain(
+      'Legacy backup requires independent age review',
+    );
+    expect(run('expire', legacy.id, '--legacy-captured-at', capture(169), '--apply').status).toBe(
+      1,
+    );
+    expect(legacy.exists()).toEqual([true, true]);
     const orphanKey = create(100);
     const orphanArchive = create(100);
     rmSync(orphanKey.archive);
