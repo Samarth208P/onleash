@@ -249,7 +249,16 @@ function run() {
     if (mode === 'backup') {
       checkDirectories({ create: true });
       writeFileSync(keyPath, key, { mode: 0o600, flag: 'wx' });
-      writeFileSync(archivePath, sealed, { mode: 0o600, flag: 'wx' });
+      try {
+        writeFileSync(archivePath, sealed, { mode: 0o600, flag: 'wx' });
+      } catch (error) {
+        try {
+          unlinkSync(keyPath);
+        } catch {
+          throw Error('Recovery key written without archive ' + id);
+        }
+        throw error;
+      }
       process.stdout.write('Encrypted local database backup ' + id + '\n');
     }
     process.stdout.write(

@@ -52,8 +52,12 @@ function check(inventory) {
         hostname === 'localhost' ||
         hostname.endsWith('.localhost') ||
         /^127(?:\.\d{1,3}){3}$/.test(hostname);
+      const privateIp =
+        /^(?:0|10)(?:\.\d{1,3}){3}$/.test(hostname) ||
+        /^(?:169\.254|192\.168)(?:\.\d{1,3}){2}$/.test(hostname) ||
+        /^172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}$/.test(hostname);
       if (stage === 'preview' && loopback) url.hostname = 'localhost';
-      else if (url.protocol !== 'https:' || loopback)
+      else if (url.protocol !== 'https:' || loopback || privateIp)
         throw Error(field + ' requires a hosted HTTPS origin');
       else url.hostname = hostname;
       claim(url.origin, field);
