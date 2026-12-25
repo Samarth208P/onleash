@@ -124,12 +124,12 @@
   border-radius: 18px;
   margin: 14px 0;
 }
-.owner-review .owner-meta span {
+.owner-review .owner-meta > .scope-state {
   background: var(--soft);
   border-radius: 18px;
   padding: 6px 12px;
   font-size: 14px;
-  text-transform: capitalize;
+  text-transform: none;
 }
 .owner-demo {
   max-width: 1120px;

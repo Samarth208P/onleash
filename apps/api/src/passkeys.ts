@@ -108,9 +108,9 @@ export function registerPasskeys(
         return { ok: true };
       }
       return sql.begin(async (tx) => {
-        await tx`SELECT a.id FROM platform_accounts a JOIN platform_passkeys k ON k.account_id=a.id WHERE k.credential_id=${response.id} FOR NO KEY UPDATE OF a`;
+        await tx`SELECT a.id FROM platform_accounts a JOIN platform_passkeys k ON k.account_id=a.id WHERE k.credential_id=${response.id} AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a`;
         const [k] =
-          await tx`SELECT k.*,a.subject FROM platform_passkeys k JOIN platform_accounts a ON k.account_id=a.id WHERE k.credential_id=${response.id} FOR UPDATE OF k`;
+          await tx`SELECT k.*,a.subject FROM platform_passkeys k JOIN platform_accounts a ON k.account_id=a.id WHERE k.credential_id=${response.id} AND a.deleted_at IS NULL FOR UPDATE OF k`;
         if (!k) throw invalid();
         const auth = response as unknown as AuthenticationResponseJSON;
         if (auth.response?.userHandle !== Buffer.from(k.account_id).toString('base64url'))

@@ -466,7 +466,7 @@
   width: 120px;
   height: 148px;
 }
-.owner-demo .owner-review .owner-meta span {
+.owner-demo .owner-review .owner-meta > .scope-state {
   background: var(--sticker-sun);
   color: black;
   font-weight: 700;
