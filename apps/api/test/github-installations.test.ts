@@ -1,4 +1,4 @@
-import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
+import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { it, expect, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { connectDatabase, createOrganization, migrate, sha256 } from '../src/database.js';
@@ -99,7 +99,9 @@ it.skipIf(!database)(
       await sql`INSERT INTO platform_accounts(subject) VALUES ('owner')`;
       await sql`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(owner)},'owner',now()+interval '1 hour')`;
       await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key) VALUES (${agent},'owner','Scout','','','key')`;
+      const webhookSecret = secret();
       vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+        .stubEnv('ONLEASH_GITHUB_WEBHOOK_SECRET', webhookSecret)
         .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
         .stubEnv('ONLEASH_GITHUB_APP_SLUG', 'fixture')
         .stubEnv('ONLEASH_GITHUB_CLIENT_ID', 'fixture')
@@ -193,11 +195,44 @@ it.skipIf(!database)(
       };
       await dispatch(north.read('github:issue'), 1005);
       await dispatch(south.read(), 201);
-      await sql`UPDATE platform_github_bindings SET revoked_at=now() WHERE installation_id=11`;
+      // Both reads were approved before the installation was removed. The
+      // worker must recheck authority even if delivery races a queued action.
+      const [removed, unaffected] = await Promise.all([north.read(), south.read()]);
+      expect([removed.statusCode, unaffected.statusCode]).toEqual([202, 202]);
+      const payload = JSON.stringify({ action: 'deleted', installation: { id: 11, app_id: 123 } });
+      const deliver = () =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/platform/github/webhook',
+          payload,
+          headers: {
+            'content-type': 'application/json',
+            'x-github-event': 'installation',
+            'x-hub-signature-256':
+              'sha256=' + createHmac('sha256', webhookSecret).update(payload).digest('hex'),
+          },
+        });
+      const deliveries = await Promise.all([deliver(), deliver()]);
+      expect(deliveries.map((r) => r.statusCode)).toEqual([204, 204]);
+      expect(await sql`SELECT payload_hash FROM platform_github_deliveries`).toHaveLength(1);
+      await runAction(sql);
+      await runAction(sql);
+      const outcome = (id: string) => sql`SELECT a.state, r.receipt,
+          EXISTS (SELECT FROM platform_action_attempts WHERE action_id=a.id) AS attempted,
+          EXISTS (SELECT FROM platform_execution_usage WHERE operation_id=a.id) AS charged
+        FROM platform_actions a LEFT JOIN platform_action_receipts r ON r.action_id=a.id
+        WHERE a.id=${id}`;
+      expect(await outcome(removed.json().id)).toEqual([
+        { state: 'cancelled', receipt: null, attempted: false, charged: false },
+      ]);
+      expect(await outcome(unaffected.json().id)).toMatchObject([
+        { state: 'verified', receipt: { id: 201 }, attempted: true, charged: true },
+      ]);
       expect((await north.read()).statusCode).toBe(403);
       await dispatch(south.read(), 201);
       expect(issued).toEqual([
         'north:docs:{"issues":"read"}',
+        'south:docs:{"metadata":"read"}',
         'south:docs:{"metadata":"read"}',
         'south:docs:{"metadata":"read"}',
       ]);
