@@ -141,9 +141,10 @@ test('@passkey a verified passkey can sign in, then be retired while preserving 
     expect((await authenticate()).status).toBe(403);
     expect(await sql`SELECT 1 FROM platform_sessions WHERE owner=${account.owner}`).toHaveLength(0);
   } finally {
+    app.server.closeAllConnections?.();
     await app.close();
-    await sql.end();
+    await sql.end({ timeout: 5 });
     await admin.unsafe('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
-    await admin.end();
+    await admin.end({ timeout: 5 });
   }
 });

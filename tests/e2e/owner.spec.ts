@@ -23,6 +23,20 @@ import {
   sha256,
 } from '../../apps/api/dist/database.js';
 
+async function closeApi(
+  app: ReturnType<typeof buildApp>,
+  sql: ReturnType<typeof connectDatabase>,
+  admin: ReturnType<typeof connectDatabase>,
+  schema: string,
+) {
+  // End lingering keep-alive sockets immediately so Fastify does not wait for requestTimeout (30s).
+  app.server.closeAllConnections?.();
+  await app.close();
+  await sql.end({ timeout: 5 });
+  await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
+  await admin.end({ timeout: 5 });
+}
+
 test('workspace theme follows system changes and fits narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -305,10 +319,7 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
     expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
   } finally {
-    await app.close();
-    await sql.end();
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
-    await admin.end();
+    await closeApi(app, sql, admin, schema);
   }
 }
 
@@ -397,10 +408,7 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
     ).toEqual([{ id: account.id, login_method: 'wallet' }]);
   } finally {
     globalThis.fetch = originalFetch;
-    await app.close();
-    await sql.end();
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
-    await admin.end();
+    await closeApi(app, sql, admin, schema);
   }
 });
 
@@ -596,10 +604,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
   } finally {
     release();
     await guest.close();
-    await app.close();
-    await sql.end();
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
-    await admin.end();
+    await closeApi(app, sql, admin, schema);
   }
 });
 
@@ -689,10 +694,7 @@ test('@archive owner renames and archives a workspace with read-only history', a
     expect(await sql`SELECT 1 FROM platform_sessions WHERE role='owner'`).toHaveLength(0);
     expect(await sql`SELECT 1 FROM organizations WHERE archived_at IS NOT NULL`).toHaveLength(1);
   } finally {
-    await app.close();
-    await sql.end();
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
-    await admin.end();
+    await closeApi(app, sql, admin, schema);
   }
 });
 
@@ -831,10 +833,7 @@ test('@export owner downloads both redacted formats across pages and recovers fr
       await session.detach();
     }
   } finally {
-    await app.close();
-    await sql.end();
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
-    await admin.end();
+    await closeApi(app, sql, admin, schema);
   }
 });
 
@@ -996,10 +995,7 @@ async function approvalRace(
       else process.env[key] = value;
     }
     await other.close();
-    await app.close();
-    await sql.end();
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
-    await admin.end();
+    await closeApi(app, sql, admin, schema);
   }
 }
 
