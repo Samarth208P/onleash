@@ -27,20 +27,25 @@
   flex: none;
   width: 10px;
   height: 10px;
-  border-radius: 50%;
   box-shadow: 0 0 0 1px currentColor;
 }
 .scope-state[data-tone='ok']::before {
+  border-radius: 50%;
   background: var(--sticker-mint);
 }
 .scope-state[data-tone='wait']::before {
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.8);
   background: var(--sticker-sun);
 }
 .scope-state[data-tone='blocked']::before {
+  border-radius: 2px;
   background: var(--color-rose-600, #a31624);
 }
 .scope-state[data-tone='busy']::before {
-  background: var(--sticker-blue);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 2.5px currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
   .scope-state[data-tone='busy']::before {

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { platformRead, platformWrite } from '../../app/platform/actions';
+import { State } from './status';
 
 const path = '/owner/action-reviews';
 const outcomes = {
@@ -47,9 +48,9 @@ export function ReviewCase({
         <strong>
           {item.agent_name} · {item.organization_name}
         </strong>
-        <span>
+        <State tone={closed ? 'neutral' : item.state === 'unknown' ? 'busy' : 'wait'}>
           {closed ? 'Reviewed' : item.state === 'unknown' ? 'Awaiting read-back' : 'Needs review'}
-        </span>
+        </State>
       </div>
       <h3>
         {item.action === 'github:comment'

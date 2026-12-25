@@ -126,3 +126,44 @@ it('shows the exact request origin, connection allowance and expiry', () => {
       expect(html).toContain(value);
   }
 });
+
+it('renders non-color tone cues and explicit text for every decision and review state', () => {
+  const expected: Record<string, { tone: string; label: string }> = {
+    pending: { tone: 'wait', label: 'Expires in ' },
+    approved: { tone: 'busy', label: 'approved' },
+    running: { tone: 'busy', label: 'running' },
+    verified: { tone: 'ok', label: 'verified' },
+    expired: { tone: 'blocked', label: 'expired' },
+    rejected: { tone: 'blocked', label: 'rejected' },
+    cancelled: { tone: 'blocked', label: 'cancelled' },
+    failed: { tone: 'blocked', label: 'failed' },
+    unknown: { tone: 'blocked', label: 'unknown' },
+    manual_review: { tone: 'blocked', label: 'manual review' },
+  };
+  for (const [state, { tone, label }] of Object.entries(expected)) {
+    const html = card(state);
+    expect(html, state).toContain(`data-tone="${tone}"`);
+    expect(html, state).toContain(label);
+  }
+  const cases: {
+    state: 'manual_review' | 'unknown';
+    closed: boolean;
+    tone: string;
+    label: string;
+  }[] = [
+    { state: 'manual_review', closed: false, tone: 'wait', label: 'Needs review' },
+    { state: 'unknown', closed: false, tone: 'busy', label: 'Awaiting read-back' },
+    { state: 'manual_review', closed: true, tone: 'neutral', label: 'Reviewed' },
+  ];
+  for (const { state, closed, tone, label } of cases) {
+    const html = renderToStaticMarkup(
+      createElement(ReviewCase, {
+        closed,
+        onSaved: () => {},
+        item: { ...request, state, marker: 'm', attempts: [], reviews: [] },
+      }),
+    );
+    expect(html).toContain(`data-tone="${tone}"`);
+    expect(html).toContain(label);
+  }
+});

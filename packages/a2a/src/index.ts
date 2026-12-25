@@ -26,20 +26,26 @@ function transport(origin: string, signal?: AbortSignal): typeof fetch {
     if (!reader) return response;
     const buffers: Uint8Array[] = [];
     let size = 0;
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      size += chunk.value.byteLength;
-      if (size > 1024 * 1024) {
-        await reader.cancel().catch(() => {});
-        throw Error('Agent response too large');
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        size += chunk.value.byteLength;
+        if (size > 1024 * 1024) throw Error('Agent response too large');
+        buffers.push(chunk.value);
       }
-      buffers.push(chunk.value);
+    } catch (error) {
+      await reader.cancel().catch(() => {});
+      throw error;
     }
+    const headers = new Headers(response.headers);
+    // fetch() already decompresses the body stream; stale framing headers break decoding.
+    headers.delete('content-encoding');
+    headers.delete('content-length');
     return new Response(Buffer.concat(buffers), {
       status: response.status,
       statusText: response.statusText,
-      headers: response.headers,
+      headers,
     });
   };
 }
@@ -61,10 +67,15 @@ export async function discover(origin: string, signal?: AbortSignal) {
     origin,
   );
   if (
+    !Array.isArray(card.supportedInterfaces) ||
     !card.supportedInterfaces.length ||
     card.supportedInterfaces.some((i) => {
-      const target = new URL(i.url);
-      return target.origin !== origin || !!target.username || !!target.password;
+      try {
+        const target = new URL(i.url);
+        return target.origin !== origin || !!target.username || !!target.password;
+      } catch {
+        return true;
+      }
     })
   )
     throw Error('Unexpected agent interface');
