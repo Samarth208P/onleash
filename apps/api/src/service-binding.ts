@@ -1,10 +1,10 @@
 import type { TransactionSql } from 'postgres';
-import { connectDatabase, isCompatibleLedger, sha256 } from './database.js';
+import { bundledMigrations, connectDatabase, isCompatibleLedger, sha256 } from './database.js';
 
 type Service = 'api' | 'worker';
 
 // Compare against the migration project's target without sharing its login.
-export function stagingEndpoint(value: string): string {
+export function neonEndpointFingerprint(value: string): string {
   if (URL.canParse(value)) {
     const url = new URL(value);
     if (
@@ -13,14 +13,19 @@ export function stagingEndpoint(value: string): string {
       !url.hostname.split('.')[0]?.endsWith('-pooler') &&
       url.pathname === '/neondb' &&
       !url.hash &&
-      [...url.searchParams.keys()].every((name) => ['sslmode', 'channel_binding'].includes(name))
+      [...url.searchParams].every(
+        ([name, option]) =>
+          url.searchParams.getAll(name).length === 1 &&
+          ((name === 'sslmode' && ['require', 'verify-full'].includes(option)) ||
+            (name === 'channel_binding' && option === 'require')),
+      )
     )
       return sha256(url.hostname + ':' + (url.port || '5432') + url.pathname);
   }
-  throw Error('Invalid staging endpoint');
+  throw Error('Invalid Neon endpoint');
 }
 
-export async function checkStagingPrivileges(tx: TransactionSql, service: Service) {
+export async function checkServicePrivileges(tx: TransactionSql, service: Service) {
   const [row] = await tx`SELECT
     has_table_privilege('platform_sessions','INSERT') AS login,
     has_table_privilege('platform_action_receipts','INSERT') AS receipt,
@@ -36,23 +41,22 @@ export async function checkStagingPrivileges(tx: TransactionSql, service: Servic
     row.receipt !== (service === 'worker') ||
     row.charge !== (service === 'worker')
   )
-    throw Error('Unexpected staging privileges');
+    throw Error('Unexpected service privileges');
 }
 
-export async function verifyStagingBinding(
-  service: Service,
-  endpoint: string,
-  ledger: readonly { version: number; checksum: string }[],
-) {
+export async function verifyServiceBinding(service: Service, endpoint: string) {
   const url = process.env.DATABASE_URL;
+  const ledger = bundledMigrations();
   if (
     !url ||
-    stagingEndpoint(url) !== endpoint ||
+    process.env.DATABASE_URL_UNPOOLED ||
+    process.env.LEASH_MIGRATION_DATABASE_URL ||
+    neonEndpointFingerprint(url) !== endpoint ||
     process.env.DATABASE_SCHEMA !== 'leash' ||
     process.env.ONLEASH_ACTIONS_ENABLED !== 'false' ||
     !ledger.length
   )
-    throw Error('Staging configuration mismatch');
+    throw Error('Service configuration mismatch');
   const sql = connectDatabase(url, 'leash');
   try {
     await sql.begin('read only', async (tx) => {
@@ -62,12 +66,13 @@ export async function verifyStagingBinding(
         AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
         AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member=r.oid)
         AS valid FROM pg_catalog.pg_roles r WHERE rolname=current_user`;
-      if (!identity?.valid) throw Error('Staging identity mismatch');
+      if (!identity?.valid) throw Error('Service identity mismatch');
       const rows = await tx<{ version: number; checksum: string }[]>`
         SELECT version,checksum FROM leash_migrations ORDER BY version LIMIT ${ledger.length + 1}`;
-      if (!isCompatibleLedger(rows, ledger)) throw Error('Staging ledger mismatch');
-      await checkStagingPrivileges(tx, service);
+      if (!isCompatibleLedger(rows, ledger)) throw Error('Service ledger mismatch');
+      await checkServicePrivileges(tx, service);
     });
+    return ledger.length;
   } finally {
     await sql.end({ timeout: 2 });
   }
