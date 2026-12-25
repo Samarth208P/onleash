@@ -46,6 +46,12 @@ On 22 December 2026 the disposable [closure test](../apps/api/test/accounts.test
 
 The test also verified that the login map holds only provider-specific digests in place of both former identifiers. Removing these markers would permit re-registration while historical agent ownership and grant references still exist. Keep them under the [account suppression review procedure](retention.md#account-suppression-review). Account closure is an access decision. Recurring marker review, eventual evidence erasure and backup expiry remain under SEC-010.
 
+## Browser recovery after suspension
+
+If GitHub sign-in fails, choose **Use passkey** or **Already use a wallet?** and authenticate with a method enrolled on the same account. Open Settings and review **Sign-in and recovery**. A disabled GitHub login stays disabled. Check other sessions and agent grants. A new wallet or passkey cannot prove ownership of the original account.
+
+The required [Chromium journey](../tests/e2e/owner.spec.ts) links a simulated GitHub identity, applies a confirmed suspension in a disposable database and attempts a fresh OAuth sign-in. It checks that no owner session survives, that the failure message does not disclose account status and that a signed wallet challenge returns the original account. The incident identifier stays out of the page. This checks the application after operator confirmation. A real case still requires independent provider evidence.
+
 ## Confirmed provider suspension
 
 An operator can retire a GitHub sign-in after independently confirming loss with the provider. This is a permanent sign-in restriction. A support message, a username, an outage or a repository installation change is insufficient. The [GitHub App authorization event](https://docs.github.com/en/webhooks/webhook-events-and-payloads#github_app_authorization) concerns the app whose authorization was revoked. The repository app cannot attest to loss of the separate owner OAuth login.

@@ -2,7 +2,7 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**24 December 2026 · Owner preview · 142 of 221 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
+**25 December 2026 · Owner preview · 142 of 221 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
@@ -105,6 +105,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 22 December 2026 · bc7fada · [Concurrent revocation](account-recovery.md#revocation-during-issuance) prevented owner, handoff and MCP credential issuance.
   - Codex · 22 December 2026 · 89eff2a · [Closure and replay checks](account-recovery.md#closure-and-replay-checks) passed. SEC-010 tracks remaining retention and backup expiry.
 - [ ] AUTH-011 · P0 · Verification · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
+  - Codex · 25 December 2026 · e998d36 · [Chromium recovery](account-recovery.md#browser-recovery-after-suspension) verified session removal, a refused GitHub retry and return to the same account through an enrolled wallet. The provider was simulated. A trusted live confirmation remains open.
   - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
   - Codex · 22 December 2026 · 05967f3 · [Operator suspension](account-recovery.md#confirmed-provider-suspension) passed account scope, revocation, alternate recovery, last-passkey and replay checks. Live provider confirmation remains outstanding.
 - [ ] AUTH-012 · P0 · Ready · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
