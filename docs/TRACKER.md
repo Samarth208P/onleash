@@ -369,6 +369,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] UX-012 · P0 · Done · UX-009 — Verify keyboard flow → Complete onboarding, dialogs and approvals by keyboard with visible focus and correct return.
   - Codex · 21 December 2026 · 2f9249b · [Keyboard journeys](../tests/e2e/owner.spec.ts) verified tab navigation, visible outlines, Space and Enter, Escape and focus return. Screen-reader testing remains open.
 - [ ] UX-013 · P0 · Blocked · UX-012 — Audit accessibility → Requires screen-reader trial. Record WCAG 2.2 AA results and fix critical journey defects.
+  - Codex · 25 December 2026 · 3bfe417 · [Recovery contrast](account-recovery.md#browser-recovery-after-suspension) improved from 1.1:1 to 18.1:1 in light mode and measured 12.0:1 in dark mode. Automated checks covered 28 combinations. Manual contrast review and screen-reader testing remain open.
 - [x] UX-014 · P0 · Done · UX-009 — Check visual accessibility → Verify contrast, reduced motion and non-color cues in every decision state.
   - Codex · 22 December 2026 · 3d2794d · [Chromium checks](../tests/e2e/owner.spec.ts) verified visible text, at least 4.5:1 contrast and stationary indicators for all ten approval states with reduced motion on desktop and narrow touch. Screen-reader verification remains under UX-013.
 - [x] UX-015 · P1 · Done · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
