@@ -27,14 +27,16 @@ if (args.length !== (reviewed ? 3 : apply ? 2 : stored ? 1 : 0))
   throw Error('Unexpected arguments');
 const id = stored ? process.argv[3] : randomBytes(16).toString('hex');
 if (!/^[a-f0-9]{32}$/.test(id ?? '')) throw Error('Invalid backup identifier');
-const backupDir = join(homedir(), '.onleash', 'backups');
-const keyDir = join(homedir(), '.onleash', 'recovery-keys');
-const keyPath = join(keyDir, id + '.key');
-const archivePath = join(backupDir, id + '.enc');
-const db = 'restore_' + randomBytes(8).toString('hex');
 const project = process.env.ONLEASH_RESTORE_PROJECT ?? 'onleash-owner';
 if (!['onleash-owner', 'onleash-rehearsal'].includes(project))
   throw Error('Expected a local owner or rehearsal project');
+const root = join(homedir(), '.onleash');
+const storage = project === 'onleash-owner' ? root : join(root, 'rehearsal');
+const backupDir = join(storage, 'backups');
+const keyDir = join(storage, 'recovery-keys');
+const keyPath = join(keyDir, id + '.key');
+const archivePath = join(backupDir, id + '.enc');
+const db = 'restore_' + randomBytes(8).toString('hex');
 function pg(args, input, { quiet = false } = {}) {
   return execFileSync('docker', ['compose', '-p', project, 'exec', '-T', 'postgres', ...args], {
     input,
@@ -53,9 +55,12 @@ const snapshot = (name) =>
     '-c',
     'SELECT version, checksum FROM leash_migrations ORDER BY version; SELECT count(*) FROM platform_accounts; SELECT count(*) FROM platform_agents; SELECT count(*) FROM platform_connections; SELECT count(*) FROM platform_actions; SELECT count(*) FROM platform_action_attempts; SELECT count(*) FROM platform_action_receipts; SELECT count(*) FROM platform_action_transitions; SELECT count(*) FROM platform_jobs; SELECT count(*) FROM outbox; SELECT count(*) FROM platform_agent_audit; SELECT count(*) FROM platform_agent_keys;',
   ]).toString();
-function checkDirectories() {
-  for (const dir of [join(homedir(), '.onleash'), backupDir, keyDir])
+function checkDirectories({ create = false } = {}) {
+  // Check each parent before creating children so a linked directory cannot redirect writes.
+  for (const dir of new Set([root, storage, backupDir, keyDir])) {
+    if (create) mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (!lstatSync(dir).isDirectory()) throw Error('Expected private backup directories');
+  }
 }
 function checkPair(archive = archivePath, recovery = keyPath) {
   checkDirectories();
@@ -76,7 +81,7 @@ function capture() {
   const iv = randomBytes(12);
   const encrypt = createCipheriv('aes-256-gcm', key, iv);
   const plaintext = Buffer.from(
-    JSON.stringify({ id, createdAt, before, archive: archive.toString('base64') }),
+    JSON.stringify({ id, project, createdAt, before, archive: archive.toString('base64') }),
   );
   const ciphertext = Buffer.concat([encrypt.update(plaintext), encrypt.final()]);
   return Buffer.concat([iv, encrypt.getAuthTag(), ciphertext]);
@@ -106,7 +111,10 @@ function open(bytes, recoveryKey = key) {
   }
 }
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
-function ageStatus({ createdAt, id: recordedId }, expectedId) {
+function ageStatus({ createdAt, id: recordedId, project: source }, expectedId) {
+  // Pre-separation archives remain in the original store. Never accept them in rehearsal.
+  if (source === undefined ? project !== 'onleash-owner' : source !== project)
+    throw Error('Backup project mismatch');
   if (recordedId === undefined && createdAt === undefined) return 'legacy';
   if (
     recordedId !== expectedId ||
@@ -239,8 +247,7 @@ function run() {
     );
     if (before !== snapshot(db)) throw Error('Restored ledger or row counts differ');
     if (mode === 'backup') {
-      mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-      mkdirSync(keyDir, { recursive: true, mode: 0o700 });
+      checkDirectories({ create: true });
       writeFileSync(keyPath, key, { mode: 0o600, flag: 'wx' });
       writeFileSync(archivePath, sealed, { mode: 0o600, flag: 'wx' });
       process.stdout.write('Encrypted local database backup ' + id + '\n');

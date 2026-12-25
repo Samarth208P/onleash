@@ -13,7 +13,7 @@
 
 ### Work queue
 
-**Current focus · SEC-010 verification** — Review overdue local archives against holds and recovery coverage. Staging history spans six hours. Verify independent copies and provider deletion timelines. No hosted deletion is authorized by this tracker.
+**Current focus · SEC-010 verification** — Review the five remaining legacy pairs at their individual deadlines. Verify independent copies and provider deletion timelines. No hosted deletion is authorized by this tracker.
 
 | Next eligible work | First action |
 | --- | --- |
@@ -238,6 +238,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
 - [ ] SEC-010 · P0 · Verification · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - Codex · 25 December 2026 · fa3987b · [Candidate backup review](retention.md#recovery-copy-inventory) confirmed separate Neon projects, each with six hours of history and no scheduled snapshots. No hosted backup was changed.
+  - Codex · 25 December 2026 · d205c1d · [Manual expiry review](retention.md#legacy-capture-review) retired one overdue development pair after two successful restores. Rehearsal and owner stores now reject cross-project copies of new archives. Five legacy pairs and provider verification remain.
   - Codex · 25 December 2026 · 522bbca · [Historical database review](retention.md#recovery-copy-inventory) confirmed no scheduled backups or point-in-time recovery available to the owner. Do not rely on hosted recovery for this project.
   - Codex · 25 December 2026 · 522bbca · [Staging recovery inventory](retention.md#recovery-copy-inventory) confirmed a six-hour history window on the only branch, with no snapshots or schedule. Provider deletion timelines and independent copies remain unverified.
   - Codex · 25 December 2026 · 93cbd01 · [Legacy restore checks](local-operations.md#legacy-restore-verification) rejected missing, expired and mismatched dates. A disposable matching archive restored successfully. Independent copies and overdue retirement remain open.

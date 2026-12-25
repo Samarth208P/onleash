@@ -302,6 +302,10 @@ After `request-content`, preview `retention refresh-keys <workspace-id>`. Once h
 
 ### Recovery copy inventory
 
+On 25 December 2026 the production candidate had its own Neon project and one non-expiring branch. Its Backup & Restore panel showed a six-hour history window, no snapshots and no schedule. The candidate and staging project IDs differed. Neither branch history establishes independent disaster recovery.
+
+On 25 December 2026 a read-only, network-disabled inspection of the unattached local volume found a PostgreSQL 17 data directory. A filename scan found no files ending in `.dump`, `.sql`, `.backup`, `.enc` or `.key`. Its records and origin remain unverified. No database server started against it. Preserve it until reviewed.
+
 On 25 December 2026, the Vercel-managed Neon console showed one branch in the staging project. Its Backup & Restore panel reported a six-hour history window, no snapshots and no snapshot schedule. The branch itself has no expiry. The history window is within the seven-day limit for recovery copies. It does not establish when the provider removes underlying data or whether independent exports exist. No settings changed and no restore was run.
 
 To repeat the check, open the staging database through Vercel's **Open in Neon** action. Confirm the project and organization before reviewing **Branches** and each branch's **Postgres database → Backup & Restore** panel. Record the history window, snapshot count, expiry dates and schedule. An empty list of projects in a separately authorized account gives no evidence about the Vercel-managed project.
@@ -314,11 +318,17 @@ Neither dashboard establishes when providers remove internal copies. No hosted b
 
 ### Legacy capture review
 
+On 25 December 2026 the owner authorized development data resets. The 16 December capture at ledger 0010 exceeded 168 hours. Its authenticated counts showed no actions, attempts, receipts, transitions, jobs or outbox entries. The UTC dump header agreed with the original file timestamp within two seconds. The ledger matched the owner database through version 10. A newer ledger 0010 archive and a fresh ledger 0016 backup each passed scratch restoration. The operator removed only the overdue archive and its individual key after rechecking the pair. This was a manual retirement of development data. No external hold register or off-device copy was verified.
+
+At 13:30 UTC the owner inventory retained one fresh pair and five legacy pairs from 18 December. Those five reach 168 hours between 15:09 and 16:04 UTC on 25 December. Review each original capture before retirement. No invalid pairs or missing counterparts were detected.
+
 On 24 December 2026, the operator inventory authenticated six local archive pairs. A read-only review of the PostgreSQL dump headers found one capture on 16 December at ledger 0010 and five on 18 December at ledgers 0010, 0012, 0013, 0014 and 0015. Each recorded ledger matched the ordered migration checksums. The five later captures align with the workspace upgrades in the [tracker](TRACKER.md). The first capture exceeded 168 hours at review time.
 
-The review streamed each authenticated dump in memory to PostgreSQL 17 `pg_restore --list` in a network-disabled, read-only container using UTC. It retained only the header date and matching ledger version. No dump was restored or written to disk. The date reflects the capture host clock. The old envelope lacks a bound archive identifier, so these dates do not authorize automatic deletion. Check the original records, holds and independent recovery coverage before manual retirement. All six pairs remain intact.
+The review streamed each authenticated dump in memory to PostgreSQL 17 `pg_restore --list` in a network-disabled, read-only container using UTC. It retained only the header date and matching ledger version. No dump was restored or written to disk. The date reflects the capture host clock. The old envelope lacks a bound archive identifier, so these dates do not authorize automatic deletion. Check the original records, holds and independent recovery coverage before manual retirement. All six pairs were intact at the end of the 24 December review.
 
 ## Local archive expiry
+
+The [project isolation checks](../apps/api/test/backup-expiry.test.ts) exercise both directions of a project mismatch. A disposable rehearsal archive passed restoration under rehearsal and failed verification after moving the pair into the temporary owner folders. The owner drill also passed. See [local backup expiry](local-operations.md#local-backup-expiry) for the two storage locations.
 
 On 25 December 2026 the [legacy restore rehearsal](local-operations.md#legacy-restore-verification) used a newly created, disposable pair in the earlier format. Verification rejected a timestamp one minute earlier than the dump header. The correct time restored the original ledger and row counts. The current-format drill also passed. No owner pair was restored or removed.
 
