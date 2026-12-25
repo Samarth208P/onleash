@@ -314,6 +314,8 @@ The review streamed each authenticated dump in memory to PostgreSQL 17 `pg_resto
 
 ## Local archive expiry
 
+On 25 December 2026 the [legacy restore rehearsal](local-operations.md#legacy-restore-verification) used a newly created, disposable pair in the earlier format. Verification rejected a timestamp one minute earlier than the dump header. The correct time restored the original ledger and row counts. The current-format drill also passed. No owner pair was restored or removed.
+
 Inventory, verification and expiry share one payload check. Each authenticated record needs a nonempty snapshot and a canonical base64 archive with a PostgreSQL custom dump signature and following data. Invalid pairs require investigation. Only a scratch restore checks the dump against the recorded ledger and counts.
 
 On 24 December 2026 the compiled maintenance commands at def76fa cleared synthetic request input, a retired key and an aged recovery proof in disposable PostgreSQL. A custom-format dump restored into a second scratch database passed all 41 ledger checks. The disabled method remained blocked, the old key was still reserved and the expired request rejected content restoration. This tests a logical restore on one host. The local inventory counted six legacy pairs without authenticated ages, zero invalid entries and no missing counterparts. No real archives or keys were deleted.

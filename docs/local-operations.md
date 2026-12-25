@@ -49,6 +49,16 @@ Only after checking holds, inventory and independent recovery coverage, repeat t
 
 The default Compose project is `onleash-owner`. For a disposable rehearsal set `ONLEASH_RESTORE_PROJECT=onleash-rehearsal` and use an isolated home directory for the trial. Both projects use the same per-user backup locations by default. This command does not schedule backups or inspect hosted storage.
 
+### Legacy restore verification
+
+For an older pair, confirm its capture time independently from the original operator record. Use UTC to the second in the form `YYYY-MM-DDTHH:mm:ssZ`. Stop if the time or identity is uncertain.
+
+```sh
+node scripts/docker-restore-check.mjs verify BACKUP_ID --legacy-captured-at CAPTURE_TIME_UTC
+```
+
+The verifier checks the timestamp against the PostgreSQL custom dump header before creating the scratch database. It refuses future dates, ages of 168 hours or more, unreadable headers and mismatches. This option cannot override the date on a current archive or authorize deletion. A timestamp match alone cannot establish which pair an operator intended to restore.
+
 ## Managed agent lifecycle
 
 Use an owner bearer token issued within the past five minutes. Read `GET /v1/platform/agents/{id}` and send its current fingerprint as JSON to `POST /v1/platform/agents/{id}/keys/managed`. The runtime proves control of the current key and a newly derived key. The agent ID stays stable, its endpoint changes, active connections are revoked and pending or approved actions are cancelled. Reconnect with fresh consent. A stale fingerprint receives 409. This rotates a derived key under the existing seed. A compromised seed requires separate recovery.
