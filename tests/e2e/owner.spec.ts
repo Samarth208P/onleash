@@ -376,6 +376,14 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
     expect(lookups).toBe(2);
     expect(await sql`SELECT id FROM platform_sessions WHERE role='owner'`).toHaveLength(0);
     await expect(alert).toContainText('linked passkey or wallet');
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const { color, background } = await alert.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { color: style.color, background: style.backgroundColor };
+      });
+      expect(contrastRatio(color, background), colorScheme).toBeGreaterThanOrEqual(4.5);
+    }
     await expect(alert).not.toContainText(/suspended|disabled/i);
     await expect(page.getByRole('button', { name: 'Use passkey' })).toBeVisible();
     await expect(page).toHaveURL('/platform');
@@ -995,6 +1003,21 @@ async function approvalRace(
   }
 }
 
+function contrastRatio(foreground: string, background: string) {
+  function luminance(color: string) {
+    const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+    if (!rgb) throw Error('Expected opaque sRGB, received ' + color);
+    const [r, g, b] = rgb.slice(1).map((channel) => {
+      const value = Number(channel) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  }
+  const a = luminance(foreground),
+    b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
 async function checkDecisionLabels(page: Page) {
   const cards = page.locator('.owner-review').filter({ hasText: 'Visual fixture ' });
   await expect(cards).toHaveCount(10);
@@ -1002,19 +1025,8 @@ async function checkDecisionLabels(page: Page) {
   await expect(labels).toHaveCount(10);
   for (const label of await labels.all()) await expect(label).toBeVisible();
   const samples = await labels.evaluateAll((nodes) => {
-    function luminance(color: string) {
-      const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
-      if (!rgb) throw Error('Expected opaque sRGB, received ' + color);
-      const [r, g, b] = rgb.slice(1).map((channel) => {
-        const value = Number(channel) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-    }
     return nodes.map((node) => {
       const style = getComputedStyle(node);
-      const a = luminance(style.color),
-        b = luminance(style.backgroundColor);
       return {
         state: node
           .closest('article')!
@@ -1022,14 +1034,17 @@ async function checkDecisionLabels(page: Page) {
           .textContent!.replace('Visual fixture ', ''),
         label: (node as HTMLElement).innerText.toLowerCase(),
         animation: getComputedStyle(node, '::before').animationName,
-        contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        color: style.color,
+        background: style.backgroundColor,
       };
     });
   });
   expect(new Set(samples.map((sample) => sample.state)).size).toBe(10);
   for (const sample of samples) {
     expect(sample.animation, sample.state).toBe('none');
-    expect(sample.contrast, sample.state).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(sample.color, sample.background), sample.state).toBeGreaterThanOrEqual(
+      4.5,
+    );
     if (sample.state === 'pending') expect(sample.label).toMatch(/^expires in \d+:\d{2}$/);
     else expect(sample.label).toBe(sample.state.replaceAll('_', ' '));
   }
