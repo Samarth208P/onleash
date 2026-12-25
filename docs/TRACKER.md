@@ -18,7 +18,7 @@
 | Next eligible work | First action |
 | --- | --- |
 | AUTH-011 | Verify a trusted provider suspension signal before ending affected sessions. |
-| BASE-009 | Verify environment separation before splitting runtime grants. |
+| BASE-009 | Verify running service identities, backup isolation and provider registrations for the separate candidate. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 15. Continue unrelated work while blocked.
 
@@ -45,6 +45,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
 - [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+  - Codex · 25 December 2026 · c95389b · [Production candidate](environment-boundaries.md#production-candidate) passed inventory validation, migration rollback, replay, readiness and four unpromoted build checks. Running services, backups and provider registrations remain open. No traffic switched.
   - Codex · 24 December 2026 · ff683c6 · [Staging build checks](environment-boundaries.md#staging-project-bindings) authenticated separate API and worker roles against the migration endpoint and ledger 0042. Runtime checks and production separation remain open.
   - Codex · 24 December 2026 · bfe3a97 · [Staging ledger 0042](environment-boundaries.md#staging-ledger-0042) passed rollback, grants, replay and readiness. Staging has no deployed API or worker. Production still shares a database credential slot.
   - Codex · 24 December 2026 · def76fa · The [inventory check](environment-boundaries.md#verify-a-candidate-inventory) rejected a repeated production API and worker database reference. Actual bindings still require verification.
