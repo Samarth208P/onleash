@@ -322,7 +322,7 @@ At 13:30 UTC the owner inventory retained one fresh pair and five legacy pairs f
 
 On 24 December 2026, the operator inventory authenticated six local archive pairs. A read-only review of the PostgreSQL dump headers found one capture on 16 December at ledger 0010 and five on 18 December at ledgers 0010, 0012, 0013, 0014 and 0015. Each recorded ledger matched the ordered migration checksums. The five later captures align with the workspace upgrades in the [tracker](TRACKER.md). The first capture exceeded 168 hours at review time.
 
-The review streamed each authenticated dump in memory to PostgreSQL 17 `pg_restore --list` in a network-disabled, read-only container using UTC. It retained only the header date and matching ledger version. No dump was restored or written to disk. The date reflects the capture host clock. The old envelope lacks a bound archive identifier, so these dates do not authorize automatic deletion. Check the original records, holds and independent recovery coverage before manual retirement. All six pairs remain intact.
+The review streamed each authenticated dump in memory to PostgreSQL 17 `pg_restore --list` in a network-disabled, read-only container using UTC. It retained only the header date and matching ledger version. No dump was restored or written to disk. The date reflects the capture host clock. The old envelope lacks a bound archive identifier, so these dates do not authorize automatic deletion. Check the original records, holds and independent recovery coverage before manual retirement. All six pairs were intact at the end of the 24 December review.
 
 ## Local archive expiry
 
