@@ -403,12 +403,16 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     }
   });
   const query = readFileSync(new URL('../../../scripts/queue-status.sql', import.meta.url), 'utf8');
-  const snapshot = async () => {
-    const [row] = await sql.unsafe(
-      query.slice(query.indexOf('WITH queues'), query.lastIndexOf('COMMIT;')),
-    );
-    return row!.json_build_object;
-  };
+  // The operator budget applies to each snapshot. Allow setup and all reads to
+  // finish before the next test truncates the same tables.
+  const snapshot = () =>
+    sql.begin('read only', async (tx) => {
+      await tx.unsafe(query.slice(query.indexOf('SET LOCAL'), query.indexOf('WITH queues')));
+      const [row] = await tx.unsafe(
+        query.slice(query.indexOf('WITH queues'), query.lastIndexOf('COMMIT;')),
+      );
+      return row!.json_build_object;
+    });
 
   it('counts onboarding once per workspace with a full first day inside retention', async () => {
     const report = readFileSync(
@@ -458,7 +462,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     expect(blocked.provider.longest_wait_seconds).toBeGreaterThan(0);
     expect(JSON.stringify(blocked)).not.toMatch(/private|98765432/);
     await sql`TRUNCATE platform_github_budgets`;
-  });
+  }, 20_000);
   it('reports expired leases, dead deliveries and only unresolved owner reviews', async () => {
     const c = await connected(5, ['github:comment']);
     const id = randomUUID();
@@ -495,7 +499,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       );
       expect(JSON.stringify(report)).not.toContain('private');
     }
-  });
+  }, 20_000);
   it('separates owner wait from stalled dispatch and reports progress without private data', async () => {
     const c = await connected(5, ['github:comment']);
     const id = randomUUID();
@@ -532,7 +536,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       approval_to_claim_p95_ms: null,
       remaining_at_claim_min_ms: null,
     });
-  });
+  }, 30_000);
   const enqueue = (c: { id: string; token: string }, key = randomUUID()) =>
     post('/jobs', org.api_key, { connection_id: c.id, access_token: c.token }, key);
   // One disposable key for the mocked provider. Generating it inside each
