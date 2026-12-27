@@ -1,8 +1,30 @@
 import { readFile } from 'node:fs/promises';
+import { BlockList, isIP } from 'node:net';
 import { URL } from 'node:url';
 import process from 'node:process';
 
 // Validate declarations only. Never dereference a label or print untrusted input.
+// Mirror the API egress exclusions without requiring an API build or DNS lookup.
+const blockedV4 = new BlockList();
+for (const [address, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+])
+  blockedV4.addSubnet(address, prefix, 'ipv4');
+
 const stages = ['preview', 'staging', 'production'];
 const roles = [
   'migrationDb',
@@ -52,12 +74,14 @@ function check(inventory) {
         hostname === 'localhost' ||
         hostname.endsWith('.localhost') ||
         /^127(?:\.\d{1,3}){3}$/.test(hostname);
-      const privateIp =
-        /^(?:0|10)(?:\.\d{1,3}){3}$/.test(hostname) ||
-        /^(?:169\.254|192\.168)(?:\.\d{1,3}){2}$/.test(hostname) ||
-        /^172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}$/.test(hostname);
+      if (
+        hostname.length > 253 ||
+        hostname.split('.').some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+      )
+        throw Error(field + ' requires a valid hostname');
+      const blocked = isIP(hostname) === 4 && blockedV4.check(hostname, 'ipv4');
       if (stage === 'preview' && loopback) url.hostname = 'localhost';
-      else if (url.protocol !== 'https:' || loopback || privateIp)
+      else if (url.protocol !== 'https:' || loopback || blocked)
         throw Error(field + ' requires a hosted HTTPS origin');
       else url.hostname = hostname;
       claim(url.origin, field);

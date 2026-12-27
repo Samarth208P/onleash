@@ -285,6 +285,8 @@ test('the boundary inventory rejects missing, shared and unsafe deployment metad
     assert.match((await run(sample)).stdout, /distinct/);
     const local = globalThis.structuredClone(sample);
     local.preview.api = 'http://127.0.0.2:4000';
+    local.staging.web = 'https://172.32.0.1';
+    local.production.api = 'https://api.example.org.';
     assert.match((await run(local)).stdout, /distinct/);
     for (const change of [
       (x) => delete x.staging,
@@ -296,6 +298,13 @@ test('the boundary inventory rejects missing, shared and unsafe deployment metad
       (x) => (x.production.api = x.staging.web.toUpperCase() + ':443/'),
       (x) => (x.production.web = 'http://localhost:3000'),
       (x) => (x.staging.web = 'https://0.0.0.0'),
+      (x) => (x.staging.web = 'https://localhost..'),
+      (x) => (x.production.api = 'https://service..example.org'),
+      (x) => (x.production.web = 'https://-invalid.example.org'),
+      (x) => (x.staging.web = 'https://100.64.0.1'),
+      (x) => (x.staging.web = 'https://198.19.0.1'),
+      (x) => (x.production.api = 'https://224.0.0.1'),
+      (x) => (x.production.web = 'https://255.255.255.255'),
       (x) => (x.staging.api = 'https://10.0.0.1'),
       (x) => (x.production.web = 'https://172.16.0.1'),
       (x) => (x.production.api = 'https://192.168.1.1'),
