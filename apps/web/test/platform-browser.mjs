@@ -213,6 +213,9 @@ try {
   );
   await expect(eventCard.locator('pre.platform-code')).toContainText(event.id);
   await expect(eventCard.locator('pre.platform-code')).toContainText(apiOrigin);
+  await expect(eventCard.locator('pre.platform-code')).toContainText(
+    'LEASH_PORTAL_URL=' + portalOrigin,
+  );
   const output = fileURLToPath(new URL('../../../artifacts/platform', import.meta.url));
   await mkdir(output, { recursive: true });
   await p.screenshot({ path: join(output, 'organization-desktop.png'), fullPage: true });
@@ -256,6 +259,8 @@ try {
     ).status,
     200,
   );
+  // A successful connection collapses the dashboard's key form.
+  await p.getByText('Workspace connection', { exact: true }).click();
   await p.getByRole('button', { name: 'Disconnect', exact: true }).click();
   await expect
     .poll(
@@ -273,8 +278,9 @@ try {
   await p.getByLabel('New organization name').fill('Research organization browser test');
   await p.getByRole('button', { name: 'Create organization', exact: true }).click();
   await expect(
-    p.getByRole('heading', { name: 'New integration key for Research organization browser test' }),
+    p.getByRole('heading', { name: 'Research organization browser test is ready' }),
   ).toBeVisible();
+  await expect(p.getByText('Reveal integration key', { exact: true })).toBeVisible();
   await p.getByRole('button', { name: 'Saved securely' }).click();
   await p.getByRole('button', { name: 'Rotate integration key' }).click();
   await p.getByRole('button', { name: 'Confirm rotation' }).click();
@@ -305,7 +311,7 @@ try {
     body: JSON.stringify({
       ...eventInput,
       name: 'Public repository research',
-      resource: 'github:Samarth208P/Leash',
+      resource: 'github:Samarth208P/onleash',
       redirect_uri: researchOrigin + '/connect/callback',
       roles: [{ name: 'Researcher', permissions: ['research:run'], max_calls: 2 }],
     }),
@@ -333,8 +339,7 @@ try {
   const researchPopup = await researchPopupPromise;
   await expect(researchPopup.getByRole('heading', { name: 'Review access' })).toBeVisible();
   await researchPopup
-    .getByRole('combobox')
-    .first()
+    .getByRole('combobox', { name: 'Agent', exact: true })
     .selectOption(
       await researchPopup
         .locator('option')
@@ -385,15 +390,12 @@ try {
   await researchPage.getByRole('button', { name: 'Connect with Leash' }).click();
   const secondPopup = await secondPopupPromise;
   await expect(secondPopup.getByRole('heading', { name: 'Review access' })).toBeVisible();
-  await secondPopup
-    .getByRole('combobox')
-    .first()
-    .selectOption(
-      await secondPopup
-        .locator('option')
-        .filter({ hasText: /^Second managed researcher ·/ })
-        .getAttribute('value'),
-    );
+  await secondPopup.getByRole('combobox', { name: 'Agent', exact: true }).selectOption(
+    await secondPopup
+      .locator('option')
+      .filter({ hasText: /^Second managed researcher ·/ })
+      .getAttribute('value'),
+  );
   await secondPopup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
   await secondPopup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(
