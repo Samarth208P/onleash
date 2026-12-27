@@ -1,11 +1,5 @@
-import {
-  lstatSync,
-  readdirSync,
-  mkdirSync,
-  readFileSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { lstatSync, readdirSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
+import { writeBackupPair } from './backup-pair.mjs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -248,17 +242,7 @@ function run() {
     if (before !== snapshot(db)) throw Error('Restored ledger or row counts differ');
     if (mode === 'backup') {
       checkDirectories({ create: true });
-      writeFileSync(keyPath, key, { mode: 0o600, flag: 'wx' });
-      try {
-        writeFileSync(archivePath, sealed, { mode: 0o600, flag: 'wx' });
-      } catch (error) {
-        try {
-          unlinkSync(keyPath);
-        } catch {
-          throw Error('Recovery key written without archive ' + id);
-        }
-        throw error;
-      }
+      writeBackupPair({ keyPath, archivePath, key, sealed });
       process.stdout.write('Encrypted local database backup ' + id + '\n');
     }
     process.stdout.write(
