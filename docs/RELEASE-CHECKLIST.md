@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · BASE-009 at ed5855f. Both 171-file staging packages matched fresh exports byte for byte. The owner approved the two temporary checks and cleanup at zero cost. Both projects had empty Preview scopes. [Staging preflight](staging-approval.md#preflight-result) stopped before any deployment or settings change. No hosted cleanup was needed.
+
 27 December 2026 · Codex · BASE-009 preparation at a2963ad and b0cad18. Both [probe packages](staging-approval.md) installed offline from the frozen lockfile and built separately. Each loaded 42 migrations locally. GET and unauthenticated POST returned 404, and an invalid database target returned 503 without diagnostics. All 27 environment tests passed. The successful response used a test double. Hosted authentication, quota, valid database bindings and cleanup remain unverified.
 
 27 December 2026 · Codex · BASE-009 at ef5a0f9. Reproduced a preview declaration accepted for HTTP on 127.0.0.2 despite the API and portal rejecting that host. The [boundary regression](../scripts/environment.test.mjs) now covers alternative loopback addresses, localhost subdomains and trailing dots. All 24 environment tests passed. Both the synthetic and private candidate inventories passed declaration checks. No hosted changes were made.

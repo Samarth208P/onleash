@@ -1,10 +1,16 @@
 # Isolated staging approval
 
-Prepared 27 December 2026. No upload, hosted configuration change or traffic switch has been made. The first deployment tests whether each service can reach the intended staging database with the correct login. The previous build checks could not establish what a running function actually sees.
+On 27 December 2026 the owner approved the two checks and cleanup at zero cost. Preflight stopped before upload. No hosted configuration change, deployment or traffic switch occurred. The previous build checks could not establish what a running function actually sees.
 
-## Decision requested
+## Preflight result
 
-Approve two temporary, protected Vercel Preview deployments to the existing **staging API** and **staging worker** projects, one per project. Each exposes only a diagnostic at `/api/check` plus static robots metadata. Budget is **$0**. Use only the existing staging Neon project and dedicated restricted roles. Do not buy capacity, create paid resources, alter production, link Git, enable dispatch or grant repository access. No migrations or customer data.
+Both staging projects were present. A read-only listing for each Preview scope reported zero variables. The database URL, schema and action flag were listed only in the Production scope of each staging project. These are Vercel environment labels inside staging. No credential values were retrieved. The Hobby account reported available function and compute allowances. Deployment protection, remaining build capacity, Neon capacity and plan eligibility still require confirmation.
+
+Before retrying, the staging operator must make the restricted, service-specific staging logins available to their respective Preview targets through an approved private channel. Confirm the independent migration fingerprint and scope of any branch overrides. Never post credentials in an issue or chat. Do not broaden Production variables, change database roles or promote the probes to work around missing Preview settings. If credentials must be issued or rotated, that requires separate approval.
+
+## Approved scope
+
+Two temporary, protected Vercel Preview deployments to the existing **staging API** and **staging worker** projects, one per project. Each exposes only a diagnostic at `/api/check` plus static robots metadata. Budget is **$0**. Use only the existing staging Neon project and dedicated restricted roles. Do not buy capacity, create paid resources, alter production, link Git, enable dispatch or grant repository access. No migrations or customer data.
 
 These checks run the [existing read-only verification](../apps/api/src/service-binding.ts) inside two functions. The worker check does not start a polling worker. This approval does not launch the site or sign-in flow.
 
