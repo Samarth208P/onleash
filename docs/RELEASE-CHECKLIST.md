@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · UX-013 at 9bbd446 and 4171a6e. Escape returned focus to the menu button and Tab continued to Open platform at 375 and 1440 pixels. Chromium measured heading contrast of 16.9:1 in light mode and 15.8:1 in dark mode on the signed-out platform and demo at 360 and 1280 pixels. The theme icon on narrow screens and select text on wide screens measured 16.7:1 against the control background. All seven targeted browser tests passed. These checks cover selected elements only. No desktop audio was recorded or screen reader run.
+
 27 December 2026 · Codex · AUTH-011 at 9080199. Verified [case handling](account-recovery.md#confirmed-provider-suspension), pending callbacks, alternate proof and session isolation on disposable PostgreSQL 17. All 23 account, recovery, permission and migration tests passed. Chromium passed provider recovery and passkey retirement. No live identity was suspended.
 
 27 December 2026 · Codex · Reviewed backup handling and hosted declarations at 69652c2 and b4f2516. Both partial-write failures reproduced before the fix. Five backup writer tests, the candidate declaration check, 51 Node tests including the writer tests, and 14 Chromium journeys passed. The GitHub suspension signal was simulated. A separate live read passed against the single dedicated installation. [Recovery copy evidence](retention.md#recovery-copy-inventory) remains incomplete.
