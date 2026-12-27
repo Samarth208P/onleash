@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · AUTH-011 at 9080199. Verified [case handling](account-recovery.md#confirmed-provider-suspension), pending callbacks, alternate proof and session isolation on disposable PostgreSQL 17. All 23 account, recovery, permission and migration tests passed. Chromium passed provider recovery and passkey retirement. No live identity was suspended.
+
 27 December 2026 · Codex · Reviewed backup handling and hosted declarations at 69652c2 and b4f2516. Both partial-write failures reproduced before the fix. Five backup writer tests, the candidate declaration check, 51 Node tests including the writer tests, and 14 Chromium journeys passed. The GitHub suspension signal was simulated. A separate live read passed against the single dedicated installation. [Recovery copy evidence](retention.md#recovery-copy-inventory) remains incomplete.
 
 27 December 2026 · Codex · At c31beb1 all 81 Vitest files passed on fresh PostgreSQL 17 (683 tests plus the separately run live read). Repeated migration and truncation runs on Windows left over 100,000 files in the disposable database directory. The queue report exceeded its five-second statement limit there. The [workflow tests](../apps/api/test/platform-workflows.test.ts) now enforce the operator limit per snapshot and allow time for multiple snapshots before teardown. The production query and its limit are unchanged. After a clean restart the original disposable database had 327 files and all five affected tests passed.

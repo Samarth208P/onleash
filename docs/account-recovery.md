@@ -67,7 +67,7 @@ An operator can retire a GitHub sign-in after independently confirming loss with
    node apps/api/dist/cli.js suspend-github ACCOUNT_UUID GITHUB_NUMERIC_ID CASE_UUID --provider-confirmed
    ```
 
-3. A new record ends all owner sessions and their derived sessions. A repeat for the same account returns `changed: false` and leaves subsequent recovery sessions intact. Check the private record before closing the case. Review agent grants separately.
+3. A new record ends all owner sessions and their derived sessions. Repeating the same account, GitHub ID and case UUID returns `changed: false` and leaves subsequent recovery sessions intact. A different case for that account or a case already assigned elsewhere returns `Suspension case conflict`. Stop and reconcile the private incident record before proceeding. Review agent grants separately.
 4. The owner can sign in with a previously enrolled wallet or passkey. Verify the disabled method in Settings. There is no administrative login bypass if no alternate proof remains.
 
 The [migration](../apps/api/migrations/0037_provider_suspension.sql) stores an immutable restriction, operator name, time and case reference. No provider response is stored. [Tests](../apps/api/test/recovery.test.ts) simulate the provider and use a real disposable database. They cover wrong-account rejection, duplicate confirmation, derived session termination, alternate recovery and last-passkey protection. The operator must verify provider evidence outside the application.
