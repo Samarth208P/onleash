@@ -57,8 +57,8 @@ try {
       .getByRole('link', { name, exact: true })
       .click();
   await section('Settings');
-  await expect(page.getByRole('button', { name: /^(dark|light) theme$/i })).toHaveCount(0);
-  await expect(page.locator('.desk-body')).toHaveCSS('background-color', 'rgb(220, 238, 255)');
+  await expect(page.getByRole('combobox', { name: 'Workspace theme' })).toHaveValue('system');
+  await expect(page.locator('.desk-body')).toHaveCSS('background-color', 'rgb(16, 31, 48)');
   await button('Add passkey').click();
   await expect(page.getByText('Passkey registered.')).toBeVisible({ timeout: 10000 });
   await button('Sign out').click();
@@ -70,7 +70,7 @@ try {
   const name = 'Local test ' + randomUUID().slice(0, 8);
   await page.getByLabel('Research agent name').fill(name);
   await button('Create managed agent').click();
-  await expect(page.getByRole('heading', { name })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 15000 });
   const session = (await ctx.cookies(origin + '/platform')).find(
     (c) => c.name === 'leash-platform-owner',
   );
@@ -204,7 +204,8 @@ try {
   await expect(approval).not.toBeChecked();
   await expect(approve).toBeDisabled();
   await expect(page.getByText('Unsaved scope changes')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(dark|light) theme$/i })).toHaveCount(0);
+  // The standalone invitation has no workspace theme selector and keeps its light palette.
+  await expect(page.getByRole('combobox', { name: 'Workspace theme' })).toHaveCount(0);
   await expect(page.locator('.invite-card')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   const agentField = page.getByRole('combobox', { name: 'Agent', exact: true });
   await expect(agentField).toHaveCSS('color', 'rgb(8, 8, 8)');

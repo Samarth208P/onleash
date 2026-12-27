@@ -1,4 +1,4 @@
-/* global URL,document,innerWidth */
+/* global URL,document,innerWidth,window */
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 export async function checkDemo(context, webOrigin) {
@@ -16,8 +16,12 @@ export async function checkDemo(context, webOrigin) {
   await demo.goto(webOrigin + '/demo');
   const demoButton = (name) => demo.getByRole('button', { name, exact: true });
   await expect(demo.getByText(/Expires in /)).toBeVisible();
-  await expect(demo.getByRole('button', { name: /^(dark|light) theme$/i })).toHaveCount(0);
-  await expect(demo.locator('main')).toHaveCSS('background-color', 'rgb(220, 238, 255)');
+  await expect(demo.getByRole('combobox', { name: 'Workspace theme' })).toHaveValue('system');
+  const dark = await demo.evaluate(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  await expect(demo.locator('main')).toHaveCSS(
+    'background-color',
+    dark ? 'rgb(16, 31, 48)' : 'rgb(220, 238, 255)',
+  );
   await demoButton('Edit sample').click();
   await demo.getByLabel('New comment').fill('Use the current runtime.');
   await demoButton('Create new request').click();
