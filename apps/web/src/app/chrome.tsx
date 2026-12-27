@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, useId, type ReactNode } from 'react';
+import { useEffect, useState, useId, useRef, type ReactNode } from 'react';
 import './platform-motion.css';
 import { SmoothScroll } from './smooth';
 export function notify(text: string) {
@@ -77,6 +77,7 @@ export function Logo() {
  * into the plus button once the visitor scrolls. On smaller screens it is a panel that starts closed.
  */
 function Nav({ path }: { path: string }) {
+  const toggle = useRef<HTMLButtonElement>(null);
   const [top, setTop] = useState(true),
     [wide, setWide] = useState(false),
     [choice, setChoice] = useState<boolean | null>(null);
@@ -112,7 +113,9 @@ function Nav({ path }: { path: string }) {
       className="nav"
       data-open={open}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) setChoice(false);
+        if (e.key !== 'Escape' || !open) return;
+        if (e.target instanceof Element && e.target.closest('#nav-menu')) toggle.current?.focus();
+        setChoice(false);
       }}
     >
       <Link href="/" className="nav-logo" aria-label="onleash home">
@@ -120,6 +123,7 @@ function Nav({ path }: { path: string }) {
       </Link>
       <div className="nav-right">
         <button
+          ref={toggle}
           type="button"
           className="nav-toggle"
           aria-expanded={open}
@@ -136,7 +140,7 @@ function Nav({ path }: { path: string }) {
             />
           </svg>
         </button>
-        <nav id="nav-menu" className="nav-menu" aria-label="Main navigation">
+        <nav id="nav-menu" className="nav-menu" aria-label="Main navigation" inert={!open}>
           {links.map(([href, title]) => (
             <Link
               key={href}

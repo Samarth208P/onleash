@@ -41,6 +41,24 @@ test('dead ends explain themselves and offer a way on', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Back to workspace' })).toBeVisible();
 });
 
+test('Escape returns focus from a navigation link to the menu button', async ({ page }) => {
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('/help');
+    const toggle = page.getByRole('button', { name: 'Open menu' });
+    await toggle.press('Enter');
+    const menu = page.getByRole('navigation', { name: 'Main navigation' });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(menu.getByRole('link', { name: 'Agent platform' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Open platform', exact: true })).toBeFocused();
+  }
+});
+
 test('the home menu does not open over the headline', async ({ page }) => {
   for (const width of [1024, 1280, 1360, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
