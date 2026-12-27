@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · BASE-009 preparation at a2963ad and b0cad18. Both [probe packages](staging-approval.md) installed offline from the frozen lockfile and built separately. Each loaded 42 migrations locally. GET and unauthenticated POST returned 404, and an invalid database target returned 503 without diagnostics. All 27 environment tests passed. The successful response used a test double. Hosted authentication, quota, valid database bindings and cleanup remain unverified.
+
 27 December 2026 · Codex · BASE-009 at ef5a0f9. Reproduced a preview declaration accepted for HTTP on 127.0.0.2 despite the API and portal rejecting that host. The [boundary regression](../scripts/environment.test.mjs) now covers alternative loopback addresses, localhost subdomains and trailing dots. All 24 environment tests passed. Both the synthetic and private candidate inventories passed declaration checks. No hosted changes were made.
 
 27 December 2026 · Codex · INT-006 preparation at 845cdf4. The [browser trial](../apps/web/test/platform-browser.mjs) caught the sample resource mismatch before correction. It now loads a temporary copy of the root template, supplies disposable credentials and test origins, and compares the role, permission and resource with the event form. The trial runs each research job explicitly after observing the queued state so an embedded worker cannot finish before the assertion. Two consecutive full runs and all 24 environment checks passed. This trial uses automated event provisioning.
