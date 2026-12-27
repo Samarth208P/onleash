@@ -28,8 +28,14 @@ export async function suspendGithubLogin(sql: Database, argv: string[]) {
       FOR NO KEY UPDATE OF a`;
     if (!owner) throw Error('No matching active account and provider');
     const [record] = await tx`INSERT INTO platform_provider_suspensions(account_id,case_id)
-      VALUES (${account},${incident}) ON CONFLICT (account_id) DO NOTHING RETURNING account_id`;
-    if (!record) return { changed: false };
+      VALUES (${account},${incident}) ON CONFLICT DO NOTHING RETURNING account_id`;
+    if (!record) {
+      // Either unique constraint can conflict. Only the original pairing is a retry.
+      const [retry] = await tx`SELECT 1 FROM platform_provider_suspensions
+        WHERE account_id=${account} AND case_id=${incident}`;
+      if (!retry) throw Error('Suspension case conflict');
+      return { changed: false };
+    }
     await tx`DELETE FROM platform_sessions WHERE owner=${owner.subject} AND role='owner'`;
     return { changed: true };
   });

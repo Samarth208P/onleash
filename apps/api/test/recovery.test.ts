@@ -131,6 +131,8 @@ describe.skipIf(!url)('Account recovery', () => {
       const initial = await login();
       const linked = (await github(initial.token)).json();
       const providerSession = (await github()).json();
+      const pendingLogin = (await post('github/start', { link: false })).json();
+      const pendingLink = (await post('github/start', { link: true }, linked.token)).json();
       const incident = randomUUID();
       const args = [initial.owner_id, '42', incident, '--provider-confirmed'];
       await expect(suspendGithubLogin(sql, args.slice(0, 3))).rejects.toThrow('confirmation');
@@ -149,8 +151,23 @@ describe.skipIf(!url)('Account recovery', () => {
       expect((await github()).statusCode).toBe(403);
       const recovered = await login();
       expect(recovered.owner_id).toBe(initial.owner_id);
+      for (const { state, verifier } of [pendingLogin, pendingLink]) {
+        const callback = await post('github/verify', { state, verifier, code: 'fixture' });
+        expect(callback.statusCode).toBe(403);
+      }
       expect((await github(recovered.token)).statusCode).toBe(403);
-      await suspendGithubLogin(sql, args);
+      expect(await suspendGithubLogin(sql, args)).toEqual({ changed: false });
+      for (const [account, githubId, caseId] of [
+        [initial.owner_id, '42', randomUUID()],
+        [other.owner_id, '43', incident],
+      ]) {
+        await expect(
+          suspendGithubLogin(sql, [account, githubId, caseId, '--provider-confirmed']),
+        ).rejects.toThrow(/^Suspension case conflict$/);
+      }
+      expect(await sql`SELECT account_id,case_id FROM platform_provider_suspensions`).toEqual([
+        { account_id: initial.owner_id, case_id: incident },
+      ]);
       const profile = (await me(recovered.token)).json();
       expect(profile.disabled_methods).toMatchObject([{ lost: 'github' }]);
       expect(JSON.stringify(profile)).not.toContain(incident);
