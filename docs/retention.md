@@ -302,6 +302,10 @@ After `request-content`, preview `retention refresh-keys <workspace-id>`. Once h
 
 ### Recovery copy inventory
 
+On 27 December 2026 the owner and rehearsal inventories each reported one retained pair and no expired, legacy, invalid, unmatched or unexpected entries. These counts cover only the two local stores. The [backup writer tests](../scripts/backup-pair.test.mjs) simulate partial key and archive writes and collisions. A failed write triggers cleanup of files created by that attempt. A process crash or unsuccessful cleanup still requires inventory reconciliation.
+
+Neon's [history window](https://neon.com/docs/introduction/branching) governs point-in-time recovery. The [deleted project recovery period](https://neon.com/faqs/create-new-neon-project) covers a different event. Neither proves that all physical copies of a deleted record expire within seven days. The [published DPA](https://neon.com/pdf/DPA.pdf#page=6) refers to separate deletion practices for archived copies. Obtain the applicable provider timeline and check independent exports before closing SEC-010.
+
 On 25 December 2026 the production candidate had its own Neon project and one non-expiring branch. Its Backup & Restore panel showed a six-hour history window, no snapshots and no schedule. The candidate and staging project IDs differed. Neither branch history establishes independent disaster recovery.
 
 On 25 December 2026 a read-only, network-disabled inspection of the unattached local volume found a PostgreSQL 17 data directory. A filename scan found no files ending in `.dump`, `.sql`, `.backup`, `.enc` or `.key`. Its records and origin remain unverified. No database server started against it. Preserve it until reviewed.

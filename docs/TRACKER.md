@@ -2,7 +2,7 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**25 December 2026 · Owner preview · 142 of 221 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
+**27 December 2026 · Owner preview · 142 of 221 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
@@ -45,6 +45,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
 - [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+  - Codex · 27 December 2026 · b4f2516 · [Boundary regression tests](../scripts/environment.test.mjs) now reject malformed DNS labels, extra trailing dots and non-public IPv4 ranges. The private candidate declarations passed. Running identities, backup isolation and provider registration still need independent confirmation.
   - Antigravity · 25 December 2026 · f4d68fe working tree · Hardened [check-environments.mjs](../scripts/check-environments.mjs) to reject `0.x`, RFC 1918 and link-local IPv4 literals as hosted HTTPS origins, with negative tests in [environment.test.mjs](../scripts/environment.test.mjs). Running services, backups and provider registrations remain open.
   - Codex · 25 December 2026 · 2710662 · The [shared binding command](environment-boundaries.md#verify-a-service-database-binding) passed all four API and worker builds across staging and the candidate at ledger 0042. Ten local checks passed, including privilege tests on disposable PostgreSQL 17.
   - Codex · 25 December 2026 · c95389b · [Production candidate](environment-boundaries.md#production-candidate) passed inventory validation, migration rollback, replay, readiness and four unpromoted build checks. Running services, backups and provider registrations remain open. No traffic switched.
@@ -142,6 +143,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] GH-013 · P0 · Verification · GH-012, WORK-012 — Rehearse lost responses → Read back a unique match, keep ambiguity in review and count exactly one publication.
 - [x] GH-014 · P0 · Done · BASE-001 — Correct recovery guide → [Runbook](worker-operations.md) agrees with the [adapter](../apps/api/src/services/actions/github.ts) on pagination, deadline, ambiguity and no repost.
 - [ ] GH-015 · P0 · Verification · GH-008, ORG-018 — Verify independent installations → Two workspaces use different repositories. Revoking one leaves the other intact.
+  - Codex · 27 December 2026 · b4f2516 · The live read-only fixture passed with one selected installation and one private repository. The two-installation simulation passed on PostgreSQL 17. A second live installation remains unavailable.
   - Codex · 25 December 2026 · 19a2b68 · [Signed removal rehearsal](local-operations.md#installation-removal-rehearsal) cancelled queued work without dispatch or charge. The second workspace retained access. The live fixture still has one installation.
   - Codex · 22 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. The dedicated live fixture has one installation. A second independent installation is still required.
 
@@ -239,6 +241,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
 - [ ] SEC-010 · P0 · Verification · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - Codex · 27 December 2026 · 69652c2 · Reproduced partial key and archive failures, then passed all five [write tests](../scripts/backup-pair.test.mjs). Rechecked both [local inventories](retention.md#recovery-copy-inventory) without modifying backups. Independent copies and provider deletion timelines remain open.
   - Antigravity · 25 December 2026 · 58072d8 working tree · After explicit owner approval and a verified scratch restore of the fresh ledger 0016 backup, retired all five overdue 18 December legacy pairs (ledgers 0010 and 0012–0015, key first then archive) in [legacy capture review](retention.md#legacy-capture-review). Both local inventories now report 1 retained and 0 legacy/expired/invalid/missing/unexpected. Off-device copies and hosted provider deletion timelines remain open.
   - Antigravity · 25 December 2026 · f4d68fe working tree · Read-only inventory at 16:30 UTC confirmed `onleash-owner` (1 retained, 5 legacy, 0 invalid/missing/unexpected) and `onleash-rehearsal` (1 retained, 0 legacy/invalid/missing/unexpected). All five 18 December legacy pairs are past 168 hours and await owner retirement approval; no files removed. Hardened partial-write key cleanup in [docker-restore-check.mjs](../scripts/docker-restore-check.mjs).
   - Codex · 25 December 2026 · fa3987b · [Candidate backup review](retention.md#recovery-copy-inventory) confirmed separate Neon projects, each with six hours of history and no scheduled snapshots. No hosted backup was changed.

@@ -17,6 +17,10 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · Reviewed backup handling and hosted declarations at 69652c2 and b4f2516. Both partial-write failures reproduced before the fix. Five backup writer tests, the candidate declaration check, 51 Node tests including the writer tests, and 14 Chromium journeys passed. The GitHub suspension signal was simulated. A separate live read passed against the single dedicated installation. [Recovery copy evidence](retention.md#recovery-copy-inventory) remains incomplete.
+
+27 December 2026 · Codex · At c31beb1 all 81 Vitest files passed on fresh PostgreSQL 17 (683 tests plus the separately run live read). Repeated migration and truncation runs on Windows left over 100,000 files in the disposable database directory. The queue report exceeded its five-second statement limit there. The [workflow tests](../apps/api/test/platform-workflows.test.ts) now enforce the operator limit per snapshot and allow time for multiple snapshots before teardown. The production query and its limit are unchanged. After a clean restart the original disposable database had 327 files and all five affected tests passed.
+
 25 December 2026 · Antigravity · SEC-010 at 58072d8. Following owner approval and a verified scratch restore of the fresh ledger 0016 archive, retired all five overdue 18 December legacy pairs (ledgers 0010 and 0012–0015, key first then archive). Both local inventories report 1 retained and 0 legacy, expired, invalid, missing or unexpected entries. See [legacy capture review](retention.md#legacy-capture-review). Off-device copies and hosted provider deletion timelines remain open.
 
 25 December 2026 · Codex · SEC-010 at fa3987b. The [candidate recovery review](retention.md#recovery-copy-inventory) found six hours of branch history and no snapshots or schedule. Independent recovery remains open.
