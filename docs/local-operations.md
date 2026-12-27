@@ -85,6 +85,8 @@ After fixture registration, run `node scripts/github-local.mjs YOUR_LOGIN --chec
 
 ## Installation removal rehearsal
 
+On 27 December 2026 the read-only `--check` verified one selected installation, one private repository and issue 1. The subsequent local binding check failed. The fixture organization existed but the owner database had zero GitHub bindings. Actions were disabled on the API and worker. The owner chose to leave access unchanged. The disposable `--check-reads` result below establishes provider read behavior only. Use the [separate staging setup](owner-trials.md#3-prepare-a-second-github-installation-gh-015) for GH-015.
+
 On 25 December 2026 the [two-workspace test](../apps/api/test/github-installations.test.ts) queued a repository read in each workspace, then submitted two simultaneous signed removal deliveries for one installation. PostgreSQL stored one delivery. The affected read was cancelled without an attempt, charge or receipt. A new read was denied. The second installation completed both its queued read and a subsequent read against its own repository.
 
 The provider responses and signed event were simulated. A separate live read verified the single selected private fixture. The local helper deliberately accepts only one installation. To finish GH-015, use two independently authorized installations in the hosted test environment. Record the installation and repository separation, signed removal, revoked read denial and unaffected receipt using sanitized evidence. Keep the personal fixture isolated.
