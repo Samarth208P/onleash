@@ -284,7 +284,8 @@ test('the boundary inventory rejects missing, shared and unsafe deployment metad
     };
     assert.match((await run(sample)).stdout, /distinct/);
     const local = globalThis.structuredClone(sample);
-    local.preview.api = 'http://127.0.0.2:4000';
+    local.preview.api = 'http://127.0.0.1:4000';
+    local.preview.web = 'https://preview.localhost:3000';
     local.staging.web = 'https://172.32.0.1';
     local.production.api = 'https://api.example.org.';
     assert.match((await run(local)).stdout, /distinct/);
@@ -294,6 +295,10 @@ test('the boundary inventory rejects missing, shared and unsafe deployment metad
       (x) => (x.staging.secrets.setup = 'ref:production/staging-setup'),
       (x) => (x.staging.web = 'https://PRODUCTION.example.invalid.'),
       (x) => (x.preview.api = 'http://127.0.0.1:3000'),
+      (x) => (x.preview.api = 'http://127.0.0.2:4000'),
+      (x) => (x.preview.web = 'http://preview.localhost:3000'),
+      (x) => (x.preview.api = 'http://localhost.:4000'),
+      (x) => (x.staging.api = 'https://preview.localhost:4000'),
       (x) => (x.preview.api = 'http://127.secret-canary.example:4000'),
       (x) => (x.production.api = x.staging.web.toUpperCase() + ':443/'),
       (x) => (x.production.web = 'http://localhost:3000'),

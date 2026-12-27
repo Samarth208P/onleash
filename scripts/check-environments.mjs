@@ -80,8 +80,12 @@ function check(inventory) {
       )
         throw Error(field + ' requires a valid hostname');
       const blocked = isIP(hostname) === 4 && blockedV4.check(hostname, 'ipv4');
-      if (stage === 'preview' && loopback) url.hostname = 'localhost';
-      else if (url.protocol !== 'https:' || loopback || blocked)
+      if (stage === 'preview' && loopback) {
+        // Match PUBLIC_API_URL and platformUrl before normalizing aliases for comparison.
+        if (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname))
+          throw Error(field + ' requires localhost or 127.0.0.1 for HTTP');
+        url.hostname = 'localhost';
+      } else if (url.protocol !== 'https:' || loopback || blocked)
         throw Error(field + ' requires a hosted HTTPS origin');
       else url.hostname = hostname;
       claim(url.origin, field);
