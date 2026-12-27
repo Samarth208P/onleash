@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · Local development build at 5984056. The project checks, 54 Node tests, 683 Vitest tests, compiled API smoke test and all 17 browser journeys passed. The opt-in GitHub read test passed separately. After the test fixes in 7ff5728, the [demo](../apps/web/test/check-demo.mjs) passed in both light and dark mode. The [Docker owner journey](../apps/web/test/docker-owner.mjs) passed with a simulated owner and virtual passkey. All five local services were healthy and the local check reported no alerts. Physical wallet and hosted staging checks remain open.
+
 27 December 2026 · Codex · BASE-009 at b4405f7. The [grant regression](../apps/api/test/privileges.test.ts) reproduced unexpected ownership passing service verification. The corrected check passed all six targeted binding and privilege tests. A separate [local rehearsal](staging-approval.md#preflight-result) used distinct PostgreSQL 17 logins, exercised a successful result and rejected swapped roles and later ownership changes. No hosted credentials were changed.
 
 27 December 2026 · Codex · BASE-009 at ed5855f. Both 171-file staging packages matched fresh exports byte for byte. The owner approved the two temporary checks and cleanup at zero cost. Both projects had empty Preview scopes. [Staging preflight](staging-approval.md#preflight-result) stopped before any deployment or settings change. No hosted cleanup was needed.
