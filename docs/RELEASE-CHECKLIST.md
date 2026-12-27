@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · INT-006 preparation at 845cdf4. The [browser trial](../apps/web/test/platform-browser.mjs) caught the sample resource mismatch before correction. It now loads a temporary copy of the root template, supplies disposable credentials and test origins, and compares the role, permission and resource with the event form. The trial runs each research job explicitly after observing the queued state so an embedded worker cannot finish before the assertion. Two consecutive full runs and all 24 environment checks passed. This trial uses automated event provisioning.
+
 27 December 2026 · Codex · INT-006 preparation at a75d3e8. Built the sample portal and ran the [platform browser trial](../apps/web/test/platform-browser.mjs) with disposable PostgreSQL 17. The trial used loopback ports 3290–3294 and verified the generated portal origin. The first protected read succeeded and a repeat after revocation returned an inactive denial. Workspace creation, key rotation, mobile layouts, two public research jobs, revoked result denial and API outage handling passed. The trial used the current public repository name because the former name redirects. The harness provisions its own event and credentials. Independent onboarding from the [quickstart](organization-quickstart.md) remains unverified.
 
 27 December 2026 · Codex · UX-013 at 0c38b93. The [owner accessibility audit](owner-accessibility.md) records signed-in and public journeys, selected WCAG 2.2 AA findings and trial limits. Orca announced the consent scope and connection result after remediation. All 17 required browser journeys and 94 web tests passed.
