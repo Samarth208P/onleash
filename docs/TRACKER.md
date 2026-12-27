@@ -15,10 +15,17 @@
 
 **Current focus · SEC-010 verification** — All local legacy backup pairs are retired (`onleash-owner` and `onleash-rehearsal` each hold one retained pair). Confirm off-device recovery copies and hosted provider deletion timelines. No hosted deletion is authorized by this tracker.
 
-| Next eligible work | First action |
+Seven open tasks have all prerequisites complete. The other 72 depend on unfinished work. The table lists the next evidence needed for each of the seven.
+
+| Task | Evidence needed |
 | --- | --- |
-| AUTH-011 | Verify a trusted provider suspension signal before ending affected sessions. |
-| BASE-009 | Verify running service identities, backup isolation and provider registrations for the separate candidate. |
+| SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
+| BASE-009 | Verify running service identities, separate backup destinations and provider registrations for staging and the candidate. |
+| AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
+| GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
+| AUTH-009 | Record pairing, rejection and retry on physical mobile wallets. |
+| UX-013 | Complete a screen-reader trial and remaining manual WCAG 2.2 AA checks. |
+| INT-006 | Have a second developer integrate an app using only the published instructions. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 15. Continue unrelated work while blocked.
 
