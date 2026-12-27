@@ -1,7 +1,7 @@
 'use client';
 import { Rise } from '../rise';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { sample, status, decide } from '../../features/agents/owner';
 import { Review, useClock } from '../../features/agents/review';
 import '../../features/agents/owner.css';
@@ -12,10 +12,15 @@ export default function Demo() {
   const [request, setRequest] = useState(() => sample(0));
   const [editing, setEditing] = useState(false);
   const [show, setShow] = useState(false);
+  const activity = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     setRequest(sample(Date.now()));
   }, []);
   const state = status(request, now);
+  useEffect(() => {
+    // A decision removes its trigger. Keep focus in Activity without moving it on expiry.
+    if (request.revoked || request.state !== 'pending') activity.current?.focus();
+  }, [request]);
   function restart() {
     setRequest(sample(Date.now()));
     setShow(false);
@@ -77,27 +82,39 @@ export default function Demo() {
                 <button onClick={() => setEditing(true)}>Edit sample</button>
               </Review>
             )}
-            <section className="owner-record" aria-live="polite">
-              <h2>Activity</h2>
-              {state === 'verified' ? (
-                <>
-                  <p>Approved once · Simulated publication verified</p>
-                  <button aria-expanded={show} onClick={() => setShow(!show)}>
-                    {show ? 'Hide' : 'Open'} sample receipt
-                  </button>
-                  {show && (
-                    <div>
-                      <p>GitHub · acme/docs #42 · Sample comment 1</p>
-                      <blockquote>{request.body}</blockquote>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p>
-                  {state === 'pending' ? 'Waiting for your decision.' : 'No comment was published.'}
-                </p>
+            <section className="owner-record">
+              <h2
+                ref={activity}
+                tabIndex={-1}
+                aria-describedby={request.revoked ? 'demo-revocation' : undefined}
+              >
+                Activity
+              </h2>
+              <div aria-live="polite">
+                {state === 'verified' ? (
+                  <>
+                    <p>Approved once · Simulated publication verified</p>
+                    <button aria-expanded={show} onClick={() => setShow(!show)}>
+                      {show ? 'Hide' : 'Open'} sample receipt
+                    </button>
+                    {show && (
+                      <div>
+                        <p>GitHub · acme/docs #42 · Sample comment 1</p>
+                        <blockquote>{request.body}</blockquote>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p>
+                    {state === 'pending'
+                      ? 'Waiting for your decision.'
+                      : 'No comment was published.'}
+                  </p>
+                )}
+              </div>
+              {request.revoked && (
+                <p id="demo-revocation">Access revoked. Future requests are blocked.</p>
               )}
-              {request.revoked && <p>Access revoked. Future requests are blocked.</p>}
             </section>
           </div>
           <aside className="owner-access">

@@ -85,6 +85,24 @@ test('workspace headings and theme controls remain legible in both schemes', asy
   }
 });
 
+test('demo decisions move keyboard focus to the result', async ({ page }) => {
+  await page.goto('/demo');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const activity = page.getByRole('heading', { name: 'Activity', exact: true });
+  await button('Approve once').press('Enter');
+  await expect(activity).toBeFocused();
+  await expect(page.getByText('Approved once · Simulated publication verified')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(button('Open sample receipt')).toBeFocused();
+  await button('Revoke access').press('Enter');
+  await expect(activity).toBeFocused();
+  await expect(page.getByText('Access revoked. Future requests are blocked.')).toBeVisible();
+  await button('Restart demo').press('Enter');
+  await button('Reject').press('Enter');
+  await expect(activity).toBeFocused();
+  await expect(page.getByText('No comment was published.')).toBeVisible();
+});
+
 test('platform motion respects pointer and reduced-motion changes', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
