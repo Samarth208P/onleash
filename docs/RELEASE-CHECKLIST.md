@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+27 December 2026 · Codex · BASE-009 at b4405f7. The [grant regression](../apps/api/test/privileges.test.ts) reproduced unexpected ownership passing service verification. The corrected check passed all six targeted binding and privilege tests. A separate [local rehearsal](staging-approval.md#preflight-result) used distinct PostgreSQL 17 logins, exercised a successful result and rejected swapped roles and later ownership changes. No hosted credentials were changed.
+
 27 December 2026 · Codex · BASE-009 at ed5855f. Both 171-file staging packages matched fresh exports byte for byte. The owner approved the two temporary checks and cleanup at zero cost. Both projects had empty Preview scopes. [Staging preflight](staging-approval.md#preflight-result) stopped before any deployment or settings change. No hosted cleanup was needed.
 
 27 December 2026 · Codex · BASE-009 preparation at a2963ad and b0cad18. Both [probe packages](staging-approval.md) installed offline from the frozen lockfile and built separately. Each loaded 42 migrations locally. GET and unauthenticated POST returned 404, and an invalid database target returned 503 without diagnostics. All 27 environment tests passed. The successful response used a test double. Hosted authentication, quota, valid database bindings and cleanup remain unverified.

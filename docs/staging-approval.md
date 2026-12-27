@@ -4,7 +4,9 @@ On 27 December 2026 the owner approved the two checks and cleanup at zero cost. 
 
 ## Preflight result
 
-Both staging projects were present. A read-only listing for each Preview scope reported zero variables. The database URL, schema and action flag were listed only in the Production scope of each staging project. These are Vercel environment labels inside staging. The Hobby account reported available function and compute allowances. Remaining build capacity, Neon capacity and plan eligibility still require confirmation.
+Both staging projects were present. A read-only listing for each Preview scope reported zero variables. The database URL, schema and action flag were listed only in the Production scope of each staging project. These are Vercel environment labels inside staging. The Hobby account reported available function and compute allowances. The Neon resource linked to staging migrations matched the inspected resource ID and reported Free and available. The integration returned no balance information. Remaining build capacity, Neon capacity and plan eligibility still require confirmation.
+
+At b4405f7 a disposable PostgreSQL 17 instance accepted both dedicated logins with the 42 shipped migrations and staging grants. The local probe used a local database connection in place of the Neon transport. Swapped service identities failed. Assigning an unrelated table to either role caused a generic 503, and removing that table restored the 200 result. This exercise did not access hosted data or verify a live Neon endpoint.
 
 The [project metadata](https://vercel.com/docs/rest-api/reference/endpoints/projects/find-a-project-by-id-or-name) for both projects reported `ssoProtection.deploymentType=all_except_custom_domains`, no Git link and zero Preview variables. Use only the generated Preview URLs. Verify anonymous access is blocked on each actual URL before sending an authenticated request. This check remains pending because no deployment was created.
 
