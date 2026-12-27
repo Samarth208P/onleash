@@ -54,7 +54,7 @@ The required [Chromium journey](../tests/e2e/owner.spec.ts) links a simulated Gi
 
 On 25 December 2026, axe-core 4.14.1 flagged white text on the pale sign-in alert at 1.1:1. The alert now uses the theme foreground. Chromium measured 18.1:1 in light mode and 12.0:1 in dark mode. The required recovery journey checks for a minimum of 4.5:1 in each theme.
 
-The follow-up scan used WCAG A and AA rules through 2.2 at 360 and 1280 pixels in light and dark mode. It covered failed, unavailable and cancelled sign-in, help, signed-out workspaces, the demo and home. No automated violations were reported across those 28 combinations. Some elements including the theme selector, headings and home illustrations still require manual contrast review. The screen-reader trial remains open.
+The follow-up scan used WCAG A and AA rules through 2.2 at 360 and 1280 pixels in light and dark mode. It covered failed, unavailable and cancelled sign-in, help, signed-out workspaces, the demo and home. No automated violations were reported across those 28 combinations. The [owner audit](owner-accessibility.md) records the subsequent heading and theme measurements, illustration review and screen-reader trial.
 
 ## Confirmed provider suspension
 

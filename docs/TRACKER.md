@@ -2,11 +2,11 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**27 December 2026 · Owner preview · 142 of 221 tasks complete.** 79 remain, including 17 future options. These counts measure completion of this backlog.
+**27 December 2026 · Owner preview · 143 of 221 tasks complete.** 78 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 128 | 61 |
+| P0 · Required for launch | 189 | 129 | 60 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
@@ -15,7 +15,7 @@
 
 **Current focus · SEC-010 verification** — All local legacy backup pairs are retired (`onleash-owner` and `onleash-rehearsal` each hold one retained pair). Confirm off-device recovery copies and hosted provider deletion timelines. No hosted deletion is authorized by this tracker.
 
-Seven open tasks have all prerequisites complete. The other 72 depend on unfinished work. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
+Six open tasks have all prerequisites complete. The other 72 depend on unfinished work. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
 | Task | Evidence needed |
 | --- | --- |
@@ -24,10 +24,9 @@ Seven open tasks have all prerequisites complete. The other 72 depend on unfinis
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
 | AUTH-009 | Record pairing, rejection and retry on physical mobile wallets. |
-| UX-013 | Extend the Orca trial to signed-in owner journeys and finish manual WCAG 2.2 AA checks. |
 | INT-006 | Have a second developer integrate an app using only the published instructions. |
 
-**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 15. Continue unrelated work while blocked.
+**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 14. Continue unrelated work while blocked.
 
 **Completed work** — BASE-001 through BASE-007, BASE-010 and GH-014 establish the baseline and operating instructions. ORG-001 through ORG-003 add memberships, migrate existing owners and enable three owned workspaces. ORG-004 through ORG-006 enforce dashboard permissions and recheck membership for delegated sessions. ORG-007 through ORG-010 and ORG-012 cover switching, invitations, role changes, member removal and owner protection. ORG-013 and ORG-015 revoke workspace grants on removal and expose team history to managers. AUTH-008, ORG-011, ORG-014 and ORG-016 cover fresh authentication, ownership handoff, renaming, archiving and key management. ORG-017 through ORG-020 cover the [tenant matrix, concurrent isolation and local compatibility rehearsal](tenant-isolation.md). GH-001 and GH-004 cover workspace bindings and uniqueness with mocked GitHub calls. GH-002 records setup callbacks without activation. BASE-008 and BASE-012 cover setup guidance and change review. WORK-001, WORK-002 and WORK-017 cover bounded polling and expiry cleanup. AUTH-003 and AUTH-005 through AUTH-007 cover identity retention, passkeys and session revocation. GH-003 and GH-005 through GH-009 cover installation verification, consent, changes, request budgets and dispatch checks. WORK-003 through WORK-005, WORK-009 and WORK-016 cover fair scheduling, delays and lease recovery. Live verification remains open.
 
@@ -392,7 +391,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 21 December 2026 · 033d700 and 2f9249b · [Touch journeys](../tests/e2e/owner.spec.ts) passed in Chromium at 360 and 390 CSS pixels with viewport and control overflow checks. Physical devices remain a separate gate.
 - [x] UX-012 · P0 · Done · UX-009 — Verify keyboard flow → Complete onboarding, dialogs and approvals by keyboard with visible focus and correct return.
   - Codex · 21 December 2026 · 2f9249b · [Keyboard journeys](../tests/e2e/owner.spec.ts) verified tab navigation, visible outlines, Space and Enter, Escape and focus return. Screen-reader testing remains open.
-- [ ] UX-013 · P0 · Blocked · UX-012 — Audit accessibility → Requires screen-reader trial. Record WCAG 2.2 AA results and fix critical journey defects.
+- [x] UX-013 · P0 · Done · UX-012 — Audit accessibility → Requires screen-reader trial. Record WCAG 2.2 AA results and fix critical journey defects.
+  - Codex · 27 December 2026 · 0c38b93 · [Owner accessibility audit](owner-accessibility.md) records the signed-in Orca trial, manual review and fixes for consent scope and connection feedback. All 17 browser journeys passed.
   - Codex · 27 December 2026 · aa13928 · Orca 43.1 and Chromium 156 covered navigation, recovery help, sign-in controls and the guided demo. Fixed focus loss after decisions and verified the revocation announcement. The [keyboard test](../tests/e2e/owner.spec.ts) covers approval, rejection and revocation. Signed-in screen-reader journeys and manual WCAG review remain open.
   - Codex · 27 December 2026 · 9bbd446 and 4171a6e · Reproduced and fixed [keyboard focus loss after Escape](../tests/e2e/help.spec.ts). [Heading and theme contrast](../tests/e2e/owner.spec.ts) passed across eight combinations of page, width and color scheme. The screen-reader trial and remaining manual review are open.
   - Codex · 25 December 2026 · 3bfe417 · [Recovery contrast](account-recovery.md#browser-recovery-after-suspension) improved from 1.1:1 to 18.1:1 in light mode and measured 12.0:1 in dark mode. Automated checks covered 28 combinations. Manual contrast review and screen-reader testing remain open.
