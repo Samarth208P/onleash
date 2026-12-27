@@ -35,7 +35,7 @@ Publishing creates immutable rules. Owners approve those exact rules. Changing p
 **Website integration with the [sample portal](../apps/sample-portal)**
 
 1. Expand **Integrate this event** and select the role. In your private repository-root `.env`, replace the corresponding settings with the generated values. Keep unrelated settings intact. Replace the key placeholder with your own organization key. Keep it out of version control.
-2. Check that `LEASH_PORTAL_URL` is the portal origin only, locally `http://127.0.0.1:3001`. Use the exact event resource from the generated configuration. The template's example resource differs from the default read preset. Shell values take precedence over the file.
+2. Check that `LEASH_PORTAL_URL` is the portal origin only, locally `http://127.0.0.1:3001`. The [environment template](../.env.example) matches the default read preset. If you changed the rules, use the generated role, resource and action for your event. Shell values take precedence over the file.
 3. From the repository root, run `pnpm install --frozen-lockfile`, then `pnpm build:packages` and `pnpm dev:portal`. Restart the portal after configuration changes. Open [the local connection page](http://127.0.0.1:3001/connect).
 
 The starter's `/connect/start` creates a state-bound S256 PKCE request. `/connect/callback` checks state and issuer and exchanges the single-use code on the server. The resulting credential stays in an HttpOnly cookie. `/connect/actions.ts` checks authorization before returning the demonstration resource. Disconnect revokes that token. Reconnect after its one-hour expiry; there is no refresh token.

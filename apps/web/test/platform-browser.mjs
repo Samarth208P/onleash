@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, randomBytes, sign } from 'node:crypto';
-import { writeFile, mkdtemp, rm, mkdir } from 'node:fs/promises';
+import { copyFile, writeFile, mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -17,6 +17,7 @@ import { connectDatabase, createOrganization, migrate } from '../../api/dist/dat
 import { createRuntime } from '../../../packages/agent/dist/server.js';
 import { createPlatformRuntime } from '../../api/dist/services/platform-runtime.js';
 import { runPlatformJobOnce } from '../../api/dist/platform-worker.js';
+import { loadServiceEnvironment } from '../../../scripts/environment.mjs';
 
 const url = new URL(process.env.TEST_DATABASE_URL ?? '');
 assert.ok(
@@ -84,16 +85,21 @@ try {
     PUBLIC_API_URL: apiOrigin,
     HOST: '127.0.0.1',
     PORT: '3292',
+    // The trial checks the queued UI before explicitly running each research job.
+    LEASH_EXTERNAL_WORKER: 'true',
     LEASH_RUNTIME_URL: runtimeOrigin,
     LEASH_RUNTIME_SECRET: runtimeSecret,
   });
   await ready(apiOrigin + '/ready', api);
+  // Load the documented read preset without touching the developer's private .env.
+  await copyFile(new URL('../../../.env.example', import.meta.url), join(dir, '.env'));
+  const preset = await loadServiceEnvironment('portal', dir, {});
   const eventInput = {
     name: 'Open research sprint',
     description:
       'Read the event brief and submit a repository analysis. Access ends with the sprint.',
     kind: 'hackathon',
-    resource: 'hackathon:research',
+    resource: preset.LEASH_EVENT_RESOURCE,
     expires_at: new Date(Date.now() + 86400000).toISOString(),
     redirect_uri: portalOrigin + '/connect/callback',
     roles: [{ name: 'Researcher', permissions: ['tasks:read'], max_calls: 2 }],
@@ -110,14 +116,12 @@ try {
     LEASH_API_URL: apiOrigin,
   });
   const portalServer = start([next, 'start', '-H', '127.0.0.1', '-p', '3291'], portal, {
+    ...preset,
     LEASH_API_URL: apiOrigin,
     LEASH_WEB_URL: webOrigin,
     LEASH_PORTAL_URL: portalOrigin,
     LEASH_ORGANIZATION_KEY: org.api_key,
     LEASH_EVENT_ID: event.id,
-    LEASH_EVENT_ROLE: 'Researcher',
-    LEASH_EVENT_RESOURCE: event.resource,
-    LEASH_EVENT_ACTION: 'tasks:read',
   });
   await Promise.all([ready(webOrigin, webServer), ready(portalOrigin + '/connect', portalServer)]);
   browser = await chromium.launch(
@@ -183,6 +187,11 @@ try {
   // Event rules are published from a dialog.
   await p.getByRole('button', { name: 'Create event' }).click();
   await expect(p.getByLabel('Name', { exact: true })).toBeVisible();
+  await expect(p.getByLabel('Exact resource identifier')).toHaveValue(preset.LEASH_EVENT_RESOURCE);
+  await expect(p.getByLabel('Role name')).toHaveValue(preset.LEASH_EVENT_ROLE);
+  await expect(p.getByLabel('Permissions (comma separated)')).toHaveValue(
+    preset.LEASH_EVENT_ACTION,
+  );
   await p.getByLabel('Name', { exact: true }).fill('Documentation task');
   await p.getByLabel('Rules and purpose').fill('Read documentation and return a summary.');
   await p.getByLabel('Exact resource identifier').fill('task:docs');
