@@ -270,6 +270,15 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
             await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (gen_random_uuid(),'Fixture','fixture')`;
           }
           await tx`RESET ROLE`;
+          // A grant review can go stale if ownership changes after provisioning.
+          await expect(
+            tx.savepoint(async (nested) => {
+              await nested`CREATE TABLE binding_drift (id integer)`;
+              await nested`ALTER TABLE binding_drift OWNER TO ${nested(role)}`;
+              await nested`SET LOCAL ROLE ${nested(role)}`;
+              await checkServicePrivileges(nested, service);
+            }),
+          ).rejects.toThrow('Unexpected service privileges');
         }
         throw rollback;
       }),

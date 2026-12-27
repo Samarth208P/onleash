@@ -1,5 +1,11 @@
 import type { TransactionSql } from 'postgres';
-import { bundledMigrations, connectDatabase, isCompatibleLedger, sha256 } from './database.js';
+import {
+  bundledMigrations,
+  connectDatabase,
+  isCompatibleLedger,
+  sha256,
+  type Database,
+} from './database.js';
 
 type Service = 'api' | 'worker';
 
@@ -32,7 +38,12 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
     has_table_privilege('platform_execution_usage','INSERT') AS charge,
     has_table_privilege('agent_requests','DELETE') OR
       has_table_privilege('leash_migrations','INSERT,UPDATE,DELETE,TRUNCATE') OR
-      has_schema_privilege(current_schema(),'CREATE') AS elevated
+      has_schema_privilege(current_schema(),'CREATE') OR
+      EXISTS (
+        SELECT FROM pg_catalog.pg_shdepend
+        WHERE refclassid = 'pg_catalog.pg_authid'::regclass
+          AND refobjid = current_user::regrole AND deptype = 'o'
+      ) AS elevated
     `;
   if (
     !row ||
@@ -46,34 +57,38 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
 
 export async function verifyServiceBinding(service: Service, endpoint: string) {
   const url = process.env.DATABASE_URL;
-  const ledger = bundledMigrations();
   if (
     !url ||
     process.env.DATABASE_URL_UNPOOLED ||
     process.env.LEASH_MIGRATION_DATABASE_URL ||
     neonEndpointFingerprint(url) !== endpoint ||
     process.env.DATABASE_SCHEMA !== 'leash' ||
-    process.env.ONLEASH_ACTIONS_ENABLED !== 'false' ||
-    !ledger.length
+    process.env.ONLEASH_ACTIONS_ENABLED !== 'false'
   )
     throw Error('Service configuration mismatch');
   const sql = connectDatabase(url, 'leash');
   try {
-    await sql.begin('read only', async (tx) => {
-      await tx`SET LOCAL statement_timeout = '4s'`;
-      const [identity] = await tx`SELECT current_user=session_user
+    return await verifyServiceDatabase(sql, service);
+  } finally {
+    await sql.end({ timeout: 2 });
+  }
+}
+
+export async function verifyServiceDatabase(sql: Database, service: Service) {
+  const ledger = bundledMigrations();
+  if (!ledger.length) throw Error('Missing service ledger');
+  await sql.begin('read only', async (tx) => {
+    await tx`SET LOCAL statement_timeout = '4s'`;
+    const [identity] = await tx`SELECT current_user=session_user
         AND current_user=${'onleash_' + service} AND current_schema()='leash'
         AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
         AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member=r.oid)
         AS valid FROM pg_catalog.pg_roles r WHERE rolname=current_user`;
-      if (!identity?.valid) throw Error('Service identity mismatch');
-      const rows = await tx<{ version: number; checksum: string }[]>`
+    if (!identity?.valid) throw Error('Service identity mismatch');
+    const rows = await tx<{ version: number; checksum: string }[]>`
         SELECT version,checksum FROM leash_migrations ORDER BY version LIMIT ${ledger.length + 1}`;
-      if (!isCompatibleLedger(rows, ledger)) throw Error('Service ledger mismatch');
-      await checkServicePrivileges(tx, service);
-    });
-    return ledger.length;
-  } finally {
-    await sql.end({ timeout: 2 });
-  }
+    if (!isCompatibleLedger(rows, ledger)) throw Error('Service ledger mismatch');
+    await checkServicePrivileges(tx, service);
+  });
+  return ledger.length;
 }
