@@ -10,6 +10,8 @@ The [owner preview](owner-preview.md) runs locally. The [example inventory](envi
 
 ## Production candidate
 
+On 27 December 2026, a read-only Vercel review confirmed separate staging and candidate Neon stores linked to their respective migration projects. Both API dashboards showed **No Production Deployment**. Neither API can be treated as a verified running deployment from that evidence. The local owner and rehearsal stacks each had five healthy containers and 42 migration records through version 42. They remain local environments. See the [backup review](retention.md#recovery-copy-inventory).
+
 On 25 December 2026 the owner approved a separate free candidate with fresh identities and no traffic switch. The historical deployment remains live. Never use candidate credentials to recover historical signatures or decrypt historical data.
 
 At c95389b the candidate had separate Vercel projects for migrations, API, worker, runtime and web. Only the migration project received the new Neon integration. The empty database in Singapore had a distinct direct endpoint from staging. The first transaction created the schema, applied 42 migrations and restricted grants, then rolled back. The schema and both logins were absent afterward. Application, replay and readiness passed with TLS 1.3. Local DNS required a process-only fallback with certificate verification enabled.

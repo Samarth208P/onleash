@@ -302,6 +302,8 @@ After `request-content`, preview `retention refresh-keys <workspace-id>`. Once h
 
 ### Recovery copy inventory
 
+On 27 December 2026, opening each store through Vercel confirmed distinct staging and candidate Neon projects. The main branch in each showed a six-hour history window, zero snapshots and no schedule. Neither observation establishes physical deletion timing or independent recovery. No settings changed.
+
 On 27 December 2026 the owner and rehearsal inventories each reported one retained pair and no expired, legacy, invalid, unmatched or unexpected entries. These counts cover only the two local stores. The [backup writer tests](../scripts/backup-pair.test.mjs) simulate partial key and archive writes and collisions. A failed write triggers cleanup of files created by that attempt. A process crash or unsuccessful cleanup still requires inventory reconciliation.
 
 Neon's [history window](https://neon.com/docs/introduction/branching) governs point-in-time recovery. The [deleted project recovery period](https://neon.com/faqs/create-new-neon-project) covers a different event. Neither proves that all physical copies of a deleted record expire within seven days. The [published DPA](https://neon.com/pdf/DPA.pdf#page=6) refers to separate deletion practices for archived copies. Obtain the applicable provider timeline and check independent exports before closing SEC-010.
