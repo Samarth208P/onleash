@@ -310,6 +310,9 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       ).toContainText(name);
       await expect(button('Approve and connect')).toBeDisabled();
       const approval = page.getByRole('checkbox', { name: 'I approve exactly this access' });
+      await expect(approval).toHaveAccessibleDescription(
+        new RegExp('github:acme/docs.*tasks:read.*North can request up to 2 calls from ' + name),
+      );
       await expect(
         page.getByText('North can request up to 2 calls from ' + name + '.'),
       ).toBeVisible();
@@ -322,7 +325,9 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
         await page.keyboard.press('Space');
       }
       await fill(page.getByLabel('Call limit'), '1');
+      await expect(approval).not.toHaveAccessibleDescription(/Access details/);
       await expect(approval).not.toBeChecked();
+      await expect(approval).toHaveAccessibleDescription(/North can request up to 1 call from/);
       await expect(button('Approve and connect')).toBeDisabled();
       await expect(
         page.getByText('North can request up to 1 call from ' + name + '.'),
@@ -334,7 +339,12 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       }
       await activate(button('Approve and connect'), touch);
       await expect(page.getByRole('heading', { name: 'Agent connected.' })).toBeVisible();
-      await activate(page.getByRole('link', { name: 'Manage connection', exact: true }), touch);
+      const manage = page.getByRole('link', { name: 'Manage connection', exact: true });
+      await expect(manage).toBeFocused();
+      await expect(manage).toHaveAccessibleDescription(
+        'Agent connected. Start work in the receiving app.',
+      );
+      await activate(manage, touch);
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     await page.goto(invitation);

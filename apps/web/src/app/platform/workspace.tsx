@@ -15,7 +15,15 @@ import { ActionReviews } from '../../features/agents/action-reviews';
 import { DeskBar, Scene } from '../../features/agents/desk';
 import { github } from '../auth/actions';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { getAddress, isAddress } from 'viem';
 import { useAccount, useSignMessage } from 'wagmi';
 import { useConnectModal } from '@rainbow-me/rainbowkit';
@@ -1494,6 +1502,12 @@ function Consent({
     [loadingAgents, setLoadingAgents] = useState(true),
     [complete, setComplete] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const scopeId = useId();
+  const confirmationId = useId();
+  const confirmation = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (complete) confirmation.current?.focus();
+  }, [complete]);
   const policy = event.roles.find((r) => r.name === role);
   const changed = role !== initialRole || limit !== policy?.max_calls;
   const selected = agents.find((a) => a.id === agent);
@@ -1539,9 +1553,16 @@ function Consent({
   if (complete)
     return (
       <div className="platform-panel">
-        <h2>Agent connected.</h2>
-        <p>Start work in the receiving app.</p>
-        <Link className="btn black" href="/platform#agents">
+        <div id={confirmationId}>
+          <h2>Agent connected.</h2>
+          <p>Start work in the receiving app.</p>
+        </div>
+        <Link
+          ref={confirmation}
+          aria-describedby={confirmationId}
+          className="btn black"
+          href="/platform#agents"
+        >
           Manage connection
         </Link>
       </div>
@@ -1681,34 +1702,36 @@ function Consent({
           </label>
           {changed && <State tone="wait">Unsaved scope changes</State>}
           <div className="invite-scope">
-            <strong>{event.name}</strong> · {event.resource}
-            <div className="invite-permissions">
-              {policy?.permissions.map((p) => (
-                <span key={p}>{p}</span>
-              ))}
-            </div>
-            {selected && !blocked && (
+            <div id={scopeId}>
+              <strong>{event.name}</strong> · {event.resource}
+              <div className="invite-permissions">
+                {policy?.permissions.map((p) => (
+                  <span key={p}>{p}</span>
+                ))}
+              </div>
+              {selected && !blocked && (
+                <p>
+                  {event.organization_name} can request up to {limit}{' '}
+                  {limit === 1 ? 'call' : 'calls'} from {selected.name}.
+                </p>
+              )}
+              <div>
+                Expires{' '}
+                <time dateTime={event.expires_at}>{new Date(event.expires_at).toUTCString()}</time>{' '}
+                · No wallet access
+              </div>
               <p>
-                {event.organization_name} can request up to {limit} {limit === 1 ? 'call' : 'calls'}{' '}
-                from {selected.name}.
+                Revoking access stops new requests. It leaves completed work and posted comments in
+                place.
               </p>
-            )}
-            <div>
-              Expires{' '}
-              <time dateTime={event.expires_at}>{new Date(event.expires_at).toUTCString()}</time> ·
-              No wallet access
+              {callback && <div>Return to {callback}</div>}
+              {policy?.permissions.some((p) => p === 'github:repo' || p === 'github:issue') && (
+                <p>Granted GitHub reads run automatically.</p>
+              )}
+              {policy?.permissions.includes('github:comment') && (
+                <p>Each comment needs separate approval.</p>
+              )}
             </div>
-            <p>
-              Revoking access stops new requests. It leaves completed work and posted comments in
-              place.
-            </p>
-            {callback && <div>Return to {callback}</div>}
-            {policy?.permissions.some((p) => p === 'github:repo' || p === 'github:issue') && (
-              <p>Granted GitHub reads run automatically.</p>
-            )}
-            {policy?.permissions.includes('github:comment') && (
-              <p>Each comment needs separate approval.</p>
-            )}
             <details>
               <summary>Access details</summary>
               <p>{event.description}</p>
@@ -1726,6 +1749,7 @@ function Consent({
           <label className="mock-row mock-agree">
             <input
               type="checkbox"
+              aria-describedby={scopeId}
               required
               disabled={busy || !!blocked}
               checked={agreed}
