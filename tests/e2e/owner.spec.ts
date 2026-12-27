@@ -56,6 +56,35 @@ test('workspace theme follows system changes and fits narrow screens', async ({ 
   await expect(demo).toHaveCSS('background-color', 'rgb(16, 31, 48)');
 });
 
+test('workspace headings and theme controls remain legible in both schemes', async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const route of ['/platform', '/demo']) {
+        await page.goto(route);
+        const heading = page.getByRole('heading', { level: 1 });
+        const theme = page.getByRole('combobox', { name: 'Workspace theme' });
+        await expect(heading).toBeVisible();
+        await expect(theme).toBeVisible();
+        const panel = page.locator(route === '/demo' ? '.owner-demo' : '.desk-poster');
+        const background = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const title = await heading.evaluate((el) => getComputedStyle(el).color);
+        // Narrow screens show the icon instead of the native select text.
+        const control = width === 360 ? page.locator('.desk-theme svg') : theme;
+        await expect(control).toBeVisible();
+        const foreground = await control.evaluate((el) => getComputedStyle(el).color);
+        const fill = await theme.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const context = `${route} ${width}px ${colorScheme}`;
+        expect(contrastRatio(title, background), context).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(foreground, fill), context).toBeGreaterThanOrEqual(
+          width === 360 ? 3 : 4.5,
+        );
+      }
+    }
+  }
+});
+
 test('platform motion respects pointer and reduced-motion changes', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
