@@ -2,25 +2,28 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**28 December 2026 · Owner preview · 143 of 221 tasks complete.** 78 remain, including 17 future options. These counts measure completion of this backlog.
+**28 December 2026 · Owner preview · 147 of 221 tasks complete.** 74 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 129 | 60 |
+| P0 · Required for launch | 189 | 133 | 56 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus - BASE-009**. Both [staging runtime checks](staging-approval.md#runtime-result) passed. Verify backup separation, provider registrations and the production candidate's runtime bindings next. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · AGENT-007**. Test signing recovery on disposable agents, then rehearse compromise containment under SEC-015. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
-Six open tasks have all prerequisites complete. The other 72 depend on unfinished work. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
+Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
 | Task | Evidence needed |
 | --- | --- |
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
-| BASE-009 | Verify running service identities, separate backup destinations and provider registrations for staging and the candidate. |
+| AUTH-001, AUTH-012 | Exercise GitHub sign-in and rate limits through trusted hosted ingress using synthetic accounts. |
+| AGENT-007, SEC-015 | Rehearse lost keys and compromise with disposable identities. |
+| OPS-001, OPS-011 | Compare commercial hosting terms and verify scheduled backup integrity and expiry. |
+| SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
 | AUTH-009 | Record pairing, rejection and retry on physical mobile wallets. |
@@ -50,7 +53,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-007 · P0 · Done · BASE-002 — Isolate generated framework files → Both apps run type generation before checking. Dev startup and production build leave generated declarations ignored.
 - [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
-- [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+- [x] BASE-009 · P0 · Done · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+  - Codex · 28 December 2026 · 4bf48a9 · [Environment review](environment-boundaries.md#verified-boundaries-on-28-december-2026) verified separate domains, databases, credential inventories and project histories. Both candidate runtime probes passed and cleanup returned 404. Hosted GitHub integrations are disabled. Live registration and callbacks remain gated.
   - Codex, 28 December 2026, b35f3c2. Protected staging API and worker diagnostics independently verified their restricted roles and all 42 migrations. [Cleanup verified](staging-approval.md#runtime-result).
   - Codex · 27 December 2026 · f24e711 · The [staging dashboard](staging-approval.md#preflight-result) showed usage within the Free allowance. The two existing login values are sensitive and scoped to Production in the staging projects. The connected Neon organization did not list staging. No deployment or access changes occurred.
   - Codex · 27 December 2026 · b4405f7 · [Local staging checks](staging-approval.md#preflight-result) verified real PostgreSQL logins and rejected unexpected object ownership after provisioning. The staging Neon resource is on Free. Its remaining capacity and both Preview logins remain unconfirmed.
@@ -245,9 +249,11 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] SEC-002 · P0 · Done · SEC-001, ORG-017 — Review endpoint permissions → Map every protected route to an explicit role, resource and negative test.
   - Codex · 19 December 2026 · 99f7aae · [Route inventory](route-permissions.md) checked 112 operations with 107 denied probes and five public operations.
 - [ ] SEC-003 · P0 · Blocked · OPS-003, ORG-020 — Verify deployed runtime grants → Needs staging roles. Check effective permissions, ledger protection and restricted data access.
-- [ ] SEC-004 · P0 · Ready · BASE-009 — Separate database credentials → Migration, API and worker roles have distinct minimum grants tested with real queries.
+- [x] SEC-004 · P0 · Done · BASE-009 — Separate database credentials → Migration, API and worker roles have distinct minimum grants tested with real queries.
+  - Codex · 28 December 2026 · 4bf48a9 · [Restricted roles](environment-boundaries.md#verified-boundaries-on-28-december-2026) verified in staging and the candidate at ledger 42. [Privilege tests](../apps/api/test/privileges.test.ts) exercised real PostgreSQL grants and denied operations. Full application deployment remains under SEC-003.
   - Codex · 22 December 2026 · 2dc0421 · [Separate staging logins](environment-boundaries.md#restricted-staging-logins) verified migration readiness, empty queue polling, role boundaries and a rolled-back proposal with four transitions and one receipt. Full service and deployment checks remain open.
-- [ ] SEC-005 · P0 · Ready · BASE-009 — Manage production secrets → Inventory custodians, access, rotation and revocation without storing secret values in Git.
+- [x] SEC-005 · P0 · Done · BASE-009 — Manage production secrets → Inventory custodians, access, rotation and revocation without storing secret values in Git.
+  - Codex · 28 December 2026 · 4bf48a9 · [Credential inventory](credential-inventory.md) records custodians, consumer access, rotation and revocation. Independent recovery and compromise exercises remain open.
 - [ ] SEC-006 · P0 · Verification · OPS-003 — Verify ingress policy → Check HTTPS, effective headers, proxy address handling, shared-IP budgets and callback origins.
 - [x] SEC-007 · P0 · Done · SEC-001 — Review browser request controls → Verify cookie flags, origin validation, session expiry and server-action authorization.
   - Codex · 19 December 2026 · cf971f8 · [Browser controls](browser-request-controls.md) reject missing and cross-site origins and unknown audiences. Hosted ingress remains under SEC-006.
@@ -309,7 +315,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.
-- [ ] SEC-013 · P0 · Verification · SEC-002, SEC-004 — Test defensive tenant fixtures → Negative tests cover mixed roles, sessions, keys, reports, receipts and queued operations.
+- [x] SEC-013 · P0 · Done · SEC-002, SEC-004 — Test defensive tenant fixtures → Negative tests cover mixed roles, sessions, keys, reports, receipts and queued operations.
+  - Codex · 28 December 2026 · 4bf48a9 · [Negative tenant fixtures](tenant-isolation.md#automated-checks) passed on disposable PostgreSQL 17 covering role boundaries, sessions, workspace keys, reports, receipts and jobs. Independent review remains open.
 - [x] SEC-014 · P0 · Done · BASE-012 — Monitor dependencies and secrets → Verify CI advisory gates, inert secret fixtures and exception expiry.
   - Codex · 19 December 2026 · a5cdcbd · [Release guard](../scripts/release-guards.test.mjs) passed inert credential, expiry and mandatory audit checks. [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/50501191988) passed both audit commands on the preceding revision.
 - [ ] SEC-015 · P0 · Ready · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.

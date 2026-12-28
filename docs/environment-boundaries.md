@@ -1,12 +1,27 @@
 # Environment boundaries
 
-The [owner preview](owner-preview.md) runs locally. The [example inventory](environments.example.json) defines separate namespaces for a candidate rollout. Staging and production names are placeholders. The checks below cover only the resources visible in the selected accounts. Earlier hosted demo resources do not establish a production boundary.
+The [owner preview](owner-preview.md) runs locally. The [example inventory](environments.example.json) defines separate namespaces for a candidate rollout. The example uses placeholders. The private inventory covers the isolated staging and production candidate projects. The checks below cover only the resources visible in the selected accounts. Earlier hosted demo resources do not establish a production boundary.
 
 | Environment | Public traffic | Database and credentials |
 | --- | --- | --- |
 | Preview | Local web and API on localhost ports 3000 and 3002 | Dedicated Compose PostgreSQL volume and local key volumes. API and worker currently share a restricted login. |
 | Staging | Independent HTTPS web and API origins with matching callback registrations | Separate database, synthetic users, test installations, staging secret namespace and isolated backups. Provisioning remains open under OPS-002. |
 | Production | Separate HTTPS origins and production-only provider registrations | Independent database, access policies, credential namespace and backups. Confirm resource IDs and grants before cutover. |
+
+## Verified boundaries on 28 December 2026
+
+The release target for BASE-009 is the isolated candidate. The historical Supabase deployment remains outside this boundary and must not receive candidate secrets, traffic or migrations. No cutover occurred.
+
+| Check | Observed result |
+| --- | --- |
+| Origins | The private inventory passed the declaration check. All four web and API hostnames matched verified domains in their respective Vercel projects with no branch override. Local web and API use separate loopback ports. Domain assignment alone does not establish availability. |
+| Databases | Local preview uses its own Compose volume. The staging and candidate integrations each belong to their own migration project. The direct candidate endpoint fingerprint matched the independent migration record and differed from staging. |
+| Running identities | [Staging](staging-approval.md#runtime-result) passed at b35f3c2. At 4bf48a9 the candidate's first two requests redirected to authentication. Both deployments were removed. After confirming platform authentication on fresh protected Previews, each POST returned 200 with the expected revision, role and 42 migration checksums verified. The API and worker each used their own existing restricted login. |
+| Cleanup | All four candidate diagnostic URLs returned 404 after removal. Both projects retained their two previous builds, no Preview variables and no automation secrets. Vercel Authentication remained enabled. No persistent worker started. |
+| Backups | The [two hosted histories](retention.md#recovery-copy-inventory) belong to different Neon projects and branches. The candidate review reconfirmed six hours of history with no snapshots or schedule. Local archives use separate project stores. Independent recovery, scheduling and physical deletion remain open under OPS-011, OPS-012 and SEC-010. |
+| Provider boundary | The ten Vercel projects contained no GitHub or OAuth settings. Both hosted integrations are disabled with separate reserved references. No preview provider secret was assigned to either hosted environment. This check covers the configured inventory only. Provider-side registrations, approved callback lists and successful login still require AUTH-001, AUTH-002 and OPS-005 before enablement. |
+
+The [binding checks](../apps/api/src/service-binding.ts) run read-only queries as each service and verify session identity, schema, grants and ledger checksums. The migration owner applied the schema and grants separately. The [privilege suite](../apps/api/test/privileges.test.ts) exercises the grant script and denied writes against PostgreSQL. SEC-004 covers those database credentials. SEC-003 still requires the deployed application stack. The [secret inventory](credential-inventory.md) lists the service inputs and their custodians.
 
 ## Production candidate
 
