@@ -45,6 +45,7 @@ test('Escape returns focus from a navigation link to the menu button', async ({ 
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 812 });
     await page.goto('/help');
+    await page.waitForLoadState('networkidle');
     const toggle = page.getByRole('button', { name: 'Open menu' });
     await toggle.press('Enter');
     const menu = page.getByRole('navigation', { name: 'Main navigation' });

@@ -1,6 +1,16 @@
 import { expect, it } from 'vitest';
 import { journeyCoverage } from '../../../tests/journey-reporter';
 
+it('requires all portable journeys in each browser and virtual passkeys in Chromium', () => {
+  const chromium = journeyCoverage([]).unverified;
+  expect(chromium).toContain('@passkey');
+  for (const browser of ['firefox', 'webkit']) {
+    expect(journeyCoverage([], browser).unverified).toEqual(
+      chromium.filter((tag) => tag !== '@passkey'),
+    );
+  }
+});
+
 it('flags missing, skipped and expected-failure journeys independently of exports', () => {
   const report = journeyCoverage([
     { title: 'Export', tags: ['@export'], passed: true, skipped: false },

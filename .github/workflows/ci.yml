@@ -61,9 +61,19 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm test:smoke
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Run required Chromium journeys
         env:
           ONLEASH_REQUIRE_JOURNEYS: '1'
+        run: pnpm test:e2e
+      - name: Run required Firefox journeys
+        env:
+          ONLEASH_REQUIRE_JOURNEYS: '1'
+          ONLEASH_BROWSER: firefox
+        run: pnpm test:e2e
+      - name: Run required WebKit journeys
+        env:
+          ONLEASH_REQUIRE_JOURNEYS: '1'
+          ONLEASH_BROWSER: webkit
         run: pnpm test:e2e
       - run: pnpm --filter @leash/contracts test

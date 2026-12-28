@@ -262,7 +262,7 @@ function OwnerBoundary({
   }, [load]);
   return (
     <>
-      {!loading && <SignInStatus />}
+      {!loading && <SignInStatus key={owner} />}
       {loading ? (
         <p role="status">Checking your session…</p>
       ) : owner ? (
@@ -389,7 +389,7 @@ function OwnerNotices({
       {counts && (counts.pending > 0 || counts.unresolved > 0) && (
         <div className="platform-actions">
           {counts.pending > 0 && (
-            <a className="desk-inline" href="#approvals" onClick={open}>
+            <a className="desk-inline" href="#approvals" tabIndex={0} onClick={open}>
               {counts.pending} {counts.pending === 1 ? 'request needs' : 'requests need'} approval
             </a>
           )}
@@ -677,12 +677,16 @@ function InvitationEntry({ agent, dismiss }: { agent: PlatformAgent; dismiss: ()
   );
 }
 function RegisterAgent({ done }: { done: (id: string) => Promise<void> }) {
+  const challengeSummary = useRef<HTMLElement>(null);
   const [challenge, setChallenge] = useState<{ challenge_id: string; message: string } | null>(
       null,
     ),
     [signature, setSignature] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (challenge) challengeSummary.current?.focus();
+  }, [challenge]);
   return (
     <div>
       <p>Ed25519 public key only. Never share private keys.</p>
@@ -758,7 +762,9 @@ function RegisterAgent({ done }: { done: (id: string) => Promise<void> }) {
         >
           <p>Sign exact UTF-8 bytes within five minutes. Use base64url.</p>
           <details>
-            <summary>Signing challenge</summary>
+            <summary ref={challengeSummary} tabIndex={0}>
+              Signing challenge
+            </summary>
             <pre className="platform-code">{challenge.message}</pre>
           </details>
           <label>
@@ -1399,12 +1405,14 @@ export function ConnectionPage({ eventId, sessionId }: { eventId: string; sessio
 }
 const linkId = /^[0-9a-f-]{36}$/;
 function Connect({ eventId, sessionId }: { eventId: string; sessionId: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const validLink = linkId.test(sessionId || eventId);
   const [event, setEvent] = useState<PlatformEvent | null>(null),
     [role, setRole] = useState(''),
     [error, setError] = useState(''),
     [callback, setCallback] = useState('');
   useEffect(() => {
-    if (!linkId.test(sessionId || eventId)) {
+    if (!validLink) {
       setError(
         'This link is incomplete. Open the full invitation link, or ask the organization to send it again.',
       );
@@ -1436,7 +1444,7 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
     return () => {
       current = false;
     };
-  }, [eventId, sessionId]);
+  }, [eventId, sessionId, validLink, attempt]);
   return (
     <>
       <main className="platform desk invitation">
@@ -1459,6 +1467,16 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
             <Rise>Connect your agent.</Rise>
           </h1>
           <Notice text={error} error />
+          {error && validLink && !event && (
+            <Button
+              onClick={() => {
+                setError('');
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Retry invitation
+            </Button>
+          )}
           {event ? (
             <>
               {event.closed_at || new Date(event.expires_at) <= new Date() ? (
@@ -1527,6 +1545,14 @@ function Consent({
         : '';
 
   const [create, setCreate] = useState<'managed' | 'external' | null>(null);
+  function chooseAgent(id: string) {
+    setAgreed(false);
+    setAgent(id);
+    // Keep only the selection in the fragment. Reloads must fetch current grants and consent.
+    const url = new URL(window.location.href);
+    url.hash = id ? 'agent=' + id : '';
+    window.history.replaceState(window.history.state, '', url);
+  }
   const loadAgents = useCallback(async (newId?: string) => {
     setLoadingAgents(true);
     setAgreed(false);
@@ -1539,7 +1565,8 @@ function Consent({
       setAgents(a);
       const requested = newId ?? /^#agent=([a-f0-9-]{36})$/.exec(window.location.hash)?.[1];
       const match = requested ? a.find((item) => item.id === requested) : a[0];
-      setAgent(match?.id ?? '');
+      if (newId && match) chooseAgent(match.id);
+      else setAgent(match?.id ?? '');
       if (requested && !match)
         setError(
           'This agent is unavailable. Select an active agent or resume it in your workspace.',
@@ -1577,6 +1604,13 @@ function Consent({
   return (
     <section className="invite-review">
       <h2 className="sr-only">Review access</h2>
+      {!loadingAgents && !error && (
+        <p className="mock-eyebrow" role="status">
+          {selected
+            ? 'Step 2 of 2 · Review permissions'
+            : 'Step 1 of 2 · Choose or create an agent'}
+        </p>
+      )}
       <Notice text={error} error />
       {!loadingAgents && !busy && (
         <>
@@ -1659,10 +1693,7 @@ function Consent({
               aria-label="Agent"
               disabled={busy}
               value={agent}
-              onChange={(e) => {
-                setAgreed(false);
-                setAgent(e.target.value);
-              }}
+              onChange={(e) => chooseAgent(e.target.value)}
             >
               {!agent && <option value="">Select an agent</option>}
               {agents.map((a) => (

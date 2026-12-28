@@ -42,6 +42,14 @@ After consent, review and sign separate Sepolia publication and policy approvals
 
 After `pnpm build`, run `node apps/web/test/platform-browser.mjs` with a disposable local `TEST_DATABASE_URL` and optionally `BROWSER_CHANNEL=msedge`. It launches ports 3290-3292, uses disposable test wallets, exercises the real API/database and consent popup, and removes its test database. Screenshots go to ignored `artifacts/platform/`. This does not validate an installed wallet extension or hosted deployment.
 
+### Required browser journeys
+
+Build the API and web app, set a disposable loopback `TEST_DATABASE_URL`, and run `pnpm exec playwright install chromium firefox webkit`. Run `pnpm test:e2e` once per engine with `ONLEASH_REQUIRE_JOURNEYS=1` and `ONLEASH_BROWSER` set to `chromium`, `firefox` or `webkit`. Run sequentially because the suites share ports. Chromium is the default.
+
+The WebKit fixture uses a loopback HTTPS server for secure cookies. It requires OpenSSL on PATH or the standard Git for Windows installation. Its one-day test certificate and key are generated in memory. Only the WebKit test contexts and readiness check accept the self-signed certificate. Firefox tests touch input at a narrow viewport without mobile device emulation. Virtual passkey testing and JavaScript heap sampling use Chromium DevTools. All three engines exercise export contents and workspace permissions. Device and hosted provider checks remain separate.
+
+For a local CPU-constrained export sample, set `ONLEASH_PROFILE_EXPORT=1` and run `pnpm exec playwright test -g @export` in Chromium against the disposable database. Leave the full-suite reporter off for this filtered run. The test applies a fourfold CPU slowdown before navigation and reports navigation duration, elapsed time from the CSV click until automation observes the stop button, and sampled JavaScript heap during both JSON parts. The feedback interval includes automation overhead. This does not simulate a physical device's memory limit or network.
+
 ## Hosted validation
 
 The production workspace is https://onleash-pearl.vercel.app/platform and its API is https://onleash-api.vercel.app. The receiving demo is https://onleash-portal.vercel.app/connect. See [deployment operations](../../docs/vercel-deployment.md) for secrets, quotas, event expiry and remaining qualification prerequisites.

@@ -17,10 +17,11 @@ const required = [
 ];
 type Journey = { title: string; tags: string[]; passed: boolean; skipped: boolean };
 
-export function journeyCoverage(tests: Journey[]) {
+export function journeyCoverage(tests: Journey[], browser = 'chromium') {
   return {
     skipped: tests.filter((t) => t.skipped).map((t) => t.title),
     unverified: required.filter((tag) => {
+      if (tag === '@passkey' && (browser === 'firefox' || browser === 'webkit')) return false;
       const selected = tests.filter((t) => t.tags.includes(tag));
       return !selected.length || selected.some((t) => !t.passed);
     }),
@@ -44,6 +45,7 @@ export default class JourneyReporter implements Reporter {
         skipped: test.outcome() === 'skipped',
         passed: test.expectedStatus === 'passed' && test.results.at(-1)?.status === 'passed',
       })),
+      process.env.ONLEASH_BROWSER,
     );
     console.log('Skipped browser journeys', report.skipped);
     if (report.unverified.length) {

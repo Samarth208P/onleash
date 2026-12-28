@@ -88,6 +88,7 @@ test('workspace headings and theme controls remain legible in both schemes', asy
 
 test('demo decisions move keyboard focus to the result', async ({ page }) => {
   await page.goto('/demo');
+  await page.waitForLoadState('networkidle');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const activity = page.getByRole('heading', { name: 'Activity', exact: true });
   await button('Approve once').press('Enter');
@@ -130,12 +131,15 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
   await expect(piece).toHaveClass(/held/);
   const before = await piece.boundingBox();
   await page.mouse.move(before!.x + 12, before!.y + 60, { steps: 12 });
-  await page.mouse.up();
+  // Check the drag before release, when inertia can still change the final position.
   await expect.poll(async () => (await piece.boundingBox())!.x).toBeLessThan(before!.x - 20);
+  await page.mouse.up();
+  await expect(piece).not.toHaveClass(/held/);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(piece.locator('img')).toHaveCSS('animation-name', 'none');
   await expect(piece).toHaveCSS('transform', 'none');
   await page.goto('/guide');
+  await page.waitForLoadState('networkidle');
   const menu = page.getByRole('button', { name: 'Open menu' });
   await menu.press('Enter');
   await expect(page.getByRole('button', { name: 'Close menu' })).toBeFocused();
@@ -163,7 +167,11 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
 });
 
 type Session = { page: Page; context: BrowserContext; baseURL: string | undefined };
-const narrow = { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true };
+const narrow = {
+  viewport: { width: 360, height: 800 },
+  hasTouch: true,
+  ...(process.env.ONLEASH_BROWSER === 'firefox' ? {} : { isMobile: true }),
+};
 async function checkControlNames(scope: Locator) {
   const controls = scope.locator(
     'button:visible, input:visible, select:visible, textarea:visible, a[href]:visible',
@@ -280,6 +288,22 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       },
     },
   });
+  let failFirstRead = true;
+  let finishRead!: () => void;
+  const slowRead = new Promise<void>((resolve) => {
+    finishRead = resolve;
+  });
+  app.addHook('onRequest', async (request, reply) => {
+    if (
+      failFirstRead &&
+      request.method === 'GET' &&
+      request.url.startsWith('/v1/platform/events/')
+    ) {
+      failFirstRead = false;
+      await slowRead;
+      return reply.code(503).send({ error: { code: 'unavailable' } });
+    }
+  });
   try {
     await admin`CREATE SCHEMA ${admin(schema)}`;
     await migrate(sql);
@@ -298,7 +322,8 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       }),
     });
     expect(event.status).toBe(201);
-    const invitation = baseURL + '/platform/connect?event=' + (await event.json()).id;
+    const eventId = (await event.json()).id;
+    const invitation = baseURL + '/platform/connect?event=' + eventId;
     await signInTestOwner(context, page, baseURL!, temporaryOwner());
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     async function fill(field: Locator, value: string) {
@@ -306,11 +331,23 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       await field.fill(value);
     }
     async function approve(name: string) {
+      await expect(page.getByText('Step 2 of 2 · Review permissions')).toBeVisible();
       await expect(
         page.getByRole('combobox', { name: 'Agent', exact: true }).locator('option:checked'),
       ).toContainText(name);
       await expect(button('Approve and connect')).toBeDisabled();
       const approval = page.getByRole('checkbox', { name: 'I approve exactly this access' });
+      if (name === 'Managed Scout') {
+        await expect(page).toHaveURL(/#agent=[a-f0-9-]{36}$/);
+        await approval.check();
+        await expect(button('Approve and connect')).toBeEnabled();
+        const selection = await page.getByLabel('Agent', { exact: true }).inputValue();
+        await page.reload();
+        await expect(page.getByLabel('Agent', { exact: true })).toHaveValue(selection);
+        await expect(approval).not.toBeChecked();
+        await expect(button('Approve and connect')).toBeDisabled();
+        expect(await sql`SELECT id FROM platform_connections`).toHaveLength(0);
+      }
       await expect(approval).toHaveAccessibleDescription(
         new RegExp('github:acme/docs.*tasks:read.*North can request up to 2 calls from ' + name),
       );
@@ -349,6 +386,11 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     await page.goto(invitation);
+    await expect(page.getByText('Loading the organization’s request…')).toBeVisible();
+    finishRead();
+    await expect(page.getByText(/Service unavailable/)).toBeVisible();
+    await activate(button('Retry invitation'), touch);
+    await expect(page.getByText('Step 1 of 2 · Choose or create an agent')).toBeVisible();
     await activate(button('Create research agent'), touch);
     await fill(page.getByLabel('Research agent name'), 'Managed Scout');
     await activate(button('Create managed agent'), touch);
@@ -376,7 +418,14 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await approve('External Scout');
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
     expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
+    const expiredAt = new Date(Date.now() - 60000).toISOString();
+    await sql`UPDATE platform_events SET expires_at=${expiredAt},
+      input=jsonb_set(input,'{expires_at}',to_jsonb(${expiredAt}::text)) WHERE id=${eventId}`;
+    await page.goto(invitation);
+    await expect(page.getByText(/This event has closed/)).toBeVisible();
+    await expect(button('Approve and connect')).toHaveCount(0);
   } finally {
+    finishRead();
     await closeApi(app, sql, admin, schema);
   }
 }
@@ -430,7 +479,11 @@ async function withGithubLogin(
       const code = randomUUID();
       codes.add(code);
       callback.searchParams.set('code', code);
-      await route.fulfill({ status: 302, headers: { location: callback.href } });
+      // WebKit cannot fulfill intercepted requests with a 302 response.
+      await route.fulfill({
+        contentType: 'text/html',
+        body: `<script>location.replace(${JSON.stringify(callback.href)})</script>`,
+      });
     });
 
     await exercise(sql, () => lookups);
@@ -836,6 +889,7 @@ test('@archive owner renames and archives a workspace with read-only history', a
 });
 
 test('@export owner downloads both redacted formats across pages and recovers from cancellation and errors', async ({
+  browserName,
   page,
   context,
   baseURL,
@@ -853,6 +907,10 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     event = randomUUID(),
     connection = randomUUID();
   let mode: 'cancel' | 'fail' | 'limited' | 'ok' = 'cancel';
+  const profile = process.env.ONLEASH_PROFILE_EXPORT === '1';
+  if (profile && browserName !== 'chromium') throw Error('Export profiling requires Chromium');
+  const session = browserName === 'chromium' ? await context.newCDPSession(page) : null;
+  if (profile) await session!.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const app = buildApp({
     sql,
     signingKey: generateKeyPairSync('ed25519')
@@ -907,7 +965,20 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     await expect(page.getByText('No versioned comparisons in this period.')).toBeVisible();
     const downloads: string[] = [];
     page.on('download', (d) => downloads.push(d.suggestedFilename()));
+    if (profile) {
+      await button('Export period as CSV').evaluate((element) => {
+        element.addEventListener('click', () => performance.mark('export-click'), { once: true });
+      });
+    }
     await button('Export period as CSV').click();
+    if (profile) {
+      await expect(button('Stop after this page')).toBeVisible();
+      const metrics = await page.evaluate(() => ({
+        loadMs: performance.getEntriesByType('navigation')[0].duration,
+        feedbackMs: performance.measure('export-feedback', 'export-click').duration,
+      }));
+      console.log('Chromium 4x CPU slowdown', metrics);
+    }
     await expect(page.getByText(/Preparing 500 of 505/)).toBeVisible();
     await button('Stop after this page').click();
     mode = 'fail';
@@ -938,8 +1009,7 @@ test('@export owner downloads both redacted formats across pages and recovers fr
       SELECT gen_random_uuid(),${connection},i::text,'hash','github:repo','private',i%2=0,'sensitive',now()-interval '1 hour' FROM generate_series(506,20007) i`;
     await button('7 days').click();
     const files = page.getByRole('combobox', { name: 'File' });
-    const session = await page.context().newCDPSession(page);
-    const heap = async () => (await session.send('Runtime.getHeapUsage')).usedSize;
+    const heap = async () => (session ? (await session.send('Runtime.getHeapUsage')).usedSize : 0);
     const baseline = await heap();
     let peak = baseline;
     const ids = new Set<string>();
@@ -954,7 +1024,7 @@ test('@export owner downloads both redacted formats across pages and recovers fr
             finished = true;
           }),
           (async () => {
-            while (!finished) {
+            while (session && !finished) {
               peak = Math.max(peak, await heap());
               await new Promise((resolve) => setTimeout(resolve, 100));
             }
@@ -974,9 +1044,9 @@ test('@export owner downloads both redacted formats across pages and recovers fr
       >`SELECT id FROM platform_decisions WHERE connection_id=${connection}`;
       expect(expected).toHaveLength(ids.size);
       expect(expected.every((row) => ids.has(row.id))).toBe(true);
-      console.log('Export Chromium JS heap bytes', { baseline, peak });
+      if (session) console.log('Export Chromium JS heap bytes', { baseline, peak });
     } finally {
-      await session.detach();
+      await session?.detach();
     }
   } finally {
     await closeApi(app, sql, admin, schema);

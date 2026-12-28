@@ -144,6 +144,7 @@ function Nav({ path }: { path: string }) {
           {links.map(([href, title]) => (
             <Link
               key={href}
+              tabIndex={0}
               href={href}
               onClick={() => setChoice(null)}
               aria-current={href === current ? 'page' : undefined}
@@ -152,7 +153,7 @@ function Nav({ path }: { path: string }) {
             </Link>
           ))}
         </nav>
-        <Link href="/platform" className="nav-cta">
+        <Link href="/platform" className="nav-cta" tabIndex={0}>
           Open platform
         </Link>
       </div>
@@ -211,7 +212,7 @@ export function Chrome({ children }: { children: ReactNode }) {
   if (path === '/platform' || path === '/platform/connect' || path === '/demo')
     return (
       <div className="desk-shell">
-        <a className="skip" href="#main">
+        <a className="skip" href="#main" tabIndex={0}>
           Skip to content
         </a>
         <div id="main" tabIndex={-1}>
@@ -223,7 +224,7 @@ export function Chrome({ children }: { children: ReactNode }) {
   return (
     <div className={`site${home ? ' is-home' : ''}`}>
       <SmoothScroll />
-      <a className="skip" href="#main">
+      <a className="skip" href="#main" tabIndex={0}>
         Skip to content
       </a>
       <Nav path={path} />
