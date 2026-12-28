@@ -607,7 +607,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
       );
     }
   });
-  it('recovers a missed wake ahead of 60 expired proposals and cleans independently', async () => {
+  it('recovers a missed wake, drains the active lease on shutdown and cleans independently', async () => {
     await sql`UPDATE platform_connections SET max_calls=30, permissions='["github:comment"]'`;
     const seed = (await post('', comment)).json();
     await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,created_at,expires_at,policy_version)
@@ -620,6 +620,10 @@ describe.skipIf(!url)('Action review and recovery', () => {
     expect(approved.statusCode, approved.body).toBe(200);
     const calls: string[] = [];
     let body = '';
+    let release!: () => void;
+    const response = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       calls.push(url);
       if (url.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
@@ -633,7 +637,10 @@ describe.skipIf(!url)('Action review and recovery', () => {
           description: null,
         });
       if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'Docs' });
-      if (url.endsWith('/comments')) body = JSON.parse(String(init.body)).body;
+      if (url.endsWith('/comments')) {
+        body = JSON.parse(String(init.body)).body;
+        await response;
+      }
       return Response.json({
         id: 45,
         issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
@@ -645,6 +652,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
       await sql`SELECT used_calls FROM platform_connections WHERE id=${connection_id}`
     )[0]!.used_calls;
     // Suppress the enqueue wake and lose the first scheduled tick as well.
+    const claim = vi.fn(() => runAction(sql));
     let missed = false;
     const errors = vi.fn();
     const worker = startBackgroundWorkers(
@@ -656,22 +664,30 @@ describe.skipIf(!url)('Action review and recovery', () => {
             missed = true;
             return false;
           }
-          return runAction(sql);
+          return claim();
         },
       },
       errors,
       5000,
     );
     try {
-      await vi.waitFor(
-        async () => {
-          expect(
-            (await sql`SELECT state FROM platform_actions WHERE id=${seed.id}`)[0]?.state,
-          ).toBe('verified');
-        },
-        { timeout: 8000, interval: 100 },
-      );
+      await vi.waitFor(() => expect(body).toContain(seed.id), { timeout: 8000, interval: 50 });
+      const drained = vi.fn();
+      const stopping = worker.stop().then(drained);
+      expect(
+        await sql`SELECT id FROM platform_actions WHERE id=${seed.id} AND state='running'
+          AND lease_token IS NOT NULL AND lease_until > now()`,
+      ).toHaveLength(1);
+      expect(drained).not.toHaveBeenCalled();
+      release();
+      await stopping;
+      expect(claim).toHaveBeenCalledOnce();
+      expect(
+        await sql`SELECT id FROM platform_actions WHERE id=${seed.id} AND state='verified'
+          AND lease_token IS NULL AND lease_until IS NULL`,
+      ).toHaveLength(1);
     } finally {
+      release();
       await worker.stop();
     }
     expect(errors).not.toHaveBeenCalled();
