@@ -1,3 +1,4 @@
+import { requireChainBinding } from './chain-privacy.js';
 import {
   accountPolicyDigest,
   identityPublication,
@@ -9,6 +10,7 @@ import {
 } from '@leash/identity';
 import {
   addressSchema,
+  distinctAddresses,
   agentRecordSchema,
   type AgentRecord,
   type CheckOutcome,
@@ -22,6 +24,7 @@ export interface ChainPlanConfig {
   LEASH_ENS_ISSUER_ADDRESS?: string | undefined;
   LEASH_ENS_WRITER_ADDRESS?: string | undefined;
   LEASH_RECEIPT_ADDRESS?: string | undefined;
+  LEASH_RECEIPT_ORGANIZER?: string | undefined;
 }
 type PlanRequest = Pick<RequestRow, 'id' | 'organization_id' | 'input' | 'deadline'>;
 const invalid = (message: string) => new ApiError(409, 'approval_unavailable', message);
@@ -57,6 +60,7 @@ export async function loadChainPlan(
   if (!parsed.success || !parsed.data.endpoint)
     throw invalid('A request-bound agent endpoint is required');
   const agent = parsed.data;
+  const binding = await requireChainBinding(sql, row.id, row.organization_id);
   const base = {
     audience: new URL(config.PUBLIC_API_URL).origin,
     organizationId: row.organization_id,
@@ -66,6 +70,21 @@ export async function loadChainPlan(
   const g = agent.governed_account;
   if (g && g.operator.toLowerCase() !== operator)
     throw invalid('Account operator differs from the consent signer');
+  const configured = [
+    config.LEASH_ENS_ISSUER_ADDRESS,
+    config.LEASH_ENS_WRITER_ADDRESS,
+    config.LEASH_RECEIPT_ADDRESS,
+    config.LEASH_RECEIPT_ORGANIZER,
+  ].filter((value) => value !== undefined);
+  if (
+    !distinctAddresses([
+      ONLEASH_SEPOLIA.owner,
+      operator,
+      ...configured,
+      ...(g ? [g.address, g.executor, g.broadcaster, g.recovery] : []),
+    ])
+  )
+    throw invalid('Chain authorities and contract addresses must be valid and separate');
   if (purpose === 'publication') {
     const expiry = BigInt(Math.floor(row.deadline.getTime() / 1000));
     if (!config.LEASH_ENS_ISSUER_ADDRESS || !config.LEASH_ENS_WRITER_ADDRESS)
@@ -76,27 +95,20 @@ export async function loadChainPlan(
       );
     const issuer = address(config.LEASH_ENS_ISSUER_ADDRESS),
       recordWriter = address(config.LEASH_ENS_WRITER_ADDRESS);
-    if (
-      [operator, issuer, recordWriter].some(
-        (a) => a.toLowerCase() === ONLEASH_SEPOLIA.owner.toLowerCase() || /^0x0{40}$/i.test(a),
-      )
-    )
-      throw invalid('Parent administrator or zero address cannot act as a publication signer');
     if (expiry > BigInt(Math.floor(Date.now() / 1000)) + 366n * 86400n)
       throw invalid('Name expiry must be within one year');
     const identityConfig = onleashIdentityConfig(
       ONLEASH_SEPOLIA.identityRegistry,
       expiry < ONLEASH_SEPOLIA.parentExpiry ? expiry : ONLEASH_SEPOLIA.parentExpiry,
       { operator, issuer, recordWriter },
-      row.id,
+      binding.identityId,
     );
-    const description = 'Leash research agent';
-    const publication = identityPublication(row.id, agent, identityConfig, description);
+    const publication = identityPublication(row.id, agent, identityConfig, binding.opening);
     return {
       purpose,
       agent,
       identityConfig,
-      description,
+      binding,
       publication,
       scope: { ...base, purpose, intentDigest: publication.approvalDigest },
       preview: {
@@ -128,7 +140,7 @@ export async function loadChainPlan(
   };
   let intentDigest;
   try {
-    intentDigest = accountPolicyDigest(row.id, policy);
+    intentDigest = accountPolicyDigest(binding.accountId, policy);
   } catch {
     throw invalid('The proposed account policy contains invalid or overlapping roles');
   }
@@ -136,10 +148,14 @@ export async function loadChainPlan(
     purpose,
     agent,
     policy,
+    binding,
     scope: { ...base, purpose, intentDigest },
     preview: {
       chain_id: ONLEASH_SEPOLIA.chainId,
       proposed_account: g.address,
+      receipt_format:
+        'Randomized result commitment. Account roles, timing and permission expiry remain public.',
+      permission_expiry: row.deadline.toISOString(),
       address_verification: 'must match factory prediction before execution',
       ...policy,
       selector: RECEIPT_SELECTOR,

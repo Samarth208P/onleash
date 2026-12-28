@@ -185,7 +185,7 @@ const page = (status: number, text: string) =>
 /** Handles GitHub's return after installation with user authorization. */
 export async function handleGithubCallback(request: Request, deps: CallbackDeps) {
   const config = deps.config;
-  if (!config) return page(503, 'GitHub installation is not set up on this Leash server.');
+  if (!config) return page(503, 'GitHub installation is not set up on this onleash server.');
   const params = new URL(request.url).searchParams;
   const state = verifyInstallState(params.get('state') ?? '', 'start', config.stateSecret);
   if (!state)

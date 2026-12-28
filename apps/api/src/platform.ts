@@ -1,3 +1,4 @@
+import { addressSchema } from '@leash/shared';
 import { limitAuthSource } from './auth-limits.js';
 import { admit } from './capacity.js';
 import { reserveAgentSeat } from './plan.js';
@@ -154,7 +155,7 @@ export function registerPlatform(
   };
   app.post(prefix + '/auth/challenge', async (request) => {
     const { address, link } = z
-      .object({ link: z.boolean().optional(), address: z.string().regex(/^0x[0-9a-fA-F]{40}$/) })
+      .object({ link: z.boolean().optional(), address: addressSchema })
       .strict()
       .parse(request.body);
     const subject = address.toLowerCase(),

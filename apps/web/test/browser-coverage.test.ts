@@ -20,5 +20,6 @@ it('flags missing, skipped and expected-failure journeys independently of export
     '@archive',
     '@passkey',
     '@provider-recovery',
+    '@accessibility',
   ]);
 });

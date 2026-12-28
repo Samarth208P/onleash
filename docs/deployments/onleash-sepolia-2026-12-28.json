@@ -1,0 +1,66 @@
+{
+  "chainId": 11155111,
+  "name": "onleash.eth",
+  "owner": "0x2f35EBB0142Bf8195D599a46257D1dC9C6d49434",
+  "resolver": "0x2E49db4A96cdb5fb579AcFDb8B7c070FfcaB1e2d",
+  "subregistry": "0x570A035452c203302396aD281E5a0b6415De33eD",
+  "registrar": "0xcb652d346b20cddeccae9083bcf4b3a0a7999e4c",
+  "ethRegistry": "0x8883ad83d864b980e4e59616064435a3e4e13da0",
+  "factory": "0x85dd30ad2f0ab38a1e30512ca086f2b64c37ec2e",
+  "expiry": "1956117432",
+  "expiryUtc": "2031-12-27T05:57:12.000Z",
+  "feesSepoliaETH": "0.000003737265715705",
+  "paymentToken": "0xf1ec463d35890e30a0cc58250db3d10da59966d6",
+  "mockUsdc": "27.500072",
+  "remainingAllowance": "0",
+  "transactions": {
+    "resolver": {
+      "hash": "0xd070b0687a1f50da8f60ce5d7700703452eda7a59dc557879d4bf68867f79c41",
+      "block": "12428065",
+      "gasUsed": "1135384",
+      "gasPriceWei": "1117244"
+    },
+    "subregistry": {
+      "hash": "0x6eff2d9da9a0e6ec628a4484568411a6e59667e707e59ed8174485f89862607e",
+      "block": "12428067",
+      "gasUsed": "904815",
+      "gasPriceWei": "1118926"
+    },
+    "commit": {
+      "hash": "0xec2acbfbb97eefdbbd5dd7f61764f9ee65c599a60352482025061f76d480b7ab",
+      "block": "12428069",
+      "gasUsed": "127458",
+      "gasPriceWei": "1114015"
+    },
+    "mint": {
+      "hash": "0x17cbb40157fa2ef1c0c8a62f89b4a86098a10b439d144463fb5dd8d41b4c6e4f",
+      "block": "12428071",
+      "gasUsed": "140789",
+      "gasPriceWei": "1109734"
+    },
+    "approve": {
+      "hash": "0x0bf8d4f6d23c37ebad2d2ce9f129cfb4e352c229021aab13d2e2c96701d19d0f",
+      "block": "12428073",
+      "gasUsed": "128308",
+      "gasPriceWei": "1107787"
+    },
+    "register": {
+      "hash": "0x21b91142926b0faed06fac4a91151133b2869d10d6878f6b42347c80fff45faa",
+      "block": "12428076",
+      "gasUsed": "770833",
+      "gasPriceWei": "1102829"
+    },
+    "grantIssuer": {
+      "hash": "0x0c8aa102e1b5d2a1364de2a631f15c57599a3d698bc20ee595fdd49276456a74",
+      "block": "12428106",
+      "gasUsed": "153345",
+      "gasPriceWei": "1081746"
+    }
+  },
+  "rootRegistry": "0x256e2630f8d137066320be9c5cd8fa9766e428f0",
+  "scope": "ENSv2 parent and registration-only pilot issuer. No participant records.",
+  "issuer": "0x288Beb55C9fEAD2c41abF5b6B03bf7fe406614D3",
+  "issuerSubregistryRootRoles": "1",
+  "issuerResolverRootRoles": "0",
+  "sourceRevision": "7afb2f067c3dc5191bdd307824b22fbf10871abf"
+}

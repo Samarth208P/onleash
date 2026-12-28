@@ -195,8 +195,8 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
         return 'Connect your wallet and sign the consent statement.';
       case 'github_access':
         return failed
-          ? `Install the Leash GitHub App again and select ${view.resource_scope.repo}.`
-          : `Install the Leash GitHub App on ${view.resource_scope.repo} (read-only).`;
+          ? `Install the onleash GitHub App again and select ${view.resource_scope.repo}.`
+          : `Install the onleash GitHub App on ${view.resource_scope.repo} (read-only).`;
       case 'agent_wallet_control':
         return "Connect the agent's wallet and sign a one-time challenge.";
       case 'agent_control':
@@ -343,8 +343,8 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
           }
         >
           <p className="muted text-sm">
-            Install the Leash GitHub App on <strong>{view.resource_scope.repo}</strong> only. It can
-            read the repository&apos;s contents and nothing else.
+            Install the onleash GitHub App on <strong>{view.resource_scope.repo}</strong> only. It
+            can read the repository&apos;s contents and nothing else.
           </p>
           {!isDone('github_access') && open ? (
             githubReady ? (
@@ -355,7 +355,7 @@ function Flow({ token, view, githubReady, githubReturn }: FlowProps) {
                   disabled={!consentDone || busy !== null}
                   onClick={installGithub}
                 >
-                  {busy === 'github_access' ? 'Opening GitHub…' : 'Install the Leash GitHub App'}
+                  {busy === 'github_access' ? 'Opening GitHub…' : 'Install the onleash GitHub App'}
                 </button>
                 <button
                   type="button"

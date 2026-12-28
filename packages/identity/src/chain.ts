@@ -1,3 +1,4 @@
+import { chainPrivacy, publicRegistration } from './privacy.js';
 import { isDeepStrictEqual } from 'node:util';
 import {
   createPublicClient,
@@ -20,6 +21,7 @@ import { sepolia } from 'viem/chains';
 import { normalize, packetToBytes } from 'viem/ens';
 import {
   agentRecordSchema,
+  distinctAddresses,
   httpsUrlSchema,
   type AgentRecord,
   type CheckOutcome,
@@ -125,29 +127,25 @@ export function identityPublication(
   requestId: string,
   agent: AgentRecord,
   config: IdentityConfig,
-  description: string,
+  opening: string,
 ) {
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId) || description.length > 500)
-    throw new Error('Invalid public identity metadata');
-  for (const signer of [config.operator, config.issuer, config.recordWriter])
-    if (getAddress(signer) === zeroAddress) throw new Error('Publication signer must be nonzero');
-  // Zod projects fields in schema order, including nested account roles after JSONB storage.
-  const record = agentRecordSchema.parse(agent);
-  const endpoint = httpsUrlSchema.parse(record.endpoint);
-  const label = `agent-${requestId.replaceAll('-', '').toLowerCase()}`;
+  const privacy = chainPrivacy(requestId, opening);
+  const account = agent.governed_account;
+  if (
+    (account && !isAddressEqual(account.operator as Address, config.operator)) ||
+    !distinctAddresses([
+      config.operator,
+      config.issuer,
+      config.recordWriter,
+      ...(account
+        ? [account.address, account.executor, account.broadcaster, account.recovery]
+        : []),
+    ])
+  )
+    throw new Error('Publication requires a matching operator and separate authorities');
+  const label = privacy.label;
   const name = normalize(`${label}.${normalize(config.parentName)}`);
-  const metadata = {
-    type: 'https://eips.ethereum.org/EIPS/eip-8004#registration-v1',
-    name,
-    description,
-    services: [
-      { name: 'A2A', endpoint },
-      { name: 'ENS', endpoint: name },
-    ],
-    active: true,
-    x402Support: false,
-    ...(record.governed_account ? { governed_account: record.governed_account } : {}),
-  };
+  const metadata = publicRegistration(name, privacy.agentCommitment(agent));
   const uri = `data:application/json;base64,${Buffer.from(JSON.stringify(metadata)).toString('base64')}`;
   // Bind approval to every published field and the exact registration destinations/expiry.
   const approvalDigest = keccak256(
@@ -165,13 +163,13 @@ export function identityPublication(
       }),
     ),
   );
-  return { label, name, endpoint, metadata, uri, approvalDigest };
+  return { label, name, metadata, uri, approvalDigest };
 }
 export async function registerIdentity(input: {
   requestId: string;
   agent: AgentRecord;
   config: IdentityConfig;
-  description: string;
+  opening: string;
   approvedPublicationDigest: Hex;
   client: PublicClient;
   execute: TransactionExecutor;
@@ -182,7 +180,7 @@ export async function registerIdentity(input: {
   const approvedAgent = agentRecordSchema.parse(input.agent);
   if (client.ccipRead !== false)
     throw new Error('CCIP-Read must be disabled for backend resolution');
-  const publication = identityPublication(requestId, approvedAgent, config, input.description);
+  const publication = identityPublication(requestId, approvedAgent, config, input.opening);
   if (publication.approvalDigest !== input.approvedPublicationDigest)
     throw new Error('Public metadata approval does not match');
   if ((await client.getChainId()) !== SEPOLIA_CHAIN_ID)
@@ -208,12 +206,11 @@ export async function registerIdentity(input: {
   ] as const;
   const recordsFor = (agentId: bigint) => ({
     [registryVerificationKey(SEPOLIA_CHAIN_ID, config.registry, agentId.toString())]: '1',
-    'agent-endpoint[a2a]': publication.endpoint,
     'agent-context': JSON.stringify({
       name: publication.name,
       registry: `eip155:${SEPOLIA_CHAIN_ID}:${config.registry}`,
       agent_id: agentId.toString(),
-      ...(approvedAgent.governed_account && { governed_account: approvedAgent.governed_account }),
+      commitment: publication.metadata.commitment,
     }),
   });
   const dnsName = toHex(packetToBytes(publication.name));
@@ -339,7 +336,13 @@ export async function registerIdentity(input: {
       agent_id: agentId.toString(),
     },
   };
-  const outcomes = await verifyIdentity({ client, agent, config, expectedUri: publication.uri });
+  const outcomes = await verifyIdentity({
+    client,
+    agent,
+    config,
+    expectedUri: publication.uri,
+    commitment: publication.metadata.commitment,
+  });
   outcomes.ens_binding.evidence = [...evidence, ...(outcomes.ens_binding.evidence ?? [])];
   return { agent, ...outcomes };
 }
@@ -348,11 +351,13 @@ export async function verifyIdentity({
   agent,
   config,
   expectedUri,
+  commitment,
 }: {
   client: PublicClient;
   agent: AgentRecord;
   config: IdentityConfig;
   expectedUri: string;
+  commitment?: Hex;
 }) {
   const now = new Date().toISOString();
   const outcome = (
@@ -453,7 +458,9 @@ export async function verifyIdentity({
       name: normalized,
       registry: `eip155:${SEPOLIA_CHAIN_ID}:${config.registry}`,
       agent_id: agent.registry.agent_id,
-      ...(agent.governed_account && { governed_account: agent.governed_account }),
+      ...(commitment
+        ? { commitment }
+        : agent.governed_account && { governed_account: agent.governed_account }),
     };
     let contextMatches = false;
     if (contextText && contextText.length <= 4096) {
@@ -465,9 +472,11 @@ export async function verifyIdentity({
     }
     const resolutionValid =
       bindingValid &&
-      !!endpoint &&
-      endpoint === agent.endpoint &&
-      httpsUrlSchema.safeParse(endpoint).success &&
+      (commitment
+        ? !endpoint
+        : !!endpoint &&
+          endpoint === agent.endpoint &&
+          httpsUrlSchema.safeParse(endpoint).success) &&
       contextMatches;
     const expiresAt = new Date(Math.min(Date.now() + 300_000, Number(expiry) * 1000)).toISOString();
     const evidence = [{ kind: 'block', ref: `eip155:${SEPOLIA_CHAIN_ID}:${blockNumber}` }];

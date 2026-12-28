@@ -47,7 +47,7 @@ export default async function Page({
           <h1>{pending ? 'Verification pending' : 'Setup incomplete'}</h1>
           <p>
             {pending
-              ? 'Onleash received the installation details. This preview stops before verification and grants no repository access.'
+              ? 'onleash received the installation details. This preview stops before verification and grants no repository access.'
               : 'Sign in with the account that started setup and try again from Manage team. Setup links expire after ten minutes and can only be used once.'}
           </p>
         </>

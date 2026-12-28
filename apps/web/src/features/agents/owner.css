@@ -73,14 +73,8 @@
   color: var(--surface);
 }
 .owner-area button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.owner-area :focus-visible,
-.owner-nav a:focus-visible {
-  outline: 3px solid currentColor;
-  outline-offset: 4px;
-  box-shadow: 0 0 0 6px var(--ink);
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .owner-area p,
 .owner-tools {

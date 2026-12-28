@@ -6,9 +6,10 @@ import { receiveWebhook } from '../src/server/webhook.js';
 import { address, delivery, org, report, request, signer } from './fixtures.js';
 
 const chain = vi.hoisted(() => ({ discovery: vi.fn(), policy: vi.fn(), receipt: vi.fn() }));
+const getBlock = vi.hoisted(() => vi.fn());
 vi.mock('@leash/identity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@leash/identity')>()),
-  createIdentityClient: () => ({}),
+  createIdentityClient: () => ({ getBlock }),
   verifyOnleashDiscovery: chain.discovery,
   readAccountPolicy: chain.policy,
   readResearchReceipt: chain.receipt,
@@ -25,8 +26,16 @@ describe('receiver webhook', () => {
     vi.stubEnv('LEASH_API_URL', 'https://api.example');
     vi.stubEnv('LEASH_RECEIPT_ADDRESS', address);
     vi.stubEnv('LEASH_SEPOLIA_RPC_URL', 'https://rpc.example');
+    getBlock.mockReset().mockResolvedValue({
+      number: 42n,
+      hash: '0x' + 'a'.repeat(64),
+      timestamp: BigInt(Math.floor(Date.now() / 1000)),
+    });
     for (const read of Object.values(chain))
-      read.mockReset().mockResolvedValue({ result: 'verified' });
+      read.mockReset().mockResolvedValue({
+        result: 'verified',
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+      });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
@@ -78,6 +87,19 @@ describe('receiver webhook', () => {
     expect((await receive(d.raw)).status).toBe(503);
     expect(await store.unlock(request)).toBeNull();
     // The same bytes succeed once the evidence can be read.
+    expect((await receive(d.raw)).body).toMatchObject({ unlocked: true });
+  });
+  it('retries a reorg or an unavailable chain read without saving a permanent rejection', async () => {
+    const d = delivery();
+    getBlock.mockResolvedValueOnce({
+      number: 42n,
+      hash: '0x' + 'b'.repeat(64),
+      timestamp: BigInt(Math.floor(Date.now() / 1000)),
+    });
+    expect((await receive(d.raw)).status).toBe(503);
+    chain.discovery.mockResolvedValueOnce({ result: 'unavailable' });
+    expect((await receive(d.raw)).status).toBe(503);
+    expect(await store.unlock(request)).toBeNull();
     expect((await receive(d.raw)).body).toMatchObject({ unlocked: true });
   });
 

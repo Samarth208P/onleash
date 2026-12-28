@@ -12,6 +12,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import {
+  chainPrivacy,
   accountPolicyDigest,
   approvalTypedData,
   identityPublication,
@@ -23,7 +24,15 @@ import { connectDatabase, createOrganization, migrate } from '../dist/database.j
 import { acceptApproval, issueApproval, requireApproval } from '../dist/services/approvals.js';
 
 // Local demonstration only. Use the repository's loopback Docker PostgreSQL, never the hosted runtime.
-const url = new URL('postgres://leash:leash_local_only@127.0.0.1:5432/leash');
+const url = new URL(
+  process.env.TEST_DATABASE_URL ?? 'postgres://leash:leash_local_only@127.0.0.1:5432/leash',
+);
+assert(
+  ['postgres:', 'postgresql:'].includes(url.protocol) &&
+    url.hostname === '127.0.0.1' &&
+    !url.search,
+  'Use a loopback PostgreSQL database for the local approval demo',
+);
 const schema = 'demo_' + randomUUID().replaceAll('-', '');
 const admin = connectDatabase(url.href);
 const sql = connectDatabase(url.href, schema);
@@ -97,15 +106,17 @@ try {
   runtime = useFork ? await startLocalAgent(requestId) : undefined;
   const initial = runtime ? await runtime.observe(runtime.endpoint) : null;
   const resultHash = initial?.digest ?? keccak256(toHex(source.replace(/\r\n/g, '\n')));
+  const [privacy] =
+    await sql`SELECT data FROM steps WHERE request_id=${requestId} AND name='chain-privacy-v1'`;
+  const binding = chainPrivacy(requestId, privacy.data.opening);
   const forkParams = {
     LEASH_LOCAL_OWNER_KEY: operatorKey,
     LEASH_LOCAL_EXECUTOR_KEY: executorKey,
-    LEASH_LOCAL_REQUEST: keccak256(toHex(requestId)),
-    LEASH_LOCAL_RESULT: resultHash,
-    LEASH_LOCAL_ENDPOINT: runtime?.endpoint ?? 'https://example.invalid/local-fixture',
+    LEASH_LOCAL_REQUEST: keccak256(toHex(binding.accountId)),
+    LEASH_LOCAL_RESULT: binding.resultCommitment(resultHash),
     LEASH_LOCAL_BROADCASTER: broadcaster.address,
     LEASH_LOCAL_RECOVERY: recovery.address,
-    LEASH_LOCAL_LABEL: 'agent-' + requestId.replaceAll('-', ''),
+    LEASH_LOCAL_LABEL: binding.label,
   };
   function field(log, label) {
     const rows = log
@@ -153,7 +164,7 @@ try {
       recovery: recovery.address,
     },
   };
-  const publication = identityPublication(requestId, agent, config, 'Local approval demonstration');
+  const publication = identityPublication(requestId, agent, config, privacy.data.opening);
   const base = {
     audience: origin,
     organizationId: org.organization_id,
@@ -179,7 +190,7 @@ try {
     ],
     [
       'account_policy',
-      accountPolicyDigest(requestId, policy),
+      accountPolicyDigest(binding.accountId, policy),
       { ...policy, selector: 'submitReceipt(bytes32,bytes32)', recoveryDelaySeconds: 86400 },
     ],
   ]) {
@@ -218,12 +229,12 @@ try {
     await requireApproval(sql, {
       ...base,
       purpose: 'account_policy',
-      intentDigest: accountPolicyDigest(requestId, policy),
+      intentDigest: accountPolicyDigest(binding.accountId, policy),
     });
     const observed = await simulateFork({
       ...forkParams,
       LEASH_LOCAL_URI: publication.uri,
-      LEASH_LOCAL_ACCOUNT_JSON: JSON.stringify(agent.governed_account),
+      ONLEASH_LOCAL_COMMITMENT: publication.metadata.commitment,
     });
     for (const label of [
       'Local owner',
@@ -238,9 +249,9 @@ try {
       assert.equal(field(observed, label), field(plan, label));
     assert.equal(field(observed, 'Local name'), publication.name);
     assert.equal(field(observed, 'Local URI hash'), keccak256(toHex(publication.uri)));
-    assert.equal(field(observed, 'Local receipt hash'), resultHash);
-    const fresh = await runtime.observe(field(observed, 'Local endpoint'));
-    assert.equal(fresh.digest, field(observed, 'Local receipt hash'));
+    assert.equal(field(observed, 'Local receipt hash'), binding.resultCommitment(resultHash));
+    const fresh = await runtime.observe(runtime.endpoint);
+    assert.equal(binding.resultCommitment(fresh.digest), field(observed, 'Local receipt hash'));
     const walletChallenge = await app.inject({
       method: 'POST',
       url: path + '/wallet-challenge',
@@ -262,12 +273,12 @@ try {
       name: publication.name,
       registry: 'eip155:11155111:' + config.registry,
       agent_id: agentId,
-      governed_account: agent.governed_account,
+      commitment: publication.metadata.commitment,
     });
     assert.equal(field(observed, 'Local context hash'), keccak256(toHex(contextText)));
     const refs = {
       ens_binding: publication.name,
-      ens_resolution: field(observed, 'Local endpoint'),
+      ens_resolution: publication.metadata.commitment,
       account_policy: field(observed, 'Local governed account'),
       runtime: runtime.endpoint,
       sample_task: fresh.digest,
@@ -330,7 +341,7 @@ try {
           jwks,
           signed_result: detail.json().signed_result,
           task: fresh.report,
-          receiptHash: resultHash,
+          receiptHash: binding.resultCommitment(resultHash),
         },
         null,
         2,
@@ -364,7 +375,7 @@ try {
         '\n- Governed account: ' +
         agent.governed_account.address +
         '\n- Allowed receipt hash: ' +
-        resultHash +
+        binding.resultCommitment(resultHash) +
         '\n- Forbidden target: rejected by the Bloxchain target whitelist.\n- Source: fixed local checkout; no GitHub installation, hosted model or network delivery was verified.\n\n[Signed result and public verification material](evidence.json)\n',
       { flag: 'wx' },
     );
@@ -380,7 +391,7 @@ try {
           agent: publication.name,
           agentId: field(observed, 'Local ERC-8004 agent ID'),
           governedAccount: agent.governed_account.address,
-          receiptHash: resultHash,
+          receiptHash: binding.resultCommitment(resultHash),
           permitted: 'verified',
           forbiddenTarget: 'rejected',
         },

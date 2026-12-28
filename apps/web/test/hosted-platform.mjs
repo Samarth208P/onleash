@@ -85,7 +85,7 @@ try {
   const popupPromise = context.waitForEvent('page');
   await receiver
     .getByRole('button', {
-      name: research ? 'Connect and run research' : 'Connect with Leash',
+      name: research ? 'Connect and run research' : 'Connect with onleash',
       exact: true,
     })
     .click();

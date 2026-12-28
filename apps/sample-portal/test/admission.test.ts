@@ -1,12 +1,14 @@
 /// <reference lib="dom" />
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { chainPrivacy, newChainOpening } from '@leash/identity';
 import { inspectResult } from '../src/app/verify.js';
 import { address, hash, org, report, request, run, signer } from './fixtures.js';
 
 const chain = vi.hoisted(() => ({ discovery: vi.fn(), policy: vi.fn(), receipt: vi.fn() }));
+const getBlock = vi.hoisted(() => vi.fn());
 vi.mock('@leash/identity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@leash/identity')>()),
-  createIdentityClient: () => ({}),
+  createIdentityClient: () => ({ getBlock }),
   verifyOnleashDiscovery: chain.discovery,
   readAccountPolicy: chain.policy,
   readResearchReceipt: chain.receipt,
@@ -19,8 +21,16 @@ describe('receiver admission', () => {
     vi.stubEnv('LEASH_API_URL', 'https://api.example');
     vi.stubEnv('LEASH_RECEIPT_ADDRESS', address);
     vi.stubEnv('LEASH_SEPOLIA_RPC_URL', 'https://rpc.example');
+    getBlock.mockReset().mockResolvedValue({
+      number: 42n,
+      hash: '0x' + 'a'.repeat(64),
+      timestamp: BigInt(Math.floor(Date.now() / 1000)),
+    });
     for (const read of Object.values(chain))
-      read.mockReset().mockResolvedValue({ result: 'verified' });
+      read.mockReset().mockResolvedValue({
+        result: 'verified',
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+      });
     fetchResult = vi.fn(async (url: string) => {
       if (url === 'https://api.example/.well-known/leash-keys') return Response.json(signer.jwks);
       if (url === 'https://api.example/v1/result-status') return Response.json({ current });
@@ -41,6 +51,7 @@ describe('receiver admission', () => {
     });
     expect(chain.receipt).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: request, expectedResultHash: hash }),
+      42n,
     );
     expect(fetchResult).toHaveBeenLastCalledWith(
       'https://api.example/v1/result-status',
@@ -60,6 +71,32 @@ describe('receiver admission', () => {
       ok: true,
       data: { admission: expect.stringContaining('withheld') },
     });
+  });
+  it('checks private references and a blinded result against the signed report', async () => {
+    const opening = newChainOpening();
+    const binding = chainPrivacy(request, opening);
+    const signed = report({}, false, { chain_opening: opening });
+    const result = await inspectResult(JSON.stringify(signed), org, request);
+    expect(result.ok).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(opening);
+    expect(chain.discovery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      {
+        requestId: request,
+        opening,
+      },
+      42n,
+    );
+    expect(chain.receipt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: binding.accountId,
+        expectedResultHash: binding.resultCommitment(hash),
+      }),
+      42n,
+    );
+    expect(chain.policy.mock.calls[0]?.slice(-2)).toEqual([binding.accountId, 42n]);
+    expect(getBlock).toHaveBeenLastCalledWith({ blockNumber: 42n });
   });
   it('honors the original wallet proof window while retaining five-minute freshness for other checks', async () => {
     expect(

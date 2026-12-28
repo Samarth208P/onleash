@@ -175,6 +175,7 @@ export function Dashboard() {
             <Rise>Your dashboard.</Rise>
           </h1>
           <p className="intro">Track requests from invitation to evidence.</p>
+          <Link className="underline" href="/evidence">Check Sepolia status ↗</Link>
         </div>
         <Link href="/dashboard/new" className="btn black">
           ＋ New request

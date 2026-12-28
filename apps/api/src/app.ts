@@ -7,7 +7,7 @@ import type { WorkflowOptions } from './platform-workflows.js';
 import { runtimeMetrics } from './metrics.js';
 import { acceptApproval, issueApproval, requireApproval } from './services/approvals.js';
 import { loadChainPlan, type ChainPlanConfig } from './services/chain-plan.js';
-import { approvalTypedData } from '@leash/identity';
+import { approvalTypedData, newChainOpening } from '@leash/identity';
 import { verifyConsentSignature } from '@leash/operator';
 import { createReadinessCheck } from './readiness.js';
 import { createHmac, randomUUID } from 'node:crypto';
@@ -451,9 +451,17 @@ export function buildApp(options: AppOptions) {
       }
       const id = randomUUID();
       const expiry = new Date(Math.min(deadline, Date.now() + 3600_000));
-      const inserted =
-        await sql`INSERT INTO agent_requests(id, organization_id, input, state, idempotency_key, input_hash, setup_token_hash, setup_expires_at, deadline)
-        VALUES (${id}, ${orgId}, ${sql.json(jsonValue(input))}, 'participant_action_required', ${key}, ${hash}, ${sha256(tokenFor(id))}, ${expiry}, ${new Date(deadline)}) ON CONFLICT(organization_id, key_digest) DO NOTHING RETURNING id`;
+      const inserted = await sql.begin(async (tx) => {
+        const rows =
+          await tx`INSERT INTO agent_requests(id, organization_id, input, state, idempotency_key, input_hash, setup_token_hash, setup_expires_at, deadline)
+        VALUES (${id}, ${orgId}, ${tx.json(jsonValue(input))}, 'participant_action_required', ${key}, ${hash}, ${sha256(tokenFor(id))}, ${expiry}, ${new Date(deadline)}) ON CONFLICT(organization_id, key_digest) DO NOTHING RETURNING id`;
+        if (
+          rows.length &&
+          (input.checks.includes('ens_binding') || input.checks.includes('account_policy'))
+        )
+          await tx`INSERT INTO steps(request_id,name,data) VALUES (${id},'chain-privacy-v1',${tx.json({ opening: newChainOpening() })})`;
+        return rows;
+      });
       created = inserted.length === 1;
       row = await lookup();
     }

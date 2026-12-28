@@ -1,3 +1,4 @@
+import { addressSchema as address } from '@leash/shared';
 import { createPrivateKey } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
@@ -6,7 +7,6 @@ import { z } from 'zod';
 const optional = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
-const address = z.string().regex(/^0x[0-9A-Fa-f]{40}$/);
 export async function loadConfig(env = process.env) {
   if (env.ONLEASH_ACTIONS_ENABLED === 'true') {
     const validId = /^[1-9]\d*$/;
@@ -46,6 +46,7 @@ export async function loadConfig(env = process.env) {
       LEASH_ENS_ISSUER_ADDRESS: optional(address),
       LEASH_ENS_WRITER_ADDRESS: optional(address),
       LEASH_RECEIPT_ADDRESS: optional(address),
+      LEASH_RECEIPT_ORGANIZER: optional(address),
       LEASH_SEPOLIA_RPC_URL: optional(z.string().url()),
       // GitHub verification is enabled only when all three are set.
       LEASH_EXTERNAL_WORKER: optional(z.enum(['true', 'false'])),

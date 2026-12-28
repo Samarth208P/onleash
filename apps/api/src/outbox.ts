@@ -31,7 +31,7 @@ export async function retryDelivery(
     // prevents admission or retires the newly queued delivery.
     const [row] = await tx<{ request_id: string; run_id: string; envelope: SignedEnvelope }[]>`
       SELECT b.request_id,b.run_id,b.envelope FROM outbox b JOIN agent_requests r ON r.id=b.request_id
-      WHERE b.id=${id} AND r.organization_id=${org} FOR UPDATE OF r`;
+      WHERE b.id=${id} AND r.organization_id=${org} AND b.envelope IS NOT NULL FOR UPDATE OF r`;
     if (!row) throw new ApiError(404, 'not_found', 'Delivery not found');
     let expiry: Date;
     try {
@@ -56,7 +56,7 @@ export async function retryDelivery(
       retry_expires_at=${expiry},next_attempt_at=now(),lease_token=NULL,lease_until=NULL
       FROM agent_requests r JOIN organizations o ON o.id=r.organization_id
       JOIN consent_records c ON c.request_id=r.id AND c.organization_id=o.id
-      WHERE b.id=${id} AND b.state='dead' AND b.retried_at IS NULL AND r.id=b.request_id AND o.id=${org}
+      WHERE b.id=${id} AND b.state='dead' AND b.envelope IS NOT NULL AND b.retried_at IS NULL AND r.id=b.request_id AND o.id=${org}
       AND NOT o.disabled AND NOT workspace_suspended(o.id) AND c.revoked_at IS NULL AND r.latest_run_id=b.run_id AND b.url=r.input->>'webhook_url'
       AND least(c.expires_at,r.deadline,${expiry}::timestamptz)>clock_timestamp()
       RETURNING b.id`;

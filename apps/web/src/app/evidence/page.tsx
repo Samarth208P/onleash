@@ -1,12 +1,13 @@
-import { Rise } from '../rise';
+import { StatusCenter } from './status-center';
+import './status.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { addressUrl, chainEvidence as e, short, txUrl } from '../../lib/chain-evidence';
 import { Outcomes } from './outcomes';
 
 export const metadata: Metadata = {
-  title: 'Onchain evidence',
-  description: 'Public Sepolia evidence for an agent qualified through onleash.',
+  title: 'Sepolia status',
+  description: 'Check Onleash infrastructure, see public transactions and understand agent access on Ethereum Sepolia.',
 };
 
 function Ext({ href, children }: { href: string; children: React.ReactNode }) {
@@ -20,16 +21,11 @@ function Ext({ href, children }: { href: string; children: React.ReactNode }) {
 export default function Evidence() {
   const repo = `https://github.com/${e.repository}`;
   return (
-    <main className="work">
-      <div className="band">
-        <span className="chip">Public evidence</span>
-        <h1>
-          <Rise>A qualified agent, onchain.</Rise>
-        </h1>
-        <p className="intro">
-          One real request, run on {e.network}. Every value below was recorded when it happened and
-          links to a public explorer, so you can check it yourself.
-        </p>
+    <StatusCenter>
+      <div className="chain-heading">
+        <h2>Agent pilot</h2>
+        <p>Historical example from {e.network}. This earlier pilot used public agent records.
+        Current access requires a fresh check.</p>
       </div>
       <div className="grid">
         <section className="card">
@@ -97,6 +93,6 @@ export default function Evidence() {
           ))}
         </ol>
       </section>
-    </main>
+    </StatusCenter>
   );
 }

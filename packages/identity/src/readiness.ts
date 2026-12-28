@@ -1,14 +1,9 @@
-import {
-  getAddress,
-  isAddressEqual,
-  parseAbi,
-  zeroAddress,
-  type Address,
-  type PublicClient,
-} from 'viem';
+import { getAddress, isAddressEqual, parseAbi, type Address, type PublicClient } from 'viem';
+import { addressSchema, distinctAddresses } from '@leash/shared';
 import { SEPOLIA_CHAIN_ID } from './chain.js';
 import { officialSepolia } from './governed.js';
 import { ONLEASH_SEPOLIA, verifyOnleashParent } from './onleash.js';
+import { ensOperationalAbi } from './resolver.js';
 
 /** Public deployment settings only. Never pass wallet keys or RPC credentials here. */
 export interface IdentityDeploymentConfig {
@@ -53,13 +48,54 @@ const addressSettings = {
 } as const;
 
 function address(value: string | undefined): Address | undefined {
-  if (!value) return;
-  try {
-    const normalized = getAddress(value);
-    if (normalized !== zeroAddress) return normalized;
-  } catch {
-    // Configuration may contain secrets by mistake; never echo invalid values.
-  }
+  const parsed = addressSchema.safeParse(value);
+  if (parsed.success) return getAddress(parsed.data);
+}
+
+/** Check the pilot's full root delegation at the same block as the parent observation. */
+export async function hasPublicationRoles(
+  client: PublicClient,
+  blockNumber: bigint,
+  issuer: Address,
+  writer: Address,
+): Promise<boolean> {
+  const { owner, parentRegistry, resolver } = ONLEASH_SEPOLIA;
+  if (!distinctAddresses([owner, issuer, writer])) return false;
+  const roles = (address: Address, authority: Address) =>
+    client.readContract({
+      address,
+      abi: ensOperationalAbi,
+      functionName: 'roles',
+      args: [0n, authority],
+      blockNumber,
+    });
+  // ENS packs the count for each role into a four-bit field. The parent holds one of each.
+  const ownerRoles = BigInt('0x' + '1'.repeat(64));
+  const matches = async (address: Address, issuerRoles: bigint) => {
+    const [admin, issue, write, counts] = await Promise.all([
+      roles(address, owner),
+      roles(address, issuer),
+      roles(address, writer),
+      client.readContract({
+        address,
+        abi: ensOperationalAbi,
+        functionName: 'roleCount',
+        args: [0n],
+        blockNumber,
+      }),
+    ]);
+    return (
+      admin === ownerRoles &&
+      issue === issuerRoles &&
+      write === 0n &&
+      counts === ownerRoles + issuerRoles
+    );
+  };
+  const [registryOk, resolverOk] = await Promise.all([
+    matches(parentRegistry, 1n),
+    matches(resolver, 0n),
+  ]);
+  return registryOk && resolverOk;
 }
 
 /** Configuration presence is not proof of permissions, deployment, or qualification. */
@@ -75,29 +111,22 @@ export function inspectIdentityDeploymentConfig(
       : 'public_address_missing_or_invalid',
     action: `Set ${env} to the reviewed nonzero Sepolia address.`,
   }));
-  const roles = [config.executor, config.broadcaster, config.recovery];
+  const roles = Object.keys(addressSettings).map(
+    (key) => config[key as keyof typeof addressSettings],
+  );
   if (config.operator !== undefined) roles.push(config.operator);
-  const separate =
-    roles.every((role) => address(role)) &&
-    new Set(roles.map((role) => role!.toLowerCase())).size === roles.length;
+  const separate = distinctAddresses(roles);
   checks.push({
     id: 'config.account_roles',
     scope: 'configuration',
     status: separate ? 'passed' : 'blocked',
     reason: separate ? 'account_roles_separate' : 'account_roles_missing_invalid_or_reused',
-    action: 'Use distinct operator, executor, broadcaster and recovery authorities.',
+    action: 'Use distinct addresses for all authorities and the receipt contract.',
   });
-  const operational = [
-    config.issuer,
-    config.recordWriter,
-    config.executor,
-    config.broadcaster,
-    config.recovery,
-  ];
-  if (config.operator !== undefined) operational.push(config.operator);
-  const parentIsolated = operational.every(
-    (role) => address(role) && !isAddressEqual(address(role)!, ONLEASH_SEPOLIA.owner),
-  );
+  const parentIsolated = roles.every((role) => {
+    const valid = address(role);
+    return valid && !isAddressEqual(valid, ONLEASH_SEPOLIA.owner);
+  });
   checks.push({
     id: 'config.parent_isolation',
     scope: 'configuration',
@@ -132,6 +161,8 @@ const identityImplementation = '0x7274e874ca62410a93bd8bf61c69d8045e399c02';
 export async function checkIdentityDeployment(input: {
   config: IdentityDeploymentConfig;
   client?: PublicClient;
+  /** A public infrastructure view must not query sender balances. */
+  skipBalances?: boolean;
 }): Promise<IdentityDeploymentReport> {
   // Snapshot caller input before awaiting RPC; do not leak mutable or unknown environment fields.
   const config = { ...input.config };
@@ -200,10 +231,19 @@ export async function checkIdentityDeployment(input: {
               : parent.result === 'failed'
                 ? 'blocked'
                 : 'unavailable',
-            'parent_ownership_expiry_routing_and_provenance',
-            'Review parent registration, resolver and subregistry provenance.',
+            String(parent.detail?.reason ?? 'parent_chain_read_failed'),
+            'Review the canonical ENS route, parent registration, resolver and subregistry before publication.',
             evidence,
           );
+          const issuer = address(config.issuer);
+          const writer = address(config.recordWriter);
+          if (parent.result === 'verified' && issuer && writer) {
+            await observe(
+              'network.ens_permissions',
+              'Verify the issuer has only registration rights on the current subregistry and the writer has no shared parent rights.',
+              () => hasPublicationRoles(client, blockNumber, issuer, writer),
+            );
+          }
           const manifest = officialSepolia();
           await observe(
             'network.identity_registry',
@@ -286,13 +326,14 @@ export async function checkIdentityDeployment(input: {
               'Configure the reviewed receipt and organizer addresses.',
             );
           }
-          for (const role of [
+          const senders = [
             'issuer',
             'recordWriter',
             'broadcaster',
             'receiptOrganizer',
             'operator',
-          ] as const) {
+          ] as const;
+          for (const role of input.skipBalances ? [] : senders) {
             const sender = address(config[role]);
             if (!sender) continue;
             await observe(
@@ -327,7 +368,7 @@ export async function checkIdentityDeployment(input: {
     scope: 'deployment_prerequisites',
     status: checks.some((check) => check.status === 'blocked')
       ? 'blocked'
-      : checks.some((check) => check.status === 'unavailable')
+      : input.skipBalances || checks.some((check) => check.status === 'unavailable')
         ? 'unavailable'
         : 'observed',
     observed_at: new Date(now).toISOString(),
@@ -335,7 +376,7 @@ export async function checkIdentityDeployment(input: {
     checks,
     limitations: [
       'Configuration and infrastructure observations are not proof of a published agent, a governed account, or qualified admission.',
-      'Issuer and resolver-writer grants require exact request-bound publication preflight and separately approved metadata.',
+      'Root roles alone cannot establish request-specific resolver permissions. Verify the isolated resolver and approved metadata before publication.',
       'Receipt code presence and organizer readback do not attest reviewed bytecode; verify the deployment before signing.',
       'A positive faucet balance does not prove sufficient gas. Each operation still needs a fresh estimate and fee-cap check.',
       'Operator approvals, runtime custody, account policy, allowed/rejected transaction evidence and receiver verification remain per-request checks.',

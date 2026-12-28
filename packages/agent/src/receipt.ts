@@ -12,6 +12,7 @@ import {
   type Hex,
 } from 'viem';
 import {
+  chainPrivacy,
   buildMetaTxTypedData,
   receiptRequestHash,
   RECEIPT_SELECTOR,
@@ -37,6 +38,7 @@ export const receiptJobSchema = z
   .object({
     operation: z.literal('sign-receipt'),
     request_id: z.string().uuid(),
+    chain_opening: z.string().regex(/^[0-9a-f]{64}$/),
     nonce: z.string().uuid(),
     expires_at: z.number().int().safe(),
     version: z.enum(['1.0.0', '1.1.0']),
@@ -132,9 +134,10 @@ export async function signRuntimeReceipt(
     throw Error('A recent request-bound research proof is required');
   // Verify the original signature at its authorization time; receipt authorization has its own short expiry.
   verifyProof(proof, proof.job, publicKey(config.seed, job.request_id), proof.job.expires_at - 1);
+  const binding = chainPrivacy(job.request_id, job.chain_opening);
   const expected = encodeAbiParameters(
     [{ type: 'bytes32' }, { type: 'bytes32' }],
-    [receiptRequestHash(job.request_id), taskDigest(proof) as Hex],
+    [receiptRequestHash(binding.accountId), binding.resultCommitment(taskDigest(proof))],
   );
   if (
     p.chainId !== 11155111n ||

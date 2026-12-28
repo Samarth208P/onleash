@@ -66,6 +66,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
   const schema = 'test_' + randomUUID().replaceAll('-', '');
   let admin: Database, sql: Database;
   const app = Fastify();
+  let org: string;
   let otherWorkspace: string;
   const post = (path: string, payload: object, key = randomUUID(), authorization = 'owner') =>
     app.inject({
@@ -79,7 +80,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
     await admin`CREATE SCHEMA ${admin(schema)}`;
     sql = connectDatabase(url!, schema);
     await migrate(sql);
-    const { organization_id: org } = await createOrganization(sql, 'Docs');
+    ({ organization_id: org } = await createOrganization(sql, 'Docs'));
     await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org},123,11,'acme/docs',1,true,true)`;
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
@@ -1031,5 +1032,112 @@ describe.skipIf(!url)('Action review and recovery', () => {
       );
       await sql`UPDATE platform_agents SET paused_at=NULL`;
     }
+  });
+  it('requires a fresh proposal and digest to revise a comment and never authorizes altered text', async () => {
+    const localEvent = randomUUID();
+    const localConnection = randomUUID();
+    const localToken = 'r'.repeat(43);
+    const localComment = {
+      ...comment,
+      connection_id: localConnection,
+      access_token: localToken,
+    };
+    await sql`UPDATE platform_actions SET state='cancelled' WHERE state IN ('pending','approved','running','unknown')`;
+    await sql`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES(${localEvent},${org},'{}',now()+interval '1 hour')`;
+    await sql`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at) VALUES(${localConnection},${agent},${localEvent},'docs','["github:comment"]','github:acme/docs',3,now()+interval '1 hour')`;
+    await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES(${sha256(localToken)},${localConnection},now()+interval '1 hour')`;
+
+    const firstKey = randomUUID();
+    const secondKey = randomUUID();
+    const originalResponse = await post('', { ...localComment, body: 'Original text' }, firstKey);
+    expect(originalResponse.statusCode, originalResponse.body).toBe(202);
+    const original = originalResponse.json();
+    expect(original.state).toBe('pending');
+
+    // Editing in place under the same idempotency key is rejected.
+    expect((await post('', { ...localComment, body: 'Revised text' }, firstKey)).statusCode).toBe(
+      409,
+    );
+
+    // Revising requires a fresh proposal with a new idempotency key and digest.
+    const revisedResponse = await post('', { ...localComment, body: 'Revised text' }, secondKey);
+    expect(revisedResponse.statusCode, revisedResponse.body).toBe(202);
+    const revised = revisedResponse.json();
+    expect(revised.id).not.toBe(original.id);
+    expect(revised.digest).not.toBe(original.digest);
+    expect(revised.state).toBe('pending');
+
+    // Approving the revised proposal with the old digest fails and leaves it pending.
+    expect(
+      (await post('/' + revised.id + '/decision', { decision: 'approve', digest: original.digest }))
+        .statusCode,
+    ).toBe(409);
+    expect((await sql`SELECT state FROM platform_actions WHERE id=${revised.id}`)[0]?.state).toBe(
+      'pending',
+    );
+
+    // Rejecting the original leaves the revised proposal independently pending.
+    expect(
+      (await post('/' + original.id + '/decision', { decision: 'reject', digest: original.digest }))
+        .statusCode,
+    ).toBe(200);
+    expect((await sql`SELECT state FROM platform_actions WHERE id=${revised.id}`)[0]?.state).toBe(
+      'pending',
+    );
+
+    // Approving the revised proposal dispatches only the exact revised text.
+    const posted: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (url.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
+      if (url.endsWith('/docs'))
+        return Response.json({
+          id: 1,
+          archived: false,
+          disabled: false,
+          has_issues: true,
+          full_name: 'acme/docs',
+          description: null,
+        });
+      if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'docs' });
+      if (url.endsWith('/comments')) {
+        posted.push(JSON.parse(String(init.body)).body);
+        return Response.json({
+          id: 99,
+          issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
+          performed_via_github_app: { id: 123 },
+          body: posted.at(-1),
+        });
+      }
+      return Response.json([]);
+    });
+    expect(
+      (await post('/' + revised.id + '/decision', { decision: 'approve', digest: revised.digest }))
+        .statusCode,
+    ).toBe(200);
+    await runAction(sql);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toContain('Revised text');
+    expect(posted[0]).not.toContain('Original text');
+
+    // Direct tampering with a stored approved body or digest is rejected by the DB trigger.
+    const tampered = (
+      await post('', { ...localComment, body: 'Approved text' }, randomUUID())
+    ).json();
+    expect(
+      (
+        await post('/' + tampered.id + '/decision', {
+          decision: 'approve',
+          digest: tampered.digest,
+        })
+      ).statusCode,
+    ).toBe(200);
+    await expect(
+      sql`UPDATE platform_actions SET body='Tampered text' WHERE id=${tampered.id}`,
+    ).rejects.toThrow(/Immutable action proposal/);
+    await expect(
+      sql`UPDATE platform_actions SET digest=${'0'.repeat(64)} WHERE id=${tampered.id}`,
+    ).rejects.toThrow(/Immutable action proposal/);
+    await sql`UPDATE platform_actions SET state='cancelled' WHERE id=${tampered.id}`;
+    expect(posted).toHaveLength(1);
   });
 });

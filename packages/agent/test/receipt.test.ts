@@ -12,6 +12,8 @@ import {
 } from 'viem';
 import { GUARD_CONTROLLER_FUNCTION_SELECTORS } from '@bloxchain/sdk';
 import {
+  chainPrivacy,
+  newChainOpening,
   buildMetaTxTypedData,
   receiptRequestHash,
   RECEIPT_SELECTOR,
@@ -48,9 +50,11 @@ function fixture() {
     },
     summarize('a'.repeat(40), '# Research\n\nA bounded repository research result.'),
   );
+  const opening = newChainOpening();
+  const binding = chainPrivacy(id, opening);
   const params = encodeAbiParameters(
     [{ type: 'bytes32' }, { type: 'bytes32' }],
-    [receiptRequestHash(id), taskDigest(proof) as Hex],
+    [receiptRequestHash(binding.accountId), binding.resultCommitment(taskDigest(proof))],
   );
   const meta: MetaTransaction = {
     txRecord: {
@@ -100,6 +104,7 @@ function fixture() {
       receiptJson({
         operation: 'sign-receipt',
         request_id: id,
+        chain_opening: opening,
         nonce: randomUUID(),
         expires_at: now + 30000,
         account,
@@ -138,6 +143,7 @@ describe('runtime receipt authority', () => {
     'deadline',
     'payment',
     'proof',
+    'opening',
     'data',
     'hash',
     'action',
@@ -178,6 +184,9 @@ describe('runtime receipt authority', () => {
         break;
       case 'payment':
         raw.meta.txRecord.payment.nativeTokenAmount = '1';
+        break;
+      case 'opening':
+        raw.chain_opening = newChainOpening();
         break;
       case 'proof':
         raw.proof.summary.heading = 'Fabricated';

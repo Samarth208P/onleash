@@ -31,21 +31,19 @@ import { basicFactoryAbi } from '@bloxchain/sdk/abi/BasicFactory';
 import { basicAccountAbi } from '@bloxchain/sdk/abi/BasicAccount';
 import {
   encodeFunctionData,
-  getAddress,
   getContract,
   parseAbi,
   isAddressEqual,
   keccak256,
   toFunctionSelector,
   toHex,
-  zeroAddress,
   type Abi,
   type Address,
   type Hex,
   type PublicClient,
 } from 'viem';
 import { sepolia } from 'viem/chains';
-import type { CheckOutcome } from '@leash/shared';
+import { distinctAddresses, type CheckOutcome } from '@leash/shared';
 import {
   confirmIntent,
   SEPOLIA_CHAIN_ID,
@@ -71,16 +69,16 @@ export function receiptRequestHash(requestId: string): Hex {
 }
 
 function validatePolicy(policy: AccountPolicy) {
-  for (const address of Object.values(policy))
-    if (getAddress(address) === zeroAddress) throw new Error('Zero address forbidden');
   if (
-    new Set(
-      [policy.operator, policy.executor, policy.broadcaster, policy.recovery].map((a) =>
-        a.toLowerCase(),
-      ),
-    ).size !== 4
+    !distinctAddresses([
+      policy.operator,
+      policy.executor,
+      policy.broadcaster,
+      policy.recovery,
+      policy.receipt,
+    ])
   )
-    throw new Error('Operator, executor, broadcaster and recovery must be separate');
+    throw new Error('Account authorities and receipt must be valid and separate');
 }
 
 export function accountPolicyDigest(requestId: string, policy: AccountPolicy): Hex {
@@ -473,11 +471,14 @@ export async function readAccountPolicy(
   account: Address,
   expected: AccountPolicy,
   requestId: string,
+  atBlock?: bigint,
 ): Promise<CheckOutcome> {
   const observed_at = new Date().toISOString();
   try {
     validatePolicy(expected);
-    const block = await client.getBlock({ blockTag: 'latest' });
+    const block = await client.getBlock(
+      atBlock === undefined ? { blockTag: 'latest' } : { blockNumber: atBlock },
+    );
     const at = { blockNumber: block.number, account: expected.operator };
     const { read } = getContract({ address: account, abi: accountViews, client });
     const [

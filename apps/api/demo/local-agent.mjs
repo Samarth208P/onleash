@@ -205,8 +205,8 @@ export async function startLocalAgent(requestId) {
             Buffer.from(signature, 'base64url'),
           ),
         );
-        assert.equal(signed.report.name, 'leash');
-        assert.equal(signed.report.title, 'Leash');
+        assert.equal(signed.report.name, 'onleash');
+        assert.equal(signed.report.title, 'onleash');
         assert.deepEqual(signed.report.commands, ['build', 'test']);
         return { report: signed.report, digest: keccak256(toHex(JSON.stringify(signed.report))) };
       },

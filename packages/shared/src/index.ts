@@ -1,3 +1,4 @@
+import { EthereumValidator } from 'validator0x/ethereum';
 import { z } from 'zod';
 
 export const checkNames = [
@@ -16,7 +17,24 @@ export const checkNames = [
 export const checkNameSchema = z.enum(checkNames);
 export type CheckName = z.infer<typeof checkNameSchema>;
 export const dateTimeSchema = z.string().datetime({ offset: true });
-export const addressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
+const ethereum = new EthereumValidator();
+export const addressSchema = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{40}$/)
+  .refine(
+    (value) => ethereum.validate(value, { allowBurnAddress: false }).valid,
+    'Invalid Ethereum address or checksum',
+  );
+/** Validate checksums before comparing addresses case-insensitively. */
+export function distinctAddresses(values: readonly (string | undefined)[]): boolean {
+  const seen = new Set<string>();
+  for (const value of values) {
+    if (!value || !addressSchema.safeParse(value).success || seen.has(value.toLowerCase()))
+      return false;
+    seen.add(value.toLowerCase());
+  }
+  return true;
+}
 export const httpsUrlSchema = z
   .string()
   .max(2048)
@@ -182,6 +200,7 @@ export interface RequestView {
   failed_steps: string[];
 }
 export interface ResultPayload extends RequestView {
+  chain_opening?: string;
   version: '1';
   run_id: string;
   issued_at: string;
@@ -205,6 +224,10 @@ export interface DeliveryPayload {
 }
 export const resultPayloadSchema = z
   .object({
+    chain_opening: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     version: z.literal('1'),
     request_id: z.string().uuid(),
     organization_id: z.string().uuid(),

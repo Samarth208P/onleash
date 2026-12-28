@@ -16,6 +16,7 @@ Use `/platform` for owner onboarding and `/platform/organizations` for workspace
 | web | `/demo` | Example experience with an exit to the real workspace. |
 | web | `/guide` | Qualification guide links to the qualification dashboard. |
 | web | `/evidence` | Historical evidence links to external records and the qualification dashboard. |
+| web | `/evidence/status` | Cached read-only Sepolia deployment status snapshot for the evidence page. |
 | web | `/dashboard` | Legacy qualification requests. Opens a request or starts a new one. |
 | web | `/dashboard/new` | Creates a qualification request and links to its details. |
 | web | `/dashboard/requests/[id]` | Request detail and report entry. |

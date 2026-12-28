@@ -6,11 +6,9 @@ import {
   readResearchReceipt,
 } from '@leash/identity';
 import { z } from 'zod';
+import { addressSchema } from '@leash/shared';
 
-const address = z
-  .string()
-  .regex(/^0x[0-9a-fA-F]{40}$/)
-  .transform((s) => s as `0x${string}`);
+const address = addressSchema.transform((s) => s as `0x${string}`);
 const digest = z
   .string()
   .regex(/^0x[0-9a-fA-F]{64}$/)
@@ -21,6 +19,8 @@ export async function discover(name: string, requestId: string, expectedResultHa
   if (typeof name !== 'string' || !name.trim() || name.length > 255)
     return { ok: false as const, error: 'Enter a direct subname of onleash.eth.' };
   const wantsReceipt = Boolean(requestId || expectedResultHash);
+  if (wantsReceipt && name.trim().toLowerCase().startsWith('proof-'))
+    return { ok: false as const, error: 'Use the signed report to verify a private receipt.' };
   const input = receiptInput.safeParse({ requestId, expectedResultHash });
   if (wantsReceipt && !input.success)
     return {
@@ -32,7 +32,8 @@ export async function discover(name: string, requestId: string, expectedResultHa
     return { ok: false as const, error: 'Sepolia discovery is not configured on this portal.' };
   try {
     const client = createIdentityClient(rpc);
-    const { identity, outcome } = await resolveOnleashIdentity(client, name.trim());
+    const block = await client.getBlock({ blockTag: 'latest' });
+    const { identity, outcome } = await resolveOnleashIdentity(client, name.trim(), block.number);
     if (!identity)
       return {
         ok: false as const,
@@ -71,14 +72,20 @@ export async function discover(name: string, requestId: string, expectedResultHa
           receipt: receipt.data,
         },
         input.data.requestId,
+        block.number,
       ),
-      readResearchReceipt({
-        client,
-        account: address.parse(account.address),
-        receipt: receipt.data,
-        ...input.data,
-      }),
+      readResearchReceipt(
+        {
+          client,
+          account: address.parse(account.address),
+          receipt: receipt.data,
+          ...input.data,
+        },
+        block.number,
+      ),
     ]);
+    if (!block.hash || (await client.getBlock({ blockNumber: block.number })).hash !== block.hash)
+      throw Error('Sepolia snapshot changed');
     return {
       ok: true as const,
       result: { ...result, policy: policy.result, receipt: observation.result },

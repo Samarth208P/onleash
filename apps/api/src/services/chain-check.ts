@@ -3,12 +3,14 @@ import {
   readAccountPolicy,
   verifyIdentity,
   verifyOnleashDiscovery,
+  verifyOnleashParent,
 } from '@leash/identity';
 import type { Address } from 'viem';
 import { unavailable, type Adapters } from '../adapters.js';
 import type { Database } from '../database.js';
 import { ApiError } from '../errors.js';
 import { loadChainPlan, type ChainPlanConfig } from './chain-plan.js';
+import { readChainBinding } from './chain-privacy.js';
 import { approvedForObservation } from './approvals.js';
 
 export type ChainAdapterConfig = Omit<ChainPlanConfig, 'PUBLIC_API_URL'> & {
@@ -26,7 +28,15 @@ export function createChainCheck(config: ChainAdapterConfig, sql?: Database): Ad
       return unavailable('check_adapter_not_configured');
     if (!agent) return unavailable('agent_unavailable');
     if (name === 'ens_resolution') {
-      const result = await verifyOnleashDiscovery(client, agent);
+      const binding =
+        sql && agent.ens?.startsWith('proof-')
+          ? await readChainBinding(sql, context.requestId, context.organizationId)
+          : undefined;
+      const result = await verifyOnleashDiscovery(
+        client,
+        agent,
+        binding && { requestId: context.requestId, opening: binding.opening },
+      );
       signal.throwIfAborted();
       return result;
     }
@@ -54,6 +64,10 @@ export function createChainCheck(config: ChainAdapterConfig, sql?: Database): Ad
           detail: { reason: 'approved_name_mismatch' },
         };
       }
+      if (plan.purpose === 'publication') {
+        const parent = await verifyOnleashParent(client);
+        if (parent.result !== 'verified') return parent;
+      }
       const result =
         plan.purpose === 'publication'
           ? (
@@ -62,13 +76,14 @@ export function createChainCheck(config: ChainAdapterConfig, sql?: Database): Ad
                 agent,
                 config: plan.identityConfig,
                 expectedUri: plan.publication.uri,
+                commitment: plan.publication.metadata.commitment,
               })
             ).ens_binding
           : await readAccountPolicy(
               client,
               plan.agent.governed_account!.address as Address,
               plan.policy,
-              context.requestId,
+              plan.binding.accountId,
             );
       signal.throwIfAborted();
       return result;

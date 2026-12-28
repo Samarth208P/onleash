@@ -254,6 +254,15 @@ test('wrong key role, extra key and parent-address manifests cannot enable the b
   );
   assert.throws(() => validateWalletManifest({ ...m, chain_id: 1 }));
   assert.throws(() =>
+    validateWalletManifest({ ...m, governed_account: operator.address.toLowerCase() }),
+  );
+  assert.throws(() =>
+    validateWalletManifest({
+      ...m,
+      governed_account: '0xaC49EeFEa07120894BC8A5f42472183245f1305e',
+    }),
+  );
+  assert.throws(() =>
     validateWalletManifest({ ...m, expires_at: new Date(Date.now() - 1).toISOString() }),
   );
 });

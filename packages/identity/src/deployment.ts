@@ -6,14 +6,21 @@ export const ONLEASH_SEPOLIA = {
   parentName: 'onleash.eth',
   identityRegistry: '0x8004A818BFB912233c491871b3d84c89A494BD9e',
   owner: '0x2f35EBB0142Bf8195D599a46257D1dC9C6d49434',
-  ethRegistry: '0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4',
-  parentRegistry: '0xeCfD0d9b0387c46a08f98E8e15F7372A07DE7Eaa',
-  resolver: '0xAC49EeFEa07120894BC8A5f42472183245f1305e',
+  rootRegistry: '0x256e2630f8d137066320be9c5cd8fa9766e428f0',
+  ethRegistry: '0x8883ad83d864b980e4e59616064435a3e4e13da0',
+  parentRegistry: '0x570A035452c203302396aD281E5a0b6415De33eD',
+  resolver: '0x2E49db4A96cdb5fb579AcFDb8B7c070FfcaB1e2d',
   universalResolver: '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe',
-  factory: '0xda70306c98e97ece36f997a21368e53298572991',
-  proxyLogic: '0xC41576B4B809B99CF0fF2e5B41b4F147cd9b6BDd',
-  resolverImplementation: '0x115eb53f0c60696633855f90b138178fb40b2b2c',
-  registryImplementation: '0x0822d199699f0a9d378617817a1439663234a126',
-  parentExpiry: 1954075080n,
-  registrationTransaction: '0xfa8a8dc4b1db2dcb9edc7c1b5c6174fa4c89847514d47af1575bb1eb27dd31cf',
+  factory: '0x85dd30ad2f0ab38a1e30512ca086f2b64c37ec2e',
+  proxyLogic: '0x9F055d8fAec47A2255EEB6fEF42DaC3ee834aFB6',
+  resolverImplementation: '0x2d686e0a740e7bae291e2ebb342f0222a1ccfe9c',
+  registryImplementation: '0xfbf40d9eb1938c88609144c0307343a0ff42d1f1',
+  parentExpiry: 1956117432n,
+  registrationTransaction: '0x21b91142926b0faed06fac4a91151133b2869d10d6878f6b42347c80fff45faa',
+} as const;
+
+/** Retired route. Read only for diagnostics if the Universal Resolver rolls back. */
+export const RETIRED_SEPOLIA_ENS = {
+  rootRegistry: '0xb458d6a3a77919449d03e7a6903c26827c1ec43f',
+  ethRegistry: '0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4',
 } as const;

@@ -205,6 +205,7 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
       LEASH_ENS_ISSUER_ADDRESS: address(),
       LEASH_ENS_WRITER_ADDRESS: address(),
       LEASH_RECEIPT_ADDRESS: address(),
+      LEASH_RECEIPT_ORGANIZER: address(),
     };
     await app.close();
     app = buildApp({
@@ -238,10 +239,34 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
     adapters.verifyConsent = createAdapters({}, { sql }).verifyConsent!;
     await consent(created, operator);
     expect((await post('publication', 'preview', { intentDigest: '0x01' })).statusCode).toBe(400);
+    const original = { ...chainConfig };
+    for (const collision of [
+      { LEASH_ENS_WRITER_ADDRESS: original.LEASH_ENS_ISSUER_ADDRESS.toLowerCase() },
+      { LEASH_RECEIPT_ORGANIZER: governed_account.recovery },
+      { LEASH_RECEIPT_ADDRESS: governed_account.address },
+      { LEASH_ENS_ISSUER_ADDRESS: operator.address },
+    ]) {
+      Object.assign(chainConfig, collision);
+      for (const purpose of ['publication', 'account_policy'])
+        expect((await post(purpose, 'preview')).statusCode).toBe(409);
+      Object.assign(chainConfig, original);
+    }
     const issued = await post('publication', 'preview');
     expect(issued.statusCode, issued.body).toBe(200);
     const publish = issued.json();
-    expect(publish.preview.metadata.services[0].endpoint).toBe('https://agent.example');
+    expect(publish.preview.metadata.name).toMatch(/^proof-[a-f0-9]{32}\.onleash\.eth$/);
+    expect(publish.preview.metadata.services).toEqual([
+      { name: 'ENS', endpoint: publish.preview.metadata.name },
+    ]);
+    for (const privateValue of [
+      'https://agent.example',
+      created.request_id,
+      created.request_id.replaceAll('-', ''),
+      governed_account.executor,
+      governed_account.recovery,
+    ])
+      expect(JSON.stringify(publish.preview.metadata)).not.toContain(privateValue);
+    expect((await post('publication', 'preview')).json().preview).toEqual(publish.preview);
     expect(publish.typed_data.message.requestId).toBe(created.request_id);
     expect(publish.accepted).toBe(false);
     const policy = (await post('account_policy', 'preview')).json();

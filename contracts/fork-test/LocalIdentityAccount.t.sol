@@ -20,6 +20,8 @@ interface ProxyFactory {
 }
 
 interface LocalRegistrar {
+    function ETH_REGISTRY() external view returns (address);
+    function isAvailable(string calldata) external view returns (bool);
     function makeCommitment(string calldata, address, bytes32, address, address, uint64, bytes32)
         external
         view
@@ -35,6 +37,7 @@ interface TestToken {
 }
 
 interface NameRegistry {
+    function getSubregistry(string calldata) external view returns (address);
     function register(string calldata, address, address, address, uint256, uint64) external returns (uint256);
     function getOwner(uint256) external view returns (address);
 }
@@ -44,6 +47,7 @@ interface Resolver {
 }
 
 interface Universal {
+    function ROOT_REGISTRY() external view returns (address);
     function resolve(bytes calldata, bytes calldata) external view returns (bytes memory, address);
 }
 
@@ -59,24 +63,23 @@ contract LocalIdentityAccount is BloxchainPolicyFixture {
     event log_named_address(string key, address value);
     event log_named_uint(string key, uint256 value);
     using Strings for uint256;
-    using Strings for address;
 
     struct Grant {
         address account;
         uint256 roleBitmap;
     }
-    ProxyFactory constant proxies = ProxyFactory(address(bytes20(hex"da70306c98e97ece36f997a21368e53298572991")));
-    address constant registryImpl = address(bytes20(hex"0822d199699f0a9d378617817a1439663234a126"));
-    address constant resolverImpl = address(bytes20(hex"115eb53f0c60696633855f90b138178fb40b2b2c"));
-    LocalRegistrar constant registrar = LocalRegistrar(address(bytes20(hex"f633e7fc17e2bbe0d0965d18ec1821dcb754a3d3")));
-    TestToken constant token = TestToken(address(bytes20(hex"240b0316df57887dbbe58b586508b19e633a14aa")));
+    // ENS Sepolia deployment 7afb2f0. This test never updates the application's trusted parent.
+    ProxyFactory constant proxies = ProxyFactory(address(bytes20(hex"85dd30ad2f0ab38a1e30512ca086f2b64c37ec2e")));
+    address constant registryImpl = address(bytes20(hex"fbf40d9eb1938c88609144c0307343a0ff42d1f1"));
+    address constant resolverImpl = address(bytes20(hex"2d686e0a740e7bae291e2ebb342f0222a1ccfe9c"));
+    LocalRegistrar constant registrar = LocalRegistrar(address(bytes20(hex"cb652d346b20cddeccae9083bcf4b3a0a7999e4c")));
+    TestToken constant token = TestToken(address(bytes20(hex"f1ec463d35890e30a0cc58250db3d10da59966d6")));
     IdentityRegistry constant identities =
         IdentityRegistry(address(bytes20(hex"8004a818bfb912233c491871b3d84c89a494bd9e")));
     Universal constant universal = Universal(address(bytes20(hex"eeeeeeee14d718c2b47d9923deab1335e144eeee")));
     string constant PARENT = "leash-local-fixture";
     string label;
     string name;
-    string endpoint;
 
     function createFactory() internal pure override returns (BasicFactory) {
         return BasicFactory(address(bytes20(hex"d0b7fb73518a6f02a06213c909ecb9f410c48da8")));
@@ -94,8 +97,7 @@ contract LocalIdentityAccount is BloxchainPolicyFixture {
         RESULT = local.envOr("LEASH_LOCAL_RESULT", RESULT);
         BROADCASTER = local.envOr("LEASH_LOCAL_BROADCASTER", BROADCASTER);
         RECOVERY = local.envOr("LEASH_LOCAL_RECOVERY", RECOVERY);
-        endpoint = local.envOr("LEASH_LOCAL_ENDPOINT", string("https://example.invalid/local-fixture"));
-        label = local.envOr("LEASH_LOCAL_LABEL", string("agent"));
+        label = local.envOr("LEASH_LOCAL_LABEL", string("proof-00000000000040008000000000000001"));
         require(bytes(label).length > 0 && bytes(label).length <= 63, "invalid local label");
         name = string.concat(label, ".", PARENT, ".eth");
         super.setUp();
@@ -106,6 +108,9 @@ contract LocalIdentityAccount is BloxchainPolicyFixture {
         require(
             block.chainid == 11155111 && (previewOnly || factory.isClone(address(account))), "local simulation only"
         );
+        address ethRegistry = NameRegistry(universal.ROOT_REGISTRY()).getSubregistry("eth");
+        require(ethRegistry == registrar.ETH_REGISTRY(), "canonical registry changed");
+        require(registrar.isAvailable(PARENT), "fixture parent unavailable");
         address issuer = vm.addr(uint256(keccak256("leash fork test issuer v1")));
         address writer = vm.addr(uint256(keccak256("leash fork test writer v1")));
         Grant[] memory grants = new Grant[](1);
@@ -135,10 +140,14 @@ contract LocalIdentityAccount is BloxchainPolicyFixture {
         token.mint(address(this), 1000e6);
         token.approve(address(registrar), 1000e6);
         registrar.register(PARENT, issuer, secret, childRegistry, resolver, duration, address(token), bytes32(0));
+        require(NameRegistry(ethRegistry).getOwner(uint256(keccak256(bytes(PARENT)))) == issuer, "wrong parent owner");
+        require(NameRegistry(ethRegistry).getSubregistry(PARENT) == childRegistry, "wrong parent route");
         vm.prank(issuer);
         NameRegistry(childRegistry).register(label, owner, address(0), resolver, 0, uint64(block.timestamp + 1 days));
         require(NameRegistry(childRegistry).getOwner(uint256(keccak256(bytes(label)))) == owner, "wrong child owner");
 
+        string memory agentCommitment = DemoVm(address(vm))
+            .envOr("ONLEASH_LOCAL_COMMITMENT", uint256(keccak256("local fixture commitment")).toHexString(32));
         string memory uri = string.concat(
             "data:application/json;base64,",
             Base64.encode(
@@ -146,16 +155,16 @@ contract LocalIdentityAccount is BloxchainPolicyFixture {
                     string.concat(
                         '{"type":"https://eips.ethereum.org/EIPS/eip-8004#registration-v1","name":"',
                         name,
-                        '","description":"Local fork fixture","services":[{"name":"ENS","endpoint":"',
+                        '","description":"Onleash agent","services":[{"name":"ENS","endpoint":"',
                         name,
-                        '"}],"governed_account":"',
-                        address(account).toHexString(),
+                        '"}],"active":true,"x402Support":false,"commitment":"',
+                        agentCommitment,
                         '"}'
                     )
                 )
             )
         );
-        uri = DemoVm(address(vm)).envOr("LEASH_LOCAL_URI", uri);
+        require(_same(uri, DemoVm(address(vm)).envOr("LEASH_LOCAL_URI", uri)), "unexpected public metadata");
         vm.prank(owner);
         agentId = identities.register(uri);
         require(identities.ownerOf(agentId) == owner && _same(identities.tokenURI(agentId), uri), "identity readback");
@@ -172,15 +181,12 @@ contract LocalIdentityAccount is BloxchainPolicyFixture {
             name,
             '","registry":"eip155:11155111:0x8004A818BFB912233c491871b3d84c89A494BD9e","agent_id":"',
             agentId.toString(),
-            '","governed_account":',
-            DemoVm(address(vm))
-                .envOr("LEASH_LOCAL_ACCOUNT_JSON", string.concat('{"address":"', address(account).toHexString(), '"}')),
-            "}"
+            '","commitment":"',
+            agentCommitment,
+            '"}'
         );
         vm.prank(writer);
         Resolver(resolver).setText(dns, "agent-context", context);
-        vm.prank(writer);
-        Resolver(resolver).setText(dns, "agent-endpoint[a2a]", endpoint);
         bytes32 node = keccak256(
             abi.encode(
                 keccak256(abi.encode(keccak256(abi.encode(bytes32(0), keccak256("eth"))), keccak256(bytes(PARENT)))),
@@ -189,13 +195,12 @@ contract LocalIdentityAccount is BloxchainPolicyFixture {
         );
         require(_same(_text(dns, node, key), "1"), "registration binding");
         require(_same(_text(dns, node, "agent-context"), context), "account discovery");
-        require(_same(_text(dns, node, "agent-endpoint[a2a]"), endpoint), "endpoint readback");
+        require(bytes(_text(dns, node, "agent-endpoint[a2a]")).length == 0, "private endpoint exposed");
         testRestrictedExecutorSubmitsThroughAccount();
         testBloxchainRejectsDisallowedTarget();
         emit log_named_string(
             "Local context hash", uint256(keccak256(bytes(_text(dns, node, "agent-context")))).toHexString(32)
         );
-        emit log_named_string("Local endpoint", _text(dns, node, "agent-endpoint[a2a]"));
         emit log_named_string("Local name", name);
         emit log_named_uint("Local ERC-8004 agent ID", agentId);
         emit log_named_string("Local URI hash", uint256(keccak256(bytes(identities.tokenURI(agentId)))).toHexString(32));

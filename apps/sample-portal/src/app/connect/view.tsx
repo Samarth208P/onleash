@@ -113,7 +113,7 @@ export function ConnectDemo({
               <button onClick={() => connect(true)}>Connect and run research</button>
             </>
           )}
-          <button onClick={() => connect()}>Connect with Leash</button>
+          <button onClick={() => connect()}>Connect with onleash</button>
           {connected && (
             <>
               <p>
@@ -197,7 +197,7 @@ export function ConnectDemo({
                   setJobId('');
                   setJobError('');
                   setMessage(
-                    'Local credential removed. Revoke the connection in Leash to stop all access.',
+                    'Local credential removed. Revoke the connection in onleash to stop all access.',
                   );
                   router.refresh();
                 }}

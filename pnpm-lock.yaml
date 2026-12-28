@@ -15,6 +15,7 @@ overrides:
   decode-uri-component@<0.5.1: 0.5.1
   css-what@<8.1.0: 8.1.0
   zod@<4.6.6: 4.6.7
+  es-toolkit@<1.53.1: 1.53.1
   use-sync-external-store: 1.7.0
 
 patchedDependencies:
@@ -148,6 +149,9 @@ importers:
       '@leash/github':
         specifier: workspace:*
         version: link:../../packages/github
+      '@leash/identity':
+        specifier: workspace:*
+        version: link:../../packages/identity
       '@leash/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -281,6 +285,9 @@ importers:
 
   packages/shared:
     dependencies:
+      validator0x:
+        specifier: 0.4.1
+        version: 0.4.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -4069,6 +4076,10 @@ packages:
   uuid@11.1.1:
     resolution: {integrity: sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ==}
     hasBin: true
+
+  validator0x@0.4.1:
+    resolution: {integrity: sha512-IYBa81S+tYxIARurW2F9QJFpRi9KC3CXIVKVn0273lY6e7lHB+26jK1tRpTRYNWZ7lMUtMc1gL0IllXhYDmiVw==}
+    engines: {node: '>=22'}
 
   valtio@2.1.7:
     resolution: {integrity: sha512-DwJhCDpujuQuKdJ2H84VbTjEJJteaSmqsuUltsfbfdbotVfNeTE4K/qc/Wi57I9x8/2ed4JNdjEna7O6PfavRg==}
@@ -8971,6 +8982,8 @@ snapshots:
       which-typed-array: 1.1.24
 
   uuid@11.1.1: {}
+
+  validator0x@0.4.1: {}
 
   valtio@2.1.7(@types/react@19.3.3)(react@19.3.1):
     dependencies:

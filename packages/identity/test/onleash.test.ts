@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PublicClient } from 'viem';
+import { chainPrivacy, newChainOpening, publicRegistration } from '../src/privacy.js';
+import { onleashRequestResolver } from '../src/resolver.js';
+import { zeroAddress, type PublicClient } from 'viem';
+import { RETIRED_SEPOLIA_ENS as retired } from '../src/deployment.js';
 import {
   ONLEASH_SEPOLIA as config,
   onleashIdentityConfig,
@@ -15,13 +18,20 @@ function fixture(
     outage?: boolean;
     differentOwner?: boolean;
     replacedChildResolver?: boolean;
+    root?: string;
+    eth?: string;
+    emptyParent?: boolean;
+    routedResolver?: string;
   } = {},
 ) {
   const client = {
     ccipRead: false,
     getChainId: vi.fn(async () => 11155111),
     getBlockNumber: vi.fn(async () => 42n),
-    getBlock: vi.fn(async () => ({ timestamp: 1900000000n })),
+    getBlock: vi.fn(async () => ({
+      timestamp: BigInt(Math.floor(Date.now() / 1000)),
+      hash: '0x' + 'a'.repeat(64),
+    })),
     getEnsAddress: vi.fn(async () => config.owner),
     getEnsText: vi.fn(async ({ key }: { key: string }): Promise<string | null> => {
       if (key === 'agent-endpoint[a2a]') return agent.endpoint;
@@ -45,12 +55,18 @@ function fixture(
         if (options.outage) throw new Error('RPC secret must not escape');
         if (functionName === 'tokenURI') return tokenUri();
         if (functionName === 'isENSv2') return true;
+        if (functionName === 'ROOT_REGISTRY') return options.root ?? config.rootRegistry;
+        if (functionName === 'getSubregistry' && args[0] === 'eth')
+          return options.eth ?? config.ethRegistry;
+        if (functionName === 'findResolver')
+          return [options.routedResolver ?? config.resolver, '0x', 0n];
+        if (address === retired.ethRegistry && options.emptyParent)
+          return functionName === 'getExpiry' ? 0n : zeroAddress;
         if (functionName === 'getOwner')
-          return address === config.ethRegistry ? config.owner : config.factory;
+          return address === config.parentRegistry ? config.factory : config.owner;
         if (functionName === 'ownerOf')
           return options.differentOwner ? config.owner : config.factory;
-        if (functionName === 'getExpiry')
-          return options.expired ? 1800000000n : config.parentExpiry;
+        if (functionName === 'getExpiry') return options.expired ? 1n : config.parentExpiry;
         if (functionName === 'getResolver')
           return options.replacedChildResolver && address === config.parentRegistry
             ? config.factory
@@ -95,14 +111,112 @@ function tokenUri(overrides = {}) {
   return 'data:application/json;base64,' + Buffer.from(JSON.stringify(document)).toString('base64');
 }
 describe('live onleash configuration and discovery boundary', () => {
+  it('verifies the private binding without serving endpoint or roles in discovery', async () => {
+    const requestId = '12345678-1234-4234-8234-123456789abc',
+      opening = newChainOpening();
+    const privacy = chainPrivacy(requestId, opening);
+    const name = privacy.label + '.onleash.eth',
+      resolver = onleashRequestResolver(privacy.identityId).address;
+    const privateAgent = { ...agent, ens: name },
+      commitment = privacy.agentCommitment(privateAgent);
+    const c = fixture(),
+      client = c as unknown as PublicClient;
+    const read = c.readContract.getMockImplementation()!;
+    c.readContract.mockImplementation(async (arg) => {
+      if (arg.functionName === 'getResolver' && arg.address === config.parentRegistry)
+        return resolver;
+      if (arg.functionName === 'verifyContract' && arg.args[0] === resolver)
+        return config.resolverImplementation;
+      if (arg.functionName === 'tokenURI') return tokenUri(publicRegistration(name, commitment));
+      return read(arg);
+    });
+    c.getEnsText.mockImplementation(async ({ key }) =>
+      key === 'agent-context'
+        ? JSON.stringify({
+            name,
+            registry: 'eip155:11155111:' + agent.registry.address,
+            agent_id: '1',
+            commitment,
+          })
+        : key === 'agent-endpoint[a2a]'
+          ? null
+          : '1',
+    );
+    const found = await resolveOnleashIdentity(client, name);
+    expect(found.identity).toEqual({
+      name,
+      registry: agent.registry,
+      owner: config.factory,
+      commitment,
+    });
+    expect(
+      (await verifyOnleashDiscovery(client, privateAgent, { requestId, opening })).result,
+    ).toBe('verified');
+    for (const binding of [undefined, { requestId, opening: newChainOpening() }])
+      expect((await verifyOnleashDiscovery(client, privateAgent, binding)).result).toBe('failed');
+    expect(
+      (
+        await verifyOnleashDiscovery(
+          client,
+          { ...privateAgent, endpoint: 'https://other.example' },
+          { requestId, opening },
+        )
+      ).result,
+    ).toBe('failed');
+    const text = c.getEnsText.getMockImplementation()!;
+    c.getEnsText.mockImplementation(async (arg) =>
+      arg.key === 'agent-endpoint[a2a]' ? agent.endpoint : text(arg),
+    );
+    expect((await resolveOnleashIdentity(client, name)).identity).toBeUndefined();
+  });
   it('reads ownership, routing, expiry and provenance at one block', async () => {
     const client = fixture();
     expect((await verifyOnleashParent(client as unknown as PublicClient)).result).toBe('verified');
     for (const [call] of client.readContract.mock.calls)
       expect(call).toHaveProperty('blockNumber', 42n);
   });
-  it('fails on expired parents or replaced child registries', async () => {
-    for (const options of [{ expired: true }, { changedPointer: true }])
+  it('blocks a rollback to the retired route even with matching records before child lookup', async () => {
+    for (const emptyParent of [true, false]) {
+      const c = fixture({ root: retired.rootRegistry, eth: retired.ethRegistry, emptyParent });
+      const client = c as unknown as PublicClient;
+      const reason = emptyParent
+        ? 'ens_registry_changed_parent_unregistered'
+        : 'ens_registry_changed_review_required';
+      expect(await verifyOnleashParent(client)).toMatchObject({
+        result: 'failed',
+        detail: { reason },
+      });
+      expect((await resolveOnleashIdentity(client, agent.ens)).outcome.detail).toEqual({ reason });
+      expect(c.getEnsText).not.toHaveBeenCalled();
+      expect(c.getEnsAddress).not.toHaveBeenCalled();
+      for (const [call] of c.readContract.mock.calls) {
+        expect(call.address).not.toBe(config.parentRegistry);
+        expect(call.args ?? []).not.toContain('atlas');
+      }
+    }
+  });
+  it('never follows an unrecognized root or .eth registry', async () => {
+    for (const options of [{ root: config.factory }, { eth: config.factory }]) {
+      const c = fixture(options);
+      expect((await verifyOnleashParent(c as unknown as PublicClient)).result).toBe('failed');
+      expect(c.readContract.mock.calls.some(([call]) => call.address === config.factory)).toBe(
+        false,
+      );
+    }
+  });
+  it('rejects a stale or replaced block', async () => {
+    for (const timestamp of [1n, BigInt(Math.floor(Date.now() / 1000))]) {
+      const c = fixture();
+      c.getBlock.mockResolvedValueOnce({ timestamp, hash: '0x' + 'b'.repeat(64) });
+      expect((await verifyOnleashParent(c as unknown as PublicClient)).result).toBe('unavailable');
+    }
+  });
+  it('fails on expired parents or replaced registry and resolver routes', async () => {
+    for (const options of [
+      { expired: true },
+      { changedPointer: true },
+      { routedResolver: config.factory },
+    ])
       expect((await verifyOnleashParent(fixture(options) as unknown as PublicClient)).result).toBe(
         'failed',
       );

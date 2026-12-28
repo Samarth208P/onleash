@@ -20,6 +20,7 @@ import {
   officialSepolia,
 } from '../src/governed.js';
 
+const opening = 'ab'.repeat(32);
 const operator = '0x1111111111111111111111111111111111111111';
 const registry = '0x2222222222222222222222222222222222222222';
 const config: IdentityConfig = {
@@ -58,12 +59,21 @@ describe('identity publication and current chain evidence', () => {
         recovery: config.parentRegistry,
       },
     };
-    const original = identityPublication(id, agent, config, 'Public demo');
-    for (const role of ['issuer', 'recordWriter'] as const)
+    const original = identityPublication(id, agent, config, opening);
+    for (const role of ['issuer', 'recordWriter'] as const) {
+      for (const collision of [operator, agent.governed_account.executor])
+        expect(() =>
+          identityPublication(id, agent, { ...config, [role]: collision }, opening),
+        ).toThrow('separate');
       expect(
-        identityPublication(id, agent, { ...config, [role]: operator }, 'Public demo')
-          .approvalDigest,
+        identityPublication(
+          id,
+          agent,
+          { ...config, [role]: '0x8888888888888888888888888888888888888888' },
+          opening,
+        ).approvalDigest,
       ).not.toBe(original.approvalDigest);
+    }
     const { operator: owner, ...roles } = agent.governed_account;
     expect(
       identityPublication(
@@ -73,25 +83,17 @@ describe('identity publication and current chain evidence', () => {
           governed_account: { ...roles, operator: owner },
         },
         config,
-        'Public demo',
+        opening,
       ),
     ).toEqual(original);
     expect(JSON.stringify(original.metadata)).not.toContain('unpublished');
     expect(
-      identityPublication(
-        id,
-        { ...agent, endpoint: 'https://changed.example' },
-        config,
-        'Public demo',
-      ).approvalDigest,
+      identityPublication(id, { ...agent, endpoint: 'https://changed.example' }, config, opening)
+        .approvalDigest,
     ).not.toBe(original.approvalDigest);
     expect(
-      identityPublication(
-        id,
-        agent,
-        { ...config, nameExpiry: config.nameExpiry + 1n },
-        'Public demo',
-      ).approvalDigest,
+      identityPublication(id, agent, { ...config, nameExpiry: config.nameExpiry + 1n }, opening)
+        .approvalDigest,
     ).not.toBe(original.approvalDigest);
     const execute = Object.assign(vi.fn(), { resume: vi.fn() }) as unknown as TransactionExecutor;
     await expect(
@@ -99,7 +101,7 @@ describe('identity publication and current chain evidence', () => {
         requestId: id,
         agent,
         config,
-        description: 'Changed description',
+        opening: 'cc'.repeat(32),
         approvedPublicationDigest: original.approvalDigest,
         client: { ccipRead: false } as PublicClient,
         execute,
@@ -115,7 +117,7 @@ describe('identity publication and current chain evidence', () => {
       endpoint: 'https://agent.example',
       wallets: [],
     };
-    const publication = identityPublication(id, agent, config, 'Demo');
+    const publication = identityPublication(id, agent, config, opening);
     const intents: TransactionIntent[] = [];
     const hash = ('0x' + 'ab'.repeat(32)) as Hex;
     const execute = Object.assign(
@@ -172,16 +174,15 @@ describe('identity publication and current chain evidence', () => {
                 name: publication.name,
                 registry: `eip155:11155111:${registry}`,
                 agent_id: '1',
+                commitment: publication.metadata.commitment,
               })
-            : key === 'agent-endpoint[a2a]'
-              ? agent.endpoint
-              : null,
+            : null,
     } as unknown as PublicClient;
     const result = await registerIdentity({
       requestId: id,
       agent,
       config,
-      description: 'Demo',
+      opening,
       approvedPublicationDigest: publication.approvalDigest,
       client,
       execute,
@@ -193,25 +194,35 @@ describe('identity publication and current chain evidence', () => {
     ).toEqual([
       [operator, registry, 7n],
       [config.issuer, config.parentRegistry, 7n],
-      ...Array.from({ length: 3 }, () => [config.recordWriter, config.resolver, 7n]),
+      ...Array.from({ length: 2 }, () => [config.recordWriter, config.resolver, 7n]),
     ]);
     expect(intents.map(({ sender, to }) => [sender, to])).toEqual([
       [operator, registry],
       [config.issuer, config.parentRegistry],
-      ...Array.from({ length: 3 }, () => [config.recordWriter, config.resolver]),
+      ...Array.from({ length: 2 }, () => [config.recordWriter, config.resolver]),
     ]);
     expect(result.ens_binding.result).toBe('verified');
     expect(result.ens_resolution.result).toBe('verified');
-    expect(vi.mocked(client.simulateContract).mock.calls).toEqual(
-      expect.arrayContaining([
-        [
-          expect.objectContaining({
-            functionName: 'setText',
-            args: [expect.any(String), 'agent-endpoint[a2a]', agent.endpoint],
-          }),
-        ],
-      ]),
-    );
+    const publicData = intents
+      .map((i) => Buffer.from(i.data.slice(2), 'hex').toString('utf8'))
+      .join('');
+    for (const secret of [
+      agent.endpoint,
+      id,
+      id.replaceAll('-', ''),
+      opening,
+      'agent-endpoint[a2a]',
+    ])
+      expect(publicData).not.toContain(secret);
+    expect(JSON.parse(Buffer.from(publication.uri.split(',')[1]!, 'base64').toString())).toEqual({
+      type: 'https://eips.ethereum.org/EIPS/eip-8004#registration-v1',
+      name: publication.name,
+      description: 'Onleash agent',
+      services: [{ name: 'ENS', endpoint: publication.name }],
+      active: true,
+      x402Support: false,
+      commitment: publication.metadata.commitment,
+    });
   });
   it.each([config.issuer, config.recordWriter])(
     'refuses to sign any transaction when preflight fails for %s',
@@ -223,7 +234,7 @@ describe('identity publication and current chain evidence', () => {
         endpoint: 'https://agent.example',
         wallets: [],
       };
-      const publication = identityPublication(requestId, agent, config, 'demo');
+      const publication = identityPublication(requestId, agent, config, opening);
       const execute = Object.assign(vi.fn(), { resume: vi.fn() });
       const client = {
         ccipRead: false,
@@ -241,7 +252,7 @@ describe('identity publication and current chain evidence', () => {
           requestId,
           agent,
           config,
-          description: 'demo',
+          opening,
           approvedPublicationDigest: publication.approvalDigest,
           execute,
           client,

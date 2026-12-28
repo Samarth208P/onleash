@@ -39,8 +39,8 @@ describe('request-specific ENS resolvers', () => {
   });
   it('binds the isolated resolver into the existing publication approval digest', () => {
     const config = onleashIdentityConfig(ONLEASH_SEPOLIA.identityRegistry, 1900000000n, {
-      operator: writer,
-      issuer: writer,
+      operator: '0x3333333333333333333333333333333333333333',
+      issuer: '0x2222222222222222222222222222222222222222',
       recordWriter: writer,
     });
     const isolated = onleashIdentityConfig(config.registry, config.nameExpiry, config, requestId);
@@ -50,8 +50,8 @@ describe('request-specific ENS resolvers', () => {
       endpoint: 'https://runtime.example/agents/' + requestId,
       wallets: [],
     };
-    expect(identityPublication(requestId, agent, config, '').approvalDigest).not.toBe(
-      identityPublication(requestId, agent, isolated, '').approvalDigest,
+    expect(identityPublication(requestId, agent, config, 'ab'.repeat(32)).approvalDigest).not.toBe(
+      identityPublication(requestId, agent, isolated, 'ab'.repeat(32)).approvalDigest,
     );
   });
   it('requires pinned provenance, exact role separation and no extra root assignees', async () => {

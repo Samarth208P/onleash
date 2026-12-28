@@ -13,6 +13,8 @@ import {
   type Hex,
 } from 'viem';
 import {
+  chainPrivacy,
+  newChainOpening,
   buildMetaTxTypedData,
   receiptRequestHash,
   RECEIPT_SELECTOR,
@@ -57,9 +59,11 @@ function fixture() {
     detail: { rubric: 'repo-summary-v1', proof },
     evidence: [{ kind: 'task_digest', ref: resultHash }],
   };
+  const opening = newChainOpening();
+  const binding = chainPrivacy(requestId, opening);
   const encoded = encodeAbiParameters(
     [{ type: 'bytes32' }, { type: 'bytes32' }],
-    [receiptRequestHash(requestId), resultHash],
+    [receiptRequestHash(binding.accountId), binding.resultCommitment(resultHash)],
   );
   const meta: MetaTransaction = {
     txRecord: {
@@ -99,7 +103,7 @@ function fixture() {
     signature: '0x',
     data: (RECEIPT_SELECTOR + encoded.slice(2)) as Hex,
   };
-  return { requestId, account, executor, resultHash, outcome, meta };
+  return { requestId, opening, account, executor, resultHash, outcome, meta };
 }
 
 function signingFixture() {

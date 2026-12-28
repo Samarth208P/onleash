@@ -106,12 +106,19 @@ function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     wanted = useRef(open);
+  const [rendered, setRendered] = useState(open);
   useEffect(() => {
     wanted.current = open;
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (open) {
+      setRendered(true);
+      if (!d.open) d.showModal();
+      return;
+    }
+    if (d.open) d.close();
+    const timer = window.setTimeout(() => setRendered(false), 180);
+    return () => window.clearTimeout(timer);
   }, [open]);
   return (
     <dialog
@@ -131,7 +138,7 @@ function Dialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {open && (
+      {rendered && (
         <div className="platform-dialog-body">
           <div className="platform-dialog-head">
             <h2 id={title.replaceAll(' ', '-')}>{title}</h2>
@@ -505,7 +512,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           }}
         />
       )}
-      <div className={home ? 'desk-overview' : ''}>
+      <div key={view} className={(home ? 'desk-overview ' : '') + 'desk-panel-view'}>
         {!loading && view === 2 && reviewsFirst && <ActionReviews onResolution={refreshNotices} />}
         {!loading && (home || view === 2 || view === 3) && (
           <Inbox
@@ -641,7 +648,7 @@ function InvitationEntry({ agent, dismiss }: { agent: PlatformAgent; dismiss: ()
         const link = String(new FormData(e.currentTarget).get('invitation') ?? '');
         const path = invitationPath(link, window.location.origin, agent.id);
         if (path) window.location.assign(path);
-        else setError('Enter a connection invitation from this Onleash site.');
+        else setError('Enter a connection invitation from this onleash site.');
       }}
     >
       <h3>Connect {agent.name} to a workspace</h3>

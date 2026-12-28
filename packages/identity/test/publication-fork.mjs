@@ -7,11 +7,16 @@ import { sepolia } from 'viem/chains';
 import {
   ONLEASH_SEPOLIA as parent,
   onleashIdentityConfig,
+  chainPrivacy,
+  newChainOpening,
   identityPublication,
   registerIdentity,
   resolveOnleashIdentity,
   createJournaledExecutor,
   isolatedResolverDeployment,
+  verifyOnleashParent,
+  verifyOnleashDiscovery,
+  identityRegistryAbi,
   verifyOnleashRequestResolver,
   ensOperationalAbi,
 } from '../dist/index.js';
@@ -28,11 +33,20 @@ export async function verifyPublicationFork({ rpcUrl, actors }) {
   });
   assert.match(await client.request({ method: 'web3_clientVersion' }), /anvil/i);
   assert.equal(await client.getChainId(), 11155111);
+  assert.equal(
+    (await verifyOnleashParent(client)).result,
+    'verified',
+    'Fork has no verified ENS parent. Check the live deployment before publication.',
+  );
   const snapshot = await client.request({ method: 'evm_snapshot' });
   const wallet = (account) => createWalletClient({ account, chain: sepolia, transport });
   try {
-    const [operator, issuer, writer, broadcaster, recovery] = actors.map((a) => a.account.address);
+    const [operator, issuer, writer, broadcaster, recovery, executor, proposed] = actors.map(
+      (a) => a.account.address,
+    );
     const id = randomUUID(),
+      opening = newChainOpening(),
+      { identityId } = chainPrivacy(id, opening),
       expiry = (await client.getBlock()).timestamp + 7200n;
     const config = onleashIdentityConfig(
       parent.identityRegistry,
@@ -42,7 +56,7 @@ export async function verifyPublicationFork({ rpcUrl, actors }) {
         issuer,
         recordWriter: writer,
       },
-      id,
+      identityId,
     );
     const agent = {
       id,
@@ -52,14 +66,13 @@ export async function verifyPublicationFork({ rpcUrl, actors }) {
       governed_account: {
         chain_id: 11155111,
         operator,
-        executor: issuer,
+        executor,
         broadcaster,
         recovery,
-        address: writer,
+        address: proposed,
       },
     };
-    const description = 'Fork-only metadata.';
-    const publication = identityPublication(id, agent, config, description);
+    const publication = identityPublication(id, agent, config, opening);
     const entries = new Map(),
       wallets = new Map();
     const journal = {
@@ -97,7 +110,7 @@ export async function verifyPublicationFork({ rpcUrl, actors }) {
         requestId: id,
         agent,
         config,
-        description,
+        opening,
         approvedPublicationDigest: publication.approvalDigest,
         client,
         execute,
@@ -120,7 +133,7 @@ export async function verifyPublicationFork({ rpcUrl, actors }) {
       }
       const otherId = randomUUID();
       for (const [requestId, recordWriter] of [
-        [id, writer],
+        [identityId, writer],
         [otherId, broadcaster],
       ]) {
         const deployment = isolatedResolverDeployment(requestId, recordWriter);
@@ -162,22 +175,86 @@ export async function verifyPublicationFork({ rpcUrl, actors }) {
       await client.request({ method: 'anvil_stopImpersonatingAccount', params: [parent.owner] });
     }
     const result = await run();
-    assert.equal(result.ens_binding.result, 'verified');
+    if (result.ens_binding.result !== 'verified') {
+      const check = await resolveOnleashIdentity(client, publication.name);
+      assert.fail(
+        'Fork identity readback failed: ' +
+          JSON.stringify({ binding: result.ens_binding.detail, discovery: check.outcome.detail }),
+      );
+    }
     assert.equal(result.ens_resolution.result, 'verified');
     const observed = await resolveOnleashIdentity(client, publication.name);
     assert.equal(observed.outcome.result, 'verified');
     assert.equal(observed.identity.owner, operator);
-    assert.deepEqual(observed.identity.governed_account, agent.governed_account);
+    assert.equal(
+      (await verifyOnleashDiscovery(client, result.agent, { requestId: id, opening })).result,
+      'verified',
+    );
+    assert.equal(observed.identity.governed_account, undefined);
+    assert.equal(observed.identity.endpoint, undefined);
+    assert.equal(observed.identity.commitment, publication.metadata.commitment);
     assert.equal(observed.identity.registry.agent_id, result.agent.registry.agent_id);
-    assert.equal(entries.size, 5);
+    assert.equal(entries.size, 4);
     const retry = await run();
     assert.deepEqual(retry.agent.registry, result.agent.registry);
-    assert.equal(entries.size, 5);
+    assert.equal(entries.size, 4);
+    // A fresh receiver must stop trusting a formerly correct report after an ERC-8004 transfer.
+    const beforeTransfer = await client.request({ method: 'evm_snapshot' });
+    try {
+      const receiver = createPublicClient({
+        chain: sepolia,
+        transport: http(rpcUrl),
+        ccipRead: false,
+        cacheTime: 0,
+      });
+      const tokenId = BigInt(result.agent.registry.agent_id);
+      const recipient = actors[7].account.address;
+      const transfer = await wallet(operator).writeContract({
+        address: parent.identityRegistry,
+        abi: parseAbi(['function transferFrom(address from,address to,uint256 tokenId)']),
+        functionName: 'transferFrom',
+        args: [operator, recipient, tokenId],
+      });
+      const mined = await client.waitForTransactionReceipt({ hash: transfer });
+      assert.equal(mined.status, 'success');
+      assert.equal(
+        await receiver.readContract({
+          address: parent.identityRegistry,
+          abi: identityRegistryAbi,
+          functionName: 'ownerOf',
+          args: [tokenId],
+          blockNumber: mined.blockNumber,
+        }),
+        recipient,
+      );
+      const stale = await verifyOnleashDiscovery(receiver, result.agent, {
+        requestId: id,
+        opening,
+      });
+      assert.equal(stale.result, 'failed');
+      assert.equal(stale.detail.reason, 'identity_binding_mismatch');
+      assert.equal((await resolveOnleashIdentity(receiver, publication.name)).identity, undefined);
+      globalThis.console.log(
+        'Passed: independent receiver observed local ERC-8004 transfer and denied the previous report.',
+      );
+    } finally {
+      assert(await client.request({ method: 'evm_revert', params: [beforeTransfer] }));
+    }
     await client.request({ method: 'evm_increaseTime', params: [7201] });
     await client.request({ method: 'evm_mine' });
-    assert.equal((await resolveOnleashIdentity(client, publication.name)).outcome.result, 'failed');
+    // Advance the test clock with the fork so the freshness guard still checks the child.
+    const now = Date.now;
+    const advanced = Number((await client.getBlock()).timestamp) * 1000;
+    try {
+      Date.now = () => advanced;
+      const expired = await resolveOnleashIdentity(client, publication.name);
+      assert.equal(expired.outcome.result, 'failed');
+      assert.equal(expired.outcome.detail.reason, 'unissued_or_expired_child');
+    } finally {
+      Date.now = now;
+    }
     globalThis.console.log(
-      'Passed: isolated per-request resolvers, cross-resolver/shared-parent write rejection, real TS mint, distinct roles, five journaled transactions, discovery, retry and expiry on loopback fork.',
+      'Passed: isolated per-request resolvers, cross-resolver/shared-parent write rejection, real TS mint, distinct roles, four journaled transactions, discovery, retry and expiry on loopback fork.',
     );
   } finally {
     assert(await client.request({ method: 'evm_revert', params: [snapshot] }));

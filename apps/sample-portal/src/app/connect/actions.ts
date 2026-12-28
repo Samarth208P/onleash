@@ -62,7 +62,7 @@ async function researchJob(path: string, operation?: string): Promise<JobReply> 
         ok: false,
         error:
           response.status === 403
-            ? 'Research access was denied. Check the connection, its expiry and remaining calls in Leash.'
+            ? 'Research access was denied. Check the connection, its expiry and remaining calls in onleash.'
             : response.status === 503
               ? 'The managed research service is not configured or is temporarily unavailable. Retry when it is ready.'
               : 'Research could not be confirmed. Reconnect your managed agent or contact the organizer.',

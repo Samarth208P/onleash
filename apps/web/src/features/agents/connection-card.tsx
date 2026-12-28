@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { PlatformConnection } from '@leash/shared';
 import { platformWrite } from '../../app/platform/actions';
-import { PairCode } from './controls';
+import { CopyButton, PairCode } from './controls';
 import { canPair } from './owner';
 import { Effect, State } from './status';
 
@@ -203,7 +203,7 @@ export function ConnectionCard({
                 <p>
                   Pairing lets an assistant use{' '}
                   {c.permissions.filter((p) => p.startsWith('github:')).join(', ')} on {c.resource}{' '}
-                  within this connection’s limits. Onleash checks each request. Comments still need
+                  within this connection’s limits. onleash checks each request. Comments still need
                   owner approval. Pairing does not change independent GitHub access.
                 </p>
                 <PairCode id={c.id} />
@@ -222,9 +222,16 @@ export function ConnectionCard({
                 <>
                   <p>Expires {date(credential.expires_at)}</p>
                   <pre className="platform-code">{credential.access_token}</pre>
-                  <button className="btn small" onClick={() => setCredential(undefined)}>
-                    Hide credential
-                  </button>
+                  <div className="platform-actions">
+                    <CopyButton value={credential.access_token} label="Copy credential" />
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => setCredential(undefined)}
+                    >
+                      Hide credential
+                    </button>
+                  </div>
                 </>
               ) : (
                 <button className="btn small" disabled={busy} onClick={() => void act('token')}>
@@ -242,7 +249,7 @@ export function ConnectionCard({
           (confirm ? (
             <div className="scope-confirm">
               <Effect target={workspace + ' / ' + c.agent_name + ' / ' + c.event_name}>
-                Revoking this connection permanently stops new Onleash requests for {c.resource}{' '}
+                Revoking this connection permanently stops new onleash requests for {c.resource}{' '}
                 through this grant, including paired assistants. Other connections, independent
                 access and completed work remain unchanged.
               </Effect>

@@ -12,6 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { setTimeout, clearTimeout } from 'node:timers';
 import { Buffer } from 'node:buffer';
 import { performance } from 'node:perf_hooks';
+import { addressSchema } from '../packages/shared/dist/index.js';
 import {
   ONLEASH_SEPOLIA,
   META_TX_TYPED_DATA_TYPES_AS_SIGNED,
@@ -37,10 +38,9 @@ const bytes = z
   .string()
   .regex(/^0x(?:[0-9a-fA-F]{2})*$/)
   .max(100000);
-const address = z
-  .string()
+const address = addressSchema
   .transform((value) => getAddress(value))
-  .refine((v) => v !== zeroAddress && v !== ONLEASH_SEPOLIA.owner);
+  .refine((v) => v !== ONLEASH_SEPOLIA.owner);
 const decimal = z.string().regex(/^(0|[1-9][0-9]{0,77})$/);
 const timestamp = z.string().datetime();
 const entrySchema = z
@@ -77,6 +77,7 @@ export function validateWalletManifest(raw, now = Date.now()) {
   const url = new URL(m.rpc_url);
   if (
     !values.length ||
+    values.includes(m.governed_account) ||
     new Set(values).size !== values.length ||
     Date.parse(m.expires_at) <= now ||
     Date.parse(m.expires_at) > now + 30 * 60000 ||

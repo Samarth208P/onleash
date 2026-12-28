@@ -5,9 +5,10 @@ import { currentAdmission } from '../src/server/current-admission.js';
 import { address, org, report, request, run, signer } from './fixtures.js';
 
 const chain = vi.hoisted(() => ({ discovery: vi.fn(), policy: vi.fn(), receipt: vi.fn() }));
+const getBlock = vi.hoisted(() => vi.fn());
 vi.mock('@leash/identity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@leash/identity')>()),
-  createIdentityClient: () => ({}),
+  createIdentityClient: () => ({ getBlock }),
   verifyOnleashDiscovery: chain.discovery,
   readAccountPolicy: chain.policy,
   readResearchReceipt: chain.receipt,
@@ -27,8 +28,16 @@ describe('current challenge admission', () => {
     vi.stubEnv('LEASH_ORGANIZATION_KEY', 'test-server-credential');
     vi.stubEnv('LEASH_RECEIPT_ADDRESS', address);
     vi.stubEnv('LEASH_SEPOLIA_RPC_URL', 'https://rpc.example');
+    getBlock.mockReset().mockResolvedValue({
+      number: 42n,
+      hash: '0x' + 'a'.repeat(64),
+      timestamp: BigInt(Math.floor(Date.now() / 1000)),
+    });
     for (const read of Object.values(chain))
-      read.mockReset().mockResolvedValue({ result: 'verified' });
+      read.mockReset().mockResolvedValue({
+        result: 'verified',
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+      });
     fetchResult = vi.fn(async (url: string | URL) => {
       if (String(url) === `https://api.example/v1/agent-requests/${request}`)
         return Response.json({
@@ -65,6 +74,26 @@ describe('current challenge admission', () => {
   it('denies a historical unlock after consent withdrawal', async () => {
     current = false;
     expect(await currentAdmission(request, run)).toMatchObject({ status: 'withheld' });
+  });
+  it('denies the same signed report after a token transfer', async () => {
+    expect((await currentAdmission(request, run)).status).toBe('eligible');
+    chain.discovery.mockResolvedValueOnce({
+      result: 'failed',
+      detail: { reason: 'identity_binding_mismatch' },
+    });
+    expect((await currentAdmission(request, run)).status).toBe('withheld');
+  });
+  it('rejects expired receipt permissions even when the report remains current', async () => {
+    chain.receipt.mockResolvedValueOnce({
+      result: 'verified',
+      expires_at: new Date(Date.now() - 1).toISOString(),
+    });
+    expect((await currentAdmission(request, run)).status).toBe('error');
+  });
+  it('rejects a stale RPC before sharing a lookup with it', async () => {
+    getBlock.mockResolvedValueOnce({ number: 42n, hash: '0x' + 'b'.repeat(64), timestamp: 1n });
+    expect((await currentAdmission(request, run)).status).toBe('error');
+    expect(chain.discovery).not.toHaveBeenCalled();
   });
 
   it('waits for a new webhook when the recorded run was superseded', async () => {

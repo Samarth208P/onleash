@@ -55,11 +55,13 @@ function requireHash(hash: Hex) {
     throw new Error('A nonzero 32-byte research result hash is required');
 }
 
-async function observe(input: ReceiptObservation) {
+async function observe(input: ReceiptObservation, atBlock?: bigint) {
   if ((await input.client.getChainId()) !== SEPOLIA_CHAIN_ID)
     throw new Error('Only Sepolia is supported');
   const request = receiptRequestHash(input.requestId);
-  const block = await input.client.getBlock({ blockTag: 'latest' });
+  const block = await input.client.getBlock(
+    atBlock === undefined ? { blockTag: 'latest' } : { blockNumber: atBlock },
+  );
   const read = getContract({ address: input.receipt, abi: receiptAbi, client: input.client }).read;
   const at = { blockNumber: block.number };
   const [[permitted, expiresAt], hash] = await Promise.all([
@@ -82,11 +84,14 @@ async function observe(input: ReceiptObservation) {
 }
 
 /** Verify both the immutable result hash and the current authorization at the same mined block. */
-export async function readResearchReceipt(input: ReceiptObservation): Promise<CheckOutcome> {
+export async function readResearchReceipt(
+  input: ReceiptObservation,
+  atBlock?: bigint,
+): Promise<CheckOutcome> {
   const common = { method: 'research_receipt_readback', observed_at: new Date().toISOString() };
   try {
     if (input.expectedResultHash !== undefined) requireHash(input.expectedResultHash);
-    const { block, hash, active, permitted, expiresAt } = await observe(input);
+    const { block, hash, active, permitted, expiresAt } = await observe(input, atBlock);
     const reason = !active
       ? 'authorization_inactive'
       : hash === zeroHash

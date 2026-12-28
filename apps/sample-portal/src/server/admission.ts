@@ -1,5 +1,6 @@
-import { qualifiedDigest, resultPayloadSchema, type CheckName } from '@leash/shared';
+import { addressSchema, qualifiedDigest, resultPayloadSchema, type CheckName } from '@leash/shared';
 import {
+  chainPrivacy,
   createIdentityClient,
   readAccountPolicy,
   readResearchReceipt,
@@ -82,11 +83,7 @@ export const notQualified: Admission = {
   message: 'Ineligible. A required check failed or is no longer current.',
 };
 
-const addr = (value: string) =>
-  z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/)
-    .parse(value) as `0x${string}`;
+const addr = (value: string) => addressSchema.parse(value) as `0x${string}`;
 
 /**
  * Admission needs more than a valid signature: live identity, account restrictions, the
@@ -108,16 +105,31 @@ export async function evaluateAdmission(
     };
   const rpc = process.env.LEASH_SEPOLIA_RPC_URL;
   const receipt = process.env.LEASH_RECEIPT_ADDRESS;
-  if (!rpc || !receipt || !/^0x[0-9a-fA-F]{40}$/.test(receipt))
+  if (!rpc || !receipt || !addressSchema.safeParse(receipt).success)
     return {
       status: 'not_evaluated',
       message: 'Not evaluated. The receiver needs a configured Sepolia RPC and receipt contract.',
     };
   try {
-    const expectedResultHash = qualifiedDigest(v.checks.sample_task);
+    const digest = qualifiedDigest(v.checks.sample_task);
+    const binding = v.chain_opening ? chainPrivacy(v.request_id, v.chain_opening) : undefined;
+    const requestId = binding?.accountId ?? v.request_id;
+    const expectedResultHash = binding ? binding.resultCommitment(digest) : digest;
     const client = createIdentityClient(rpc);
+    // A transfer or revocation between independently sampled heads can mix incompatible facts.
+    const block = await client.getBlock({ blockTag: 'latest' });
+    const fresh = () => {
+      const age = Date.now() / 1000 - Number(block.timestamp);
+      return age >= -30 && age <= 90;
+    };
+    if (!block.hash || !fresh()) throw Error('Sepolia head unavailable');
     const [id, policy, observation] = await Promise.all([
-      verifyOnleashDiscovery(client, agent),
+      verifyOnleashDiscovery(
+        client,
+        agent,
+        v.chain_opening ? { requestId: v.request_id, opening: v.chain_opening } : undefined,
+        block.number,
+      ),
       readAccountPolicy(
         client,
         addr(account.address),
@@ -128,17 +140,23 @@ export async function evaluateAdmission(
           broadcaster: addr(account.broadcaster),
           receipt: addr(receipt),
         },
-        v.request_id,
+        requestId,
+        block.number,
       ),
-      readResearchReceipt({
-        client,
-        account: addr(account.address),
-        receipt: addr(receipt),
-        requestId: v.request_id,
-        expectedResultHash,
-      }),
+      readResearchReceipt(
+        {
+          client,
+          account: addr(account.address),
+          receipt: addr(receipt),
+          requestId,
+          expectedResultHash,
+        },
+        block.number,
+      ),
     ]);
-    if ([id, policy, observation].some((r) => r.result !== 'verified'))
+    const checks = [id, policy, observation];
+    if (checks.some((r) => r.result === 'unavailable')) throw Error('Chain evidence unavailable');
+    if (checks.some((r) => r.result !== 'verified'))
       return {
         status: 'withheld',
         message:
@@ -162,6 +180,10 @@ export async function evaluateAdmission(
         status: 'withheld',
         message: 'Admission withheld. The request no longer has a current, consented result.',
       };
+    const confirmed = await client.getBlock({ blockNumber: block.number });
+    if (confirmed.hash !== block.hash || !fresh()) throw Error('Sepolia snapshot changed');
+    if (checks.some((r) => !r.expires_at || !(Date.parse(r.expires_at) > Date.now())))
+      throw Error('Chain evidence expired during verification');
     recheck(); // Recheck the signing window after potentially slow chain reads.
     return { status: 'eligible', message: 'Eligible for admission at the time of this check.' };
   } catch {

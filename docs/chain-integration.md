@@ -2,11 +2,11 @@
 
 For the current implementation and signer commands, see the [identity and governance operating guide](identity-governance-operations.md). Historical deployment evidence below remains scoped to the stated network and dates.
 
-Owner: sam. Base helpers landed in [PR #4](https://github.com/Samarth208P/Leash/pull/4). `onleash.eth` is registered on Sepolia for five ENS years, expiring 2031-12-03 at 14:38 UTC, with a controlled resolver/subregistry. [Public deployment evidence](deployments/onleash-sepolia.json) records the actual mined transactions. No registered agent identity/subname, governed account, mined research receipt or live policy rejection is claimed. G0 is partly evidenced; G0–G3 remain open.
+**The [current Sepolia parent](deployments/onleash-sepolia-2026-12-28.json) resolves to its owner.** The pilot issuer holds registration-only rights. Each new agent still requires an isolated resolver and participant approvals. See [Sepolia privacy and test evidence](chain-privacy.md). The [old parent](deployments/onleash-sepolia.json), [qualified agent](deployments/onleash-qualified-agent.json) and [policy rejection](deployments/onleash-policy-rejection.json) document a historical pilot. Do not reuse them as templates for customer records.
 
 ## Live parent integration
 
-`packages/identity/src/onleash.ts` owns runtime configuration for the parent. `pnpm chain:check` verifies live owner/expiry, resolver and subregistry pointers, factory provenance and resolved address at a single block. The API enables read-only `ens_resolution` when `LEASH_SEPOLIA_RPC_URL` is set. It rejects names outside the direct `*.onleash.eth` namespace and matches current endpoint/context records to the supplied agent. A parent check is not an agent check, and discovery is not proof of approved ERC-8004 metadata or endpoint reachability.
+`packages/identity/src/onleash.ts` owns runtime configuration for the parent. `pnpm chain:check` verifies live owner/expiry, resolver and subregistry pointers, factory provenance and resolved address at a single block. The API enables read-only `ens_resolution` when `LEASH_SEPOLIA_RPC_URL` is set. It rejects names outside the direct `*.onleash.eth` namespace and checks the binding against the supplied agent and its private opening for new records. A parent check is not an agent check, and discovery is not proof of approved ERC-8004 metadata or endpoint reachability.
 
 The deployer is `0x2f35EBB0142Bf8195D599a46257D1dC9C6d49434`. Sam controls the dedicated faucet-only wallet; its key remains encrypted outside Git and the API. Recovery of this local key depends on the original Windows account/profile; a portable recovery workflow is not implemented. It is the parent administrator, not an agent executor or Bloxchain recovery key. [Configuration inventory](required-configuration.md) lists active variables and future GitHub/model/hosting requirements. No secret is needed for public RPC reads.
 
@@ -16,7 +16,7 @@ Research checked 2026-12-04 against primary documentation and installed source:
 
 - [ENSv2 architecture](https://docs.ens.domains/ensv2/overview/): hierarchical registries, permissioned resolvers and Universal Resolver V2. Code requires an explicitly configured parent registry/resolver and `isENSv2()`; it does not substitute ENSv1.
 - [ENSIP-25](https://docs.ens.domains/ensip/25/): registration keys use the ERC-7930 interoperable registry address, not the ERC-8004 `eip155:chain:address` string. A nonempty value is sufficient; writers use `1`.
-- [ENSIP-26](https://docs.ens.domains/ensip/26/): we write `agent-endpoint[a2a]` and `agent-context`. Payment preferences are outside scope.
+- [ENSIP-26](https://docs.ens.domains/ensip/26/): legacy identities expose an endpoint. New identities omit that field and use a commitment in `agent-context`. Payment preferences are outside scope.
 - [ERC-8004](https://eips.ethereum.org/EIPS/eip-8004): `register(string agentURI)` and the `Registered` event, with ownership/token-URI readback. No reputation/validation registry is claimed. Standards are drafts; recheck compatibility before live deployment.
 - [Bloxchain official manifest](https://github.com/PracticalParticle/Bloxchain-Protocol/blob/main/official-deployed-addresses.json): installed contracts **2.0.0**, SDK **2.0.2**, viem **2.58.8**. SDK helpers resolve official addresses/gas. Local tests execute the installed Solidity with real EIP-712 signatures.
 
@@ -29,15 +29,11 @@ Research checked 2026-12-04 against primary documentation and installed source:
 | Local Solidity | `0.8.35`, Cancun, optimizer 200, via IR |
 | Foundry / OpenZeppelin | `v1.10.1` / `5.6.1` |
 
-These Bloxchain addresses are upstream addresses, not our account. The verified ENS parent/subregistry/resolver/Universal Resolver are configured in `ONLEASH_SEPOLIA`; the discovery check pins the upstream Sepolia ERC-8004 registry. No live Leash governed account is configured. Verify bytecode, permissions, ABIs, current parent lifetime and faucet balance before further deployment. Reconcile changed upstream manifests deliberately.
+These Bloxchain addresses are upstream addresses, not our account. The verified ENS parent/subregistry/resolver/Universal Resolver are configured in `ONLEASH_SEPOLIA`; the discovery check pins the upstream Sepolia ERC-8004 registry. The pilot account does not confer authority on another request. Verify bytecode, permissions, ABIs, current parent lifetime and faucet balance before further deployment. Reconcile changed upstream manifests deliberately.
 
 ## Publication and readback
 
-`chain.ts` creates deterministic `agent-<request UUID without hyphens>.<parent>` names. `identityPublication` returns the exact public metadata, data URI and approval digest. Only approved name/description, endpoint, ENS name and optional governed-account reference are serialized. Organization scope, repository contents, reports, keys, prompts and tokens stay off-chain.
-
-`registerIdentity` requires that digest and injected transaction execution. Approval binds request, metadata, owner, registry, parent registry, resolver and expiry. Ordinary onboarding consent is not publication approval. A participant wallet flow must display the publication and collect separate approval before invoking this helper; that adapter/UI does not yet exist.
-
-Registration records ERC-8004 event evidence, registers the ENSv2 subname and writes binding/endpoint/context records. One-block readback checks owner, lifetime, URI, binding and resolved endpoint/context. Mismatches fail; RPC errors remain unavailable. Evidence expires after five minutes. `createIdentityClient` disables CCIP reads: only on-chain resolution is currently supported, avoiding arbitrary resolver-directed HTTP requests. Future off-chain resolution needs controlled egress.
+New requests use [private references](chain-privacy.md) and a fixed public registration schema. Publication requires a separate approved digest and the correct resolver. The API and runtime keep the endpoint private and authorized receivers verify the commitment using their signed result. The reviewed ERC-8004 registration, ENS issuance, binding and context take four journaled transactions. Verify the owner, URI, expiry and resolver at one block. An unexpected endpoint on a new identity fails resolution.
 
 ## Ownership, permissions and recovery
 
@@ -66,4 +62,4 @@ API adapters time out after 15 seconds; chain confirmation can take longer. Real
 
 The [local identity and account MVP](identity-and-accounts/README.md) exercises the upstream deployments on a fork and checks a signed request result. No public transaction is sent. Local Foundry tests instantiate the pinned Bloxchain factory/account, sign configuration, execute a permitted receipt, reject a forbidden target and reject agent administration. Separate receipt tests cover authorization/expiry/revocation/idempotency and fuzzed callers. TypeScript chain-client doubles test sequencing, readback failure and recovery; these are not network evidence.
 
-The [identity and governed-account plan](identity-and-accounts/README.md) records a read-only check of the candidate ERC-8004 deployment and Bloxchain contracts alongside the verified ENS parent. Next, sam verifies issuer grants, signer custody and faucet funds before any approved write. djay supplies authenticated consent/publication/policy approval, bounded runtime and real adapters. Together prove discovery and mined allowed/rejected transactions, publish the demo and submit feedback. Add observed names/addresses/transaction hashes to a deployment manifest only when they exist.
+Before a new pilot, verify the canonical parent route, issuer grants, signer custody and approved role separation. Keep private request IDs, mappings, proofs and account details out of public evidence. Record only the minimum approved public references.

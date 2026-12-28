@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, open, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
+import { addressSchema, distinctAddresses } from '@leash/shared';
 import {
   encodeDeployData,
   encodeFunctionData,
@@ -47,12 +48,17 @@ export function validateBootstrapPlan({
   assert.equal(plan.chain_id, 11155111);
   assert.deepEqual(plan.blockers, []);
   assert.equal(manifest.chainId, 11155111);
-  assert(isAddressEqual(manifest.parentAdministrator, parent.owner));
+  assert(isAddressEqual(addressSchema.parse(manifest.parentAdministrator), parent.owner));
   assert.deepEqual(plan.roles, manifest.roles);
   assert.deepEqual(manifest.roles, reviewed.roles);
-  assert.equal(
-    new Set([parent.owner, ...Object.values(plan.roles)].map((a) => a.toLowerCase())).size,
-    8,
+  assert.equal(Object.keys(plan.roles).length, 7);
+  assert(
+    distinctAddresses([
+      parent.owner,
+      ...Object.values(plan.roles),
+      plan.receipt.predicted_address,
+      plan.resolver.address,
+    ]),
   );
   assert.equal(plan.parent_nonce_at_block, plan.parent_pending_nonce);
   assert(Number.isSafeInteger(plan.parent_nonce_at_block) && plan.parent_nonce_at_block >= 0);

@@ -2,6 +2,8 @@
 
 **Please take note — critical change:** separate operator approvals now gate identity publication and account configuration. **Impact:** the API, participant wallet, runtime, receiver, and local signer must agree on the same request, chain and deployment. **Action required:** review signer custody and parent grants with djay before any public testnet write.
 
+**Current publication gate** · The parent was registered on the new Sepolia route on 28 December 2026. Confirm the parent and issuer permissions separately with the [Sepolia privacy guide](chain-privacy.md). Previous grants and approvals do not carry over. New resolver deployments must use the opaque `resolver_reference` returned by prediction. Keep the request ID, opening, agent endpoint, signed reports and individual proofs private.
+
 ## Prepare the services
 
 1. Install the frozen workspace, build the packages, and start local PostgreSQL as described in [local setup](local-setup.md). Apply all ordered migrations shipped with the combined API build (see [change review](change-review.md)). Back up a hosted database before migrating. After a hosted migration, reapply the Supabase grants and RLS script. An older API will reject a database with newer migrations.

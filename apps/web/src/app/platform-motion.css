@@ -10,7 +10,7 @@
 .rise-mask > span {
   display: block;
 }
-.desk-shell .desk-heading h1 {
+.site.is-desk .desk-heading h1 {
   overflow-wrap: anywhere;
 }
 .desk-heading > div:first-child {
@@ -31,35 +31,32 @@
 .site .organization-setup::after {
   display: none;
 }
-.desk-shell .owner-demo,
-.desk-shell .desk-body,
-.desk-shell .desk-entry,
-.desk-shell .desk-poster {
+.site.is-desk .owner-demo,
+.site.is-desk .desk-body,
+.site.is-desk .desk-entry,
+.site.is-desk .desk-poster {
   border-radius: var(--panel-r);
 }
-.desk-shell .desk-demo > span:last-child {
+.site.is-desk .desk-demo > span:last-child {
   flex-shrink: 0;
 }
 .site:not(.is-home) .band h1 {
   overflow-wrap: anywhere;
 }
-.desk-shell .desk-nav a[aria-current] {
+.site.is-desk .desk-nav a[aria-current] {
   background: var(--page);
   color: white;
 }
-.desk-shell .desk-nav a:focus-visible {
-  outline-offset: 2px;
-}
-.desk-shell .owner-access {
+.site.is-desk .owner-access {
   overflow: clip;
 }
-.desk-shell .desk-art.single {
+.site.is-desk .desk-art.single {
   width: clamp(58px, 14vw, 200px);
 }
-.desk-shell .desk-art.single img {
+.site.is-desk .desk-art.single img {
   rotate: -9deg;
 }
-.desk-shell .desk-wallet[open] summary {
+.site.is-desk .desk-wallet[open] summary {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -115,7 +112,7 @@
   }
 }
 @media (min-width: 960px) {
-  .desk-shell .invitation .invite-card {
+  .site.is-desk .invitation .invite-card {
     position: relative;
   }
   .invite-card::before,
@@ -141,7 +138,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.desk-shell, .site:not(.is-home)) {
+  .site:not(.is-home) {
     --rise-ease: cubic-bezier(0.16, 1, 0.3, 1);
     --pop-ease: cubic-bezier(0.22, 1.46, 0.32, 1);
   }
@@ -176,13 +173,13 @@
   .owner-demo .owner-split > *,
   .organization-route > li,
   .desk-body :is(.platform-section, .desk-inbox, .agent-card, .platform-panel),
-  .desk-shell .owner-record,
-  .desk-shell .owner-review,
+  .site.is-desk .owner-record,
+  .site.is-desk .owner-review,
   .invite-review,
-  .desk-shell .platform-row,
+  .site.is-desk .platform-row,
   .site:not(.is-home) :is(.stat, .card, .platform-panel, .connection),
-  .desk-shell .desk-nav a,
-  .desk-shell .desk-bar {
+  .site.is-desk .desk-nav a,
+  .site.is-desk .desk-bar {
     animation: sheet-in 300ms var(--rise-ease) backwards;
   }
   .desk-login > form {
@@ -201,7 +198,7 @@
   :is(.stats, .organization-route, .agent-cards) > :nth-child(3) {
     animation-delay: 120ms;
   }
-  .desk-shell .desk-count,
+  .site.is-desk .desk-count,
   .site:not(.is-home) .band .chip,
   .invite-card .mock-chip {
     animation: sticker-pop 570ms var(--pop-ease) backwards;
@@ -225,18 +222,56 @@
     animation-duration: 420ms, 3s;
     animation-delay: 0s, 420ms;
   }
-  .desk-shell .platform-dialog[open] {
-    animation: sheet-in 240ms var(--rise-ease);
+  .site.is-desk .platform-dialog {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+    transform-origin: center;
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out),
+      overlay 160ms allow-discrete,
+      display 160ms allow-discrete;
   }
-  .desk-shell .platform-dialog[open]::backdrop {
-    animation: veil-in 190ms ease-out;
+  .site.is-desk .platform-dialog[open] {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    transition-duration: 220ms, 240ms, 240ms, 240ms;
   }
-  :is(.desk-shell, .site:not(.is-home))
+  @starting-style {
+    .site.is-desk .platform-dialog[open] {
+      opacity: 0;
+      transform: scale(0.97) translateY(8px);
+    }
+  }
+  .site.is-desk .platform-dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 180ms var(--ease-out),
+      overlay 180ms allow-discrete,
+      display 180ms allow-discrete;
+  }
+  .site.is-desk .platform-dialog[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    .site.is-desk .platform-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  .site.is-desk .desk-panel-view {
+    opacity: 1;
+    transition: opacity 160ms var(--ease-out);
+  }
+  @starting-style {
+    .site.is-desk .desk-panel-view {
+      opacity: 0;
+    }
+  }
+  .site:not(.is-home)
     :is(
       button:not(:disabled),
       .desk-nav a,
       .desk-demo > span:last-child,
-      .desk-brand svg,
       .owner-exit,
       .desk-piece,
       .owner-access,
@@ -252,10 +287,10 @@
       color 180ms var(--ease-out),
       border-radius 360ms var(--ease-out);
   }
-  .desk-shell :is(button:not(:disabled), .desk-nav a, .owner-exit):active {
+  .site.is-desk :is(button:not(:disabled), .desk-nav a, .owner-exit):active {
     scale: 0.96;
   }
-  :is(.desk-shell, .site:not(.is-home))
+  .site:not(.is-home)
     :is(.card, .platform-panel, .owner-review, .owner-record, .agent-card):focus-within {
     animation: none;
   }
@@ -286,10 +321,10 @@
       animation-name: none, none, sticker-scroll;
     }
     .site:not(.is-home) :is(.card, .platform-section, .foot-tile),
-    .desk-shell .agent-card {
+    .site.is-desk .agent-card {
       animation: sheet-in linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 28%;
+      animation-range: entry 0% entry 12%;
     }
   }
 }
@@ -298,14 +333,10 @@
     rotate: 12deg;
     scale: 1.1;
   }
-  .desk-brand:hover svg {
-    rotate: -12deg;
-    scale: 1.12;
-  }
-  .desk-shell :is(button:not(:disabled), .desk-nav a:not([aria-current]), .owner-tools a):hover {
+  .site.is-desk :is(button:not(:disabled), .desk-nav a:not([aria-current]), .owner-tools a):hover {
     translate: 0 -2px;
   }
-  .desk-shell :is(.owner-access, .agent-card):hover {
+  .site.is-desk :is(.owner-access, .agent-card):hover {
     border-radius: 34px;
   }
   .desk-piece.held {
@@ -334,11 +365,6 @@
   from {
     opacity: 0;
     transform: translateY(20px);
-  }
-}
-@keyframes veil-in {
-  from {
-    opacity: 0;
   }
 }
 @keyframes sticker-pop {

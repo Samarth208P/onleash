@@ -37,10 +37,10 @@ export function DiscoveryForm() {
           <input name="name" required maxLength={255} placeholder="agent-….onleash.eth" />
         </label>
         <details>
-          <summary>Also check a research receipt</summary>
+          <summary>Check a legacy public receipt</summary>
           <p>
-            Use the request ID and research digest you expected independently. The receiver reads
-            the account policy and receipt from Sepolia.
+            For private identities, verify the signed report instead. Enter only legacy public
+            values here.
           </p>
           <label>
             Request ID
@@ -61,7 +61,11 @@ export function DiscoveryForm() {
               <p>Identity verified at {result.result.block}</p>
               <p>ERC-8004 token {result.result.token}</p>
               <p>Owner {result.result.owner}</p>
-              <p>Endpoint {result.result.endpoint}</p>
+              {result.result.endpoint ? (
+                <p>Endpoint {result.result.endpoint}</p>
+              ) : (
+                <p>Private endpoint. Use the signed report to verify this agent.</p>
+              )}
               {result.result.account && <p>Declared governed account {result.result.account}</p>}
               {'policy' in result.result && (
                 <p>

@@ -4,7 +4,7 @@ import { setInterval, clearInterval } from 'node:timers';
 import { URL } from 'node:url';
 import process from 'node:process';
 import { keccak256, toHex } from 'viem';
-import { readResearchReceipt } from '@leash/identity';
+import { chainPrivacy, readResearchReceipt } from '@leash/identity';
 import { connectDatabase, createOrganization, migrate } from '../dist/database.js';
 import { buildApp } from '../dist/app.js';
 import { createAdapters } from '../dist/integrations.js';
@@ -13,7 +13,15 @@ import { runChainCommand } from '../dist/chain-command.js';
 /** Called only from the disposable Anvil smoke. The public agent and qualification are test fixtures. */
 export async function verifyGovernanceCommand({ client, operator, policy, organizer, rpcUrl }) {
   if (new URL(rpcUrl).hostname !== '127.0.0.1') throw Error('Use a disposable loopback fork');
-  const db = 'postgres://leash:leash_local_only@127.0.0.1:5432/leash';
+  const db =
+    process.env.TEST_DATABASE_URL ?? 'postgres://leash:leash_local_only@127.0.0.1:5432/leash';
+  const local = new URL(db);
+  if (
+    local.hostname !== '127.0.0.1' ||
+    local.search ||
+    !['postgres:', 'postgresql:'].includes(local.protocol)
+  )
+    throw Error('Use disposable loopback PostgreSQL');
   const schema = 'gov_' + randomUUID().replaceAll('-', '');
   const sql = connectDatabase(db, schema),
     admin = connectDatabase(db);
@@ -107,6 +115,9 @@ export async function verifyGovernanceCommand({ client, operator, policy, organi
     };
     await sql`INSERT INTO check_outcomes(run_id,name,outcome) VALUES (${runId},'sample_task',${sql.json(outcome)})`;
     timer = setInterval(() => void client.request({ method: 'evm_mine' }).catch(() => {}), 2000);
+    const [step] =
+      await sql`SELECT data FROM steps WHERE request_id=${requestId} AND name='chain-privacy-v1'`;
+    const binding = chainPrivacy(requestId, step.data.opening);
     const run = (verb) => runChainCommand(sql, [verb, requestId, '--broadcast'], config);
     for (const verb of ['account', 'policy', 'authorize', 'receipt', 'receipt']) {
       const result = await run(verb);
@@ -131,10 +142,10 @@ export async function verifyGovernanceCommand({ client, operator, policy, organi
       (
         await readResearchReceipt({
           client,
-          requestId,
+          requestId: binding.accountId,
           receipt,
           account,
-          expectedResultHash: resultHash,
+          expectedResultHash: binding.resultCommitment(resultHash),
         })
       ).result,
       'failed',

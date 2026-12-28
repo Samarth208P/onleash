@@ -12,6 +12,7 @@ import { createResultSigner, currentWalletProof } from '@leash/identity';
 import { bounded, unavailable, type Adapters, type OperationContext } from './adapters.js';
 import { jsonValue, requestView, type Database, type RequestRow, type RunRow } from './database.js';
 import { LeaseLostError } from './errors.js';
+import { readChainBinding } from './services/chain-privacy.js';
 import { validateOutcome } from './outcomes.js';
 
 export async function claimRun(sql: Database): Promise<RunRow | undefined> {
@@ -21,7 +22,7 @@ export async function claimRun(sql: Database): Promise<RunRow | undefined> {
   >`UPDATE check_runs SET state = 'running', lease_token = ${token}, lease_until = now() + interval '60 seconds', attempts = attempts + 1
     WHERE id = (SELECT c.id FROM check_runs c JOIN agent_requests r ON r.id=c.request_id
       WHERE (c.state = 'queued' OR (c.state = 'running' AND c.lease_until < now()))
-      AND NOT workspace_suspended(r.organization_id)
+      AND r.input IS NOT NULL AND NOT workspace_suspended(r.organization_id)
       ORDER BY c.created_at FOR UPDATE OF c SKIP LOCKED LIMIT 1) RETURNING *`;
   return run;
 }
@@ -226,6 +227,13 @@ export async function processRun(
       Math.min(row.deadline.getTime(), now.getTime() + 3600_000, ...expiries),
     ).toISOString(),
   };
+  if (
+    !failed &&
+    (row.input.checks.includes('ens_binding') || row.input.checks.includes('account_policy'))
+  ) {
+    const binding = await readChainBinding(sql, row.id, row.organization_id);
+    if (binding) payload.chain_opening = binding.opening;
+  }
   const signed = signer.sign(payload);
   await withLease(async (tx) => {
     await tx`UPDATE check_runs SET state = 'completed', result = ${tx.json(jsonValue(signed))}, completed_at = now(), lease_until = NULL WHERE id = ${run.id}`;

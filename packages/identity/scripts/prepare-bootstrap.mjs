@@ -5,6 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
+import { addressSchema, distinctAddresses } from '@leash/shared';
 import {
   decodeFunctionData,
   encodeDeployData,
@@ -13,7 +14,6 @@ import {
   getContractAddress,
   keccak256,
   toHex,
-  zeroAddress,
 } from 'viem';
 import {
   createIdentityClient,
@@ -26,14 +26,17 @@ import {
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const [requestId, output, ...extra] = process.argv.slice(2);
 if (!requestId || !output || extra.length)
-  throw Error('Usage: prepare-bootstrap.mjs <canonical-request-uuid> <public-output.json>');
+  throw Error('Usage: prepare-bootstrap.mjs <opaque-resolver-reference> <private-output.json>');
 
 try {
   const manifest = JSON.parse(
     await readFile(resolve(root, 'docs/deployments/onleash-operations-proposed.json'), 'utf8'),
   );
   assert.equal(manifest.chainId, 11155111);
-  assert.equal(getAddress(manifest.parentAdministrator), getAddress(parent.owner));
+  assert.equal(
+    getAddress(addressSchema.parse(manifest.parentAdministrator)),
+    getAddress(parent.owner),
+  );
   const roles = Object.fromEntries(
     [
       'operator',
@@ -43,13 +46,9 @@ try {
       'broadcaster',
       'recovery',
       'receiptOrganizer',
-    ].map((role) => [role, getAddress(manifest.roles[role])]),
+    ].map((role) => [role, getAddress(addressSchema.parse(manifest.roles[role]))]),
   );
-  assert.equal(
-    new Set([parent.owner, ...Object.values(roles)].map((a) => a.toLowerCase())).size,
-    8,
-  );
-  assert(!Object.values(roles).includes(zeroAddress));
+  assert(distinctAddresses([parent.owner, ...Object.values(roles)]));
   const resolver = isolatedResolverDeployment(requestId, roles.recordWriter);
   const client = createIdentityClient(
     process.env.LEASH_SEPOLIA_RPC_URL ?? 'https://ethereum-sepolia-rpc.publicnode.com',
@@ -113,6 +112,7 @@ try {
     args: [roles.receiptOrganizer],
   });
   const receipt = getContractAddress({ from: parent.owner, nonce: BigInt(latestNonce) });
+  assert(distinctAddresses([parent.owner, ...Object.values(roles), receipt, resolver.resolver]));
   const immutableValue = roles.receiptOrganizer.slice(2).toLowerCase().padStart(64, '0');
   let expectedRuntime = artifact.deployedBytecode.object.toLowerCase();
   assert.equal(Object.keys(artifact.deployedBytecode.immutableReferences).length, 1);

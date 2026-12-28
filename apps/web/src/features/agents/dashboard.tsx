@@ -189,49 +189,51 @@ export function Inbox({
           </div>
         </div>
         {error && <p role="alert">{error}</p>}
-        {busy ? (
-          <p role="status">Updating requests…</p>
-        ) : (
-          !visible.length &&
-          !error && (
-            <div className="desk-clear">
-              <img alt="" src="/art/shield.webp" width="84" height="88" />
-              <h3>{history ? 'No requests yet.' : 'All caught up'}</h3>
-              <p>
-                {history
-                  ? 'Your requests and verified receipts will appear here.'
-                  : 'No requests waiting for review.'}
-              </p>
-              {!history && (
-                <a href="/demo" className="desk-inline">
-                  Practice a review ↗
-                </a>
-              )}
-            </div>
-          )
-        )}
-        {!history && visible.length > 1 && <p className="platform-muted">Soonest expiry first</p>}
-        {visible.map((request) => (
-          <Review
-            key={request.id}
-            request={request}
-            now={now}
-            busy={busy || !!error}
-            pending={deciding?.id === request.id ? deciding.choice : undefined}
-            failed={failure === request.id && !!error}
-            onDecision={(choice) => void submit(request, choice)}
-          />
-        ))}
-        {next && (
-          <button disabled={busy || !!error} onClick={() => void loadMore()}>
-            Load more requests
-          </button>
-        )}
-        {stale && tracked && (
-          <p role="status">
-            Some outcomes may have changed. Refresh the inbox for the latest status.
-          </p>
-        )}
+        <div key={String(history)} className="desk-panel-view">
+          {busy ? (
+            <p role="status">Updating requests…</p>
+          ) : (
+            !visible.length &&
+            !error && (
+              <div className="desk-clear">
+                <img alt="" src="/art/shield.webp" width="84" height="88" />
+                <h3>{history ? 'No requests yet.' : 'All caught up'}</h3>
+                <p>
+                  {history
+                    ? 'Your requests and verified receipts will appear here.'
+                    : 'No requests waiting for review.'}
+                </p>
+                {!history && (
+                  <a href="/demo" className="desk-inline">
+                    Practice a review ↗
+                  </a>
+                )}
+              </div>
+            )
+          )}
+          {!history && visible.length > 1 && <p className="platform-muted">Soonest expiry first</p>}
+          {visible.map((request) => (
+            <Review
+              key={request.id}
+              request={request}
+              now={now}
+              busy={busy || !!error}
+              pending={deciding?.id === request.id ? deciding.choice : undefined}
+              failed={failure === request.id && !!error}
+              onDecision={(choice) => void submit(request, choice)}
+            />
+          ))}
+          {next && (
+            <button disabled={busy || !!error} onClick={() => void loadMore()}>
+              Load more requests
+            </button>
+          )}
+          {stale && tracked && (
+            <p role="status">
+              Some outcomes may have changed. Refresh the inbox for the latest status.
+            </p>
+          )}
+        </div>
         <button
           className="desk-refresh"
           disabled={busy}

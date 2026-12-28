@@ -35,6 +35,7 @@ export function receiptSignerConfig(env: NodeJS.ProcessEnv): ReceiptSignerConfig
 export function createReceiptSigner(input: {
   config: ReceiptSignerConfig;
   requestId: string;
+  opening: string;
   endpoint: string | undefined;
   account: Address;
   resultHash: Hex;
@@ -61,6 +62,7 @@ export function createReceiptSigner(input: {
       receiptJson({
         operation: 'sign-receipt',
         request_id: input.requestId,
+        chain_opening: input.opening,
         nonce: randomUUID(),
         expires_at: Date.now() + 30000,
         version,

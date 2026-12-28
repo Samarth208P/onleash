@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { privateKeyToAccount } from 'viem/accounts';
 import { keccak256, parseTransaction, toHex } from 'viem';
-import { isolatedResolverDeployment } from '../dist/index.js';
+import { isolatedResolverDeployment, ONLEASH_SEPOLIA } from '../dist/index.js';
 import {
   applyValidatedBootstrap,
   bootstrapPlanHash,
@@ -49,6 +49,8 @@ const fixture = () => {
   plan.request_id = requestId;
   const resolver = isolatedResolverDeployment(requestId, plan.roles.recordWriter);
   plan.resolver.address = resolver.resolver;
+  plan.transactions[1].to = resolver.to;
+  plan.transactions[2].to = ONLEASH_SEPOLIA.parentRegistry;
   plan.transactions[1].predicted_contract = resolver.resolver;
   plan.transactions[1].data = resolver.data;
   return plan;
@@ -67,6 +69,12 @@ const validate = (plan) =>
 test('only the exact reviewed source, roles, destinations, calldata, nonce and spending limits validate', () => {
   assert.equal(validate(fixture()).maximum, 184363968000000000n);
   for (const change of [
+    (p) => {
+      p.transactions[1].to = reviewed.transactions[1].to;
+    },
+    (p) => {
+      p.transactions[2].to = reviewed.transactions[2].to;
+    },
     (p) => {
       p.request_id = reviewed.request_id;
     },

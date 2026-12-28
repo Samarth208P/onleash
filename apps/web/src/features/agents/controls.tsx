@@ -8,6 +8,36 @@ type Controls = { refresh: () => Promise<void> };
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Request interrupted. Refresh to confirm the result.';
 
+export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (state === 'idle') return;
+    const timer = window.setTimeout(() => setState('idle'), 1500);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+  return (
+    <button
+      type="button"
+      className="btn small"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setState('copied');
+        } catch {
+          setState('failed');
+        }
+      }}
+    >
+      {state === 'copied' ? (
+        <State tone="ok">✓ Copied</State>
+      ) : state === 'failed' ? (
+        'Copy failed'
+      ) : (
+        label
+      )}
+    </button>
+  );
+}
 export function EmergencyPause({ refresh }: Controls) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -174,9 +204,12 @@ export function PairCode({ id }: { id: string }) {
             Single use · Expires {new Date(pair.expires_at).toLocaleTimeString()}. Keep private.
           </p>
           <pre className="platform-code">{pair.code}</pre>
-          <button className="btn small" onClick={() => setPair(null)}>
-            Hide code
-          </button>
+          <div className="platform-actions">
+            <CopyButton value={pair.code} label="Copy code" />
+            <button type="button" className="btn small" onClick={() => setPair(null)}>
+              Hide code
+            </button>
+          </div>
         </>
       ) : (
         <button className="btn small" disabled={busy} onClick={() => void issue()}>

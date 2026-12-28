@@ -17,11 +17,12 @@ import {
   predictGovernedAccount,
 } from '@leash/identity';
 import { recheckConsent } from '@leash/operator';
-import type { AgentRecord, CheckOutcome } from '@leash/shared';
+import { addressSchema, type AgentRecord, type CheckOutcome } from '@leash/shared';
 import { getAddress, zeroAddress } from 'viem';
 import { unavailable, type Adapters, type OperationContext } from '../adapters.js';
 import { consentStatement } from '../app.js';
 import type { Database } from '../database.js';
+import { requireChainBinding } from './chain-privacy.js';
 import { sqlParticipantStore } from '../participant-store.js';
 
 export interface RuntimeConfig {
@@ -37,10 +38,7 @@ const cardSchema = z.object({
   protocolVersion: z.literal('0.3.0'),
   url: z.string(),
   leash_signing_key: z.string().max(256),
-  leash_executor_address: z
-    .string()
-    .regex(/^0x[\da-fA-F]{40}$/)
-    .optional(),
+  leash_executor_address: addressSchema.optional(),
 });
 const rpcSchema = z.object({
   jsonrpc: z.literal('2.0'),
@@ -257,7 +255,7 @@ export function createRuntimeAdapters(
           chain_id: 11155111,
           address: await predictGovernedAccount(
             createIdentityClient(rpc),
-            context.requestId,
+            (await requireChainBinding(sql, context.requestId, context.organizationId)).accountId,
             accountOwner,
           ),
           operator: accountOwner,

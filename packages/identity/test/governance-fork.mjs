@@ -1,6 +1,7 @@
 /** Opt-in local EVM smoke. All signer traffic goes to a new loopback Anvil process. */
 import assert from 'node:assert/strict';
-import { randomUUID, randomInt, randomBytes } from 'node:crypto';
+import { randomUUID, randomBytes } from 'node:crypto';
+import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
@@ -24,6 +25,8 @@ import { basicAccountAbi } from '@bloxchain/sdk/abi/BasicAccount';
 import { executorAccount, receiptJson, signRuntimeReceipt } from '../../agent/dist/receipt.js';
 import { attest, summarize, taskDigest } from '../../agent/dist/index.js';
 import {
+  chainPrivacy,
+  newChainOpening,
   accountPolicyDigest,
   provisionGovernedAccount,
   configureReceiptPolicy,
@@ -35,16 +38,34 @@ import {
   receiptRequestHash,
 } from '../dist/index.js';
 
-const port = randomInt(20000, 60000);
-const upstreamUrl = 'https://ethereum-sepolia-rpc.publicnode.com';
+// Historical fixture only. The canonical Sepolia resolver can move to a new registry.
+const historical = process.argv.includes('--historical-identity');
+const restore = process.argv.includes('--restore-parent');
+const upstreamUrl =
+  historical || restore
+    ? 'https://sepolia.drpc.org'
+    : 'https://ethereum-sepolia-rpc.publicnode.com';
 const publicReader = createPublicClient({ chain: sepolia, transport: http(upstreamUrl) });
-const forkBlock = (await publicReader.getBlockNumber()) - 12n; // avoid latest-block propagation lag across public RPC replicas
+const forkBlock = restore
+  ? 12428016n
+  : historical
+    ? 12428076n
+    : (await publicReader.getBlockNumber()) - 12n;
 
+// Let the OS skip reserved port ranges, especially with Docker Desktop on Windows.
+const port = await new Promise((resolve, reject) => {
+  const probe = createServer();
+  probe.once('error', reject);
+  probe.listen(0, '127.0.0.1', () => {
+    const { port } = probe.address();
+    probe.close((error) => (error ? reject(error) : resolve(port)));
+  });
+});
 const server = spawn(
   'anvil',
   [
     '--accounts',
-    '5',
+    '8',
     '--mnemonic-random',
     '12',
     '--host',
@@ -72,6 +93,7 @@ try {
   const transport = http(`http://127.0.0.1:${port}`, { retryCount: 0, timeout: 60_000 });
   const client = createPublicClient({
     chain: sepolia,
+    ccipRead: false,
     transport,
     pollingInterval: 100,
     cacheTime: 0,
@@ -90,10 +112,14 @@ try {
       .catch(() => false);
   }
   assert(ready, 'local Anvil did not start');
+  if (restore) {
+    const { replayParent } = await import('./parent-fork.mjs');
+    await replayParent(client, publicReader);
+  }
   const wallet = (account) =>
     createWalletClient({ account: account.address, chain: sepolia, transport });
   const actors = (await client.request({ method: 'eth_accounts' }))
-    .slice(0, 5)
+    .slice(0, 8)
     .map((address) => ({ address: getAddress(address) }));
   const [operator, executor, broadcaster, recovery, organizer] = actors;
   for (const actor of actors)
@@ -109,6 +135,10 @@ try {
     params: [Math.max(Math.floor(Date.now() / 1000), Number(upstream.timestamp) + 1)],
   });
   await client.request({ method: 'evm_mine' });
+  if (process.argv.includes('--with-audit')) {
+    const { verifyAuditFork } = await import('./audit-fork.mjs');
+    await verifyAuditFork(client, wallet(actors[7]));
+  }
   if (process.argv.includes('--with-identity'))
     await (
       await import('./publication-fork.mjs')
@@ -149,16 +179,19 @@ try {
   } else {
     // Continue producing confirmations across retries, including after an identity snapshot reverts.
     miner = setInterval(() => void client.request({ method: 'evm_mine' }).catch(() => {}), 2000);
-    const requestId = randomUUID(),
+    const privateId = randomUUID(),
+      opening = newChainOpening(),
+      binding = chainPrivacy(privateId, opening),
+      requestId = binding.accountId,
       account = await predictGovernedAccount(client, requestId, policy.operator);
     const runtimeSeed = randomBytes(32).toString('hex'),
       executorSeed = randomBytes(32).toString('hex');
-    const derived = executorAccount(executorSeed, requestId);
+    const derived = executorAccount(executorSeed, privateId);
     policy.executor = derived.address;
     const proof = attest(
       runtimeSeed,
       {
-        request_id: requestId,
+        request_id: privateId,
         repo: 'Samarth208P/Leash',
         nonce: randomUUID(),
         expires_at: Date.now() + 30000,
@@ -170,7 +203,7 @@ try {
         '# Local fork fixture\n\nA labeled synthetic report for contract verification.',
       ),
     );
-    const resultHash = taskDigest(proof);
+    const resultHash = binding.resultCommitment(taskDigest(proof));
     const journal = new Map();
     const execute = Object.assign(
       async (intent) => {
@@ -268,7 +301,8 @@ try {
             JSON.parse(
               receiptJson({
                 operation: 'sign-receipt',
-                request_id: requestId,
+                chain_opening: opening,
+                request_id: privateId,
                 nonce: randomUUID(),
                 expires_at: Date.now() + 30000,
                 version,
@@ -295,7 +329,8 @@ try {
         JSON.parse(
           receiptJson({
             operation: 'sign-receipt',
-            request_id: requestId,
+            chain_opening: opening,
+            request_id: privateId,
             nonce: randomUUID(),
             expires_at: Date.now() + 30000,
             version: domainVersion,

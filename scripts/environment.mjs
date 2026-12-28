@@ -9,6 +9,7 @@ const chainReads = [
   'LEASH_ENS_ISSUER_ADDRESS',
   'LEASH_ENS_WRITER_ADDRESS',
   'LEASH_RECEIPT_ADDRESS',
+  'LEASH_RECEIPT_ORGANIZER',
   'LEASH_EXECUTOR_ADDRESS',
   'LEASH_BROADCASTER_ADDRESS',
   'LEASH_RECOVERY_ADDRESS',
@@ -67,6 +68,7 @@ export const scopes = Object.freeze({
     'LEASH_API_URL',
     'LEASH_SEPOLIA_RPC_URL',
     'LEASH_RECEIPT_ADDRESS',
+  'LEASH_RECEIPT_ORGANIZER',
     'LEASH_WEB_URL',
     'LEASH_PORTAL_URL',
     'LEASH_ORGANIZATION_KEY',
@@ -86,6 +88,7 @@ export const scopes = Object.freeze({
     'LEASH_RUNTIME_PORT',
     'LEASH_RUNTIME_EXECUTOR_SEED',
     'LEASH_RECEIPT_ADDRESS',
+  'LEASH_RECEIPT_ORGANIZER',
     'LEASH_MAX_FEE_WEI',
   ],
   chain: [
@@ -109,7 +112,7 @@ export const scopes = Object.freeze({
     'GITHUB_APP_PRIVATE_KEY_FILE',
     'GITHUB_DEMO_REPOSITORY',
   ],
-  'identity-read': [...chainReads, 'LEASH_RECEIPT_ORGANIZER', 'LEASH_MAX_FEE_WEI'],
+  'identity-read': [...chainReads, 'LEASH_MAX_FEE_WEI'],
   'identity-bootstrap': ['LEASH_SEPOLIA_RPC_URL', 'LEASH_BOOTSTRAP_MAX_FEE_WEI'],
 });
 

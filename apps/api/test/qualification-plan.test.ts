@@ -15,7 +15,8 @@ function result(step: QualificationStep): unknown {
     return { chain_id: 11155111, address: account, evidence: [{ kind: 'transaction', ref: tx }] };
   if (step === 'publish')
     return {
-      name: `agent-${requestId.replaceAll('-', '')}.onleash.eth`,
+      name: 'proof-' + 'a'.repeat(32) + '.onleash.eth',
+      approved_name: 'proof-' + 'a'.repeat(32) + '.onleash.eth',
       registry: { chain_id: 11155111, standard: 'ERC-8004', address: account, agent_id: '1' },
       evidence: [{ kind: 'transaction', ref: tx }],
     };
@@ -57,6 +58,19 @@ describe('approved qualification command sequence', () => {
       expect(run).not.toHaveBeenCalled();
     },
   );
+
+  it('rejects an unapproved name even with a valid registry result', async () => {
+    const outcome = await runQualificationPlan(args, async ([step]) =>
+      step === 'publish'
+        ? { ...(result('publish') as object), name: 'proof-' + 'b'.repeat(32) + '.onleash.eth' }
+        : result(step as QualificationStep),
+    );
+    expect(outcome).toMatchObject({
+      status: 'action_required',
+      failed_step: 'publish',
+      reason: 'readback_not_verified',
+    });
+  });
 
   it.each(qualificationSteps)(
     'stops at %s and sanitizes an approval/provider failure',

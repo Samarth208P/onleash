@@ -20,7 +20,7 @@ const settings: IdentityDeploymentConfig = {
   maxFeePerGasWei: '10000000000',
 };
 
-function fixture() {
+function fixture(issuerRoles = 1n, sharedWriterRoles = 0n, extraGrant = 0n) {
   const chain = ONLEASH_SEPOLIA;
   const block = {
     number: 42n,
@@ -39,8 +39,31 @@ function fixture() {
     ),
     getBalance: vi.fn(async () => 1n),
     readContract: vi.fn(
-      async ({ functionName, args }: { functionName: string; args?: unknown[] }) => {
+      async ({
+        functionName,
+        args,
+        address,
+      }: {
+        functionName: string;
+        args?: unknown[];
+        address?: string;
+      }) => {
+        const all = BigInt('0x' + '1'.repeat(64));
+        if (functionName === 'roleCount')
+          return (
+            all + (address === chain.parentRegistry ? issuerRoles : sharedWriterRoles) + extraGrant
+          );
+        if (functionName === 'roles') {
+          if (args?.[1] === chain.owner) return all;
+          if (address === chain.parentRegistry && args?.[1] === settings.issuer) return issuerRoles;
+          if (address === chain.resolver && args?.[1] === settings.recordWriter)
+            return sharedWriterRoles;
+          return 0n;
+        }
         if (functionName === 'isENSv2' || functionName === 'supportsInterface') return true;
+        if (functionName === 'ROOT_REGISTRY') return chain.rootRegistry;
+        if (functionName === 'getSubregistry' && args?.[0] === 'eth') return chain.ethRegistry;
+        if (functionName === 'findResolver') return [chain.resolver, '0x', 0n];
         if (functionName === 'getOwner') return chain.owner;
         if (functionName === 'getExpiry') return chain.parentExpiry;
         if (functionName === 'getResolver') return chain.resolver;
@@ -88,6 +111,21 @@ describe('identity deployment preflight', () => {
     ).toBe('blocked');
   });
 
+  it('separates publishing, recovery, receipt and administrative authorities', () => {
+    for (const change of [
+      { issuer: settings.recordWriter },
+      { receiptOrganizer: settings.recovery },
+      { receipt: settings.operator },
+      { recordWriter: settings.broadcaster },
+      { receiptOrganizer: ONLEASH_SEPOLIA.owner },
+      { issuer: '0xaC49EeFEa07120894BC8A5f42472183245f1305e' },
+    ])
+      expect(
+        inspectIdentityDeploymentConfig({ ...settings, ...change }).some(
+          (check) => check.status === 'blocked',
+        ),
+      ).toBe(true);
+  });
   it('pins all contract, code and balance reads to the observed block and never claims qualification', async () => {
     const { client } = fixture();
     const report = await checkIdentityDeployment({
@@ -108,6 +146,17 @@ describe('identity deployment preflight', () => {
       for (const call of method.mock.calls) expect(call[0]).toHaveProperty('blockNumber', 42n);
   });
 
+  it('keeps a verified parent separate from missing or overbroad operational grants', async () => {
+    for (const { client } of [fixture(0n), fixture(17n), fixture(1n, 16n), fixture(1n, 0n, 1n)]) {
+      const report = await checkIdentityDeployment({
+        config: settings,
+        client: client as unknown as PublicClient,
+      });
+      expect(report.checks.find((c) => c.id === 'network.ens_parent')?.status).toBe('passed');
+      expect(report.checks.find((c) => c.id === 'network.ens_permissions')?.status).toBe('blocked');
+      expect(report.status).toBe('blocked');
+    }
+  });
   it('fails closed on an unexpected network without reading contracts', async () => {
     const { client } = fixture();
     client.getChainId.mockResolvedValue(1);

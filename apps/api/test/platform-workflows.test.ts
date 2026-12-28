@@ -918,7 +918,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         seed,
         job,
         summarize(
-          job.commit,
+          job.commit!,
           '# Recovery fixture\n\nThis disposable agent verifies a controlled recovery exercise.',
         ),
       );

@@ -12,6 +12,7 @@ const required = [
   '@passkey',
   '@provider-recovery',
   '@export',
+  '@accessibility',
 ];
 type Journey = { title: string; tags: string[]; passed: boolean; skipped: boolean };
 
