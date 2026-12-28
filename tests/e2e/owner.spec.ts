@@ -595,6 +595,19 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await recipient.getByRole('link', { name: 'Workspaces' }).click();
     const account = recipient.getByText(/Your account ID for invitations/).locator('code');
     await expect(account).toHaveText(/^[a-f0-9-]{36}$/);
+    const [west] = await sql`SELECT id FROM organizations WHERE name='West'`;
+    if (!west) throw Error('Missing West fixture');
+    // Exercise the same resource from both browser sessions, even when the UI hides it.
+    const teamStatus = async (session: BrowserContext) => {
+      const cookie = (await session.cookies()).find((c) => c.name === 'leash-platform-owner');
+      if (!cookie) throw Error('Missing owner session');
+      const response = await session.request.get(
+        'http://127.0.0.1:3292/v1/platform/organizations/' + west.id + '/team',
+        { headers: { authorization: 'Bearer ' + cookie.value }, maxRedirects: 0 },
+      );
+      return response.status();
+    };
+    expect(await Promise.all([teamStatus(context), teamStatus(guest)])).toEqual([200, 404]);
     await page.getByText('Manage team for West').click();
     await page.getByLabel('Recipient account ID').fill(await account.innerText());
     await button('Create invitation').click();
@@ -614,6 +627,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     page.on('dialog', (dialog) => void dialog.accept());
     await button('Make admin').click();
     await expect(button('Make member')).toBeVisible();
+    expect(await teamStatus(guest)).toBe(200);
     recipient.on('dialog', (dialog) => void dialog.accept());
     await button('Offer ownership').click();
     await expect(button('Cancel transfer')).toBeVisible();
@@ -635,6 +649,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await page.getByText('Manage team for West').click();
     await button('Remove member').click();
     await expect(page.getByText(/1 member · 0 reserved/)).toBeVisible();
+    expect(await Promise.all([teamStatus(context), teamStatus(guest)])).toEqual([200, 404]);
     const history = page.getByRole('region', { name: 'Team history for West' });
     await expect(history.getByText('Remove member · Allowed')).toBeVisible();
     await expect(history.getByText('Accept invitation · Allowed')).toBeVisible();
