@@ -19,15 +19,19 @@ import {
   verifyLink,
 } from './actions';
 
-export function SignInStatus() {
+export function SignInStatus({ signedIn }: { signedIn: boolean }) {
   const [status, setStatus] = useState('');
+  const [linkAttempt, setLinkAttempt] = useState(false);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has('signin')) return;
+    setLinkAttempt(url.hash === '#settings');
     setStatus(url.searchParams.get('signin') ?? '');
     url.searchParams.delete('signin');
-    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
   }, []);
+  // Only a failed link from Settings remains relevant to an authenticated owner.
+  if (signedIn && !linkAttempt) return null;
   if (status === 'cancelled')
     return (
       <p className="platform-note" role="status">

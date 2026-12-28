@@ -262,7 +262,7 @@ function OwnerBoundary({
   }, [load]);
   return (
     <>
-      {!loading && <SignInStatus key={owner} />}
+      {!loading && <SignInStatus signedIn={!!owner} />}
       {loading ? (
         <p role="status">Checking your session…</p>
       ) : owner ? (
