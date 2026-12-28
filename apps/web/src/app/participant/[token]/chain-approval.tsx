@@ -23,18 +23,21 @@ export function ChainApproval({
   const [plan, setPlan] = useState<ApprovalPlan>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const deadline = plan ? Number(plan.typed_data.message.expiresAt)*1000 : 0;
-  useEffect(()=>{
-    if(!plan || plan.accepted)return;
-    const expire=()=>{
-      if(Date.now()<deadline)return;
+  const deadline = plan ? Number(plan.typed_data.message.expiresAt) * 1000 : 0;
+  useEffect(() => {
+    if (!plan || plan.accepted) return;
+    const expire = () => {
+      if (Date.now() < deadline) return;
       setPlan(undefined);
       setMessage('This preview expired. Review it again before signing.');
     };
-    const timer=setTimeout(expire,Math.max(0,deadline-Date.now()));
-    document.addEventListener('visibilitychange',expire);
-    return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',expire)};
-  },[plan,deadline]);
+    const timer = setTimeout(expire, Math.max(0, deadline - Date.now()));
+    document.addEventListener('visibilitychange', expire);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expire);
+    };
+  }, [plan, deadline]);
   async function review() {
     setBusy(true);
     setPlan(undefined);
@@ -108,9 +111,12 @@ export function ChainApproval({
           : 'Check which account can submit a receipt, where it goes and when permission ends.'}{' '}
         Signing records approval. The organizer must apply it in a separate transaction.
       </p>
-      <div className="approval-tip">Wallet addresses, roles and transaction times can be linked permanently.
-        Your runtime URL and research stay off-chain.{' '}
-        <a href="/evidence#privacy" target="_blank" rel="noreferrer noopener">Privacy and withdrawal rules ↗</a>
+      <div className="approval-tip">
+        Wallet addresses, roles and transaction times can be linked permanently. Your runtime URL
+        and research stay off-chain.{' '}
+        <a href="/evidence#privacy" target="_blank" rel="noreferrer noopener">
+          Privacy and withdrawal rules ↗
+        </a>
       </div>
       {!address && <p>Connect the wallet that signed consent to review this step.</p>}
       <button type="button" className="btn" disabled={busy || !address} onClick={review}>
@@ -118,15 +124,28 @@ export function ChainApproval({
       </button>
       {plan && (
         <>
-          <ApprovalDetails plan={plan}/>
+          <ApprovalDetails plan={plan} />
           {plan.accepted ? (
-            <div className="approval-confirmed"><strong role="status">Signature recorded.</strong>
-            <p>Ask the organizer to confirm the transaction and refresh the checks. The receiving portal decides access separately.</p></div>
+            <div className="approval-confirmed">
+              <strong role="status">Signature recorded.</strong>
+              <p>
+                Ask the organizer to confirm the transaction and refresh the checks. The receiving
+                portal decides access separately.
+              </p>
+            </div>
           ) : (
             <>
-              <p>Sign before <strong>{approvalTime(deadline)}</strong>. Check that the wallet shows Sepolia and the same operator.</p>
-              <button type="button" className="btn black" disabled={busy || !connector || !address} onClick={sign}>
-                {busy?'Confirming approval…':'Sign this approval'}
+              <p>
+                Sign before <strong>{approvalTime(deadline)}</strong>. Check that the wallet shows
+                Sepolia and the same operator.
+              </p>
+              <button
+                type="button"
+                className="btn black"
+                disabled={busy || !connector || !address}
+                onClick={sign}
+              >
+                {busy ? 'Confirming approval…' : 'Sign this approval'}
               </button>
             </>
           )}

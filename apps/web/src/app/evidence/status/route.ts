@@ -13,14 +13,22 @@ async function readNetwork() {
     ccipRead: false,
     cacheTime: 0,
     transport: http('https://ethereum-sepolia-rpc.publicnode.com', {
-      batch: true, retryCount: 0, timeout: 4000,
+      batch: true,
+      retryCount: 0,
+      timeout: 4000,
       fetchOptions: { cache: 'no-store', signal: AbortSignal.timeout(15000) },
     }),
   });
-  const {recordWriter, receiptOrganizer} = pilot.roles;
+  const { recordWriter, receiptOrganizer } = pilot.roles;
   const report = await checkIdentityDeployment({
-    client, skipBalances: true,
-    config: { issuer: parent.issuer, recordWriter, receiptOrganizer, receipt: pilot.receipt.address },
+    client,
+    skipBalances: true,
+    config: {
+      issuer: parent.issuer,
+      recordWriter,
+      receiptOrganizer,
+      receipt: pilot.receipt.address,
+    },
   });
   return publicSnapshot(report);
 }
@@ -30,8 +38,11 @@ async function readNetwork() {
 let cached: { until: number; result: Promise<Snapshot | null> } | undefined;
 export async function GET() {
   if (!cached || Date.now() >= cached.until) {
-    cached = {until: Date.now()+30_000, result: readNetwork().catch(() => null)};
+    cached = { until: Date.now() + 30_000, result: readNetwork().catch(() => null) };
   }
   const snapshot = await cached.result;
-  return Response.json(snapshot, {status: snapshot ? 200 : 503, headers:{'Cache-Control':'no-store'}});
+  return Response.json(snapshot, {
+    status: snapshot ? 200 : 503,
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }

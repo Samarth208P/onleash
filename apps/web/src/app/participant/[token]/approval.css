@@ -1,12 +1,64 @@
-.approval-card .eyebrow{display:block;margin-bottom:12px}
-.approval-card .approval-tip,.approval-review{background:var(--sky);padding:18px;border-radius:18px;font-size:14px;margin:16px 0}
-.approval-card .approval-tip a{text-decoration:underline;text-underline-offset:3px}
-.approval-review{background:#f5f5f6}
-.approval-review dl{margin:14px 0}
-.approval-review dl div{display:grid;grid-template-columns:minmax(150px,25%) minmax(0,1fr);gap:4px 18px;padding:12px 0;border-top:1px solid #0002}
-.approval-review dt{font-weight:600}
-.approval-review dd,.approval-review pre{margin:0;overflow-wrap:anywhere;font:500 14px/1.5 ui-monospace,monospace}
-.approval-review summary{font-weight:600;cursor:pointer;text-decoration:underline}
-.approval-review pre{white-space:pre-wrap;max-height:320px;overflow:auto}
-.approval-card .approval-confirmed{background:#dcf9e7;border-radius:16px;padding:12px 18px;margin-top:16px}
-@media(max-width:700px){.approval-review dl div{grid-template-columns:1fr}.approval-review{padding:14px}}
+.approval-card .eyebrow {
+  display: block;
+  margin-bottom: 12px;
+}
+.approval-card .approval-tip,
+.approval-review {
+  background: var(--sky);
+  padding: 18px;
+  border-radius: 18px;
+  font-size: 14px;
+  margin: 16px 0;
+}
+.approval-card .approval-tip a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.approval-review {
+  background: #f5f5f6;
+}
+.approval-review dl {
+  margin: 14px 0;
+}
+.approval-review dl div {
+  display: grid;
+  grid-template-columns: minmax(150px, 25%) minmax(0, 1fr);
+  gap: 4px 18px;
+  padding: 12px 0;
+  border-top: 1px solid #0002;
+}
+.approval-review dt {
+  font-weight: 600;
+}
+.approval-review dd,
+.approval-review pre {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font:
+    500 14px/1.5 ui-monospace,
+    monospace;
+}
+.approval-review summary {
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.approval-review pre {
+  white-space: pre-wrap;
+  max-height: 320px;
+  overflow: auto;
+}
+.approval-card .approval-confirmed {
+  background: #dcf9e7;
+  border-radius: 16px;
+  padding: 12px 18px;
+  margin-top: 16px;
+}
+@media (max-width: 700px) {
+  .approval-review dl div {
+    grid-template-columns: 1fr;
+  }
+  .approval-review {
+    padding: 14px;
+  }
+}

@@ -7,7 +7,8 @@ import { Outcomes } from './outcomes';
 
 export const metadata: Metadata = {
   title: 'Sepolia status',
-  description: 'Check Onleash infrastructure, see public transactions and understand agent access on Ethereum Sepolia.',
+  description:
+    'Check Onleash infrastructure, see public transactions and understand agent access on Ethereum Sepolia.',
 };
 
 function Ext({ href, children }: { href: string; children: React.ReactNode }) {
@@ -24,8 +25,10 @@ export default function Evidence() {
     <StatusCenter>
       <div className="chain-heading">
         <h2>Agent pilot</h2>
-        <p>Historical example from {e.network}. This earlier pilot used public agent records.
-        Current access requires a fresh check.</p>
+        <p>
+          Historical example from {e.network}. This earlier pilot used public agent records. Current
+          access requires a fresh check.
+        </p>
       </div>
       <div className="grid">
         <section className="card">

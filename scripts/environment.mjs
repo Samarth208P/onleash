@@ -68,7 +68,7 @@ export const scopes = Object.freeze({
     'LEASH_API_URL',
     'LEASH_SEPOLIA_RPC_URL',
     'LEASH_RECEIPT_ADDRESS',
-  'LEASH_RECEIPT_ORGANIZER',
+    'LEASH_RECEIPT_ORGANIZER',
     'LEASH_WEB_URL',
     'LEASH_PORTAL_URL',
     'LEASH_ORGANIZATION_KEY',
@@ -88,7 +88,7 @@ export const scopes = Object.freeze({
     'LEASH_RUNTIME_PORT',
     'LEASH_RUNTIME_EXECUTOR_SEED',
     'LEASH_RECEIPT_ADDRESS',
-  'LEASH_RECEIPT_ORGANIZER',
+    'LEASH_RECEIPT_ORGANIZER',
     'LEASH_MAX_FEE_WEI',
   ],
   chain: [
