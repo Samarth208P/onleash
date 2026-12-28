@@ -13,7 +13,7 @@
 
 ### Work queue
 
-**Current focus · OPS-011**. Verify scheduled encrypted copies, access controls, integrity and expiry. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · OPS-011**. Confirm recurring backup coverage and failure reporting. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -21,7 +21,8 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 | --- | --- |
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
 | AUTH-001, AUTH-012 | Exercise GitHub sign-in and rate limits through trusted hosted ingress using synthetic accounts. |
-| OPS-011 | Verify scheduled backup integrity and expiry. |
+| OPS-002 | Confirm isolated staging identities and service configuration before deploying the stack. |
+| OPS-011 | Verify recurring coverage after the one-time encrypted backup rehearsal. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
@@ -343,7 +344,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] OPS-009 · P0 · Done · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
   - Codex · 19 December 2026 · 8399f35 · [Local operations](local-operations.md) report API errors and latency, database pressure, storage and installation headroom. Checked on disposable PostgreSQL 17.
 - [ ] OPS-010 · P0 · Blocked · OPS-008, OPS-009, OPS-003 — Exercise operational alerts → Needs monitored destination. Stalled dispatch alerts a named contact within 60 seconds.
-- [ ] OPS-011 · P0 · Ready · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
+- [ ] OPS-011 · P0 · Verification · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
+  - Codex · 28 December 2026 · 3ddaa07 · [One-time scheduled backup](local-operations.md#scheduled-backup-rehearsal) passed capture, stored restore, access and expiry checks. The temporary schedule was removed. Recurring coverage remains open.
 - [ ] OPS-012 · P0 · Ready · OPS-011 — Protect recovery material → Restore signing keys, seeds, roles and secrets from separately protected copies.
 - [ ] OPS-013 · P0 · Verification · OPS-012, OPS-003 — Restore isolated staging → Keep dispatch disabled, compare checksums and counts and record recovery time and data loss.
 - [ ] OPS-014 · P0 · Verification · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.

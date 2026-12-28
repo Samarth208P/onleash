@@ -51,6 +51,31 @@ The default Compose project is `onleash-owner`. Set `ONLEASH_RESTORE_PROJECT=onl
 
 New backups authenticate the project name. Copying a pair between projects makes it invalid at the destination. Verification and expiry refuse it. Older pairs have no authenticated project name and remain readable only from the original owner paths. Check capture records before processing them because earlier rehearsals could use those paths too. No files move automatically. This command does not schedule backups or inspect hosted storage.
 
+### Scheduled backup rehearsal
+
+On 28 December 2026 at 15:52 UTC, Windows Task Scheduler ran a single limited-privilege task against the isolated rehearsal project at revision `3ddaa07`. The first launch could not find the shell and created no archive. Using the installed Windows PowerShell executable by absolute path returned exit code zero. The temporary task was removed and Docker Desktop was stopped afterward.
+
+To repeat the check with an approved time and retention plan, use the repository root as the working directory. Start Docker Desktop and confirm the rehearsal database is healthy. Check that the two rehearsal folders above are private. Record the inventory and the existing filenames privately. Schedule the following PowerShell action once under the operator account with Node and Docker available. Use a trusted absolute Node path in the task.
+
+```powershell
+$env:ONLEASH_RESTORE_PROJECT = 'onleash-rehearsal'
+& 'C:\Program Files\nodejs\node.exe' scripts/docker-restore-check.mjs backup
+exit $LASTEXITCODE
+```
+
+After the task exits successfully, remove the one-time task. Confirm exactly one new archive and matching key appeared. In a separate shell, set the rehearsal project again before running these checks with the new identifier.
+
+```powershell
+$env:ONLEASH_RESTORE_PROJECT = 'onleash-rehearsal'
+node scripts/docker-restore-check.mjs verify BACKUP_ID
+node scripts/docker-restore-check.mjs expire BACKUP_ID
+node scripts/docker-restore-check.mjs inventory
+```
+
+The stored archive restored into a fresh scratch database with matching checksums for all 42 migrations and matching entity counts. Expiry preview retained the pair. The inventory went from one to two retained pairs with all other counts zero. Folder and file permissions allowed only the operator, local administrators and SYSTEM. The [expiry tests](../apps/api/test/backup-expiry.test.ts) exercised the seven-day boundary using disposable files. No real pair was deleted.
+
+This rehearsal provides no recurring coverage. The archive and key reside on the same device. Before relying on backups for launch, verify recurring execution, missed-run reporting and independent recovery custody.
+
 ### Legacy restore verification
 
 For an older pair, confirm its capture time independently from the original operator record. Use UTC to the second in the form `YYYY-MM-DDTHH:mm:ssZ`. Stop if the time or identity is uncertain.
