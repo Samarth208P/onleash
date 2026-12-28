@@ -804,11 +804,11 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     const nav = page.getByRole('navigation', { name: 'Owner workspace' });
     for (const title of ['Activity', 'Settings', 'Approvals', 'Workspaces', 'Agents']) {
       await nav.getByRole('link', { name: title, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-      await expect(page.locator('.desk-heading img')).toHaveCSS(
-        'animation-name',
-        'sticker-pop, sticker-float',
-      );
+      const heading = page.getByRole('heading', { level: 1, name: title, exact: true });
+      await expect(heading).toBeVisible();
+      // The outgoing view can stay mounted while the new heading animates in.
+      const scene = page.locator('.desk-heading').filter({ has: heading });
+      await expect(scene.locator('img')).toHaveCSS('animation-name', 'sticker-pop, sticker-float');
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
