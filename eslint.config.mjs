@@ -3,6 +3,8 @@ import tseslint from 'typescript-eslint';
 export default [
   {
     ignores: [
+      '.worktrees/**',
+      'tmp/retention-db/**',
       '**/node_modules/**',
       '**/.next/**',
       '**/dist/**',

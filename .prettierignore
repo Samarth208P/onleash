@@ -1,4 +1,6 @@
 node_modules
+/.worktrees/
+/tmp/retention-db/
 .next
 dist
 pnpm-lock.yaml
