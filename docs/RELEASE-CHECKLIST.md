@@ -17,6 +17,14 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+### GitHub sign-in and workspace checks
+
+28 December 2026 · AUTH-001 · Local release build from a9e45e7 with the browser test at 332be96. A fresh, loopback-only PostgreSQL database started with zero accounts. The operator completed two real GitHub OAuth flows. Both starts and both callbacks returned 200 at the API. The first created one GitHub-only account. The session count dropped to zero after sign-out and returned to one on the second sign-in. Both successful callbacks resolved to the same account. No wallet or repository grant was required. The local servers stopped and the disposable database was removed. The trial did not exercise hosted ingress or hosted callback registration.
+
+28 December 2026 · SAAS-001 and QA-002 through QA-009 · The separate [automated signup journey](../tests/e2e/owner.spec.ts) used a controlled provider and created two workspaces through the UI. All 19 Chromium journeys passed at b546767 with no skips, including keyboard and touch decisions that arrived after expiry. At d9a0ccd the extended team journey also passed with a direct roster request from each browser session before invitation, after promotion and after removal. The [action](../apps/api/test/actions.test.ts), [pairing](../apps/api/test/mcp-pairing.test.ts), [workflow](../apps/api/test/platform-workflows.test.ts) and [recovery](../apps/api/test/recovery.test.ts) suites passed 123 tests on disposable PostgreSQL. The opt-in live repository read was skipped. No GitHub comment was published. Independent live installation and release gates remain open.
+
+### Operations and earlier checks
+
 28 December 2026 · Codex · OPS-011 and OPS-012 at cbd5e83. Two [scheduled local captures](local-operations.md#monitor-recurring-backups) passed scratch and stored restores. The [offline credential rehearsal](credential-inventory.md#offline-recovery-rehearsal) passed both role logins and verified signing and runtime material. No persistent schedule was installed. Hosted recovery and independent custody remain open.
 
 28 December 2026 · Codex · OPS-011 at 3ddaa07. A [one-time scheduled backup](local-operations.md#scheduled-backup-rehearsal) passed stored restore, access checks and expiry preview. Five backup writer tests and two expiry tests passed. The schedule was removed. Recurring and off-device coverage remain open.

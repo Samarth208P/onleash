@@ -2,25 +2,26 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**28 December 2026 · Owner preview · 155 of 221 tasks complete.** 66 remain, including 17 future options. These counts measure completion of this backlog.
+**28 December 2026 · Owner preview · 165 of 221 tasks complete.** 56 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 141 | 48 |
+| P0 · Required for launch | 189 | 151 | 38 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · OPS-002**. Confirm isolated staging services and provider identities. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · UX-005**. Verify setup progress and resuming interrupted connections. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
 | Task | Evidence needed |
 | --- | --- |
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
-| AUTH-001, AUTH-012 | Exercise GitHub sign-in and rate limits through trusted hosted ingress using synthetic accounts. |
+| AUTH-012 | Exercise rate limits through trusted hosted ingress using synthetic accounts. |
+| UX-005 | Show first-login progress and resume an interrupted connection. |
 | OPS-002 | Confirm isolated staging identities and service configuration before deploying the stack. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
@@ -105,7 +106,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 ## 2 · Authentication and account lifecycle
 
-- [ ] AUTH-001 · P0 · Verification · BASE-009 — Exercise self-service GitHub sign-in → First and returning login land in the same account without a wallet.
+- [x] AUTH-001 · P0 · Done · BASE-009 — Exercise self-service GitHub sign-in → First and returning login land in the same account without a wallet.
+  - Codex · 28 December 2026 · 332be96 · [Live localhost OAuth](RELEASE-CHECKLIST.md#github-sign-in-and-workspace-checks) completed twice with one GitHub identity, one account and no wallet. Hosted callbacks remain under AUTH-002.
 - [ ] AUTH-002 · P0 · Verification · OPS-003 — Verify callback configuration → Registered origins complete login, mismatched redirects and stale state fail.
 - [x] AUTH-003 · P0 · Done · ORG-002 — Rehearse identity linking → Existing wallet owner retains two grants, history and agents after proving both identities.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account tests](../apps/api/test/accounts.test.ts) preserved two grants, agent and activity after wallet proof and mocked GitHub OAuth.
@@ -361,7 +363,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 ## 8 · Self-service and usage controls
 
-- [ ] SAAS-001 · P0 · Ready · ORG-007, AUTH-001 — Enable self-service onboarding → A new user creates a workspace without operator approval in a release fixture.
+- [x] SAAS-001 · P0 · Done · ORG-007, AUTH-001 — Enable self-service onboarding → A new user creates a workspace without operator approval in a release fixture.
+  - Codex · 28 December 2026 · 332be96 · [GitHub signup](../tests/e2e/owner.spec.ts) created two workspaces through the release build without operator approval using a controlled OAuth provider.
 - [x] SAAS-002 · P0 · Done · BASE-010 — Configure plan limits → One server configuration defines all initial limits and reset periods.
   - Codex · 19 December 2026 · 0ef9306 · [Server limits](../apps/api/src/plan.ts) define seven launch limits and UTC daily accounting.
 - [x] SAAS-003 · P0 · Done · SAAS-002, SAAS-004 — Enforce resource ceilings → Check owned workspace limits at creation and transfer, member limits at invitation acceptance, and agent, installation, proposal, execution and comment limits before effects.
@@ -471,15 +474,22 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [x] QA-001 · P0 · Done · BASE-005 — Extend browser harness → CI discovers critical journeys alongside exports and reports skipped suites.
   - Codex · 19 December 2026 · Working tree based on 13d9f74 · [Journey reporting](../tests/journey-reporter.ts) and [reporter tests](../apps/web/test/browser-coverage.test.ts) cover skipped and missing journeys. Four required Chromium journeys passed locally. Hosted CI remains unverified.
-- [ ] QA-002 · P0 · Ready · QA-001, SAAS-001 — Automate workspace signup → Fresh account creates and switches two isolated workspaces.
-- [ ] QA-003 · P0 · Ready · QA-002, ORG-013 — Automate team lifecycle → Exercise invitations, role changes, stale sessions and removal.
-- [ ] QA-004 · P0 · Verification · QA-002, AGENT-004 — Automate pairing → Register, pair and grant exact consent with a controlled provider.
-  - Codex · 19 December 2026 · Controlled [pairing flow](../apps/api/test/mcp-pairing.test.ts) passed locally. QA-002 remains open.
-- [ ] QA-005 · P0 · Ready · QA-004, AGENT-012, AGENT-013 — Automate approval races → Reject, approve and expire requests across two browser sessions.
-- [ ] QA-006 · P0 · Ready · QA-005, GH-010 — Automate publication → Controlled provider sees one exact comment and the receipt matches.
-- [ ] QA-007 · P0 · Ready · QA-006, AGENT-008 — Automate revocation → New work is denied after pause, revocation or disablement.
-- [ ] QA-008 · P0 · Ready · QA-002, AUTH-013, AGENT-007 — Automate recovery → Recover credentials and rotate a disposable key while preserving evidence.
-- [ ] QA-009 · P0 · Ready · QA-003, ORG-018 — Automate tenant isolation → Parallel browser contexts cannot read unrelated resources or use stale workspace data.
+- [x] QA-002 · P0 · Done · QA-001, SAAS-001 — Automate workspace signup → Fresh account creates and switches two isolated workspaces.
+  - Codex · 28 December 2026 · 332be96 · [Required signup journey](../tests/e2e/owner.spec.ts) retained both workspaces after sign-out and verified each active selection. The workspace journey checked disjoint event lists.
+- [x] QA-003 · P0 · Done · QA-002, ORG-013 — Automate team lifecycle → Exercise invitations, role changes, stale sessions and removal.
+  - Codex · 28 December 2026 · d9a0ccd · [Team lifecycle](../tests/e2e/owner.spec.ts) passed invitation, promotion, ownership transfer, removal and denial from the existing recipient session.
+- [x] QA-004 · P0 · Done · QA-002, AGENT-004 — Automate pairing → Register, pair and grant exact consent with a controlled provider.
+  - Codex · 28 December 2026 · b546767 · [Agent setup](../tests/e2e/owner.spec.ts) and [pairing](../apps/api/test/mcp-pairing.test.ts) verified registration, explicit consent, single-use exchange and rejection of unrelated grants against a controlled provider.
+- [x] QA-005 · P0 · Done · QA-004, AGENT-012, AGENT-013 — Automate approval races → Reject, approve and expire requests across two browser sessions.
+  - Codex · 28 December 2026 · b546767 · [Keyboard and touch races](../tests/e2e/owner.spec.ts) converged on one decision. Both late requests returned 409 after the expiry sweep and both sessions displayed expiry.
+- [x] QA-006 · P0 · Done · QA-005, GH-010 — Automate publication → Controlled provider sees one exact comment and the receipt matches.
+  - Codex · 28 December 2026 · b546767 · [Publication test](../apps/api/test/actions.test.ts) observed exactly one revised comment with its marker and matched the stored digest, receipt ID and issue URL after read-back.
+- [x] QA-007 · P0 · Done · QA-006, AGENT-008 — Automate revocation → New work is denied after pause, revocation or disablement.
+  - Codex · 28 December 2026 · b546767 · [Action controls](../apps/api/test/actions.test.ts) denied new submissions after pause or revocation and cancelled approved work. [Workflow tests](../apps/api/test/platform-workflows.test.ts) denied work for disabled agents.
+- [x] QA-008 · P0 · Done · QA-002, AUTH-013, AGENT-007 — Automate recovery → Recover credentials and rotate a disposable key while preserving evidence.
+  - Codex · 28 December 2026 · b546767 · [Recovery](../apps/api/test/recovery.test.ts) required a separate enrolled credential. [Key rotation](../apps/api/test/platform-workflows.test.ts) preserved prior keys and audit evidence and denied old grants.
+- [x] QA-009 · P0 · Done · QA-003, ORG-018 — Automate tenant isolation → Parallel browser contexts cannot read unrelated resources or use stale workspace data.
+  - Codex · 28 December 2026 · d9a0ccd · [Browser isolation](../tests/e2e/owner.spec.ts) verified concurrent roster access returned 200 and 404, promotion allowed access and removal restored denial. Delayed workspace data could not replace the newer selection.
 - [x] QA-010 · P0 · Done · SAAS-003 — Race quotas → Race workspace creation against ownership transfer, simultaneous invitation acceptance and parallel action claims at each cap. Reserve exactly the permitted quantity.
   - Codex · 21 December 2026 · 0a238c8 · [Concurrent reservations](../apps/api/test/platform-workflows.test.ts) cover creation versus transfer, duplicate invitation acceptance and proposal caps. [Daily slots](../apps/api/test/plan.test.ts) cover competing execution claims and idempotent retries.
 - [x] QA-011 · P0 · Done · WORK-008, WORK-009, WORK-017 — Automate resilience → Provider outage, lost acknowledgement, restart and expired backlog preserve safe outcomes.
