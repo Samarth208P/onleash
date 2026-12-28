@@ -63,8 +63,12 @@
     color 150ms,
     opacity 150ms;
 }
+:is(.platform, .owner-area) :is(button, summary, select, input, textarea):focus-visible {
+  outline: 3px solid var(--sticker-blue);
+  outline-offset: 3px;
+}
 :is(.platform, .owner-area) :is(button, select, input, textarea):disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 :is(.platform, .owner-area) summary {

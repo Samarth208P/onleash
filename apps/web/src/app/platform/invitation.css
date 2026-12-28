@@ -1,14 +1,13 @@
-.site.is-desk:has(.invitation) > #main {
-  border-radius: 0 0 var(--panel-r) var(--panel-r);
-  background: var(--sticker-lavender);
-  overflow: clip;
+.desk-shell:has(.invitation) {
+  padding: 0;
+  background: radial-gradient(ellipse 60% 83% at 50% 50%, #e6d1fb 82%, #f0e3ff 82.2%);
 }
-.site.is-desk main.platform.invitation {
+.desk-shell main.platform.invitation {
   display: grid;
   align-content: center;
   justify-items: center;
   min-height: 100svh;
-  padding: calc(var(--nav-h) + 28px) clamp(12px, 3vw, 36px) 48px;
+  padding: clamp(12px, 3vw, 36px);
   margin: auto;
   background: transparent;
   color: var(--text);

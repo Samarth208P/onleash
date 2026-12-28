@@ -72,18 +72,12 @@ h3 {
 .panel.sky {
   background: var(--sky);
 }
-/* App pages sit in one white sheet under the navigation; desk routes render full panels directly on black. */
-.site:not(.is-home):not(.is-desk) > #main {
+/* App pages sit in one white sheet under the navigation. */
+.site:not(.is-home) > #main {
   min-height: 70svh;
   padding: calc(var(--nav-h) + 28px) clamp(12px, 3vw, 40px) 64px;
   background: var(--paper);
   border-radius: 0 0 var(--panel-r) var(--panel-r);
-}
-.site.is-desk > #main {
-  min-height: 70svh;
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
 }
 #main:focus {
   outline: none;
@@ -357,13 +351,9 @@ button.btn {
 /* App pages ---------------------------------------------------------------------------------
  * Each area opens with a big sky header panel carrying one of the rendered pieces, then its work
  * surfaces in outlined cards. The art is chosen by area, so pages need no markup of their own. */
-.site:not(.is-home):not(.is-desk) > #main > main {
+.site:not(.is-home) > #main > main {
   max-width: 1240px;
   margin: 0 auto;
-}
-.site.is-desk > #main > main {
-  max-width: none;
-  margin: 0;
 }
 .band,
 main.platform {

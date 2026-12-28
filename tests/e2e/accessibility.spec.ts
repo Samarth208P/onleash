@@ -146,6 +146,8 @@ test(
     await page.waitForLoadState('networkidle');
     expect(await page.textContent('body')).not.toContain('LEASH_ORGANIZATION_KEY');
     await expect(page.locator('a[href="/guide"]').first()).toBeAttached();
+    await page.goto('/guide');
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('a[href="/platform/organizations"]').first()).toBeAttached();
   },
 );

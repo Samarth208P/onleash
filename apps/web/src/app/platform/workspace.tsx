@@ -138,7 +138,7 @@ function Dialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {rendered && (
+      {(open || rendered) && (
         <div className="platform-dialog-body">
           <div className="platform-dialog-head">
             <h2 id={title.replaceAll(' ', '-')}>{title}</h2>
