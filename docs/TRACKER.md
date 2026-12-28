@@ -2,18 +2,18 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**28 December 2026 · Owner preview · 149 of 221 tasks complete.** 72 remain, including 17 future options. These counts measure completion of this backlog.
+**28 December 2026 · Owner preview · 153 of 221 tasks complete.** 68 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 135 | 54 |
+| P0 · Required for launch | 189 | 139 | 50 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · OPS-001**. Confirm commercial terms, worker limits and storage allowances. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · OPS-011**. Verify scheduled encrypted copies, access controls, integrity and expiry. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -21,7 +21,7 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 | --- | --- |
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
 | AUTH-001, AUTH-012 | Exercise GitHub sign-in and rate limits through trusted hosted ingress using synthetic accounts. |
-| OPS-001, OPS-011 | Compare commercial hosting terms and verify scheduled backup integrity and expiry. |
+| OPS-011 | Verify scheduled backup integrity and expiry. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
@@ -180,10 +180,10 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Backoff tests](../apps/api/test/actions.test.ts) cover shared delays after throttling and exhaustion without stopping a second installation.
 - [x] WORK-006 · P0 · Done · WORK-002 — Replace slow fallback → A dropped wake still schedules eligible work before its deadline under target load.
   - Codex · 19 December 2026 · a9367e4 · [Missed wake](worker-operations.md) drained the 60-expiry fixture with one mock write. Staging performance remains unmeasured.
-- [ ] WORK-007 · P0 · Ready · WORK-006, OPS-001 — Supervise the worker → Restart failed workers automatically and drain leases on clean shutdown.
-  - Codex · 22 December 2026 · [Isolated worker restart](worker-operations.md#crash-rehearsal-on-22-december-2026) passed locally. Hosted supervision and drain verification remain open.
-- [ ] WORK-008 · P0 · Verification · WORK-007 — Rehearse process crash → Kill worker before and after dispatch in a fixture, then verify safe recovery.
-  - Codex · 22 December 2026 · c4f8325 · [Process termination fixtures](worker-operations.md#crash-rehearsal-on-22-december-2026) passed before and after simulated publication. WORK-007 remains open.
+- [x] WORK-007 · P0 · Done · WORK-006, OPS-001 — Supervise the worker → Restart failed workers automatically and drain leases on clean shutdown.
+  - Codex · 28 December 2026 · 567d219 · [Compose restart](worker-operations.md#crash-rehearsal-on-22-december-2026) and [PostgreSQL shutdown test](../apps/api/test/actions.test.ts) verified automatic recovery and a single drained claim. Hosted supervision still needs staging verification under OPS-003.
+- [x] WORK-008 · P0 · Done · WORK-007 — Rehearse process crash → Kill worker before and after dispatch in a fixture, then verify safe recovery.
+  - Codex · 28 December 2026 · 567d219 · [Process termination fixtures](worker-operations.md#crash-rehearsal-on-22-december-2026) passed on both sides of mock publication without a repeat write.
 - [x] WORK-009 · P0 · Done · WORK-002 — Exercise late responses → Abandoned leases permit read-back only and stale workers cannot overwrite a newer outcome.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Lease takeover tests](../apps/api/test/actions.test.ts) preserved read-back evidence when an old worker returned late.
 - [x] WORK-010 · P0 · Done · ORG-006 — Expose a review queue → Agent owner sees unresolved actions with target, marker, attempts and next safe step.
@@ -327,8 +327,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 ## 7 · Hosting, monitoring and recovery
 
-- [ ] OPS-001 · P0 · Ready · BASE-009 — Compare hosting options → Document current commercial terms, worker support, storage, quotas and free-tier gaps.
-  - Partial · Codex · 22 December 2026 · [Free hosting review](capacity.md#free-hosting-review) rules out continuous operation at current settings. Environment separation, provider eligibility and measured capacity remain open.
+- [x] OPS-001 · P0 · Done · BASE-009 — Compare hosting options → Document current commercial terms, worker support, storage, quotas and free-tier gaps.
+  - Codex · 28 December 2026 · 567d219 · [Hosting comparison](capacity.md#free-hosting-review) covers commercial costs, idle memory, compute, storage and transfer. No purchase or capacity certification.
 - [ ] OPS-002 · P0 · Blocked · OPS-001 — Provision staging → Requires separate hosting access. Verify no production identities, data or secrets are reused.
 - [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
 - [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.
@@ -479,7 +479,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] QA-009 · P0 · Ready · QA-003, ORG-018 — Automate tenant isolation → Parallel browser contexts cannot read unrelated resources or use stale workspace data.
 - [x] QA-010 · P0 · Done · SAAS-003 — Race quotas → Race workspace creation against ownership transfer, simultaneous invitation acceptance and parallel action claims at each cap. Reserve exactly the permitted quantity.
   - Codex · 21 December 2026 · 0a238c8 · [Concurrent reservations](../apps/api/test/platform-workflows.test.ts) cover creation versus transfer, duplicate invitation acceptance and proposal caps. [Daily slots](../apps/api/test/plan.test.ts) cover competing execution claims and idempotent retries.
-- [ ] QA-011 · P0 · Ready · WORK-008, WORK-009, WORK-017 — Automate resilience → Provider outage, lost acknowledgement, restart and expired backlog preserve safe outcomes.
+- [x] QA-011 · P0 · Done · WORK-008, WORK-009, WORK-017 — Automate resilience → Provider outage, lost acknowledgement, restart and expired backlog preserve safe outcomes.
+  - Codex · 28 December 2026 · 567d219 · [Action regression suite](../apps/api/test/actions.test.ts) passed with simulated 503s, lost acknowledgement, process termination and a 60-item expired backlog. No live dispatch.
 - [x] QA-012 · P0 · Done · ORG-019 — Test upgrades → Supported starting versions migrate with expected counts and ownership.
   - Codex · 19 December 2026 · 05ec433 · [Migration tests](../apps/api/test/migrations.test.ts) cover initial version 1 and populated versions 11, 15, 16 and 27 through 28. Replaying startup preserves owner mappings, existing member roles and per-workspace event counts.
 - [ ] QA-013 · P0 · Ready · QA-005, UX-011 — Add browser coverage → Core journeys pass in Chromium, Firefox and WebKit including a mobile viewport.

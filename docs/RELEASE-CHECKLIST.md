@@ -191,6 +191,8 @@ Research and evidence · [Pinned source fixtures](../apps/api/test/research-fixt
 
 Consent and input modes · Nine Chromium journeys passed at 2f9249b without skips. [Required coverage](../tests/journey-reporter.ts) checks keyboard and touch variants of agent setup and approval decisions separately. Narrow Chromium viewports cover 360 and 390 CSS pixels. Physical devices and screen-reader results remain open. The [previous preview run](https://github.com/Samarth208P/onleash/actions/runs/50860754590) passed before these changes.
 
+28 December 2026 · Codex · OPS-001, WORK-007, WORK-008 and QA-011 at 567d219. The [hosting comparison](capacity.md#free-hosting-review) rules out continuous free operation. All 59 focused tests passed on local PostgreSQL 17 with mock providers. The [shutdown test](../apps/api/test/actions.test.ts) held the publication response while stopping the worker, verified the live lease and then observed one verified action with the lease cleared and no further claim. The same suite covered transient provider failures, lost responses, process termination and expiry starvation. Staging still needs an actual hosted restart and drain check.
+
 Worker recovery · [Local restart and process termination](worker-operations.md#crash-rehearsal-on-22-december-2026) preserved one charge and prevented repeat publication. Hosted supervision remains open.
 
 Incident intake · GitHub returned enabled for [private reporting](../SECURITY.md) on 22 December 2026. SEC-012 and OPS-017 passed the [owner escalation tabletop](incident-response.md#private-escalation-drill) at 8dbf5ae. Timed alert delivery remains open.
