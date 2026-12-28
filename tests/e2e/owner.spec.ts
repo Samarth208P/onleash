@@ -4,6 +4,7 @@ import {
   signInTestOwner,
   finishWalletLogin,
 } from '../../apps/web/test/owner-wallet.mjs';
+import { expirePendingActions } from '../../apps/api/dist/services/actions/index.js';
 import { suspendGithubLogin } from '../../apps/api/dist/provider-suspension.js';
 import {
   test,
@@ -866,12 +867,21 @@ test('@export owner downloads both redacted formats across pages and recovers fr
     expect(res?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const nav = page.getByRole('navigation', { name: 'Owner workspace' });
-    for (const title of ['Activity', 'Settings', 'Approvals', 'Workspaces', 'Agents']) {
+    for (const title of [
+      'Agents',
+      'Approvals',
+      'Activity',
+      'Settings',
+      'Approvals',
+      'Workspaces',
+      'Agents',
+    ]) {
       await nav.getByRole('link', { name: title, exact: true }).click();
       const heading = page.getByRole('heading', { level: 1, name: title, exact: true });
       await expect(heading).toBeVisible();
-      // The outgoing view can stay mounted while the new heading animates in.
-      const scene = page.locator('.desk-heading').filter({ has: heading });
+      const scene = page.locator('.desk-heading');
+      await expect(scene).toHaveCount(1);
+      await expect(page.locator('.desk-body > .desk-panel-view')).toHaveCount(1);
       await expect(scene.locator('img')).toHaveCSS('animation-name', 'sticker-pop, sticker-float');
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -984,12 +994,25 @@ async function approvalRace(
       .toString(),
   });
   const statuses: number[] = [];
+  let staleId: string | undefined;
+  let arrivals = 0;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  app.addHook('onRequest', async (req) => {
+    if (staleId && req.url.endsWith('/' + staleId + '/decision')) {
+      arrivals++;
+      await hold;
+    }
+  });
   app.addHook('onResponse', async (req, reply) => {
     if (req.url.endsWith('/decision')) statuses.push(reply.statusCode);
   });
   const options = {
     ONLEASH_ACTIONS_ENABLED: 'true',
     ONLEASH_GITHUB_APP_ID: '123',
+    ONLEASH_GITHUB_PRIVATE_KEY: 'expiry-only-fixture',
     LEASH_EXTERNAL_WORKER: 'true',
   };
   const restore = Object.keys(options).map((key) => [key, process.env[key]] as const);
@@ -1008,24 +1031,27 @@ async function approvalRace(
     await sql`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES(${event},${org.organization_id},'{"name":"Docs"}',now()+interval '1 hour')`;
     await sql`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at) VALUES(${grant},${agent},${event},'docs','["github:comment"]','github:acme/docs',4,now()+interval '1 hour')`;
     await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES(${sha256(token)},${grant},now()+interval '1 hour')`;
-    const response = await fetch(address + '/v1/platform/actions', {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer ' + org.api_key,
-        'content-type': 'application/json',
-        'idempotency-key': randomUUID(),
-      },
-      body: JSON.stringify({
-        connection_id: grant,
-        access_token: token,
-        action: 'github:comment',
-        repo: 'acme/docs',
-        issue: 42,
-        body: 'Review this exact text.',
-      }),
-    });
-    expect(response.status).toBe(202);
-    const { id } = await response.json();
+    async function propose(body: string) {
+      const response = await fetch(address + '/v1/platform/actions', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + org.api_key,
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify({
+          connection_id: grant,
+          access_token: token,
+          action: 'github:comment',
+          repo: 'acme/docs',
+          issue: 42,
+          body,
+        }),
+      });
+      expect(response.status).toBe(202);
+      return (await response.json()).id as string;
+    }
+    const id = await propose('Review this exact text.');
     await Promise.all([
       signInTestOwner(context, page, baseURL!, owner),
       signInTestOwner(other, second, baseURL!, owner),
@@ -1076,6 +1102,30 @@ async function approvalRace(
       ).toBeVisible();
       await expect(tab.getByRole('button', { name: 'Approve once', exact: true })).toHaveCount(0);
     }
+    // Use a short-lived token so the proposal's original deadline stays immutable.
+    await sql`UPDATE platform_tokens SET expires_at=now()+interval '8 seconds' WHERE token_hash=${sha256(token)}`;
+    staleId = await propose('Time-sensitive request');
+    for (const tab of [page, second]) {
+      await tab.getByRole('button', { name: 'Refresh inbox' }).click();
+      await expect(tab.getByText('Time-sensitive request', { exact: true })).toBeVisible();
+    }
+    // Hold both decisions in flight until the real expiry sweep wins.
+    await Promise.all([activate(accept, touch), activate(reject, touch)]);
+    await expect.poll(() => arrivals).toBe(2);
+    await expect.poll(() => expirePendingActions(sql), { timeout: 12000 }).toBe(1);
+    release();
+    await expect.poll(() => statuses.slice(2)).toEqual([409, 409]);
+    for (const tab of [page, second]) {
+      await expect(tab.getByText(/This request changed/)).toBeVisible();
+      await tab.getByRole('button', { name: 'Refresh inbox' }).click();
+      const expired = tab.getByRole('article').filter({ hasText: 'Time-sensitive request' });
+      await expect(expired).toContainText('Time ran out');
+      await expect(expired.getByRole('button', { name: /Approve once|Reject/ })).toHaveCount(0);
+    }
+    expect(
+      await sql`SELECT state FROM platform_action_transitions WHERE action_id=${staleId}
+      AND state IN ('approved','rejected','expired')`,
+    ).toEqual([{ state: 'expired' }]);
     await sql`INSERT INTO platform_actions(id,agent_id,organization_id,connection_id,token_hash,installation,idempotency_key,action,repo,issue,body,digest,state,expires_at,policy_version)
     VALUES(gen_random_uuid(),${agent},${org.organization_id},${grant},'fixture','123:11','needs-review','github:comment','acme/docs',42,'Check this outcome','fixture','manual_review',now()+interval '1 hour',1)`;
     await page.getByRole('link', { name: 'Agents', exact: true }).click();
@@ -1111,6 +1161,7 @@ async function approvalRace(
     await theme.selectOption('system');
     await expect(surface).toHaveCSS('background-color', 'rgb(220, 238, 255)');
   } finally {
+    release();
     for (const [key, value] of restore) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;

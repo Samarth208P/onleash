@@ -1042,6 +1042,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
       await post('/' + id + '/decision', { decision: 'approve', digest });
       if (pause) await sql`UPDATE platform_agents SET paused_at=now()`;
       else await sql`UPDATE platform_connections SET revoked_at=now()`;
+      expect((await post('', comment)).statusCode).toBe(403);
       await runAction(sql);
       expect((await sql`SELECT state FROM platform_actions WHERE id=${id}`)[0]?.state).toBe(
         'cancelled',
@@ -1115,25 +1116,34 @@ describe.skipIf(!url)('Action review and recovery', () => {
           description: null,
         });
       if (url.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'docs' });
-      if (url.endsWith('/comments')) {
+      if (url.endsWith('/issues/42/comments')) {
         posted.push(JSON.parse(String(init.body)).body);
-        return Response.json({
-          id: 99,
-          issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
-          performed_via_github_app: { id: 123 },
-          body: posted.at(-1),
-        });
+      } else if (!url.endsWith('/issues/comments/99') || posted.length === 0) {
+        throw Error('Unexpected comment request');
       }
-      return Response.json([]);
+      return Response.json({
+        id: 99,
+        issue_url: 'https://api.github.com/repos/acme/docs/issues/42',
+        performed_via_github_app: { id: 123 },
+        body: posted.at(-1),
+      });
     });
     expect(
       (await post('/' + revised.id + '/decision', { decision: 'approve', digest: revised.digest }))
         .statusCode,
     ).toBe(200);
     await runAction(sql);
-    expect(posted).toHaveLength(1);
-    expect(posted[0]).toContain('Revised text');
-    expect(posted[0]).not.toContain('Original text');
+    expect(posted).toEqual(['Revised text\n\n<!-- onleash:' + revised.id + ' -->']);
+    expect(
+      await sql`SELECT a.state,a.digest,r.receipt FROM platform_actions a
+        JOIN platform_action_receipts r ON r.action_id=a.id WHERE a.id IN (${original.id},${revised.id})`,
+    ).toEqual([
+      {
+        state: 'verified',
+        digest: revised.digest,
+        receipt: { id: 99, url: 'https://github.com/acme/docs/issues/42#issuecomment-99' },
+      },
+    ]);
 
     // Direct tampering with a stored approved body or digest is rejected by the DB trigger.
     const tampered = (

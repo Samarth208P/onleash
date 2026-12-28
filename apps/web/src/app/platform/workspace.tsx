@@ -464,7 +464,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           </a>
         ))}
       </nav>
-      <div className="desk-heading" key={view}>
+      <div className="desk-heading" key={`heading-${view}`}>
         <div>
           <h1>
             <Rise>{home ? 'Your workspace' : sections[view]!}</Rise>
@@ -512,7 +512,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           }}
         />
       )}
-      <div key={view} className={(home ? 'desk-overview ' : '') + 'desk-panel-view'}>
+      <div key={`panel-${view}`} className={(home ? 'desk-overview ' : '') + 'desk-panel-view'}>
         {!loading && view === 2 && reviewsFirst && <ActionReviews onResolution={refreshNotices} />}
         {!loading && (home || view === 2 || view === 3) && (
           <Inbox
