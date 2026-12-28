@@ -380,21 +380,20 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
   }
 }
 
-test('@provider-recovery a suspended GitHub login offers recovery through the enrolled wallet', async ({
-  context,
-  page,
-  baseURL,
-}) => {
-  test.setTimeout(60000);
+async function withGithubLogin(
+  page: Page,
+  baseURL: string,
+  exercise: (sql: ReturnType<typeof connectDatabase>, lookups: () => number) => Promise<void>,
+) {
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
   if (!['127.0.0.1', 'localhost'].includes(url.hostname))
     throw Error('Use local disposable PostgreSQL');
-  const schema = 'recovery_' + randomUUID().replaceAll('-', '');
+  const schema = 'github_' + randomUUID().replaceAll('-', '');
   const admin = connectDatabase(url.href);
   const sql = connectDatabase(url.href, schema);
   const app = buildApp({
     sql,
-    githubLogin: { clientId: 'fixture', clientSecret: 'fixture', webOrigin: baseURL! },
+    githubLogin: { clientId: 'fixture', clientSecret: 'fixture', webOrigin: baseURL },
     signingKey: generateKeyPairSync('ed25519')
       .privateKey.export({ format: 'pem', type: 'pkcs8' })
       .toString(),
@@ -404,13 +403,18 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
   const originalFetch = globalThis.fetch;
   const profile = 'https://api.github.com/user';
   let lookups = 0;
+  const codes = new Set<string>();
   try {
     await admin`CREATE SCHEMA ${admin(schema)}`;
     await migrate(sql);
     await app.listen({ host: '127.0.0.1', port: 3292 });
     globalThis.fetch = async (input, init) => {
-      if (input === 'https://github.com/login/oauth/access_token')
+      if (input === 'https://github.com/login/oauth/access_token') {
+        const body = init?.body;
+        if (!(body instanceof URLSearchParams) || !codes.delete(body.get('code') ?? ''))
+          return new Response(null, { status: 400 });
         return Response.json({ access_token: 'fixture' });
+      }
       if (input === profile) {
         lookups++;
         return Response.json({ id: 42 });
@@ -422,10 +426,73 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
       const callback = new URL('/auth/github/callback', baseURL);
       expect(authorize.searchParams.get('redirect_uri')).toBe(callback.href);
       callback.searchParams.set('state', authorize.searchParams.get('state')!);
-      callback.searchParams.set('code', 'fixture');
+      const code = randomUUID();
+      codes.add(code);
+      callback.searchParams.set('code', code);
       await route.fulfill({ status: 302, headers: { location: callback.href } });
     });
 
+    await exercise(sql, () => lookups);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await closeApi(app, sql, admin, schema);
+  }
+}
+
+test('@github-signup a returning GitHub owner keeps both workspaces without a wallet', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  page.setDefaultTimeout(10000);
+  await withGithubLogin(page, baseURL!, async (sql, lookups) => {
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const workspaces = page
+      .getByRole('navigation', { name: 'Owner workspace' })
+      .getByRole('link', { name: 'Workspaces' });
+    const login = async () => {
+      await button('Continue with GitHub').click();
+      await workspaces.click();
+    };
+    await page.goto('/platform');
+    await login();
+    const [first] = await sql`SELECT id FROM platform_accounts`;
+    if (!first) throw Error('Expected a fresh GitHub account');
+    for (const name of ['Fern', 'Pine']) {
+      await page.getByLabel('New organization name').fill(name);
+      await button('Create organization').click();
+      await button('Saved securely').click();
+      await expect(button('Open ' + name)).toBeEnabled();
+    }
+    await button('Sign out').click();
+    await expect(button('Continue with GitHub')).toBeVisible();
+    expect(await sql`SELECT id FROM platform_sessions WHERE role='owner'`).toHaveLength(0);
+    await login();
+    expect(lookups()).toBe(2);
+    expect(await sql`SELECT id FROM platform_accounts`).toEqual([first]);
+    expect(await sql`SELECT account_id,provider FROM platform_identities`).toEqual([
+      { account_id: first.id, provider: 'github' },
+    ]);
+    for (const name of ['Fern', 'Pine']) {
+      await button('Open ' + name).click();
+      await expect(page).toHaveURL('/platform/organizations');
+      await expect(page.getByText(name + ' · owner', { exact: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Open platform', exact: true }).click();
+      await workspaces.click();
+      await expect(
+        page.locator('.platform-row').filter({ hasText: 'Current workspace' }),
+      ).toContainText(name);
+    }
+  });
+});
+
+test('@provider-recovery a suspended GitHub login offers recovery through the enrolled wallet', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(60000);
+  await withGithubLogin(page, baseURL!, async (sql, lookups) => {
     await signInTestOwner(context, page, baseURL!, temporaryOwner());
     const settings = page.getByRole('link', { name: 'Settings', exact: true });
     await settings.click();
@@ -441,7 +508,7 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
     await page.getByRole('button', { name: 'Continue with GitHub' }).click();
     const alert = page.getByRole('alert').filter({ hasText: 'GitHub sign-in' });
     await expect(alert).toBeVisible();
-    expect(lookups).toBe(2);
+    expect(lookups()).toBe(2);
     expect(await sql`SELECT id FROM platform_sessions WHERE role='owner'`).toHaveLength(0);
     await expect(alert).toContainText('linked passkey or wallet');
     for (const colorScheme of ['dark', 'light'] as const) {
@@ -463,10 +530,7 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
     expect(
       await sql`SELECT a.id,s.login_method FROM platform_accounts a JOIN platform_sessions s ON s.owner=a.subject WHERE s.role='owner'`,
     ).toEqual([{ id: account.id, login_method: 'wallet' }]);
-  } finally {
-    globalThis.fetch = originalFetch;
-    await closeApi(app, sql, admin, schema);
-  }
+  });
 });
 
 test('@workspace an owner creates and switches between isolated workspaces', async ({

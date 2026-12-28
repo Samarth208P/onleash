@@ -19,6 +19,7 @@ it('flags missing, skipped and expected-failure journeys independently of export
     '@workspace',
     '@archive',
     '@passkey',
+    '@github-signup',
     '@provider-recovery',
     '@accessibility',
   ]);

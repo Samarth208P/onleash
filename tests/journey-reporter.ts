@@ -10,6 +10,7 @@ const required = [
   '@workspace',
   '@archive',
   '@passkey',
+  '@github-signup',
   '@provider-recovery',
   '@export',
   '@accessibility',
