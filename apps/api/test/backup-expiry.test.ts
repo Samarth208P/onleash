@@ -75,6 +75,33 @@ function fixture() {
   return { home, root, prepare, run, rehearsal, create };
 }
 
+it('checks two distinct scheduled windows using authenticated project and capture time', () => {
+  const { home, root, prepare, run, create } = fixture();
+  try {
+    prepare(root);
+    const anchor = new Date(Date.now() - 2.5 * 3600000).toISOString();
+    const check = () => run('coverage', anchor, '60');
+    expect(check().status).toBe(1);
+    create(1, { project: 'onleash-owner' });
+    create(1.1, { project: 'onleash-owner' });
+    create(0.1); // Older envelopes without a bound project cannot prove coverage.
+    expect(JSON.parse(check().stdout)).toMatchObject({ previous: true, current: false });
+    const fresh = create(0.2, { project: 'onleash-owner' });
+    expect(check().status).toBe(0);
+    const corrupt = create(0.3, { project: 'onleash-owner', corrupt: true });
+    const result = check();
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({ previous: true, current: true, invalid: 1 });
+    for (const pair of [fresh, corrupt])
+      expect(result.stdout + result.stderr).not.toContain(pair.id);
+    expect(run('coverage', anchor, '0').status).toBe(1);
+    expect(run('coverage', 'invalid', '60').status).toBe(1);
+    expect(run('coverage', new Date(Date.now() + 60000).toISOString(), '60').status).toBe(1);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 20000);
+
 it('isolates rehearsals from owner archives, including copied pairs', () => {
   const { home, root, prepare, run, rehearsal, create } = fixture();
   try {

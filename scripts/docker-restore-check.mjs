@@ -9,15 +9,16 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 // Restore only into a fresh, randomly named database on this Compose project.
 const mode = process.argv[2] ?? 'drill';
-if (!['drill', 'backup', 'inventory', 'verify', 'expire'].includes(mode))
+const coverage = mode === 'coverage';
+if (!['drill', 'backup', 'inventory', 'coverage', 'verify', 'expire'].includes(mode))
   throw Error(
-    'Use drill, backup, inventory, verify <id> [--legacy-captured-at <UTC>] or expire <id> [--apply]',
+    'Use drill, backup, inventory, coverage <first-run-UTC> <interval-minutes>, verify <id> [--legacy-captured-at <UTC>] or expire <id> [--apply]',
   );
 const stored = mode === 'verify' || mode === 'expire';
 const apply = mode === 'expire' && process.argv[4] === '--apply';
 const reviewed = mode === 'verify' && process.argv[4] === '--legacy-captured-at';
 const args = process.argv.slice(3);
-if (args.length !== (reviewed ? 3 : apply ? 2 : stored ? 1 : 0))
+if (args.length !== (reviewed ? 3 : apply || coverage ? 2 : stored ? 1 : 0))
   throw Error('Unexpected arguments');
 const id = stored ? process.argv[3] : randomBytes(16).toString('hex');
 if (!/^[a-f0-9]{32}$/.test(id ?? '')) throw Error('Invalid backup identifier');
@@ -147,7 +148,26 @@ function verifyLegacyAge(archive, timestamp) {
   if (Date.now() - captured >= retentionMs) throw Error('Backup expired');
 }
 
-function inventory() {
+function scheduleWindows([anchor, minutes]) {
+  const first = Date.parse(anchor);
+  const now = Date.now();
+  const interval = Number(minutes) * 60000;
+  if (
+    !Number.isFinite(first) ||
+    new Date(first).toISOString() !== anchor ||
+    first <= 0 ||
+    first > now ||
+    !/^[1-9]\d*$/.test(minutes) ||
+    interval * 2 > retentionMs
+  )
+    throw Error(
+      'Expected a past UTC ISO timestamp with milliseconds and an interval of 1–5040 minutes',
+    );
+  const current = first + Math.floor((now - first) / interval) * interval;
+  return { first, current, previous: current - interval, now };
+}
+
+function inventory(windows) {
   checkDirectories();
   const counts = {
     retained: 0,
@@ -157,6 +177,7 @@ function inventory() {
     missingKeys: 0,
     missingArchives: 0,
     unexpected: 0,
+    ...(windows && { previous: false, current: false }),
   };
   function identifiers(dir, suffix) {
     const ids = new Set();
@@ -181,7 +202,15 @@ function inventory() {
       checkPair(archive, recovery);
       recoveryKey = readFileSync(recovery);
       const payload = open(readFileSync(archive), recoveryKey);
-      counts[ageStatus(payload, name)]++;
+      const status = ageStatus(payload, name);
+      counts[status]++;
+      if (windows && status === 'retained' && payload.project === project) {
+        const at = payload.createdAt;
+        if (at >= windows.first && at <= windows.now) {
+          if (at >= windows.current) counts.current = true;
+          else if (at >= windows.previous) counts.previous = true;
+        }
+      }
     } catch {
       counts.invalid++;
     } finally {
@@ -243,6 +272,14 @@ function run() {
     if (mode === 'backup') {
       checkDirectories({ create: true });
       writeBackupPair({ keyPath, archivePath, key, sealed });
+      checkPair();
+      const storedKey = readFileSync(keyPath);
+      try {
+        if (!storedKey.equals(key) || !readFileSync(archivePath).equals(sealed))
+          throw Error('Stored backup differs from the verified pair');
+      } finally {
+        storedKey.fill(0);
+      }
       process.stdout.write('Encrypted local database backup ' + id + '\n');
     }
     process.stdout.write(
@@ -253,9 +290,23 @@ function run() {
   }
 }
 try {
-  if (mode === 'inventory') {
+  if (mode === 'inventory' || coverage) {
+    const windows = coverage ? scheduleWindows(args) : undefined;
     try {
-      process.stdout.write(JSON.stringify(inventory()) + '\n');
+      const counts = inventory(windows);
+      process.stdout.write(JSON.stringify(counts) + '\n');
+      if (
+        coverage &&
+        (!counts.previous ||
+          !counts.current ||
+          counts.invalid ||
+          counts.missingKeys ||
+          counts.missingArchives ||
+          counts.unexpected ||
+          counts.expired ||
+          counts.legacy)
+      )
+        process.exitCode = 1;
     } catch {
       throw Error('Backup inventory unavailable. Check both private directories.');
     }
