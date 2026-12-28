@@ -2,6 +2,14 @@
 
 On 27 December 2026 the owner approved the two checks and cleanup at zero cost. Preflight stopped before upload. No hosted configuration change, deployment or traffic switch occurred. The previous build checks could not establish what a running function actually sees.
 
+## Runtime result
+
+28 December 2026, 06:07 UTC, b35f3c2. The owner confirmed personal non-commercial use. Both existing restricted logins were available through the staging Neon console. Neither required rotation. The local precheck used a separate DNS lookup after the system resolver failed, retaining hostname and certificate verification.
+
+Each protected Preview received only its own service login and temporary probe settings. Anonymous requests redirected to Vercel authentication. Each authenticated POST returned HTTP 200 with the expected revision. The API verified onleash_api and the worker verified onleash_worker against the independent migration endpoint fingerprint, grants and all 42 migration checksums. These diagnostics did not run a worker loop or exercise application sign-in.
+
+Revoked both temporary automation secrets and removed both deployments. Each endpoint returned HTTP 404. Neither project retained Preview variables or automation secrets. The four older staging builds remained in place. Temporary encrypted local credentials were removed. No production changes or paid upgrades.
+
 ## Preflight result
 
 Both staging projects were present. A read-only listing for each Preview scope reported zero variables. The database URL, schema and action flag were listed only in the Production scope of each staging project. These are Vercel environment labels inside staging. The Hobby account reported available function and compute allowances. The Neon resource linked to staging migrations matched the inspected resource ID and reported Free and available. The integration balance command supplied no usage figures. On 27 December the signed-in Neon dashboard showed less than 1 CU-hour, 40 MB of storage and 1 MB of network transfer for the sole staging branch since 22 December. These figures are within the [published Free limits](https://neon.com/pricing). Usage can lag. Recheck at deployment along with Vercel build capacity and plan eligibility.
@@ -12,7 +20,7 @@ The [project metadata](https://vercel.com/docs/rest-api/reference/endpoints/proj
 
 The owner authorized temporary staging access for the two checks only. Both restricted database URLs are marked sensitive in Vercel. Their saved values cannot be read back through the [dashboard or API](https://vercel.com/docs/environment-variables/managing-environment-variables). The connected Neon organization did not list the Vercel-managed staging project. Neither check has a usable restricted login yet.
 
-Before retrying, supply the existing restricted staging logins privately to their respective temporary deployments. Confirm the independent migration fingerprint and scope of any branch overrides. Never post credentials in an issue or chat. Do not broaden Production variables, change database roles or promote the probes to work around missing Preview settings. If credentials must be issued or rotated, that requires separate approval.
+For any future approved retry, supply the existing restricted staging logins privately to their respective temporary deployments. Confirm the independent migration fingerprint and scope of any branch overrides. Never post credentials in an issue or chat. Do not broaden Production variables, change database roles or promote the probes to work around missing Preview settings. If credentials must be issued or rotated, that requires separate approval.
 
 ## Approved scope
 

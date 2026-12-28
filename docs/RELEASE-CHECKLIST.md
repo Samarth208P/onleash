@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+28 December 2026 - Codex, BASE-009 at b35f3c2. [Both protected staging probes](staging-approval.md#runtime-result) verified service identities and 42 migrations. Cleanup passed. Production candidate runtime, backup isolation and provider registrations remain open.
+
 27 December 2026 - Codex, AUTH-012 at c4ba78e. All 39 platform, account, recovery, Netlify and privilege tests passed on disposable PostgreSQL 17. [Sign-in limits](account-recovery.md#sign-in-limits) still require hosted ingress and workspace isolation checks.
 
 27 December 2026 · Codex · Local development build at 5984056. The project checks, 54 Node tests, 683 Vitest tests, compiled API smoke test and all 17 browser journeys passed. The opt-in GitHub read test passed separately. After the test fixes in 7ff5728, the [demo](../apps/web/test/check-demo.mjs) passed in both light and dark mode. The [Docker owner journey](../apps/web/test/docker-owner.mjs) passed with a simulated owner and virtual passkey. All five local services were healthy and the local check reported no alerts. Physical wallet and hosted staging checks remain open.

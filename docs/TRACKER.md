@@ -2,7 +2,7 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**27 December 2026 · Owner preview · 143 of 221 tasks complete.** 78 remain, including 17 future options. These counts measure completion of this backlog.
+**28 December 2026 · Owner preview · 143 of 221 tasks complete.** 78 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
@@ -13,7 +13,7 @@
 
 ### Work queue
 
-**Current focus - BASE-009** requires restricted Preview credentials for the [staging preflight](staging-approval.md#preflight-result). Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus - BASE-009**. Both [staging runtime checks](staging-approval.md#runtime-result) passed. Verify backup separation, provider registrations and the production candidate's runtime bindings next. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Six open tasks have all prerequisites complete. The other 72 depend on unfinished work. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -51,6 +51,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
 - [ ] BASE-009 · P0 · Verification · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+  - Codex, 28 December 2026, b35f3c2. Protected staging API and worker diagnostics independently verified their restricted roles and all 42 migrations. [Cleanup verified](staging-approval.md#runtime-result).
   - Codex · 27 December 2026 · f24e711 · The [staging dashboard](staging-approval.md#preflight-result) showed usage within the Free allowance. The two existing login values are sensitive and scoped to Production in the staging projects. The connected Neon organization did not list staging. No deployment or access changes occurred.
   - Codex · 27 December 2026 · b4405f7 · [Local staging checks](staging-approval.md#preflight-result) verified real PostgreSQL logins and rejected unexpected object ownership after provisioning. The staging Neon resource is on Free. Its remaining capacity and both Preview logins remain unconfirmed.
   - Codex · 27 December 2026 · ed5855f · Owner approved a zero-cost trial. [Preflight](staging-approval.md#preflight-result) found no Preview variables in either staging project. Deployment stopped before upload. Both restricted database logins must be available privately in their corresponding Preview scopes.
