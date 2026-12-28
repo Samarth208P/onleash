@@ -74,7 +74,23 @@ node scripts/docker-restore-check.mjs inventory
 
 The stored archive restored into a fresh scratch database with matching checksums for all 42 migrations and matching entity counts. Expiry preview retained the pair. The inventory went from one to two retained pairs with all other counts zero. Folder and file permissions allowed only the operator, local administrators and SYSTEM. The [expiry tests](../apps/api/test/backup-expiry.test.ts) exercised the seven-day boundary using disposable files. No real pair was deleted.
 
-This rehearsal provides no recurring coverage. The archive and key reside on the same device. Before relying on backups for launch, verify recurring execution, missed-run reporting and independent recovery custody.
+### Monitor recurring backups
+
+Keep a fixed UTC start time and interval for the schedule. Run the following in a separate monitoring job after the capture should have finished, even when the scheduler reports failure. Supply the original first scheduled start in UTC with milliseconds and the interval in whole minutes. For example, a daily check for the rehearsal project uses
+
+```powershell
+$env:ONLEASH_RESTORE_PROJECT = 'onleash-rehearsal'
+node scripts/docker-restore-check.mjs coverage 2026-12-28T00:00:00.000Z 1440
+exit $LASTEXITCODE
+```
+
+The command authenticates both the capture time and project inside each retained pair. It requires a capture in the current interval and another in the preceding interval. The first run alone returns a nonzero status. An extra capture in one interval cannot fill a missed interval. The maximum interval is 5,040 minutes so both windows fit inside the seven-day retention period.
+
+Investigate a nonzero exit using the counts and the scheduler's last result. Invalid, missing, expired, legacy or unexpected entries require review. No identifier or key is needed in monitoring logs. The check cannot distinguish a manual backup from a scheduled one in the same window. Verify the scheduler history separately. Continue scratch restores and review expired pairs before deletion.
+
+On 28 December 2026 at 16:06:58 and 16:07:59 UTC, one limited-privilege Windows task ran twice at a one-minute interval against the isolated rehearsal database. Both executions returned zero. Each capture verified the scratch restore before writing the pair, then compared both stored files with the verified bytes. The monitor reported only the current interval and returned 1 after the first run. After the second it reported both intervals and returned 0.
+
+Separate stored restores matched all 42 migration checksums and entity counts. Both expiry previews retained the new pairs. The inventory increased from two to four retained pairs with every exception count zero. File access was limited to the operator, administrators and SYSTEM. Disposable [expiry and coverage tests](../apps/api/test/backup-expiry.test.ts) checked the seven-day boundary, duplicate captures in one window and damaged copies. The task was removed and Docker stopped. No ongoing local or hosted backup schedule was installed.
 
 ### Legacy restore verification
 

@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+28 December 2026 · Codex · OPS-011 and OPS-012 at cbd5e83. Two [scheduled local captures](local-operations.md#monitor-recurring-backups) passed scratch and stored restores. The [offline credential rehearsal](credential-inventory.md#offline-recovery-rehearsal) passed both role logins and verified signing and runtime material. No persistent schedule was installed. Hosted recovery and independent custody remain open.
+
 28 December 2026 · Codex · OPS-011 at 3ddaa07. A [one-time scheduled backup](local-operations.md#scheduled-backup-rehearsal) passed stored restore, access checks and expiry preview. Five backup writer tests and two expiry tests passed. The schedule was removed. Recurring and off-device coverage remain open.
 
 28 December 2026 · Codex · AGENT-007 and SEC-015. [Disposable recovery drills](incident-response.md#agent-signing-recovery) passed for external key loss, two affected managed agents, replacement consent and compromised evidence intervals. No live key rotation.

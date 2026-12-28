@@ -2,18 +2,18 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**28 December 2026 · Owner preview · 153 of 221 tasks complete.** 68 remain, including 17 future options. These counts measure completion of this backlog.
+**28 December 2026 · Owner preview · 155 of 221 tasks complete.** 66 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 139 | 50 |
+| P0 · Required for launch | 189 | 141 | 48 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · OPS-011**. Confirm recurring backup coverage and failure reporting. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · OPS-002**. Confirm isolated staging services and provider identities. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -22,7 +22,6 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
 | AUTH-001, AUTH-012 | Exercise GitHub sign-in and rate limits through trusted hosted ingress using synthetic accounts. |
 | OPS-002 | Confirm isolated staging identities and service configuration before deploying the stack. |
-| OPS-011 | Verify recurring coverage after the one-time encrypted backup rehearsal. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
@@ -344,9 +343,11 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] OPS-009 · P0 · Done · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
   - Codex · 19 December 2026 · 8399f35 · [Local operations](local-operations.md) report API errors and latency, database pressure, storage and installation headroom. Checked on disposable PostgreSQL 17.
 - [ ] OPS-010 · P0 · Blocked · OPS-008, OPS-009, OPS-003 — Exercise operational alerts → Needs monitored destination. Stalled dispatch alerts a named contact within 60 seconds.
-- [ ] OPS-011 · P0 · Verification · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
+- [x] OPS-011 · P0 · Done · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
+  - Codex · 28 December 2026 · cbd5e83 · [Repeating task](local-operations.md#monitor-recurring-backups) passed two scheduled backups, stored restores, access checks and expiry previews. The monitor detected incomplete coverage. The temporary schedule was removed.
   - Codex · 28 December 2026 · 3ddaa07 · [One-time scheduled backup](local-operations.md#scheduled-backup-rehearsal) passed capture, stored restore, access and expiry checks. The temporary schedule was removed. Recurring coverage remains open.
-- [ ] OPS-012 · P0 · Ready · OPS-011 — Protect recovery material → Restore signing keys, seeds, roles and secrets from separately protected copies.
+- [x] OPS-012 · P0 · Done · OPS-011 — Protect recovery material → Restore signing keys, seeds, roles and secrets from separately protected copies.
+  - Codex · 28 December 2026 · cbd5e83 · [Offline credential restore](credential-inventory.md#offline-recovery-rehearsal) passed signing, managed proof, shared secret and restricted role checks. Cross-device recovery and hosted restoration remain unverified.
 - [ ] OPS-013 · P0 · Verification · OPS-012, OPS-003 — Restore isolated staging → Keep dispatch disabled, compare checksums and counts and record recovery time and data loss.
 - [ ] OPS-014 · P0 · Verification · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.
 - [ ] OPS-015 · P0 · Verification · OPS-014 — Rehearse rollback → Compatible prior build reads history, grants survive and resumed workers do not replay writes.

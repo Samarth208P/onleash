@@ -22,4 +22,12 @@ The following scopes reflect the candidate project settings inspected on 28 Dece
 
 For each change record the UTC time, approver, environment, affected consumers, non-secret version labels, revocation result and evidence of both denial and successful replacement. Review cached environment files, build artifacts, prior deployments and local recovery copies. A rollback must not restore compromised material. Keep dispatch stopped if any old credential still works.
 
-The Windows-protected candidate copy contains both restricted passwords, signing material, setup and runtime secrets and the agent seed. It excludes the migration password and database contents. It is tied to one Windows account. No independent restoration or live compromise drill is claimed. OPS-012 and SEC-015 track those exercises. Check [environment boundaries](environment-boundaries.md#verified-boundaries-on-28-december-2026) before any change.
+The Windows-protected candidate copy contains both restricted passwords, signing material, setup and runtime secrets and the agent seed. It excludes the migration password and database contents. It is tied to one Windows account. Check [environment boundaries](environment-boundaries.md#verified-boundaries-on-28-december-2026) before any change.
+
+### Offline recovery rehearsal
+
+On 28 December 2026 at cbd5e83 the owner authorized an offline restore of the separately protected candidate credentials. Only the operator had file access. Two independent reads of the same Windows-protected copy produced six distinct values per read. The restored result signer verified a disposable signed challenge across reads in both directions. A managed agent proof verified for its request and failed for an unrelated request. Setup and runtime tokens reproduced across reads and substituting the setup secret changed the runtime token.
+
+An outdated local build failed during schema setup. After rebuilding the API, a fresh loopback PostgreSQL 17 database applied all 42 migrations. The restored API and worker credentials authenticated under separate non-inheriting roles with the [restricted grants](../scripts/staging-grants.sql). Both verified the ledger and lacked ledger update permission. The [role fixture](../apps/api/test/staging-grant-fixture.sql) passed. The server was stopped and its temporary data directory removed.
+
+The drill established usability of the protected copy under the original Windows account. It did not compare secrets with the live service, recover after loss of the device or prove independent custody. No hosted credentials were changed. Before staging recovery, confirm separate access to the migration login and keep dispatch disabled.
