@@ -2,18 +2,18 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**28 December 2026 · Owner preview · 147 of 221 tasks complete.** 74 remain, including 17 future options. These counts measure completion of this backlog.
+**28 December 2026 · Owner preview · 149 of 221 tasks complete.** 72 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 133 | 56 |
+| P0 · Required for launch | 189 | 135 | 54 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · AGENT-007**. Test signing recovery on disposable agents, then rehearse compromise containment under SEC-015. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · OPS-001**. Confirm commercial terms, worker limits and storage allowances. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -21,7 +21,6 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 | --- | --- |
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
 | AUTH-001, AUTH-012 | Exercise GitHub sign-in and rate limits through trusted hosted ingress using synthetic accounts. |
-| AGENT-007, SEC-015 | Rehearse lost keys and compromise with disposable identities. |
 | OPS-001, OPS-011 | Compare commercial hosting terms and verify scheduled backup integrity and expiry. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
@@ -220,7 +219,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 22 December 2026 · bbbd887 · [Independent client](agent-platform.md#external-key-continuity) verified dual proof, continuity, revocation and fresh consent.
 - [x] AGENT-006 · P0 · Done · AGENT-005 — Verify historical receipts → Old public key verifies a pre-rotation receipt but cannot authorize new work.
   - Codex · 22 December 2026 · 586381e · [Research evidence](agent-platform.md#reviewing-a-historical-research-proof) verified after rotation. Old access and a second rotation signed by the retired key were denied.
-- [ ] AGENT-007 · P0 · Ready · SEC-005 — Define signing recovery → Separate lost-key recovery from compromised seed recovery and test on disposable agents.
+- [x] AGENT-007 · P0 · Done · SEC-005 — Define signing recovery → Separate lost-key recovery from compromised seed recovery and test on disposable agents.
+  - Codex · 28 December 2026 · [Signing recovery drills](incident-response.md#agent-signing-recovery) passed against disposable PostgreSQL 17 and local keys.
 - [x] AGENT-008 · P0 · Done · ORG-013 — Exercise lifecycle controls → Pause, resume, disable and emergency pause preserve individual pause state and deny new work appropriately.
   - Codex · 19 December 2026 · 0124f9e · [Lifecycle tests](../apps/api/test/platform.test.ts) preserved individual pauses and isolated emergency controls.
 - [x] AGENT-009 · P0 · Done · ORG-007 — Show cross-workspace access → Owner can identify and revoke one grant without affecting another workspace.
@@ -319,7 +319,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 28 December 2026 · 4bf48a9 · [Negative tenant fixtures](tenant-isolation.md#automated-checks) passed on disposable PostgreSQL 17 covering role boundaries, sessions, workspace keys, reports, receipts and jobs. Independent review remains open.
 - [x] SEC-014 · P0 · Done · BASE-012 — Monitor dependencies and secrets → Verify CI advisory gates, inert secret fixtures and exception expiry.
   - Codex · 19 December 2026 · a5cdcbd · [Release guard](../scripts/release-guards.test.mjs) passed inert credential, expiry and mandatory audit checks. [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/50501191988) passed both audit commands on the preceding revision.
-- [ ] SEC-015 · P0 · Ready · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.
+- [x] SEC-015 · P0 · Done · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.
+  - Codex · 28 December 2026 · [Signing recovery drills](incident-response.md#agent-signing-recovery) passed against disposable PostgreSQL 17 and local keys.
 - [ ] SEC-016 · P0 · Blocked · SEC-002, SEC-013 — Arrange independent security review → Record scope, reviewer and disposition before accepting sensitive workloads.
 - [x] SEC-017 · P0 · Done · SEC-009 — Align local archive inspection and expiry under SEC-010 → Reject empty snapshots, invalid encoding and missing dump signatures before verification or expiry. Preserve both files.
   - Codex · 24 December 2026 · ad8e8f6 · [Archive tests](../apps/api/test/backup-expiry.test.ts) passed four invalid fixtures. The Compose rehearsal restored a valid dump. Legacy dates and independent copies remain under SEC-010.

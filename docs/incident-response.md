@@ -17,3 +17,17 @@ Treat unauthorized access, cross-workspace disclosure, a fresh write after revoc
 ## Private escalation drill
 
 22 December 2026. GitHub returned enabled for private vulnerability reporting. Codex escalated a synthetic fresh write after revocation with an uncertain provider outcome directly to the repository owner in a private conversation. The owner accepted triage and chose to pause dispatch and signup, preserve revocation and evidence, and reconcile before resuming. This passed the containment decision check. No real report was filed and no service was stopped. Notification delivery and timed worker alerts were outside this tabletop exercise.
+
+## Agent signing recovery
+
+First stop dispatch and registration, pause affected agents, preserve the last trusted key history and mark uncertain in-flight results for review. Record observation times independently of the agent. Verify the owner through a separate sign-in method.
+
+**Lost external key.** If the old private key is unavailable, a signature from a new key cannot prove continuity. Disable the old agent permanently, revoke its grants, register a new identity with proof of control and obtain fresh consent for every workspace. Verify the old token fails. If both keys remain controlled and exposure is excluded, use normal two-key rotation instead.
+
+**Lost managed material.** Only restore a trusted, uncompromised copy in isolation. Match every stored public key against its original runtime slot before resuming. Without that proof, retire the affected identities and enroll replacements.
+
+**Compromised managed seed.** Stop the runtime and freeze all affected owners across every workspace. An owner pause covers only that owner's agents. Treat every slot derived from the seed as exposed. Disable old identities, revoke grants, replace the seed and any exposed runtime credentials, then provision new agents. Never rotate to another slot under the compromised seed. Reject stale token issuance and verify the replacements require fresh consent. Resume only after reviewing outstanding operations.
+
+Record each affected key ID and exposure interval from the earliest possible compromise until containment. Leave the end open while uncertain. Use the [offline verifier](../packages/agent/src/index.ts) with the original job, trusted observation time and key history. Quarantine flagged proofs even when signatures verify. Keep historical public keys for review.
+
+The [external loss test](../apps/api/test/platform.test.ts) and [managed compromise drill](../apps/api/test/platform-workflows.test.ts) use disposable agents. The latter uses real derived keys and signed evidence with a simulated provisioner. It exercises paused queue processing, seed replacement, rejection of continuity, denied old grants and fresh consent. [Proof tests](../packages/agent/test/runtime.test.ts) cover both time boundaries. No live secrets are changed by these drills.

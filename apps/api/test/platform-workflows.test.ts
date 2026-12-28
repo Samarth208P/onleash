@@ -1,3 +1,4 @@
+import { attest, inspectHistoricalProof, publicKey, summarize, type Job } from '@leash/agent';
 import { duringRevocation } from './during-revocation.js';
 import { agentAuditRetention, connectionAuditRetention } from '../src/agent-audit-retention.js';
 import { usageRetention } from '../src/usage-retention.js';
@@ -891,6 +892,73 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     await sql?.end();
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`;
     await admin?.end();
+  });
+  it('contains a managed seed compromise across agents and requires new consent', async () => {
+    let seed = randomBytes(32).toString('hex');
+    const provision = vi.mocked(runtime.provision);
+    const original = provision.getMockImplementation()!;
+    provision.mockImplementation(async (id) => ({
+      endpoint: 'https://runtime.example/agents/' + id,
+      public_key: publicKey(seed, id),
+    }));
+    try {
+      const first = await connected();
+      const second = await connected();
+      const path = '/agents/' + first.agent_id;
+      const profile = (await get(path, ownerToken)).json();
+      const job: Job = {
+        request_id: first.agent_id,
+        repo: 'owner/project',
+        nonce: randomUUID(),
+        expires_at: Date.now() + 60000,
+        operation: 'repo-summary-v1',
+        commit: 'a'.repeat(40),
+      };
+      const receipt = attest(
+        seed,
+        job,
+        summarize(
+          job.commit,
+          '# Recovery fixture\n\nThis disposable agent verifies a controlled recovery exercise.',
+        ),
+      );
+      const observed = Date.now();
+      expect((await enqueue(first)).statusCode).toBe(202);
+      expect((await post('/owner/pause', ownerToken)).statusCode).toBe(200);
+      for (const grant of [first, second]) expect((await enqueue(grant)).statusCode).toBe(403);
+      await runPlatformJobOnce(sql, runtime);
+      expect(runtime.execute).not.toHaveBeenCalled();
+      seed = randomBytes(32).toString('hex');
+      // A different seed cannot prove ownership of the previous slot.
+      expect(
+        (await post(path + '/keys/managed', ownerToken, { fingerprint: profile.fingerprint }))
+          .statusCode,
+      ).toBe(503);
+      for (const grant of [first, second]) {
+        expect((await post('/agents/' + grant.agent_id + '/disable', ownerToken)).statusCode).toBe(
+          200,
+        );
+      }
+      const fresh = await connected();
+      expect((await get('/agents/' + fresh.agent_id, ownerToken)).json().public_key).toBe(
+        publicKey(seed, fresh.agent_id),
+      );
+      for (const grant of [first, second]) {
+        expect((await enqueue(grant)).statusCode).toBe(403);
+        expect(
+          (await post('/owner/connections/' + grant.id + '/token', ownerToken)).statusCode,
+        ).toBe(404);
+      }
+      expect((await enqueue(fresh)).statusCode).toBe(202);
+      const [key] = profile.keys;
+      expect(
+        inspectHistoricalProof(receipt, job, observed, profile.keys, [
+          { key_id: key.id, from: key.valid_from, until: null },
+        ]),
+      ).toEqual({ key_id: key.id, compromised: true });
+    } finally {
+      provision.mockImplementation(original);
+    }
   });
   it('requires fresh owner proof, rotates once, cuts existing access and records only lifecycle facts', async () => {
     const c = await connected();

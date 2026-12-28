@@ -17,6 +17,8 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+28 December 2026 · Codex · AGENT-007 and SEC-015. [Disposable recovery drills](incident-response.md#agent-signing-recovery) passed for external key loss, two affected managed agents, replacement consent and compromised evidence intervals. No live key rotation.
+
 28 December 2026 · Codex · 4bf48a9. BASE-009 and SEC-004 passed for the [isolated candidate](environment-boundaries.md#verified-boundaries-on-28-december-2026). Both protected diagnostic roles matched the expected ledger and privileges. Temporary deployments and automation secrets were removed. SEC-005 documents [credential custody](credential-inventory.md). SEC-013 passed [tenant fixtures](tenant-isolation.md#automated-checks) in the API suite with 412 passes and one opt-in provider read skipped. Live provider registration, deployed stack checks, disaster recovery and independent review remain release requirements.
 
 28 December 2026 - Codex, BASE-009 at b35f3c2. [Both protected staging probes](staging-approval.md#runtime-result) verified service identities and 42 migrations. Cleanup passed. Production candidate runtime, backup isolation and provider registrations remain open.

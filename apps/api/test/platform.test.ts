@@ -492,6 +492,31 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     ).rejects.toThrow();
     expect((await get('/agents/' + a.id, ownerToken)).json().public_key).toBe(a.input.public_key);
   });
+  it('replaces a lost external key without transferring the old grant', async () => {
+    const lost = await connected();
+    const path = '/agents/' + lost.a.id;
+    const replacement = generateKeyPairSync('ed25519');
+    const challenge = (
+      await post(path + '/keys/challenge', ownerToken, {
+        public_key: replacement.publicKey.export({ format: 'pem', type: 'spki' }).toString(),
+      })
+    ).json();
+    const signature = sign(null, Buffer.from(challenge.message), replacement.privateKey).toString(
+      'base64url',
+    );
+    const rotation = await post(path + '/keys/rotate', ownerToken, {
+      challenge_id: challenge.challenge_id,
+      signature,
+      previous_signature: signature,
+    });
+    expect(rotation.statusCode).toBe(403);
+    expect((await post(path + '/disable', ownerToken, {})).statusCode).toBe(200);
+    expect((await post(path + '/resume', ownerToken, {})).statusCode).toBe(404);
+    const fresh = await connected();
+    expect(fresh.a.id).not.toBe(lost.a.id);
+    expect((await authorize(lost, randomUUID())).json().allowed).toBe(false);
+    expect((await authorize(fresh, randomUUID())).json().allowed).toBe(true);
+  });
   it('pauses every owned agent and rotates an external key only with both proofs', async () => {
     const c = await connected();
     expect((await post('/owner/pause', ownerToken, {})).statusCode).toBe(200);
