@@ -58,7 +58,7 @@ export function ErrorBubble({ text }: { text: string }) {
 const links = [
   ['/platform', 'Agent platform'],
   ['/platform/organizations', 'For organizations'],
-  ['/evidence', 'Evidence'],
+  ['/evidence', 'Sepolia status'],
   ['/guide', 'Guide'],
   ['/dashboard', 'Legacy qualification'],
   ['/setup', 'Legacy participant setup'],
@@ -177,7 +177,7 @@ function Footer() {
         <i aria-hidden>↗</i>
       </Link>
       <Link className="foot-tile lav" href="/evidence">
-        <span>Evidence</span>
+        <span>Sepolia status</span>
         <i aria-hidden>↗</i>
       </Link>
       <Link className="foot-tile white" href="/guide">

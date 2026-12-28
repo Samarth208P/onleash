@@ -1,3 +1,6 @@
+.approval-card {
+  scroll-margin-top: calc(var(--nav-h) + 16px);
+}
 .approval-card .eyebrow {
   display: block;
   margin-bottom: 12px;

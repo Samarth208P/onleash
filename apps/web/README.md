@@ -1,5 +1,17 @@
 # onleash web
 
+## Sepolia status and consent
+
+Open [Sepolia status](http://127.0.0.1:3000/evidence) without connecting a wallet. The overview checks the shared ENS parent, the issuer’s registration-only grant, ERC-8004, the account factory and the pilot receipt contract. The receipt check confirms code presence and the organizer address only. A passing overview cannot grant access or certify a particular account.
+
+- `/evidence#transactions` lists the seven saved parent deployment transactions with explorer links. `/evidence#pilot` shows the earlier agent run. Neither section refreshes receipts.
+- `/evidence#privacy` explains correlation risks, withdrawal and private verification. Keep signed reports and private openings out of explorers and support messages.
+- The participant page shows the public fields and the signing deadline. Signing records a decision. The organizer applies the change separately and refreshes the request checks. The receiving portal verifies current evidence before admitting an agent.
+
+`GET /evidence/status` uses a fixed server-side Sepolia PublicNode endpoint with CCIP Read disabled. It accepts no lookup parameters and queries no sender balances. Responses contain only the block number, observation and expiry times, and five check states. Requests share a read for up to 30 seconds per server instance. An inconsistent snapshot or network failure returns 503. A partial read marks individual checks unavailable. If the parent cannot be verified, the permissions check is skipped. Results disappear after five minutes. Refresh to retry. A mismatch requires review before publication.
+
+When changing deployments, review the public parent manifest, the pilot receipt and roles, and the identity package’s pinned contracts together. The browser never needs RPC credentials, private keys or a participant token to view these checks.
+
 Start the Docker [owner preview](../../docs/owner-preview.md) for `/demo`, `/platform`, `/platform/organizations` and `/platform/connect`. Its API checks the [full ledger](../../docs/change-review.md). The earlier `/dashboard` and `/participant/[token]` flows support qualification. The commands below start the web app separately.
 
 Owner of frontend integration: djay. Scout provides the public landing page, guide, organizer workspace and participant wallet flow. Run `pnpm install --frozen-lockfile` and `pnpm build:packages` from the root, then `pnpm --filter @leash/web dev`. Open http://127.0.0.1:3000. For a production build use `pnpm --filter @leash/web build` followed by `pnpm --filter @leash/web start`.

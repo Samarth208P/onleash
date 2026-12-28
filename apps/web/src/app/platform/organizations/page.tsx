@@ -84,7 +84,7 @@ export default function Organizations() {
             <p>
               <Link href="/dashboard/new">Create a qualification request</Link> when you need
               GitHub, ENS and governed-account evidence. This needs additional setup and separate
-              participant approvals.
+              participant approvals. <Link href="/evidence">Review Sepolia status and privacy</Link>
             </p>
           </li>
         </ul>

@@ -126,6 +126,17 @@ describe('identity deployment preflight', () => {
         ),
       ).toBe(true);
   });
+  it('omits balance reads in the public view without certifying full readiness', async () => {
+    const { client } = fixture();
+    const report = await checkIdentityDeployment({
+      config: settings,
+      client: client as unknown as PublicClient,
+      skipBalances: true,
+    });
+    expect(client.getBalance).not.toHaveBeenCalled();
+    expect(report.checks.some((check) => check.id.startsWith('network.funds.'))).toBe(false);
+    expect(report.status).toBe('unavailable');
+  });
   it('pins all contract, code and balance reads to the observed block and never claims qualification', async () => {
     const { client } = fixture();
     const report = await checkIdentityDeployment({

@@ -86,9 +86,12 @@
 }
 .chain-orbit:after {
   width: 76%;
-  height: 112%;
-  background: url('/art/shield.webp') center / contain no-repeat;
+  height: 93%;
+  background: url('/art/agent.webp') center / contain no-repeat;
   transform: rotate(10deg);
+}
+.chain-orbit[data-verified='true']:after {
+  background-image: url('/art/shield.webp');
 }
 .chain-orbit:before,
 .chain-orbit span {
@@ -328,7 +331,7 @@
     right: -1%;
   }
   .chain-orbit:after {
-    width: 98%;
+    width: 83%;
   }
   .chain-orbit span:after,
   .chain-orbit span:first-child:after {

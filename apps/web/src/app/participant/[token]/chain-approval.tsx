@@ -25,11 +25,15 @@ export function ChainApproval({
   const [message, setMessage] = useState('');
   const deadline = plan ? Number(plan.typed_data.message.expiresAt) * 1000 : 0;
   useEffect(() => {
-    if (!plan || plan.accepted) return;
+    if (!plan) return;
     const expire = () => {
       if (Date.now() < deadline) return;
       setPlan(undefined);
-      setMessage('This preview expired. Review it again before signing.');
+      setMessage(
+        plan.accepted
+          ? 'The approval window closed. Your signature was recorded. Check with the organizer before signing again. An applied transaction remains on Sepolia.'
+          : 'This preview expired. Review it again before signing.',
+      );
     };
     const timer = setTimeout(expire, Math.max(0, deadline - Date.now()));
     document.addEventListener('visibilitychange', expire);
@@ -71,7 +75,7 @@ export function ChainApproval({
     setBusy(true);
     setMessage('');
     try {
-      if (Number(plan.typed_data.message.expiresAt) * 1000 <= Date.now()) {
+      if (deadline <= Date.now()) {
         setPlan(undefined);
         setMessage('This preview expired. Review it again.');
         return;
@@ -129,8 +133,9 @@ export function ChainApproval({
             <div className="approval-confirmed">
               <strong role="status">Signature recorded.</strong>
               <p>
-                Ask the organizer to confirm the transaction and refresh the checks. The receiving
-                portal decides access separately.
+                The organizer can use this approval until <strong>{approvalTime(deadline)}</strong>.
+                Ask them to confirm the transaction and refresh the checks. The receiving portal
+                decides access separately.
               </p>
             </div>
           ) : (

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addressSchema as address, distinctAddresses } from '@leash/shared';
+import { RECEIPT_SELECTOR, RECEIPT_SIGNATURE } from '@leash/identity';
 
 export const purposeSchema = z.enum(['publication', 'account_policy']);
 export type Purpose = z.infer<typeof purposeSchema>;
@@ -42,8 +43,8 @@ const policy = z
     permission_expiry: z.string().datetime(),
     receipt_format: z.string(),
     address_verification: z.string(),
-    selector: z.string().regex(/^0x[0-9a-fA-F]{8}$/),
-    function: z.literal('submitReceipt(bytes32,bytes32)'),
+    selector: z.literal(RECEIPT_SELECTOR),
+    function: z.literal(RECEIPT_SIGNATURE),
     signing_actions: z.tuple([z.literal(3)]),
     broadcasting_actions: z.tuple([z.literal(6)]),
     time_lock_seconds: z.literal(86400),
@@ -91,8 +92,15 @@ export const previewSchema = z
     z.object({ ...common, purpose: z.literal('publication'), preview: publication }),
     z.object({ ...common, purpose: z.literal('account_policy'), preview: policy }),
   ])
-  .refine(
-    (plan) =>
-      plan.preview.operator.toLowerCase() === plan.typed_data.message.operator.toLowerCase(),
-  );
+  .refine((plan) => {
+    const { message, primaryType } = plan.typed_data;
+    const lifetime = Number(message.expiresAt) - Number(message.issuedAt);
+    return (
+      lifetime > 0 &&
+      lifetime <= 300 &&
+      primaryType ===
+        (plan.purpose === 'publication' ? 'PublicationApproval' : 'AccountPolicyApproval') &&
+      plan.preview.operator.toLowerCase() === message.operator.toLowerCase()
+    );
+  });
 export type ApprovalPlan = z.infer<typeof previewSchema>;

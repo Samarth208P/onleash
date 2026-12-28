@@ -21,6 +21,7 @@ import {
 import { Info, notify } from '../chrome';
 import { chainEvidence, evidenceLink } from '@/lib/chain-evidence';
 import { Outcomes } from '../evidence/outcomes';
+import { chainGuidance } from '../../lib/chain-guidance';
 const names: Record<string, string> = {
   participant_action_required: 'Awaiting participant',
   provisioning: 'Processing',
@@ -510,6 +511,7 @@ export function NewRequest() {
 }
 type RecordView = RequestView & { signed_result: SignedEnvelope | null };
 export function RequestRecord({ id, report = false }: { id: string; report?: boolean }) {
+  const [now, setNow] = useState(Date.now);
   const [record, set] = useState<RecordView | null>(null),
     [measured, measure] = useState<RuntimeMetrics | null>(null),
     [busy, wait] = useState(false),
@@ -546,6 +548,22 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
     };
   }, [load]);
   const root = '/dashboard/requests/' + id;
+  useEffect(() => {
+    if (!record) return;
+    const update = () => setNow(Date.now());
+    update();
+    const deadlines = record.requested_checks
+      .map((k) => Date.parse(record.checks[k].expires_at ?? ''))
+      .filter((t) => t > Date.now());
+    const timers = deadlines
+      .filter((t) => t - Date.now() < 2147483647)
+      .map((t) => setTimeout(update, t - Date.now() + 1));
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      timers.forEach(clearTimeout);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [record]);
   async function refresh(checks = check ? [check] : []) {
     if (!checks.length) {
       await load();
@@ -638,11 +656,20 @@ export function RequestRecord({ id, report = false }: { id: string; report?: boo
               ))}
             {record?.requested_checks.map((k) => {
               const c = record.checks[k];
+              const guidance = chainGuidance(k, c, now);
               return (
                 <details key={k}>
                   <summary>
-                    {label(k)} · {label(c.result)}
+                    {label(k)} · {guidance?.title ?? label(c.result)}
                   </summary>
+                  {guidance && (
+                    <p>
+                      {guidance.hint}{' '}
+                      <Link href="/evidence" className="underline">
+                        Sepolia status
+                      </Link>
+                    </p>
+                  )}
                   <p>Observed {time(c.observed_at)}</p>
                   {c.expires_at && <p>Expires {time(c.expires_at)}</p>}
                   {c.method && <p>Method · {c.method}</p>}

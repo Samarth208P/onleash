@@ -1,4 +1,5 @@
 'use server';
+import { identityProblem, receiptMessage } from '../server/discovery-messages';
 import {
   createIdentityClient,
   resolveOnleashIdentity,
@@ -37,12 +38,7 @@ export async function discover(name: string, requestId: string, expectedResultHa
     if (!identity)
       return {
         ok: false as const,
-        error:
-          'Identity ' +
-          outcome.result +
-          ' (' +
-          (outcome.detail?.reason ?? 'readback incomplete') +
-          ').',
+        error: identityProblem(outcome),
       };
     const account = identity.governed_account;
     const receipt = address.safeParse(process.env.LEASH_RECEIPT_ADDRESS);
@@ -52,7 +48,7 @@ export async function discover(name: string, requestId: string, expectedResultHa
       owner: identity.owner,
       token: identity.registry.agent_id,
       account: account?.address,
-      block: outcome.evidence?.[0]?.ref,
+      block: block.number.toString(),
     };
     if (!wantsReceipt || !input.success) return { ok: true as const, result };
     if (!account || !receipt.success)
@@ -88,7 +84,7 @@ export async function discover(name: string, requestId: string, expectedResultHa
       throw Error('Sepolia snapshot changed');
     return {
       ok: true as const,
-      result: { ...result, policy: policy.result, receipt: observation.result },
+      result: { ...result, policy: policy.result, receipt: receiptMessage(observation) },
     };
   } catch {
     return { ok: false as const, error: 'Could not complete the Sepolia read. Try again later.' };

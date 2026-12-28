@@ -49,7 +49,7 @@ const copy: Record<CheckId, [string, string, string]> = {
   ens_parent: [
     'ENS ownership',
     'The owner, resolver and registry match the deployment. The name is active.',
-    'The ENS route or registration changed. Pause publication until the owner checks it.',
+    'Ask the owner to confirm the name is active and the registry and resolver still match.',
   ],
   ens_permissions: [
     'Issuer permissions',
@@ -223,7 +223,13 @@ function Registration() {
 }
 
 function Overview({ snapshot, loading }: { snapshot: Snapshot | null; loading: boolean }) {
-  const alerts = snapshot && checkIds.some((id) => snapshot.checks[id] === 'blocked');
+  const affected = (state: CheckState) =>
+    checkIds
+      .filter((id) => snapshot?.checks[id] === state)
+      .map((id) => copy[id][0])
+      .join(', ');
+  const mismatches = affected('blocked');
+  const missing = affected('unavailable');
   const count = checkIds.filter((id) => snapshot?.checks[id] === 'passed').length;
   return (
     <div className="chain-columns">
@@ -235,10 +241,10 @@ function Overview({ snapshot, loading }: { snapshot: Snapshot | null; loading: b
               ? loading
                 ? 'Reading Sepolia. No wallet connection needed.'
                 : 'No current results. Refresh in a moment before relying on these checks.'
-              : alerts
-                ? 'A check failed. Pause publication and review the mismatch below.'
+              : mismatches
+                ? `Pause publication and review changes to ${mismatches}.`
                 : count < checkIds.length
-                  ? 'Some checks could not be completed. Refresh before proceeding.'
+                  ? `${count} of ${checkIds.length} checks passed. Could not verify ${missing || 'all permissions'}. Refresh before proceeding.`
                   : 'All five checks passed. Each agent still needs individual approval.'}
           </p>
         </div>
@@ -273,8 +279,9 @@ function Overview({ snapshot, loading }: { snapshot: Snapshot | null; loading: b
           })}
         </ul>
         <p className="chain-note">
-          These checks cover shared contracts. They cannot confirm an agent’s identity, permissions,
-          gas balance or right to access a service.
+          Results can be reused for 30 seconds and expire after five minutes. These checks cover
+          shared contracts. They cannot confirm an agent’s identity, permissions, gas balance or
+          right to access a service.
         </p>
       </section>
       <Registration />
@@ -286,6 +293,7 @@ export function StatusCenter({ children }: { children: ReactNode }) {
   const [tab, setTab] = useState<keyof typeof tabs>('overview');
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [expired, setExpired] = useState(false);
   const [revision, refresh] = useState(0);
   useEffect(() => {
     function readTab() {
@@ -311,7 +319,14 @@ export function StatusCenter({ children }: { children: ReactNode }) {
           credentials: 'omit',
         });
         const next: Snapshot | null = response.ok ? await response.json() : null;
-        if (active) setSnapshot(next && Date.parse(next.expiresAt) > Date.now() ? next : null);
+        if (active) {
+          const current =
+            next &&
+            Date.parse(next.expiresAt) > Date.now() &&
+            Date.parse(next.observedAt) <= Date.now() + 30000;
+          setSnapshot(current ? next : null);
+          setExpired(Boolean(next && !current));
+        }
       } catch {
         if (active) setSnapshot(null);
       } finally {
@@ -329,7 +344,10 @@ export function StatusCenter({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!snapshot) return;
     const expire = () => {
-      if (Date.now() >= Date.parse(snapshot.expiresAt)) setSnapshot(null);
+      if (Date.now() >= Date.parse(snapshot.expiresAt)) {
+        setSnapshot(null);
+        setExpired(true);
+      }
     };
     const timer = setTimeout(expire, Math.max(0, Date.parse(snapshot.expiresAt) - Date.now()));
     document.addEventListener('visibilitychange', expire);
@@ -341,7 +359,11 @@ export function StatusCenter({ children }: { children: ReactNode }) {
   return (
     <main className="chain-center">
       <header className="chain-hero">
-        <div className="chain-orbit" aria-hidden>
+        <div
+          className="chain-orbit"
+          aria-hidden
+          data-verified={!!snapshot && checkIds.every((id) => snapshot.checks[id] === 'passed')}
+        >
           <span />
           <span />
         </div>
@@ -361,6 +383,7 @@ export function StatusCenter({ children }: { children: ReactNode }) {
             disabled={loading}
             onClick={() => {
               setLoading(true);
+              setExpired(false);
               refresh((r) => r + 1);
             }}
           >
@@ -376,6 +399,8 @@ export function StatusCenter({ children }: { children: ReactNode }) {
               </>
             ) : loading ? (
               'Reading network…'
+            ) : expired ? (
+              'Check expired · Refresh to verify'
             ) : (
               'Live checks unavailable'
             )}
