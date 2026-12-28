@@ -96,3 +96,7 @@ Do not infer team assignments from draft planning documents.
 ## Owner preview retention · 19 December 2026
 
 The owner selected [14 days for operational records, 30 days for audit evidence and seven days for backups](retention.md). SEC-010 covers enforcement. Hosted backup expiry and recovery still need verification.
+
+## 27 December 2026 - Independent local work
+
+A missing hosted prerequisite can block verification without blocking isolated local implementation. Record local evidence separately and keep the task open until its prerequisites and acceptance checks pass. Repeat successful drills when code, environment or evidence requirements change. Existing approval requirements still apply.

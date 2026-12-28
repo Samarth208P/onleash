@@ -71,3 +71,11 @@ An operator can retire a GitHub sign-in after independently confirming loss with
 4. The owner can sign in with a previously enrolled wallet or passkey. Verify the disabled method in Settings. There is no administrative login bypass if no alternate proof remains.
 
 The [migration](../apps/api/migrations/0037_provider_suspension.sql) stores an immutable restriction, operator name, time and case reference. No provider response is stored. [Tests](../apps/api/test/recovery.test.ts) simulate the provider and use a real disposable database. They cover wrong-account rejection, duplicate confirmation, derived session termination, alternate recovery and last-passkey protection. The operator must verify provider evidence outside the application.
+
+## Sign-in limits
+
+Wallet, GitHub and passkey flows share two PostgreSQL counters per client address, each allowing 60 requests per calendar minute. Starts and finishes count separately. Failed proofs spend the finish allowance. Wallet challenges also allow ten starts per source and wallet combination. Source keys use hashes. These limits supplement the API-wide request limit.
+
+A verified account can create ten sessions per minute across its sign-in methods, including registration and linking. This counter commits with the session. Invalid proofs cannot exhaust another account's session allowance. On HTTP 429 wait one minute and start a fresh flow because a single-use challenge may already be consumed.
+
+Before rollout, confirm that deployed ingress supplies distinct trusted client addresses and ignores spoofed forwarding headers. Exercise two synthetic workspaces from separate sources. Exhaust one source, confirm the other can still authenticate and access its workspace, then repeat with the account limit. Users sharing a network address share the source allowance.

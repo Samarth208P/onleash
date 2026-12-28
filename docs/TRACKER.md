@@ -13,7 +13,7 @@
 
 ### Work queue
 
-**Current focus · SEC-010 verification** — All local legacy backup pairs are retired (`onleash-owner` and `onleash-rehearsal` each hold one retained pair). Confirm off-device recovery copies and hosted provider deletion timelines. No hosted deletion is authorized by this tracker.
+**Current focus - BASE-009** requires restricted Preview credentials for the [staging preflight](staging-approval.md#preflight-result). Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Six open tasks have all prerequisites complete. The other 72 depend on unfinished work. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -30,12 +30,12 @@ Six open tasks have all prerequisites complete. The other 72 depend on unfinishe
 
 **Completed work** — BASE-001 through BASE-007, BASE-010 and GH-014 establish the baseline and operating instructions. ORG-001 through ORG-003 add memberships, migrate existing owners and enable three owned workspaces. ORG-004 through ORG-006 enforce dashboard permissions and recheck membership for delegated sessions. ORG-007 through ORG-010 and ORG-012 cover switching, invitations, role changes, member removal and owner protection. ORG-013 and ORG-015 revoke workspace grants on removal and expose team history to managers. AUTH-008, ORG-011, ORG-014 and ORG-016 cover fresh authentication, ownership handoff, renaming, archiving and key management. ORG-017 through ORG-020 cover the [tenant matrix, concurrent isolation and local compatibility rehearsal](tenant-isolation.md). GH-001 and GH-004 cover workspace bindings and uniqueness with mocked GitHub calls. GH-002 records setup callbacks without activation. BASE-008 and BASE-012 cover setup guidance and change review. WORK-001, WORK-002 and WORK-017 cover bounded polling and expiry cleanup. AUTH-003 and AUTH-005 through AUTH-007 cover identity retention, passkeys and session revocation. GH-003 and GH-005 through GH-009 cover installation verification, consent, changes, request budgets and dispatch checks. WORK-003 through WORK-005, WORK-009 and WORK-016 cover fair scheduling, delays and lease recovery. Live verification remains open.
 
-### How to work one task at a time
+### Selecting work
 
 Each line gives the ID, priority, status and prerequisite IDs, then the task and its acceptance check. A dash means no prerequisites. IDs are permanent. A row inherits **Owner = Unassigned** and **Evidence = Pending** until assigned or verified. Append an indented owner, evidence link and date when taking a task. Keep secrets and customer content out of evidence.
 
-1. Select a Ready implementation or Verification check whose prerequisites are Done. Ready means scoped for implementation. A dependency always takes precedence. Blocked indicates an additional external blocker.
-2. Set one task to In progress, assign an owner and write the acceptance test first. Split independent subtasks with new IDs and retain the original parent.
+1. Independent local implementation and tests can proceed in parallel. Require all prerequisites before closure or dependent live operations. Blocked indicates an additional external blocker.
+2. For each independent workstream, set one task to In progress, assign an owner and write the acceptance test first. Split independent subtasks with new IDs and retain the original parent.
 3. Move to Verification when the behavior exists. Record the test, revision, result and any remaining limitations. For external checks use sanitized drill records. Mark Done and check the box only when every criterion passes.
 4. Update counts, queue, blockers and [release evidence](RELEASE-CHECKLIST.md) in the same change. Reopen a task if a regression invalidates its evidence. Record scope changes in [Decisions](DECISIONS.md).
 
@@ -125,7 +125,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 25 December 2026 · e998d36 · [Chromium recovery](account-recovery.md#browser-recovery-after-suspension) verified session removal, a refused GitHub retry and return to the same account through an enrolled wallet. The provider was simulated. A trusted live confirmation remains open.
   - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
   - Codex · 22 December 2026 · 05967f3 · [Operator suspension](account-recovery.md#confirmed-provider-suspension) passed account scope, revocation, alternate recovery, last-passkey and replay checks. Live provider confirmation remains outstanding.
-- [ ] AUTH-012 · P0 · Ready · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
+- [ ] AUTH-012 · P0 · Verification · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
+  - Codex, 27 December 2026, c4ba78e. [Local limits](account-recovery.md#sign-in-limits) passed. After BASE-009 verify trusted source addresses and isolation through hosted ingress.
 - [x] AUTH-013 · P0 · Done · AUTH-004, ORG-018 — Prove recovery isolation → No recovery case changes another user's agents or elevates workspace permissions.
   - Codex · 19 December 2026 · 2e55d3e · [Concurrent recovery](../apps/api/test/recovery.test.ts) preserved both tenants’ agents and memberships and ended only the recovered owner’s sessions.
 
