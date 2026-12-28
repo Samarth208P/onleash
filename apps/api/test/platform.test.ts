@@ -284,6 +284,50 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     ownerToken = await login();
     strangerToken = await login(privateKeyToAccount(generatePrivateKey()));
   });
+  it('shares source limits across sign-in methods while keeping other sources independent', async () => {
+    const address = operator.address;
+    await sql`UPDATE rate_buckets SET count=60, window_start=date_trunc('minute',now()) WHERE subject LIKE 'auth:start:%'`;
+    expect((await post('/auth/passkeys/login/start', '', {})).statusCode).toBe(429);
+    expect((await post('/auth/challenge', '', { address })).statusCode).toBe(429);
+    const otherSource = await app.inject({
+      method: 'POST',
+      url: base + '/auth/challenge',
+      remoteAddress: '192.0.2.8',
+      payload: { address },
+    });
+    expect(otherSource.statusCode).toBe(200);
+  });
+
+  it('charges failed verification separately and rejects excess attempts before consuming a challenge', async () => {
+    const c = (await post('/auth/challenge', '', { address: operator.address })).json();
+    const proof = {
+      challenge_id: c.challenge_id,
+      signature: await operator.signMessage({ message: c.message }),
+    };
+    await sql`UPDATE rate_buckets SET count=59, window_start=date_trunc('minute',now()) WHERE subject LIKE 'auth:finish:%'`;
+    expect(
+      (await post('/auth/passkeys/login/finish', '', { id: randomUUID(), response: { id: 'bad' } }))
+        .statusCode,
+    ).toBe(403);
+    expect((await post('/auth/verify', '', proof)).statusCode).toBe(429);
+    await sql`UPDATE rate_buckets SET window_start=now()-interval '2 minutes' WHERE subject LIKE 'auth:finish:%'`;
+    expect((await post('/auth/verify', '', proof)).statusCode).toBe(200);
+  });
+
+  it('denies an over-budget account before issuing a session and allows another owner', async () => {
+    const subject = operator.address.toLowerCase();
+    await sql`UPDATE rate_buckets SET count=10, window_start=date_trunc('minute',now())
+      WHERE subject='auth:account:' || (SELECT id::text FROM platform_accounts WHERE subject=${subject})`;
+    const c = (await post('/auth/challenge', '', { address: operator.address })).json();
+    const response = await post('/auth/verify', '', {
+      challenge_id: c.challenge_id,
+      signature: await operator.signMessage({ message: c.message }),
+    });
+    expect(response.statusCode).toBe(429);
+    expect(await sql`SELECT 1 FROM platform_sessions WHERE owner=${subject}`).toHaveLength(1);
+    await login(privateKeyToAccount(generatePrivateKey()));
+  });
+
   afterAll(async () => {
     await app?.close();
     await sql?.end();

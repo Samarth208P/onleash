@@ -209,7 +209,7 @@ export async function createOrganization(sql: Database, name: string) {
   await sql`INSERT INTO organizations(id, name, api_key_hash) VALUES (${id}, ${name.trim()}, ${sha256(apiKey)})`;
   return { organization_id: id, api_key: apiKey };
 }
-export async function rateLimit(sql: Database, subject: string, limit: number) {
+export async function rateLimit(sql: Database | TransactionSql, subject: string, limit: number) {
   const [bucket] = await sql`
     INSERT INTO rate_buckets(subject, window_start, count) VALUES (${subject}, date_trunc('minute', now()), 1)
     ON CONFLICT(subject) DO UPDATE SET

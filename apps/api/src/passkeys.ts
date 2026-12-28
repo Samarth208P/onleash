@@ -1,3 +1,4 @@
+import { limitAuthAccount, limitAuthSource } from './auth-limits.js';
 import { disabledMethods, lockSessionAccount } from './recovery.js';
 import { deviceLabel } from './device.js';
 import {
@@ -12,7 +13,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { bearer, freshAccount } from './accounts.js';
-import { type Database, sha256, rateLimit } from './database.js';
+import { type Database, sha256 } from './database.js';
 import { ApiError } from './errors.js';
 const invalid = () => new ApiError(403, 'denied', 'Passkey unavailable or expired. Start again.');
 export function registerPasskeys(
@@ -58,7 +59,7 @@ export function registerPasskeys(
   for (const op of ['login', 'enroll'] as const) {
     const purpose = 'passkey_' + op;
     app.post(base + op + '/start', async (req) => {
-      await rateLimit(sql, 'passkey:' + req.ip, 60);
+      await limitAuthSource(sql, req.ip, 'start');
       const a = op === 'enroll' ? await account(req.headers.authorization) : undefined;
       const id = randomUUID();
       const options = a
@@ -77,6 +78,7 @@ export function registerPasskeys(
       return { id, options };
     });
     app.post(base + op + '/finish', async (req) => {
+      await limitAuthSource(sql, req.ip, 'finish');
       const { id, response } = z
         .object({ id: z.string().uuid(), response: z.object({ id: z.string() }).passthrough() })
         .parse(req.body);
@@ -127,6 +129,7 @@ export function registerPasskeys(
           throw invalid();
         });
         if (!result.verified) throw invalid();
+        await limitAuthAccount(tx, k.account_id);
         await tx`UPDATE platform_passkeys SET counter=${result.authenticationInfo.newCounter} WHERE credential_id=${k.credential_id}`;
         const token = randomBytes(32).toString('base64url');
         await tx`INSERT INTO platform_sessions(token_hash,owner,expires_at,device_label,login_method,login_passkey) VALUES (${sha256(token)},${k.subject},now()+interval '1 hour',${deviceLabel(req.headers['user-agent'])},'passkey',${k.credential_id})`;

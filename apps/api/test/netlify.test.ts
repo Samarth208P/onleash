@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { it, expect, vi } from 'vitest';
-import { connectDatabase, migrate } from '../src/database.js';
+import { connectDatabase, migrate, sha256 } from '../src/database.js';
 import * as actions from '../src/services/actions/index.js';
 import * as checks from '../src/worker.js';
 import * as hosted from '../src/hosted.js';
@@ -76,8 +76,8 @@ it.skipIf(!url)(
         '192.0.2.5',
       );
       expect(response.status).toBe(200);
-      const buckets = await sql`SELECT subject FROM rate_buckets WHERE subject LIKE 'passkey:%'`;
-      expect(buckets.map((b) => b.subject)).toEqual(['passkey:192.0.2.5']);
+      const buckets = await sql`SELECT subject FROM rate_buckets WHERE subject LIKE 'auth:start:%'`;
+      expect(buckets.map((b) => b.subject)).toEqual(['auth:start:' + sha256('192.0.2.5')]);
       await drainQueues(
         new Request('https://api.example', {
           method: 'POST',

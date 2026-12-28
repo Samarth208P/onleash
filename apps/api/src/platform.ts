@@ -1,3 +1,4 @@
+import { limitAuthSource } from './auth-limits.js';
 import { admit } from './capacity.js';
 import { reserveAgentSeat } from './plan.js';
 import type { DashboardAuth } from './workspace-policy.js';
@@ -159,7 +160,8 @@ export function registerPlatform(
     const subject = address.toLowerCase(),
       id = randomUUID(),
       expires = new Date(Date.now() + 300000);
-    await rateLimit(sql, `login:${subject}`, 10);
+    await limitAuthSource(sql, request.ip, 'start');
+    await rateLimit(sql, 'login:' + sha256(request.ip + ':' + subject), 10);
     const hash = link ? sha256(bearer(request.headers.authorization)) : null;
     const account = hash ? await sql.begin((tx) => freshAccount(tx, hash)) : null;
     const message = account
@@ -169,6 +171,7 @@ export function registerPlatform(
     return { challenge_id: id, message, expires_at: expires };
   });
   app.post(prefix + '/auth/verify', async (request) => {
+    await limitAuthSource(sql, request.ip, 'finish');
     const data = z
       .object({ challenge_id: uuid, signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/) })
       .strict()

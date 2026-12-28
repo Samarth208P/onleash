@@ -1,3 +1,4 @@
+import { limitAuthAccount, limitAuthSource } from './auth-limits.js';
 import { deleteAccount } from './delete-account.js';
 import { admit } from './capacity.js';
 import { disabledMethods, lockSessionAccount, recoverAccount, recoveryInput } from './recovery.js';
@@ -85,6 +86,7 @@ export async function authenticateIdentity(
       await tx`INSERT INTO platform_identities(account_id,provider,provider_id) VALUES (${account.id},${provider},${providerId}) ON CONFLICT DO NOTHING RETURNING account_id`;
     if (!linked.length) throw conflict();
   }
+  await limitAuthAccount(tx, account.id);
   const token = secret(),
     expires = new Date(Date.now() + 3600000);
   if (linkHash) await tx`DELETE FROM platform_sessions WHERE token_hash=${linkHash}`;
@@ -156,7 +158,7 @@ export function registerAccounts(
   app.post(prefix + '/auth/github/start', async (request) => {
     if (!config) throw new ApiError(503, 'unavailable', 'GitHub sign-in is not configured.');
     const { link } = z.object({ link: z.boolean() }).strict().parse(request.body);
-    await rateLimit(sql, 'github:' + request.ip, 60);
+    await limitAuthSource(sql, request.ip, 'start');
     const hash = link ? sha256(bearer(request.headers.authorization)) : null;
     if (hash) await sql.begin((tx) => freshAccount(tx, hash));
     const state = randomUUID(),
@@ -176,6 +178,7 @@ export function registerAccounts(
   });
   app.post(prefix + '/auth/github/verify', async (request) => {
     if (!config) throw invalid();
+    await limitAuthSource(sql, request.ip, 'finish');
     const { state, verifier, code } = z
       .object({
         state: z.string().uuid(),
