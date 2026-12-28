@@ -302,6 +302,8 @@ After `request-content`, preview `retention refresh-keys <workspace-id>`. Once h
 
 ### Recovery copy inventory
 
+On 28 December 2026 the owner could not confirm whether archives or recovery keys had been copied or synced off the device. The [local backup rehearsals](local-operations.md#monitor-recurring-backups) establish local restore coverage only. Keep SEC-010 open until external destinations, expiry and provider deletion timelines are accounted for.
+
 On 27 December 2026, opening each store through Vercel confirmed distinct staging and candidate Neon projects. The main branch in each showed a six-hour history window, zero snapshots and no schedule. Neither observation establishes physical deletion timing or independent recovery. No settings changed.
 
 On 27 December 2026 the owner and rehearsal inventories each reported one retained pair and no expired, legacy, invalid, unmatched or unexpected entries. These counts cover only the two local stores. The [backup writer tests](../scripts/backup-pair.test.mjs) simulate partial key and archive writes and collisions. A failed write triggers cleanup of files created by that attempt. A process crash or unsuccessful cleanup still requires inventory reconciliation.

@@ -298,7 +298,7 @@ If isolation fails, a fresh operation succeeds after revocation, a write duplica
 
 ### Local verification order
 
-Use an isolated checkout and a disposable, loopback PostgreSQL 17 database. Set `TEST_DATABASE_URL` for tests, smoke and Chromium. Install the pinned Foundry toolchain and Playwright browser first. Do not use a customer database or real provider credentials.
+Use an isolated checkout and a disposable, loopback PostgreSQL 17 database. Set `TEST_DATABASE_URL` for tests, smoke and all three browsers. Install the pinned Foundry toolchain and ensure OpenSSL is available for the [WebKit HTTPS fixture](../apps/web/README.md). Do not use a customer database or real provider credentials.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -309,7 +309,10 @@ pnpm --filter @leash/contracts build
 pnpm test
 pnpm build
 pnpm test:smoke
-pnpm test:e2e
+pnpm exec playwright install chromium firefox webkit
+ONLEASH_REQUIRE_JOURNEYS=1 ONLEASH_BROWSER=chromium pnpm test:e2e
+ONLEASH_REQUIRE_JOURNEYS=1 ONLEASH_BROWSER=firefox pnpm test:e2e
+ONLEASH_REQUIRE_JOURNEYS=1 ONLEASH_BROWSER=webkit pnpm test:e2e
 pnpm --filter @leash/contracts test
 ```
 

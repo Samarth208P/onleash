@@ -10,7 +10,7 @@ Each protected Preview received only its own service login and temporary probe s
 
 Revoked both temporary automation secrets and removed both deployments. Each endpoint returned HTTP 404. Neither project retained Preview variables or automation secrets. The four older staging builds remained in place. Temporary encrypted local credentials were removed. No production changes or paid upgrades.
 
-## Preflight result
+## Initial preflight on 27 December
 
 Both staging projects were present. A read-only listing for each Preview scope reported zero variables. The database URL, schema and action flag were listed only in the Production scope of each staging project. These are Vercel environment labels inside staging. The Hobby account reported available function and compute allowances. The Neon resource linked to staging migrations matched the inspected resource ID and reported Free and available. The integration balance command supplied no usage figures. On 27 December the signed-in Neon dashboard showed less than 1 CU-hour, 40 MB of storage and 1 MB of network transfer for the sole staging branch since 22 December. These figures are within the [published Free limits](https://neon.com/pricing). Usage can lag. Recheck at deployment along with Vercel build capacity and plan eligibility.
 
@@ -18,7 +18,7 @@ At b4405f7 a disposable PostgreSQL 17 instance accepted both dedicated logins wi
 
 The [project metadata](https://vercel.com/docs/rest-api/reference/endpoints/projects/find-a-project-by-id-or-name) for both projects reported `ssoProtection.deploymentType=all_except_custom_domains`, no Git link and zero Preview variables. Use only the generated Preview URLs. Verify anonymous access is blocked on each actual URL before sending an authenticated request. This check remains pending because no deployment was created.
 
-The owner authorized temporary staging access for the two checks only. Both restricted database URLs are marked sensitive in Vercel. Their saved values cannot be read back through the [dashboard or API](https://vercel.com/docs/environment-variables/managing-environment-variables). The connected Neon organization did not list the Vercel-managed staging project. Neither check has a usable restricted login yet.
+The owner authorized temporary staging access for the two checks only. Both restricted database URLs are marked sensitive in Vercel. Their saved values cannot be read back through the [dashboard or API](https://vercel.com/docs/environment-variables/managing-environment-variables). The connected Neon organization did not list the Vercel-managed staging project. Access through the staging console resolved this blocker on 28 December. See the [runtime result](#runtime-result) and [subsequent scope review](environment-boundaries.md#staging-project-bindings).
 
 For any future approved retry, supply the existing restricted staging logins privately to their respective temporary deployments. Confirm the independent migration fingerprint and scope of any branch overrides. Never post credentials in an issue or chat. Do not broaden Production variables, change database roles or promote the probes to work around missing Preview settings. If credentials must be issued or rotated, that requires separate approval.
 

@@ -85,6 +85,17 @@ The staging projects keep their service credentials hidden. The role fixture ver
 
 ## Staging project bindings
 
+On 28 December 2026 a read-only review found five staging projects. The connected Neon account returned no matching staging project. Vercel listed one available Neon resource linked only to the staging migration project. Its 23 integration settings appeared only in Development. The other four projects listed settings only in their own Production scope, with no Preview variables. These labels refer to scopes within staging.
+
+| Staging service | Settings | Credential boundary |
+| --- | ---: | --- |
+| API | 9 | Restricted database login, signing, setup and runtime settings, external worker flag |
+| Worker | 8 | Restricted database login, signing, setup and runtime settings |
+| Web | 2 | Web and API origins only |
+| Runtime | 3 | Runtime origin, shared runtime credential and agent seed |
+
+No project listed GitHub or OAuth variables. The private inventory passed the [environment check](../scripts/check-environments.mjs) for distinct origins, databases and secret references. The [runtime probes](staging-approval.md#runtime-result) verified the two database identities. The metadata review did not inspect data or reveal secret values. Before closing OPS-002, verify the staging signing, setup, seed and runtime credentials against independent provisioning records and confirm the current data inventory is synthetic. Keep dispatch disabled.
+
 On 24 December 2026, separate unpromoted builds in the staging API and worker projects ran the [read-only binding check](../apps/api/src/service-binding.ts). Each project used its own configured database secret. The API authenticated as `onleash_api` and the worker as `onleash_worker`. Both connections matched the staging migration endpoint, database, schema and all 42 migration checksums. Neither login had role memberships, elevated attributes, schema creation rights, ledger mutation rights or request deletion rights. The API could insert sessions. Only the worker could insert receipts and execution charges. Actions were disabled.
 
 ### Verify a service database binding
