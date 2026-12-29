@@ -21,6 +21,12 @@ The report runs a read-only snapshot with a five-second statement timeout. Use t
 The actions report counts distinct first claims, verifications, failures and manual reviews over the last 15 minutes. A retry of an earlier claim adds no new claim. For first claims it reports the 95th percentile of owner wait for comments and of approval-to-claim time, plus minimum lifetime left at claim, all in milliseconds. Missing samples return null. Use `oldest_approved_seconds` for the age of the oldest waiting approval, independent of expired leases or pending reconciliation. It returns zero when there are no approvals waiting. Shortest remaining time for queued approvals is in seconds and can be negative.
 - If the worker is down, check database health and review worker logs, then run `docker compose -p onleash-owner -f compose.yaml -f compose.local.yaml up -d --no-build --wait worker`. Verify that due work drains. Never reset leases or resubmit an uncertain comment to force progress.
 
+## Dispatch notifications
+
+Run `node scripts/dispatch-monitor.mjs` under a separate supervisor with Node 22 and psql on PATH. Use a dedicated environment with a restricted read-only PostgreSQL service profile (PGSERVICE) targeting the intended database and schema. Configure DISPATCH_ALERT_URL privately with a dedicated HTTPS webhook for that environment. Never put it on the command line. Keep the monitor independent of the worker and alert separately on process exit or repeated notification failures.
+
+The [monitor](../scripts/dispatch-monitor.mjs) samples the queue every ten seconds and sends JSON containing only `service` (onleash-dispatch), `status` and `observed_at` (UTC). Route `warning` immediately to the named contact, escalate `stalled`, investigate `unknown` as a monitoring failure and clear on `healthy`. A healthy startup is silent. The receiver must accept duplicate states and return a 2xx response within five seconds. Redirects are refused. Failed deliveries retry with the latest state on the next poll. Restarting resets in-memory state. Acknowledgement by the webhook alone cannot establish human receipt.
+
 ## Recover a missed wake
 
 The dedicated worker polls PostgreSQL independently of enqueue notifications. An idle worker checks GitHub actions every second. A failed tick leaves the timer running. If the previous batch is still active the worker skips that tick. An unavailable database, a stopped worker, provider backoff or sustained saturation can still delay claims beyond a deadline.

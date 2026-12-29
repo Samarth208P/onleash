@@ -81,6 +81,14 @@ The starter's `/connect/start` creates a state-bound S256 PKCE request. `/connec
 
 For a different backend, follow the exact [connection protocol](agent-platform.md#organization-integration). Keep the API key out of browser code, URLs, public environment variables and logs. Workspace sessions intentionally cannot call integration endpoints.
 
+### Pair a local assistant
+
+For a GitHub read, restrict the event to the installed repository (for example `github:acme/docs`) and grant only `github:repo`. Keep the workspace key on that workspace's receiving server. A connection token authorizes calls within the approved role and quota. Never give an assistant the workspace key.
+
+After approval, request a one-time pairing code for the connection in the owner dashboard. On a trusted machine set `ONLEASH_API` and `ONLEASH_PAIR_CODE` privately and run `node examples/integrations/local.mjs` within 60 seconds. Clear the code from the environment. Follow the [MCP host example](../examples/integrations/README.md#local-mcp) using the resulting credential file. It expires within one hour. Request a new code if pairing expires. Revoke the grant to end access and remove the local file.
+
+For denied calls, check the repository, role and remaining quota before retrying. If access continues after revocation, stop the integration and use the [private security route](support.md#contact). Share only sanitized errors for general support.
+
 ## 4. Prove enforcement
 
 1. Open your app's `/connect`, choose **Connect with onleash**, select a registered agent and approve the role.

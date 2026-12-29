@@ -13,7 +13,13 @@
 
 ### Work queue
 
-**Current focus · OPS-002**. Verify the remaining staging credentials and synthetic data before deployment. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · Finish implementation first.** The totals above measure accepted tasks. Keep verification open until the build is ready for testing.
+
+| Phase | Remaining launch work |
+| --- | --- |
+| Implementation | [Dispatch notifications](worker-operations.md#dispatch-notifications) (OPS-010), the [policy draft](preview-policy-draft.md) (SEC-011) and the [integration guide](organization-quickstart.md#pair-a-local-assistant) (INT-009) are ready for review. Configuration and publication remain open. |
+| Evidence-dependent changes | Set scaling limits from observed usage (OPS-020) and address friction reported by owners (UX-018). |
+| Deferred verification and release | Resume staging, device trials, independent reviews, load and recovery drills, publication and launch approvals after implementation. The 17 expansion and research options remain separate. |
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -130,6 +136,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 22 December 2026 · bc7fada · [Concurrent revocation](account-recovery.md#revocation-during-issuance) prevented owner, handoff and MCP credential issuance.
   - Codex · 22 December 2026 · 89eff2a · [Closure and replay checks](account-recovery.md#closure-and-replay-checks) passed. SEC-010 tracks remaining retention and backup expiry.
 - [ ] AUTH-011 · P0 · Verification · AUTH-004 — Handle provider loss → Provider suspension or unlinking blocks affected access and offers verified recovery.
+  - [Reviewed registration](account-recovery.md#reviewed-registration-after-deletion) is implemented in migration 0043. Fresh accounts inherit no access. Independent provider confirmation remains open.
   - Codex · 29 December 2026 · 520ffb9 · [Suspension checks](../apps/api/test/recovery.test.ts) reproduced a suspension on an incompatible ledger. The corrected command refused it without creating a restriction or ending the session. Independent confirmation of a live provider case remains outstanding.
   - Codex · 27 December 2026 · 9080199 · [Recovery tests](../apps/api/test/recovery.test.ts) rejected mismatched suspension cases and pending GitHub sign-in and link callbacks after suspension. Exact retries preserved the recovered session. All 23 database checks and both browser journeys passed with simulated provider responses. Trusted live confirmation remains open.
   - Codex · 25 December 2026 · e998d36 · [Chromium recovery](account-recovery.md#browser-recovery-after-suspension) verified session removal, a refused GitHub retry and return to the same account through an enrolled wallet. The provider was simulated. A trusted live confirmation remains open.
