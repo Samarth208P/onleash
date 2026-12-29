@@ -48,6 +48,33 @@ it('relays only the edge source for wallet and GitHub calls, without exposing th
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
+it('distinguishes unavailable sign-in, rate limits and a rejected proof without exposing server details', async () => {
+  const { ownerChallenge, ownerSignIn } = await import('../src/app/platform/actions');
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('Network failure'))
+    .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ error: { message: 'private' } }, { status: 403 }));
+  vi.stubGlobal('fetch', fetch);
+  const unavailable = {
+    ok: false,
+    error: 'Sign-in service unavailable. Wait a moment and reload the page.',
+  };
+  expect(await ownerChallenge('owner')).toMatchObject(unavailable);
+  expect(await ownerSignIn('challenge', 'signature')).toMatchObject(unavailable);
+  expect(await ownerChallenge('owner')).toMatchObject({
+    ok: false,
+    rateLimited: true,
+    error: 'Too many sign-in attempts. Wait a minute and try again.',
+  });
+  expect(await ownerSignIn('challenge', 'signature')).toMatchObject({
+    ok: false,
+    error: 'Sign-in verification failed. Try again.',
+  });
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
 it('keeps owner and workspace credentials server-only and short-lived in production', async () => {
   vi.stubEnv('NODE_ENV', 'production');
   const { saveSession, flowOptions } = await import('../src/app/auth/client');

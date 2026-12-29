@@ -38,6 +38,10 @@ export async function finishWalletLogin(p) {
   }
   await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(p.getByText(/Signature declined/)).toBeVisible();
+  const wallet = p.locator('.desk-wallet');
+  await expect(wallet).toHaveCSS('outline-style', 'none');
+  await expect(wallet.getByRole('alert')).toBeVisible();
+  await expect(wallet.locator('.wallet-status code')).toHaveCSS('white-space', 'nowrap');
   await p.getByRole('button', { name: 'Retry' }).click();
   await expect(p.getByRole('heading', { name: 'Your agents', exact: true })).toBeVisible();
   // The agents heading mounts before the owner data and navigation are ready.

@@ -26,7 +26,7 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
-| AUTH-009 | Record pairing, rejection and retry on physical mobile wallets. |
+| AUTH-009 | Record rejection and retry on a physical phone and confirm re-pairing after disconnect. |
 | INT-006 | Have a second developer integrate an app using only the published instructions. |
 
 **Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 14. Continue unrelated work while blocked.
@@ -121,6 +121,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account and session tests](../apps/web/test/account-security.test.ts) and [API tests](../apps/api/test/accounts.test.ts) covered global sign-out, other accounts and dashboard invalidation.
 - [x] AUTH-008 · P0 · Done · BASE-010 — Enforce fresh proof → Sensitive identity, key and ownership changes require authentication within five minutes.
 - [ ] AUTH-009 · P0 · Blocked · AUTH-003 — Test physical wallets → Record mobile pairing, rejection and retry on real devices. Requires devices.
+  - Codex · 29 December 2026 · The first local trial stopped after two sign-outs. No failed verification reached the API. With the [trial runner](../apps/web/test/phone-trial.mjs) kept running across sign-outs, the tester confirmed phone pairing and two successful sign-ins. The API recorded one account, one identity and session counts of 1 → 0 → 1. Rejection, retry and explicit re-pairing after disconnect remain unconfirmed on the phone.
 - [x] AUTH-010 · P0 · Done · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
   - Codex · 22 December 2026 · 7fe1bab · [Account lifecycle](account-recovery.md#export-and-delete-an-account) covers private profile export, last-owner protection, concurrent deletion and invalidation of sessions, grants and linked methods. Historical references and backup expiry remain under SEC-010.
   - Codex · 22 December 2026 · fae3616 · [Credential checks](account-recovery.md#export-and-delete-an-account) confirmed a retained passkey cannot sign back in and an unredeemed handoff code disappears. Suppression review and backup expiry remain open.

@@ -194,6 +194,29 @@
 .desk-wallet {
   margin: 16px 0 24px;
 }
+.desk-wallet .wallet-status {
+  display: flex;
+  flex-wrap: nowrap;
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.desk-wallet .wallet-dot {
+  flex: none;
+}
+.desk-wallet .wallet-status code {
+  display: inline-block;
+  white-space: nowrap;
+}
+.desk-wallet .platform-error {
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 14px;
+  color: light-dark(#872638, #ffd4dc);
+  background: light-dark(#fff0f1, #432c3a);
+}
 .desk summary {
   cursor: pointer;
   font-size: 14px;

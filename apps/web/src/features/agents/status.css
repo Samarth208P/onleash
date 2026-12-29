@@ -78,7 +78,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-:is(.scope-controls, .owner-review, .platform-form, .desk-wallet, .scope-card):has([role='alert']) {
+:is(.scope-controls, .owner-review, .platform-form, .scope-card):has([role='alert']) {
   outline: 2px solid var(--color-rose-600, #a31624);
   outline-offset: 3px;
 }

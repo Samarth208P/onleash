@@ -77,7 +77,7 @@ function WalletStatus({ owner }: { owner?: string }) {
       {address ? (
         <span>
           Wallet connected
-          {connector?.name ? ` · ${connector.name}` : ''} ·{' '}
+          {connector?.name ? ` · ${connector.name}` : ''}{' '}
           <code title={address}>{short(address)}</code>
         </span>
       ) : (
@@ -208,18 +208,29 @@ function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
                 setError('');
                 let signing = false;
                 try {
-                  const challenge = value<{ challenge_id: string; message: string }>(
-                    await ownerChallenge(address),
-                  );
+                  const start = await ownerChallenge(address);
+                  if (!start.ok) {
+                    setError(start.error);
+                    return;
+                  }
+                  const challenge = value<{ challenge_id: string; message: string }>(start);
                   signing = true;
                   setPhase('Awaiting wallet…');
                   const signature = await signMessageAsync({ message: challenge.message });
                   signing = false;
                   setPhase('Verifying signature…');
-                  value(await ownerSignIn(challenge.challenge_id, signature));
+                  const verified = await ownerSignIn(challenge.challenge_id, signature);
+                  if (!verified.ok) {
+                    setError(verified.error);
+                    return;
+                  }
                   done();
                 } catch (e) {
-                  setError(signing ? walletError(e) : 'Sign-in verification failed. Try again.');
+                  setError(
+                    signing
+                      ? walletError(e)
+                      : 'Could not reach the sign-in service. Check your connection and reload the page.',
+                  );
                 } finally {
                   setPhase('');
                 }

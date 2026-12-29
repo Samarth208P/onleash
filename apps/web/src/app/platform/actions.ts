@@ -92,12 +92,24 @@ async function call(
     };
   }
 }
+function signInFailure(result: Extract<Reply, { ok: false }>, fallback: string): Reply {
+  return {
+    ...result,
+    error: result.rateLimited
+      ? 'Too many sign-in attempts. Wait a minute and try again.'
+      : result.unconfirmed
+        ? 'Sign-in service unavailable. Wait a moment and reload the page.'
+        : fallback,
+  };
+}
+
 export async function ownerChallenge(address: string) {
-  return call('/auth/challenge', 'POST', { address });
+  const result = await call('/auth/challenge', 'POST', { address });
+  return result.ok ? result : signInFailure(result, 'Could not start sign-in. Try again.');
 }
 export async function ownerSignIn(challenge_id: string, signature: string): Promise<Reply> {
   const result = await call('/auth/verify', 'POST', { challenge_id, signature });
-  if (!result.ok) return result;
+  if (!result.ok) return signInFailure(result, 'Sign-in verification failed. Try again.');
   const parsed = z
     .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), owner: z.string() })
     .safeParse(result.data);
