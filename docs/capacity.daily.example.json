@@ -1,0 +1,249 @@
+{
+  "periodStart": "2026-02-01",
+  "periodDays": 28,
+  "resources": {
+    "api_requests": {
+      "allowance": 6000
+    },
+    "worker_seconds": {
+      "allowance": 4000
+    },
+    "build_minutes": {
+      "allowance": 300
+    },
+    "database_bytes": {
+      "start": 1000,
+      "allowance": 8000
+    },
+    "backup_bytes": {
+      "start": 500,
+      "allowance": 1000
+    },
+    "transfer_bytes": {
+      "allowance": 60000
+    },
+    "provider_requests": {
+      "allowance": 6000
+    }
+  },
+  "daily": [
+    {
+      "date": "2026-02-01",
+      "api_requests": {
+        "provider": 100,
+        "internal": 100
+      },
+      "worker_seconds": {
+        "provider": 100,
+        "internal": 100
+      },
+      "build_minutes": {
+        "provider": 5,
+        "internal": 5
+      },
+      "database_bytes": {
+        "provider": 1100,
+        "internal": 1100
+      },
+      "backup_bytes": {
+        "provider": 400,
+        "internal": 400
+      },
+      "transfer_bytes": {
+        "provider": 1000,
+        "internal": 1000
+      },
+      "provider_requests": {
+        "provider": 100,
+        "internal": 100
+      }
+    },
+    {
+      "date": "2026-02-02",
+      "api_requests": {
+        "provider": 100,
+        "internal": 96,
+        "cause": "health_checks"
+      },
+      "worker_seconds": {
+        "provider": 100,
+        "internal": 100
+      },
+      "build_minutes": {
+        "provider": 5,
+        "internal": 5
+      },
+      "database_bytes": {
+        "provider": 1200,
+        "internal": 1200
+      },
+      "backup_bytes": {
+        "provider": 400,
+        "internal": 400
+      },
+      "transfer_bytes": {
+        "provider": 1000,
+        "internal": 1000
+      },
+      "provider_requests": {
+        "provider": 100,
+        "internal": 100
+      }
+    },
+    {
+      "date": "2026-02-03",
+      "api_requests": {
+        "provider": 100,
+        "internal": 100
+      },
+      "worker_seconds": {
+        "provider": 100,
+        "internal": 100
+      },
+      "build_minutes": {
+        "provider": 5,
+        "internal": 5
+      },
+      "database_bytes": {
+        "provider": 1300,
+        "internal": 1300
+      },
+      "backup_bytes": {
+        "provider": 400,
+        "internal": 400
+      },
+      "transfer_bytes": {
+        "provider": 1000,
+        "internal": 1000
+      },
+      "provider_requests": {
+        "provider": 100,
+        "internal": 100
+      }
+    },
+    {
+      "date": "2026-02-04",
+      "api_requests": {
+        "provider": 100,
+        "internal": 100
+      },
+      "worker_seconds": {
+        "provider": 100,
+        "internal": 100
+      },
+      "build_minutes": {
+        "provider": 5,
+        "internal": 5
+      },
+      "database_bytes": {
+        "provider": 1400,
+        "internal": 1400
+      },
+      "backup_bytes": {
+        "provider": 400,
+        "internal": 400
+      },
+      "transfer_bytes": {
+        "provider": 1000,
+        "internal": 1000
+      },
+      "provider_requests": {
+        "provider": 100,
+        "internal": 100
+      }
+    },
+    {
+      "date": "2026-02-05",
+      "api_requests": {
+        "provider": 100,
+        "internal": 100
+      },
+      "worker_seconds": {
+        "provider": 100,
+        "internal": 100
+      },
+      "build_minutes": {
+        "provider": 5,
+        "internal": 5
+      },
+      "database_bytes": {
+        "provider": 1500,
+        "internal": 1500
+      },
+      "backup_bytes": {
+        "provider": 400,
+        "internal": 400
+      },
+      "transfer_bytes": {
+        "provider": 1000,
+        "internal": 1000
+      },
+      "provider_requests": {
+        "provider": 100,
+        "internal": 100
+      }
+    },
+    {
+      "date": "2026-02-06",
+      "api_requests": {
+        "provider": 100,
+        "internal": 100
+      },
+      "worker_seconds": {
+        "provider": 100,
+        "internal": 100
+      },
+      "build_minutes": {
+        "provider": 5,
+        "internal": 5
+      },
+      "database_bytes": {
+        "provider": 1600,
+        "internal": 1600
+      },
+      "backup_bytes": {
+        "provider": 400,
+        "internal": 400
+      },
+      "transfer_bytes": {
+        "provider": 1000,
+        "internal": 1000
+      },
+      "provider_requests": {
+        "provider": 100,
+        "internal": 100
+      }
+    },
+    {
+      "date": "2026-02-07",
+      "api_requests": {
+        "provider": 100,
+        "internal": 100
+      },
+      "worker_seconds": {
+        "provider": 100,
+        "internal": 100
+      },
+      "build_minutes": {
+        "provider": 5,
+        "internal": 5
+      },
+      "database_bytes": {
+        "provider": 1700,
+        "internal": 1700
+      },
+      "backup_bytes": {
+        "provider": 400,
+        "internal": 400
+      },
+      "transfer_bytes": {
+        "provider": 1000,
+        "internal": 1000
+      },
+      "provider_requests": {
+        "provider": 100,
+        "internal": 100
+      }
+    }
+  ]
+}

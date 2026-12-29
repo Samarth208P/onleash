@@ -361,6 +361,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] OPS-017 · P0 · Done · SEC-012 — Assign incident ownership → Document responsible contact, escalation, containment, recovery and post-incident review.
   - Repository owner · 22 December 2026 · [Incident ownership and recovery](incident-response.md) recorded in 8dbf5ae.
 - [ ] OPS-018 · P0 · Blocked · OPS-003, OPS-009, SAAS-012 — Meter seven consecutive days → Requires staging traffic. Record daily usage, monthly projection and remaining headroom.
+  - Codex · 29 December 2026 · [Daily usage reconciliation](capacity.md#daily-usage-reconciliation) checks calendar continuity and projects headroom from a synthetic week. Staging readings remain outstanding.
 - [ ] OPS-019 · P0 · Verification · OPS-003, WORK-016, SAAS-007 — Measure realistic capacity → Exercise mixed tenants, bursts, provider delays and backlog recovery at declared peak.
   - Codex · 29 December 2026 · 807ec87 · [Three local bursts](capacity.md#mixed-workspace-burst-trial) verified 72 actions and independent progress through a simulated provider delay. Worst drain time was 6.932 seconds. Staging peak and sustained traffic remain open.
 - [ ] OPS-020 · P0 · Ready · OPS-018, OPS-019 — Define scaling thresholds → Record measured safe limits, recovery objectives, expansion triggers and cost risks.
@@ -456,6 +457,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] DATA-008 · P1 · Done · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
   - Codex · 21 December 2026 · ed93eaf · [Timing reconciliation](../apps/api/test/metrics-reconciliation.test.ts) separates approval and completion windows, counts retries once and checks four failure categories.
 - [ ] DATA-009 · P0 · Verification · OPS-018 — Reconcile usage → Compare provider measurements with internal counters and explain discrepancies.
+  - Codex · 29 December 2026 · [Capacity tests](../scripts/capacity.test.mjs) cover offsetting differences, missing counters and pending provider reports. Actual discrepancies require independent readings and supporting evidence.
 
 ## 10b · Integrations
 

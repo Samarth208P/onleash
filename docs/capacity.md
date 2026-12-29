@@ -10,6 +10,15 @@ For an operational review, copy the example outside the repository. Use only agg
 - Leave an unknown resource out or use null. Missing readings and projections at or above 100% exit with status 1. Invalid data also fails. A partial maximum is a lower bound. Never use it to relax limits.
 - Review projected units over allowance against current supplier pricing and any spending approval. The report makes no assumptions about tariffs and cannot enable paid usage. Daily workspace quotas and provider rate windows still apply independently.
 
+## Daily usage reconciliation
+
+Run `node scripts/forecast.mjs docs/capacity.daily.example.json` to check the [synthetic week](capacity.daily.example.json). On 2 February the fictional provider counted 100 API requests. The internal counter excluded four health checks. The forecast uses all 700 provider requests for the week and projects 2,800 requests with 3,200 left in the allowance.
+
+1. Keep a private copy outside Git. Use one environment, one billing window and matching UTC cutoffs. Enter seven or more consecutive completed days from the start of the period. Review different reset dates separately.
+2. Record independent provider and internal readings in whole units. Use daily increments for counters and closing sizes for storage. Set storage `start` to the opening size. Use `internal: null` for unavailable measurements. Missing provider readings prevent a forecast.
+3. Review every delta (provider minus internal), including opposite changes on adjacent days. Check the [request summary](../scripts/request-summary.mjs) exclusions, retries, unit rounding and shared traffic. Only enter `health_checks`, `retries`, `rounding` or `shared_usage` when supported by evidence. The tool records the operator's explanation and cannot verify it.
+4. Recheck `reporting_delay` once readings are final. Pending delays, missing internal readings, unexplained differences or projected use at or above 100% cause a nonzero exit. Negative headroom shows the projected excess. Retain the dated input, report and supporting evidence together.
+
 ## Mixed workspace burst trial
 
 After building the packages and API, run `pnpm test:capacity` with TEST_DATABASE_URL pointing to disposable PostgreSQL on 127.0.0.1 without query parameters. The [standalone trial](../apps/api/test/capacity-trial.mjs) creates and removes a private schema. It starts a loopback HTTP server, uses separate API and worker connection pools, and exercises the action scheduler with its ten-item, four-second batch budget and one-second polling cadence. GitHub calls stay inside a local fixture with generated keys. Do not point this command at a database tunnel.

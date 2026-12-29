@@ -2,7 +2,72 @@ import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forecast } from './capacity.mjs';
+import { forecast, reconcile } from './capacity.mjs';
+
+const week = () =>
+  JSON.parse(readFileSync(new URL('../docs/capacity.daily.example.json', import.meta.url), 'utf8'));
+const cutoff = Date.parse('2026-02-08');
+
+test('forecasts provider consumption, closing storage and signed headroom from one week', () => {
+  const input = week();
+  input.resources.build_minutes.allowance = 120;
+  const report = reconcile(input, cutoff);
+  assert.equal(report.reconciled, true);
+  assert.deepEqual(report.differences, [
+    {
+      date: '2026-02-02',
+      resource: 'api_requests',
+      provider: 100,
+      internal: 96,
+      delta: 4,
+      cause: 'health_checks',
+    },
+  ]);
+  assert.equal(report.resources.api_requests.observed, 700);
+  assert.equal(report.resources.database_bytes.projected, 3800);
+  assert.equal(report.resources.backup_bytes.projected, 400);
+  assert.equal(report.resources.worker_seconds.headroom, 1200);
+  assert.equal(report.resources.build_minutes.headroom, -20);
+});
+
+test('opposite daily discrepancies and unknown counters cannot silently reconcile', () => {
+  const input = week();
+  input.daily[2].api_requests.internal = 104;
+  const report = reconcile(input, cutoff);
+  assert.deepEqual(
+    report.differences.map((row) => row.delta),
+    [4, -4],
+  );
+  assert.equal(report.reconciled, false);
+  input.daily[2].api_requests.cause = 'reporting_delay';
+  assert.equal(reconcile(input, cutoff).reconciled, false);
+  delete input.daily[2].api_requests.cause;
+  input.daily[2].api_requests.internal = null;
+  const missing = reconcile(input, cutoff);
+  assert.deepEqual(missing.missingInternal, [{ date: '2026-02-03', resource: 'api_requests' }]);
+  assert.equal(missing.reconciled, false);
+});
+
+test('rejects invalid dates, incomplete windows and untrusted measurements', () => {
+  assert.throws(() => reconcile(week(), cutoff - 1));
+  for (const edit of [
+    (input) => input.daily.pop(),
+    (input) => input.daily.splice(2, 1, input.daily[1]),
+    (input) => (input.daily[6].date = '2026-02-08'),
+    (input) => (input.periodStart = '2026-02-29'),
+    (input) => delete input.daily[0].transfer_bytes,
+    (input) => (input.daily[0].api_requests.provider = -1),
+    (input) => (input.daily[0].api_requests.internal = 1.2),
+    (input) => (input.daily[0].api_requests.cause = 'retries'),
+    (input) => (input.daily[1].api_requests.cause = 'private'),
+    (input) => delete input.resources.database_bytes.start,
+    (input) => (input.daily[0].provider_requests.provider = Number.MAX_SAFE_INTEGER),
+  ]) {
+    const input = week();
+    edit(input);
+    assert.throws(() => reconcile(input, cutoff));
+  }
+});
 
 test('projects monthly counters and storage growth without treating unknowns as free capacity', () => {
   const result = forecast({
