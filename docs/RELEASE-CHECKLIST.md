@@ -17,6 +17,24 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+### Owner journeys in three browsers
+
+29 December 2026 · Codex · UX-005, UX-010, QA-013 and QA-015. [Backend CI run 52340600965](https://github.com/Samarth208P/onleash/actions/runs/52340600965) passed on main at `7024ae128c9afe2baffec06c66b4b8e87364a7a9`. The backend job completed all required steps, including release guards, audits, package checks, PostgreSQL tests, builds, compiled smoke, browser suites and 13 contract tests. The scope warning job only runs outside the public upstream. Vitest reported 729 passes and one expected opt-in live GitHub repository read excluded without ONLEASH_READ_FIXTURE.
+
+All 55 browser tests passed with zero skips. Chromium ran 19, Firefox and WebKit each ran 18. Only Chromium exercises the virtual passkey device. All three covered desktop keyboard and 360 × 800 touch workflows, including delayed invitations, a failed request and retry, empty agent lists, resuming without retaining consent, expired invitations and concurrent approval decisions. The [owner tests](../tests/e2e/owner.spec.ts) also verify wallet recovery clears a failed GitHub login message while Settings still reports a failed link. The GitHub provider in these tests is simulated. See the separate real sign-in record below.
+
+### Constrained export sample
+
+29 December 2026 · Codex · UX-016 partial evidence. The [export profile](../apps/web/README.md) ran three times in sequence on Windows using the 7024ae1 release build, loopback PostgreSQL 17.12 and Chromium with a fourfold CPU slowdown. All three runs verified both JSON parts against all 20,007 database IDs. Each run also exercised CSV feedback, cancellation and retry.
+
+| Run | Navigation load (ms) | CSV click to visible stop control (ms) | Baseline JS heap (bytes) | Highest sampled JS heap (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 635.8 | 75.0 | 24,541,360 | 30,073,148 |
+| 2 | 634.7 | 47.2 | 20,595,776 | 33,967,896 |
+| 3 | 761.0 | 81.4 | 23,240,724 | 30,664,204 |
+
+Navigation timing covers the initial platform document. Feedback includes browser automation overhead. Heap sampling during JSON downloads can miss brief peaks and excludes native memory. Repeat on a constrained device with its normal network and record device, OS, browser and memory before closing UX-016.
+
 ### GitHub sign-in and workspace checks
 
 28 December 2026 · AUTH-001 · Local release build from a9e45e7 with the browser test at 332be96. A fresh, loopback-only PostgreSQL database started with zero accounts. The operator completed two real GitHub OAuth flows. Both starts and both callbacks returned 200 at the API. The first created one GitHub-only account. The session count dropped to zero after sign-out and returned to one on the second sign-in. Both successful callbacks resolved to the same account. No wallet or repository grant was required. The local servers stopped and the disposable database was removed. The trial did not exercise hosted ingress or hosted callback registration.

@@ -2,18 +2,18 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**28 December 2026 · Owner preview · 165 of 221 tasks complete.** 56 remain, including 17 future options. These counts measure completion of this backlog.
+**29 December 2026 · Owner preview · 169 of 221 tasks complete.** 52 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 151 | 38 |
+| P0 · Required for launch | 189 | 155 | 34 |
 | P1 · Production improvements | 15 | 14 | 1 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · UX-005**. Verify setup progress and resuming interrupted connections. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
+**Current focus · OPS-002**. Verify the remaining staging credentials and synthetic data before deployment. Run `node scripts/task-queue.mjs` at handoff. Prioritize checks that clear the most prerequisites and continue independent local work while waiting.
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
@@ -21,8 +21,8 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 | --- | --- |
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
 | AUTH-012 | Exercise rate limits through trusted hosted ingress using synthetic accounts. |
-| UX-005 | Show first-login progress and resume an interrupted connection. |
-| OPS-002 | Confirm isolated staging identities and service configuration before deploying the stack. |
+| UX-016 | Measure load, interaction feedback and export memory on a constrained device. |
+| OPS-002 | Confirm synthetic data and independent signing, setup, runtime and seed credentials. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
@@ -332,6 +332,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] OPS-001 · P0 · Done · BASE-009 — Compare hosting options → Document current commercial terms, worker support, storage, quotas and free-tier gaps.
   - Codex · 28 December 2026 · 567d219 · [Hosting comparison](capacity.md#free-hosting-review) covers commercial costs, idle memory, compute, storage and transfer. No purchase or capacity certification.
 - [ ] OPS-002 · P0 · Blocked · OPS-001 — Provision staging → Requires separate hosting access. Verify no production identities, data or secrets are reused.
+  - Codex · 29 December 2026 · 7024ae1 · [Staging review](environment-boundaries.md#staging-project-bindings) verified five projects and the migration-only integration. Hidden credential values and current data remain unverified.
 - [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
 - [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.
   - Codex · 22 December 2026 · e4ead11 · [Empty staging database](environment-boundaries.md#staging-database-rehearsal) passed migration replay and ledger checks. Populated write blocking, grants and deployment verification remain pending.
@@ -399,7 +400,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 21 December 2026 · 7aa57e1 · [Chromium](../tests/e2e/owner.spec.ts) followed the primary link to sign-in and checked legacy labels.
 - [x] UX-004 · P0 · Done · UX-003 — Prove demo isolation → Sample actions never contact an external account and reset independently from signed-in state.
   - Codex · 21 December 2026 · 7aa57e1 · [Sample edits, decisions, receipts, resets and revocation](../apps/web/test/check-demo.mjs) stayed local while an authenticated session retained its pending approval.
-- [ ] UX-005 · P0 · Ready · SAAS-001 — Guide first login → Owner sees setup progress and can return to an interrupted connection.
+- [x] UX-005 · P0 · Done · SAAS-001 — Guide first login → Owner sees setup progress and can return to an interrupted connection.
+  - Codex · 29 December 2026 · 7024ae1 · [Invitation tests](../tests/e2e/owner.spec.ts) verified progress and selection after reload with fresh permission review and no grant before confirmation.
 - [x] UX-006 · P0 · Done · ORG-007 — Clarify workspace context → Switcher and action screens always identify the active organization, including after refresh.
   - Codex · 21 December 2026 · ad86c5e · [Browser checks](../tests/e2e/owner.spec.ts) covered cross-tab switching, reloading and the event dialog.
 - [x] UX-007 · P0 · Done · ORG-009, UX-006 — Improve team settings → Members understand role limits, invitation status and removal consequences.
@@ -408,7 +410,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 21 December 2026 · dc6fcd9 · [Pending page tests](../apps/api/test/actions.test.ts) place imminent expirations first across 102 requests, including a cancelled cursor. [Owner notices](api-contract.md#owner-notifications) link to pending and unresolved lists.
 - [x] UX-009 · P0 · Done · AGENT-010 — Improve consent clarity → Users can identify effect, destination, expiry and destructive consequences before submitting.
   - Codex · 21 December 2026 · a5d061a · [Consent checks](../tests/e2e/owner.spec.ts) verify explicit agent and workspace, call count, UTC expiry, renewed agreement after scope changes and publication consequences.
-- [ ] UX-010 · P0 · Ready · UX-005 — Handle incomplete states → Exercise slow, empty, unavailable, expired and retry paths without indefinite spinners.
+- [x] UX-010 · P0 · Done · UX-005 — Handle incomplete states → Exercise slow, empty, unavailable, expired and retry paths without indefinite spinners.
+  - Codex · 29 December 2026 · 7024ae1 · [Desktop and touch trials](../tests/e2e/owner.spec.ts) covered delayed loading, a 503, retry, empty state, successful setup and expired invitations.
 - [x] UX-011 · P0 · Done · UX-006, UX-009 — Verify mobile usability → Complete setup and decisions at narrow widths with touch controls and no clipped content.
   - Codex · 21 December 2026 · 033d700 and 2f9249b · [Touch journeys](../tests/e2e/owner.spec.ts) passed in Chromium at 360 and 390 CSS pixels with viewport and control overflow checks. Physical devices remain a separate gate.
 - [x] UX-012 · P0 · Done · UX-009 — Verify keyboard flow → Complete onboarding, dialogs and approvals by keyboard with visible focus and correct return.
@@ -423,6 +426,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] UX-015 · P1 · Done · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
   - Codex · 22 December 2026 · 5129bdd · [Chromium](../tests/e2e/owner.spec.ts) verified automatic changes, saved overrides and 4.5:1 or higher contrast for all ten decision states in both themes on desktop and narrow touch. [Workspace settings](owner-preview.md) cover the owner platform and demo.
 - [ ] UX-016 · P0 · Verification · UX-010 — Measure low-resource experience → Record interaction feedback, load time and export memory on constrained devices.
+  - Codex · 29 December 2026 · 7024ae1 · [Three CPU-throttled runs](RELEASE-CHECKLIST.md#constrained-export-sample) recorded median navigation of 635.8 ms, feedback of 75 ms and highest sampled JS heap of 33,967,896 bytes. Physical-device evidence remains open.
 - [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
 - [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.
 - [x] UX-019 · P0 · Done · OPS-017 — Publish help and support → Provide recovery guidance, known limits and a working contact for each critical flow.
@@ -496,10 +500,12 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 28 December 2026 · 567d219 · [Action regression suite](../apps/api/test/actions.test.ts) passed with simulated 503s, lost acknowledgement, process termination and a 60-item expired backlog. No live dispatch.
 - [x] QA-012 · P0 · Done · ORG-019 — Test upgrades → Supported starting versions migrate with expected counts and ownership.
   - Codex · 19 December 2026 · 05ec433 · [Migration tests](../apps/api/test/migrations.test.ts) cover initial version 1 and populated versions 11, 15, 16 and 27 through 28. Replaying startup preserves owner mappings, existing member roles and per-workspace event counts.
-- [ ] QA-013 · P0 · Ready · QA-005, UX-011 — Add browser coverage → Core journeys pass in Chromium, Firefox and WebKit including a mobile viewport.
+- [x] QA-013 · P0 · Done · QA-005, UX-011 — Add browser coverage → Core journeys pass in Chromium, Firefox and WebKit including a mobile viewport.
+  - Codex · 29 December 2026 · 7024ae1 · [Three-browser CI](RELEASE-CHECKLIST.md#owner-journeys-in-three-browsers) passed 19 Chromium, 18 Firefox and 18 WebKit journeys including narrow touch setup and decisions.
 - [x] QA-014 · P0 · Done · UX-012, UX-014 — Add accessibility tests → Automate focus, labels and common accessibility regressions alongside manual checks.
   - Codex · 22 December 2026 · 4178441 · [Owner journeys](../tests/e2e/owner.spec.ts) verified accessible names for visible controls, focus inside and after the event dialog, and keyboard navigation. Five targeted journeys passed alongside the UX-014 decision checks. Manual screen-reader coverage remains open.
-- [ ] QA-015 · P0 · Verification · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
+- [x] QA-015 · P0 · Done · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
+  - Codex · 29 December 2026 · 7024ae1 · [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/52340600965) passed all required steps. [Release record](RELEASE-CHECKLIST.md#owner-journeys-in-three-browsers) includes the exact SHA and expected exclusions.
 - [ ] QA-016 · P0 · Verification · OPS-019 — Record performance baseline → Document traffic mix, percentiles, error rates and supported capacity.
 - [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Requires staging. Capture alert, canary, stop, recovery and rollback timings.
 - [x] QA-018 · P0 · Done · UX-019, INT-001 — Finalize support documentation → Public onboarding, known limits, API reference and escalation routes agree.

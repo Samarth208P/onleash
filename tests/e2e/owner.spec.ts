@@ -585,6 +585,9 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
     await page.goto('/platform?signin=failed#settings');
     await expect(alert).toBeVisible();
     await expect(page).toHaveURL('/platform#settings');
+    // The callback notice renders before Settings finishes reading the account.
+    await expect(page.getByText(/Sign-in disabled/)).toBeVisible();
+    await expect(alert).toBeVisible();
     expect(
       await sql`SELECT a.id,s.login_method FROM platform_accounts a JOIN platform_sessions s ON s.owner=a.subject WHERE s.role='owner'`,
     ).toEqual([{ id: account.id, login_method: 'wallet' }]);
