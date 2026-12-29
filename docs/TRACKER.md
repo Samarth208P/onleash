@@ -164,6 +164,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] GH-012 · P0 · Verification · GH-011 — Confirm signed-off content → Compare exact marked body, issue, app, comment ID and stored receipt with provider.
   - Codex · 29 December 2026 · [SDK comparisons](../packages/sdk/test/sdk.test.ts) reject mismatched action, connection, digest, issue, app, text, marker and comment ID. A real approved fixture publication and independent provider read remain outstanding.
 - [ ] GH-013 · P0 · Verification · GH-012, WORK-012 — Rehearse lost responses → Read back a unique match, keep ambiguity in review and count exactly one publication.
+  - Codex · 29 December 2026 · 48168b0 · [Worker crash tests](../apps/api/test/actions.test.ts) verified one simulated publication with one match. Two matching IDs on separate pages kept the action in review with one charge, one publication and no receipt. Neither recovery reposted. Live fixture evidence remains open.
 - [x] GH-014 · P0 · Done · BASE-001 — Correct recovery guide → [Runbook](worker-operations.md) agrees with the [adapter](../apps/api/src/services/actions/github.ts) on pagination, deadline, ambiguity and no repost.
 - [ ] GH-015 · P0 · Verification · GH-008, ORG-018 — Verify independent installations → Two workspaces use different repositories. Revoking one leaves the other intact.
   - Codex · 27 December 2026 · 03fb2a6 · [Local binding check](local-operations.md#installation-removal-rehearsal) reached the single GitHub fixture but found no binding in the owner stack. The earlier read used disposable PostgreSQL. Leave local access unchanged and use a separate staging app for the two-installation trial.
@@ -350,6 +351,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] OPS-009 · P0 · Done · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
   - Codex · 19 December 2026 · 8399f35 · [Local operations](local-operations.md) report API errors and latency, database pressure, storage and installation headroom. Checked on disposable PostgreSQL 17.
 - [ ] OPS-010 · P0 · Blocked · OPS-008, OPS-009, OPS-003 — Exercise operational alerts → Needs monitored destination. Stalled dispatch alerts a named contact within 60 seconds.
+  - Codex · 29 December 2026 · 00788d0 · [Queue snapshots](../apps/api/test/platform-workflows.test.ts) separated the 30-second dispatch warning from the 60-second stall and excluded owner wait. [Staging notification timing](worker-operations.md) still requires a monitored destination and confirmed receipt.
 - [x] OPS-011 · P0 · Done · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
   - Codex · 28 December 2026 · cbd5e83 · [Repeating task](local-operations.md#monitor-recurring-backups) passed two scheduled backups, stored restores, access checks and expiry previews. The monitor detected incomplete coverage. The temporary schedule was removed.
   - Codex · 28 December 2026 · 3ddaa07 · [One-time scheduled backup](local-operations.md#scheduled-backup-rehearsal) passed capture, stored restore, access and expiry checks. The temporary schedule was removed. Recurring coverage remains open.
@@ -368,6 +370,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] OPS-018 · P0 · Blocked · OPS-003, OPS-009, SAAS-012 — Meter seven consecutive days → Requires staging traffic. Record daily usage, monthly projection and remaining headroom.
   - Codex · 29 December 2026 · [Daily usage reconciliation](capacity.md#daily-usage-reconciliation) checks calendar continuity and projects headroom from a synthetic week. Staging readings remain outstanding.
 - [ ] OPS-019 · P0 · Verification · OPS-003, WORK-016, SAAS-007 — Measure realistic capacity → Exercise mixed tenants, bursts, provider delays and backlog recovery at declared peak.
+  - Codex · 29 December 2026 · 10c09dd · Three [one-minute local trials](capacity.md#sustained-local-action-traffic) verified 162 actions with one receipt and one charge each. The slowest final drain took 1.667 seconds. Staging and competing queues remain open.
   - Codex · 29 December 2026 · 807ec87 · [Three local bursts](capacity.md#mixed-workspace-burst-trial) verified 72 actions and independent progress through a simulated provider delay. Worst drain time was 6.932 seconds. Staging peak and sustained traffic remain open.
 - [ ] OPS-020 · P0 · Ready · OPS-018, OPS-019 — Define scaling thresholds → Record measured safe limits, recovery objectives, expansion triggers and cost risks.
 
@@ -521,6 +524,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] QA-015 · P0 · Done · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
   - Codex · 29 December 2026 · 7024ae1 · [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/52340600965) passed all required steps. [Release record](RELEASE-CHECKLIST.md#owner-journeys-in-three-browsers) includes the exact SHA and expected exclusions.
 - [ ] QA-016 · P0 · Verification · OPS-019 — Record performance baseline → Document traffic mix, percentiles, error rates and supported capacity.
+  - Codex · 29 December 2026 · 10c09dd · [Sustained action baseline](capacity.md#sustained-local-action-traffic) recorded 183 expected HTTP outcomes and wave proposal p95 up to 25.4 ms. This covers local simulated traffic only.
   - Codex · 29 December 2026 · 807ec87 · [Local measurements](capacity.md#local-results-on-29-december-2026) cover request and receipt percentiles, automated approvals and 93 expected HTTP outcomes. Supported hosted capacity remains unmeasured.
 - [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Requires staging. Capture alert, canary, stop, recovery and rollback timings.
 - [x] QA-018 · P0 · Done · UX-019, INT-001 — Finalize support documentation → Public onboarding, known limits, API reference and escalation routes agree.
