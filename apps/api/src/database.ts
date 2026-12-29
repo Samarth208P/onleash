@@ -231,7 +231,10 @@ export async function pruneExpired(sql: Database | TransactionSql, batch = 1000)
     await sql`DELETE FROM platform_github_setup WHERE state_hash IN (SELECT state_hash FROM platform_github_setup WHERE expires_at < ${grace} LIMIT ${batch})`,
     await sql`DELETE FROM platform_challenges WHERE id IN (SELECT id FROM platform_challenges WHERE expires_at < ${grace} LIMIT ${batch})`,
     await sql`DELETE FROM platform_sessions WHERE token_hash IN (SELECT token_hash FROM platform_sessions WHERE expires_at < ${grace} LIMIT ${batch})`,
-    await sql`DELETE FROM platform_tokens WHERE token_hash IN (SELECT token_hash FROM platform_tokens WHERE expires_at < ${grace} LIMIT ${batch})`,
+    await sql`DELETE FROM platform_tokens WHERE token_hash IN (
+      SELECT token_hash FROM platform_tokens WHERE expires_at < ${grace}
+      ORDER BY expires_at, token_hash LIMIT ${batch} FOR UPDATE SKIP LOCKED
+    )`,
     await sql`DELETE FROM platform_codes WHERE code_hash IN (SELECT code_hash FROM platform_codes WHERE expires_at < ${grace} LIMIT ${batch})`,
     // A session row stays while its code row exists (foreign key); codes go first.
     await sql`DELETE FROM platform_connect_sessions WHERE id IN (SELECT s.id FROM platform_connect_sessions s WHERE s.expires_at < ${grace} AND NOT EXISTS (SELECT 1 FROM platform_codes c WHERE c.session_id = s.id) LIMIT ${batch})`,

@@ -1091,6 +1091,26 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
       { count: 7 },
     ]);
   });
+  it('prunes unlocked expired tokens while another token is locked', async () => {
+    const grant = await connected();
+    await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES
+      ('locked',${grant.id},now()-interval '3 hours'),
+      ('available',${grant.id},now()-interval '2 hours')`;
+    await sql.begin(async (tx) => {
+      await tx`SELECT token_hash FROM platform_tokens WHERE token_hash='locked' FOR SHARE`;
+      await sql.begin(async (maintenance) => {
+        await maintenance`SET LOCAL lock_timeout='250ms'`;
+        await pruneExpired(maintenance, 2);
+      });
+      expect(await tx`SELECT token_hash FROM platform_tokens WHERE expires_at<now()`).toEqual([
+        { token_hash: 'locked' },
+      ]);
+    });
+    await pruneExpired(sql, 1);
+    expect(await sql`SELECT token_hash FROM platform_tokens`).toEqual([
+      { token_hash: createHash('sha256').update(grant.token).digest('hex') },
+    ]);
+  });
   it('prunes expired one-time credentials and old rate windows but keeps live ones', async () => {
     const c = await connected();
     const live = await login();
