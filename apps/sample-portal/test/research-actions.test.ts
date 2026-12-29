@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: async () => jar }));
-import { readResearchJob, startResearchJob } from '../src/app/connect/actions';
+import { readResearchJob, startResearchJob, useEventResource } from '../src/app/connect/actions';
 
 const connection = '00000000-0000-4000-8000-000000000001';
 const jobId = '00000000-0000-4000-8000-000000000002';
@@ -42,6 +42,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+});
+
+describe('protected event resource', () => {
+  it('withholds previously allowed content when the API goes offline before revocation', async () => {
+    const authorize = vi.fn(async () =>
+      Response.json({ allowed: true, reason: 'allowed', replay: false, decision_id: operation }),
+    );
+    vi.stubGlobal('fetch', authorize);
+    expect(await useEventResource()).toMatchObject({
+      ok: true,
+      content: expect.stringContaining('github:owner/repo'),
+    });
+
+    authorize.mockRejectedValueOnce(new TypeError('Offline'));
+    expect(await useEventResource()).toEqual({
+      ok: false,
+      error: 'Access is unavailable. No protected content was returned.',
+    });
+    expect(authorize).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('protected research server actions', () => {
