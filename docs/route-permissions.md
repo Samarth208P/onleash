@@ -42,6 +42,7 @@ The [route tests](../apps/api/test/route-permissions.test.ts) compare this table
 | `GET /v1/platform/organization/activity` | Manager | Workspace grants and activity | anonymous |
 | `GET /v1/platform/organization/connections` | Manager | Workspace grants and activity | anonymous |
 | `GET /v1/platform/organization/context` | Reader | Current workspace and its events | anonymous |
+| `GET /v1/platform/organization/usage-trends` | Manager | Current workspace only, daily execution totals when enabled | anonymous |
 | `GET /v1/platform/organizations/:id/team` | Personal owner/admin | Own team and history, archived history for owner | anonymous |
 | `GET /v1/platform/organizations` | Account | Membership list and new owned workspace | anonymous |
 | `GET /v1/platform/owner/action-reviews` | Agent owner | Own actions, decisions and review evidence | anonymous |

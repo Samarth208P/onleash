@@ -1,4 +1,4 @@
-import { planSnapshot } from './plan.js';
+import { planSnapshot, workspaceTrends } from './plan.js';
 import { registerGithubWebhook } from './github-webhook.js';
 import { deadDeliveries, retryDelivery } from './outbox.js';
 import { workspaceAccess } from './workspace-policy.js';
@@ -303,7 +303,15 @@ function registerRoutes(
       name,
       role,
       usage: role === 'member' ? undefined : await planSnapshot(sql, id),
+      trends_available:
+        role !== 'member' && process.env.ONLEASH_WORKSPACE_ANALYTICS === 'true' ? true : undefined,
     };
+  });
+  app.get('/v1/platform/organization/usage-trends', async (request) => {
+    const { id } = await authorize(request.headers.authorization, 'activity.read');
+    if (process.env.ONLEASH_WORKSPACE_ANALYTICS !== 'true')
+      throw new ApiError(404, 'not_found', 'Usage trends are unavailable');
+    return workspaceTrends(sql, id);
   });
   registerPlatform(app, sql, publicUrl.origin, authenticate, {
     authenticateDashboard,

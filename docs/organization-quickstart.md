@@ -128,6 +128,14 @@ First confirm the original request returns HTTP 200, `allowed: true` and `replay
 
 For the outage check, start with a working portal read on an active connection. In the trial-only portal configuration, temporarily point `LEASH_API_URL` to an unused loopback port and restart only the portal. Repeat the read in the same tab. Confirm the portal withholds the protected content. Restore the original URL, restart the portal and confirm the active read works again.
 
+## Workspace usage trends
+
+When enabled, open a workspace and select **Workspace usage → View last 7 days**. Choose all executions, repository reads, comments or research jobs. **Refresh trends** takes a new snapshot. Closing the chart discards the loaded counts. Switching workspace resets the view.
+
+Dates follow the UTC quota reset. The chart includes today and up to six earlier dates, starting no earlier than the day the workspace opened. **Opened** and **So far** mark partial days. Zero means no quota charge in the selected category. A comment counts once within all executions. Retries of one operation share its original charge, and a failed operation may still have consumed quota. These figures cannot establish completed work or provider billing.
+
+Operators can enable the preview with `ONLEASH_WORKSPACE_ANALYTICS=true` on the API. The default is off. The dashboard requests history only when opened or refreshed. The [manager endpoint](route-permissions.md) uses the existing activity permission and execution ledger. Ordinary members cannot read it. No additional event collection, identifiers for individual operations or persistent analytics store are required.
+
 ## Troubleshooting
 
 | Symptom | Check |

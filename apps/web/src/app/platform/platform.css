@@ -651,3 +651,46 @@
 .account-method code {
   overflow-wrap: anywhere;
 }
+
+.usage-trends {
+  max-width: 46rem;
+  margin-bottom: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-trends .platform-tabs {
+  gap: 8px;
+}
+.usage-trends .platform-tabs button {
+  padding: 10px 14px;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+.usage-trends ol {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.usage-trends li {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+}
+.usage-trends li strong {
+  text-align: right;
+}
+.usage-trends time small {
+  display: block;
+}
+.usage-track {
+  height: 12px;
+  border-radius: 8px;
+  background: var(--panel, #fff);
+}
+.usage-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}

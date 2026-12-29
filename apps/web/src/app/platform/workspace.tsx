@@ -1,5 +1,6 @@
 'use client';
 import { notifyWorkspaceChange, workspaceChangeKey } from './workspace-change';
+import { UsageTrends } from './usage-trends';
 import { Rise } from '../rise';
 import { Logo } from '../chrome';
 import '../invitation-base.css';
@@ -1056,6 +1057,9 @@ export function OrganizationWorkspace({
           ) : usage.remaining_comments === 0 ? (
             <p role="status">Daily comment limit reached. Reads can still run.</p>
           ) : null}
+          {workspace.trends_available && (
+            <UsageTrends key={workspace.organization_id} workspace={workspace.organization_id} />
+          )}
           <details>
             <summary>Workspace limits</summary>
             <p>

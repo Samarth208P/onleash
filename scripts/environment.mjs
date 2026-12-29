@@ -44,6 +44,7 @@ export const scopes = Object.freeze({
   api: [
     ...api,
     'LEASH_EXTERNAL_WORKER',
+    'ONLEASH_WORKSPACE_ANALYTICS',
     'ONLEASH_GITHUB_WEB_ORIGIN',
     'ONLEASH_GITHUB_CLIENT_ID',
     'ONLEASH_GITHUB_CLIENT_SECRET',

@@ -78,6 +78,7 @@ All endpoints below use `/v1/platform`.
 | `GET /organizations` | Personal session | Current memberships with organization ID, name and role, oldest first |
 | `POST /organizations/:id/session` | Personal session | Open a workspace as the authenticated member. Recheck membership and role on each dashboard request. |
 | `GET /organization/context` | Workspace session or organization key | Active organization ID, name and role. Key access returns `integration`. |
+| `GET /organization/usage-trends` | Owner, admin or integration | Optional seven-day execution totals for the authenticated workspace. See [usage trends](organization-quickstart.md#workspace-usage-trends). |
 | `POST /organizations/:id/key` | Workspace owner's personal session | Rotate integration key and revoke organization sessions |
 | `POST /agents/managed` | Owner + Idempotency-Key | `{name,description?}` → agent after signed key-control probe |
 | `POST /jobs` | Organization API key + Idempotency-Key | `{connection_id,access_token}` → durable job |

@@ -71,6 +71,39 @@ export async function reserveExecution(
   return true;
 }
 
+type UsageDay = {
+  date: string;
+  partial: boolean;
+  reads: number;
+  comments: number;
+  research: number;
+};
+
+// The authenticated workspace fixes the scope. Generate calendar dates in UTC
+// so a server's time zone and DST cannot shift the daily quota boundaries.
+export async function workspaceTrends(sql: Database, org: string) {
+  const days = await sql<UsageDay[]>`WITH workspace AS (
+    SELECT (created_at AT TIME ZONE 'UTC')::date AS opened,
+      (statement_timestamp() AT TIME ZONE 'UTC')::date AS today
+    FROM organizations WHERE id=${org} AND NOT disabled
+  ), calendar AS (
+    SELECT today - offset_days AS day, opened, today
+    FROM workspace CROSS JOIN generate_series(0, 6) AS series(offset_days)
+    WHERE today - offset_days >= opened
+  )
+  SELECT to_char(day, 'YYYY-MM-DD') AS date, day IN (opened, today) AS partial,
+    (count(*) FILTER (WHERE u.kind='read'))::int AS reads,
+    (count(*) FILTER (WHERE u.kind='comment'))::int AS comments,
+    (count(*) FILTER (WHERE u.kind='research'))::int AS research
+  FROM calendar LEFT JOIN platform_execution_usage u ON u.organization_id=${org}
+    AND u.charged_at >= (day::timestamp AT TIME ZONE 'UTC')
+    AND u.charged_at < ((day + 1)::timestamp AT TIME ZONE 'UTC')
+    AND u.charged_at <= statement_timestamp()
+  GROUP BY day, opened, today ORDER BY day`;
+  if (!days.length) throw new ApiError(404, 'not_found', 'Workspace unavailable');
+  return { organization_id: org, days };
+}
+
 export async function planSnapshot(sql: Database, org: string) {
   const [usage, [resources]] = await Promise.all([
     workspaceUsage(sql, org),

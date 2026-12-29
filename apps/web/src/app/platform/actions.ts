@@ -216,6 +216,7 @@ export async function ownerOverview() {
 }
 const count = z.number().int().nonnegative();
 const workspaceSchema = z.object({
+  trends_available: z.boolean().optional(),
   usage: z
     .object({
       executions: count,
@@ -241,6 +242,33 @@ const workspaceSchema = z.object({
   name: z.string(),
   role: z.enum(['owner', 'admin', 'member', 'integration']),
 });
+
+const usageTrendsSchema = z.object({
+  organization_id: z.string().uuid(),
+  days: z
+    .array(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        partial: z.boolean(),
+        reads: count,
+        comments: count,
+        research: count,
+      }),
+    )
+    .min(1)
+    .max(7),
+});
+
+export async function loadUsageTrends(expectedWorkspace: string) {
+  const token = await organizationCredential();
+  if (!token) throw Error('Workspace session expired');
+  const result = await call('/organization/usage-trends', 'GET', undefined, token);
+  if (!result.ok) throw Error('Usage unavailable');
+  const { organization_id, days } = usageTrendsSchema.parse(result.data);
+  // A session switch in another tab must never relabel a different workspace's data.
+  if (organization_id !== expectedWorkspace) throw Error('Workspace changed');
+  return days;
+}
 
 // The switcher needs only the verified session ID, never a local selection hint.
 export async function activeWorkspaceId() {

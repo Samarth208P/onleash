@@ -558,6 +558,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] FUT-004 · P2 · Ready · QA-020 — Add integrations → Choose by measured demand and verify scope, receipts and revocation.
 - [ ] FUT-005 · P2 · Ready · QA-020 — Add external notifications → Opt-in delivery, redaction, preferences and unsubscribe verified.
 - [ ] FUT-006 · P2 · Ready · QA-020 — Expand analytics → Verify tenant-scoped trends, privacy and aggregate coverage.
+  - Owner approved implementation ahead of launch. The [opt-in usage chart](organization-quickstart.md#workspace-usage-trends) reads daily totals from the authenticated workspace. Disabled by default. Tenant isolation, privacy and aggregate coverage checks remain deferred with launch acceptance.
 - [ ] FUT-007 · P2 · Ready · SAAS-013, QA-020 — Explore subscriptions → Approve costs and test plan changes and billing reconciliation in a sandbox.
 - [ ] FUT-008 · P2 · Ready · QA-020 — Evaluate SSO and verification → Verify organization control, provisioning and deprovisioning.
 - [ ] FUT-009 · P2 · Ready · INT-003, QA-020 — Support remote MCP → Exercise client authorization, renewal and revocation in compatibility trials.
