@@ -104,6 +104,7 @@ The [route tests](../apps/api/test/route-permissions.test.ts) compare this table
 | `POST /v1/platform/mcp/revoke` | MCP client | Own token or matching action | mcp |
 | `POST /v1/platform/organization/connections/:id/revoke` | Manager | Workspace grants and activity | anonymous |
 | `POST /v1/platform/organization/logout` | Dashboard token | Presented workspace session only | anonymous |
+| `POST /v1/platform/organization/notifications` | Personal workspace owner | Opt into or unsubscribe from a daily limit alert | anonymous |
 | `POST /v1/platform/organization/session` | Key | Integration session for issuing workspace | anonymous |
 | `POST /v1/platform/organizations/:id/github/activate` | Personal owner/admin | Workspace installation and actor-bound setup | anonymous |
 | `POST /v1/platform/organizations/:id/github/callback` | Personal owner/admin | Workspace installation and actor-bound setup | anonymous |

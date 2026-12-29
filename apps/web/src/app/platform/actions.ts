@@ -215,7 +215,15 @@ export async function ownerOverview() {
   return { agents, connections };
 }
 const count = z.number().int().nonnegative();
+const subscription = z.enum(['off', 'on', 'changed']);
 const workspaceSchema = z.object({
+  notifications: z
+    .object({
+      target: z.object({ host: z.string(), version: z.string() }).nullable(),
+      executions: subscription,
+      comments: subscription,
+    })
+    .optional(),
   trends_available: z.boolean().optional(),
   usage: z
     .object({
@@ -314,7 +322,7 @@ export async function platformWrite(
   const permitted =
     audience === 'owner'
       ? /^\/(organizations(\/[0-9a-f-]{36}\/(key|team|transfer|settings|github\/(callback|verify|review|activate)))?|agents(\/managed|\/challenge|\/[0-9a-f-]{36}\/(disable|pause|resume|keys\/(challenge|rotate|managed)))?|owner\/pause|owner\/action-reviews\/[0-9a-f-]{36}|actions\/[0-9a-f-]{36}\/decision|connections|owner\/jobs\/[0-9a-f-]{36}\/cancel|owner\/connections\/[0-9a-f-]{36}\/(revoke|limit|token|mcp-pair))$/
-      : /^\/(events(\/[0-9a-f-]{36}\/close)?|organization\/connections\/[0-9a-f-]{36}\/revoke)$/;
+      : /^\/(events(\/[0-9a-f-]{36}\/close)?|organization\/notifications|organization\/connections\/[0-9a-f-]{36}\/revoke)$/;
   if (!permitted.test(path)) return { ok: false, error: 'Invalid platform action.' };
   if (idempotencyKey && !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey))
     return { ok: false, error: 'Invalid operation identifier.' };

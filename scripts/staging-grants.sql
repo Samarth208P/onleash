@@ -34,6 +34,9 @@ GRANT INSERT ON leash.platform_decisions, leash.platform_action_transitions TO o
 GRANT USAGE ON SEQUENCE leash.platform_action_transitions_id_seq TO onleash_api, onleash_worker;
 
 -- Web requests, delegated sessions and owner decisions.
+GRANT SELECT, INSERT, DELETE ON leash.platform_notifications TO onleash_api;
+GRANT SELECT, UPDATE (delivery_id,expires_at,next_at,attempts)
+  ON leash.platform_notifications TO onleash_worker;
 GRANT SELECT (provider,marker,reviewed_at) ON leash.platform_registration_reviews TO onleash_api;
 GRANT SELECT ON leash.platform_provider_suspensions, leash.platform_research_evidence, leash.platform_organization_owners TO onleash_api;
 GRANT SELECT, INSERT ON leash.platform_recovery_events, leash.platform_action_reviews,

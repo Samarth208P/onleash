@@ -5,6 +5,7 @@ import { serviceReadiness } from './service-binding.js';
 import { connectDatabase, pruneExpired, sha256 } from './database.js';
 import { createHostedApp } from './hosted.js';
 import { createAdapters } from './integrations.js';
+import { deliverNotification } from './notifications.js';
 import { deliverOnce } from './outbox.js';
 import { runPlatformJobOnce } from './platform-worker.js';
 import { createWorkerReadiness } from './readiness.js';
@@ -130,6 +131,7 @@ export async function drainQueues(request: Request) {
         runPlatformJobOnce(sql, runtime),
         runOnce(sql, adapters, signer),
         deliverOnce(sql),
+        deliverNotification(sql),
       ]);
       if (results.some((result) => result.status === 'rejected')) failed = true;
       if (!results.some((result) => result.status === 'fulfilled' && result.value)) {

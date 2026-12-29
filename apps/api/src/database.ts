@@ -122,6 +122,7 @@ const migrationFiles = [
   '0041_control_history.sql',
   '0042_request_keys.sql',
   '0043_registration_reviews.sql',
+  '0044_notifications.sql',
 ] as const;
 interface BundledMigration {
   version: number;
@@ -228,6 +229,11 @@ export async function pruneExpired(sql: Database | TransactionSql, batch = 1000)
   validateBatch(batch, 1000);
   const grace = sql`now() - interval '1 hour'`;
   const counts = [
+    await sql`UPDATE platform_notifications SET delivery_id=NULL,expires_at=NULL,next_at=NULL,attempts=0
+      WHERE (organization_id,topic) IN (
+        SELECT organization_id,topic FROM platform_notifications WHERE expires_at<=now()
+        ORDER BY expires_at LIMIT ${batch} FOR UPDATE SKIP LOCKED
+      )`,
     await sql`DELETE FROM challenges WHERE id IN (SELECT id FROM challenges WHERE expires_at < ${grace} ORDER BY expires_at,id LIMIT ${batch} FOR UPDATE SKIP LOCKED)`,
     await sql`DELETE FROM platform_github_setup WHERE state_hash IN (
       SELECT state_hash FROM platform_github_setup WHERE expires_at < ${grace}

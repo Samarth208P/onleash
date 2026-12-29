@@ -1,5 +1,6 @@
 'use client';
 import { notifyWorkspaceChange, workspaceChangeKey } from './workspace-change';
+import { WorkspaceNotifications } from './workspace-notifications';
 import { UsageTrends } from './usage-trends';
 import { Rise } from '../rise';
 import { Logo } from '../chrome';
@@ -1057,6 +1058,14 @@ export function OrganizationWorkspace({
           ) : usage.remaining_comments === 0 ? (
             <p role="status">Daily comment limit reached. Reads can still run.</p>
           ) : null}
+          {workspace.role === 'owner' && workspace.notifications && (
+            <WorkspaceNotifications
+              key={workspace.organization_id}
+              workspace={workspace.organization_id}
+              settings={workspace.notifications}
+              refresh={load}
+            />
+          )}
           {workspace.trends_available && (
             <UsageTrends key={workspace.organization_id} workspace={workspace.organization_id} />
           )}

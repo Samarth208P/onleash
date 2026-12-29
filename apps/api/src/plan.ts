@@ -68,6 +68,15 @@ export async function reserveExecution(
     return false;
   await tx`INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
  VALUES (${org},${id},${kind},${usage.observed_at})`;
+  // Enqueue only on a threshold crossing, in the same transaction as the
+  // original reservation. A retry returns above without a second notification.
+  const executions = usage.executions + 1 === plan.dailyExecutions;
+  const comments = kind === 'comment' && usage.comments + 1 === plan.dailyComments;
+  if (executions || comments)
+    await tx`UPDATE platform_notifications SET delivery_id=gen_random_uuid(),
+      expires_at=${usage.resets_at},next_at=now(),attempts=0
+      WHERE organization_id=${org} AND enabled_at<=${usage.observed_at}
+        AND ((topic='executions' AND ${executions}) OR (topic='comments' AND ${comments}))`;
   return true;
 }
 

@@ -128,6 +128,10 @@ First confirm the original request returns HTTP 200, `allowed: true` and `replay
 
 For the outage check, start with a working portal read on an active connection. In the trial-only portal configuration, temporarily point `LEASH_API_URL` to an unused loopback port and restart only the portal. Repeat the read in the same tab. Confirm the portal withholds the protected content. Restore the original URL, restart the portal and confirm the active read works again.
 
+## Workspace notifications
+
+Workspace owners can opt into [external limit alerts](workspace-notifications.md) under **Workspace usage → External notifications** when an operator has configured a destination. Each alert has its own unsubscribe button.
+
 ## Workspace usage trends
 
 When enabled, open a workspace and select **Workspace usage → View last 7 days**. Choose all executions, repository reads, comments or research jobs. **Refresh trends** takes a new snapshot. Closing the chart discards the loaded counts. Switching workspace resets the view.

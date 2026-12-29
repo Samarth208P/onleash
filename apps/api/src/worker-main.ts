@@ -5,6 +5,7 @@ import { loadConfig } from './config.js';
 import { serviceReadiness } from './service-binding.js';
 import { connectDatabase, pruneExpired, throttled } from './database.js';
 import { createAdapters } from './integrations.js';
+import { deliverNotification } from './notifications.js';
 import { deliverOnce } from './outbox.js';
 import { createWorkerReadiness } from './readiness.js';
 import { runOnce } from './worker.js';
@@ -45,6 +46,9 @@ try {
       expiry: () => expirePendingActions(sql),
       research: () => runPlatformJobOnce(sql, runtime),
       webhooks: () => deliverOnce(sql),
+      ...(process.env.ONLEASH_NOTIFICATION_WEBHOOKS
+        ? { notifications: () => deliverNotification(sql) }
+        : {}),
       maintenance: async () => {
         await heartbeat();
         await prune();

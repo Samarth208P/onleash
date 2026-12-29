@@ -15,6 +15,7 @@ const authorities = {
   'admins.manage': ['owner'],
   'ownership.transfer': ['owner'],
   'keys.rotate': ['owner'],
+  'notifications.manage': ['owner'],
   'workspace.archive': ['owner'],
   'workspace.delete': ['owner'],
 } as const satisfies Record<string, readonly Principal[]>;

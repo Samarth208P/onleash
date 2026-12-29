@@ -1,4 +1,4 @@
-type BackgroundTask = 'checks' | 'webhooks' | 'maintenance' | 'research' | 'actions' | 'expiry';
+type BackgroundTask = 'notifications' | 'checks' | 'webhooks' | 'maintenance' | 'research' | 'actions' | 'expiry';
 
 function positiveLimit(raw: string | undefined, fallback: number, max: number) {
   const n = Number(raw);
@@ -15,7 +15,7 @@ function actionBudget() {
 /** Independent queues, with at most one active operation per queue in this process. */
 export function startBackgroundWorkers(
   tasks: Record<'checks' | 'webhooks', () => Promise<unknown>> &
-    Partial<Record<'maintenance' | 'research' | 'actions' | 'expiry', () => Promise<unknown>>>,
+    Partial<Record<'notifications' | 'maintenance' | 'research' | 'actions' | 'expiry', () => Promise<unknown>>>,
   onError: (
     task: BackgroundTask,
     details: { category: 'timeout' | 'operation'; durationMs: number; failures: number },

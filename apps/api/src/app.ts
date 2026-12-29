@@ -1,3 +1,4 @@
+import { changeNotification, notificationSettings } from './notifications.js';
 import { planSnapshot, workspaceTrends } from './plan.js';
 import { registerGithubWebhook } from './github-webhook.js';
 import { deadDeliveries, retryDelivery } from './outbox.js';
@@ -303,9 +304,15 @@ function registerRoutes(
       name,
       role,
       usage: role === 'member' ? undefined : await planSnapshot(sql, id),
+      notifications: role === 'owner' ? await notificationSettings(sql, id) : undefined,
       trends_available:
         role !== 'member' && process.env.ONLEASH_WORKSPACE_ANALYTICS === 'true' ? true : undefined,
     };
+  });
+  app.post('/v1/platform/organization/notifications', async (request) => {
+    const header = request.headers.authorization;
+    const { id } = await authorize(header, 'notifications.manage');
+    return changeNotification(sql, id, header!, request.body);
   });
   app.get('/v1/platform/organization/usage-trends', async (request) => {
     const { id } = await authorize(request.headers.authorization, 'activity.read');

@@ -95,7 +95,7 @@ On 29 December 2026, [the load trial](../apps/api/test/migration-load.mjs) at `c
 
 The insert waited for most of the upgrade. The observer samples PostgreSQL lock and index progress views with a five-millisecond pause between queries. Writer wait spans the first and last observations of an ungranted write lock. The index window spans the first and last samples of index creation on the table and can include gaps between builds. Neither interval gives exact per-statement timing.
 
-The current load rehearsal upgrades 0041 through 0043. To repeat, build packages and the API with `pnpm build:packages` and `pnpm --filter @leash/api build`. Set `TEST_DATABASE_URL` to disposable PostgreSQL 17 on `127.0.0.1` without a tunnel or URL parameters. Run `pnpm test:migration-load`. It needs schema creation privileges, removes its private schema on exit and rejects insufficient samples. Discard the instance if interrupted.
+The current load rehearsal upgrades 0041 through 0044. To repeat, build packages and the API with `pnpm build:packages` and `pnpm --filter @leash/api build`. Set `TEST_DATABASE_URL` to disposable PostgreSQL 17 on `127.0.0.1` without a tunnel or URL parameters. Run `pnpm test:migration-load`. It needs schema creation privileges, removes its private schema on exit and rejects insufficient samples. Discard the instance if interrupted.
 
 For OPS-004, measure representative data and concurrent writes on an isolated staging copy at the starting revision. Capture individual index durations, writer latency, hashes and restricted service permissions. Never rewind the deployed ledger. The local timings cannot determine a hosted maintenance window.
 

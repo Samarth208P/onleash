@@ -2,7 +2,7 @@
 
 **HOLD · Owner preview.** Free self-service signup is the target. No release candidate has qualified yet. [Tracker](TRACKER.md) · [Roadmap](ROADMAP.md) · [Decisions](DECISIONS.md)
 
-**Migration 0043 rollout.** Stop earlier authentication writers before migration. Apply 0043 and refresh role grants before starting the new build. Keep a rollback build compatible with ledger 0043. A build expecting 0042 cannot serve this schema. Hosted rollout remains pending.
+**Migration 0044 rollout.** Stop earlier API and worker processes before migrating. Apply all migrations through 0044 and refresh role grants even when notifications are disabled. Use a rollback build compatible with ledger 0044. Keep [notification routes](workspace-notifications.md) unset until authorized. Hosted rollout remains pending.
 
 Copy this checklist for each candidate. Treat missing evidence as open. Link sanitized results next to each checked gate with date, reviewer and exact candidate revision. Local evidence from the [audit](production-readiness-2026-12-18.md) is a starting point only.
 

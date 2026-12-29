@@ -3,7 +3,15 @@ import { writeFile } from 'node:fs/promises';
 import { connectDatabase, createOrganization, migrate } from './database.js';
 
 const command = process.argv[2];
-if (command === 'keygen') {
+if (command === 'notification-targets') {
+  try {
+    const { notificationTargets } = await import('./notifications.js');
+    process.stdout.write(JSON.stringify(notificationTargets()) + '\n');
+  } catch {
+    console.error('Check the private notification webhook configuration.');
+    process.exitCode = 1;
+  }
+} else if (command === 'keygen') {
   const path = process.argv[3];
   if (!path) throw new Error('Usage: cli keygen <private-key-file-outside-repository>');
   const { privateKey } = generateKeyPairSync('ed25519');

@@ -21,6 +21,10 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 - Backup expiry can lag live deletion by up to seven days. Restore into isolation with dispatch disabled. Reapply revocations, deletion requests and expired deadlines before restoring access. Check counts and unresolved operations using the [restore procedure](local-operations.md). Keep a minimal deletion record until every affected backup has expired.
 - Downloaded files, public chain records and GitHub posts are outside database cleanup. Explain their separate control to the owner. Never promise removal of public history.
 
+## Workspace notification preferences
+
+[Quota alerts](workspace-notifications.md) store a topic, workspace reference, destination digest and consent time while enabled. A pending delivery has an opaque reference, attempt count and retry deadline. A successful delivery clears these fields. Scheduled cleanup clears expired delivery fields after the UTC reset. Unsubscribe, ownership removal and archival delete the preference and pending delivery together. Receivers manage any copies already delivered. Remove obsolete routing settings from both services when retiring the integration.
+
 ## Batch limits
 
 [Scheduled cleanup](../apps/api/src/database.ts) accepts 1 to 1,000 rows per collection, with a default of 1,000. The operator batches below accept 1 to 500 per collection and default to a preview of 100. Individual collections can impose a smaller limit. Cascading deletions can affect additional rows. [Input checks](../apps/api/test/retention-options.test.ts) reject null, fractional and oversized limits before SQL runs. Applying a maintenance batch requires explicit hold clearance.

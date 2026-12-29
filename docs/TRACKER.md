@@ -554,9 +554,11 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [ ] FUT-001 · P2 · Ready · QA-020 — Support multiple installations → Choose per-connection binding and verify independent removal.
 - [ ] FUT-002 · P2 · Ready · QA-020 — Explore team-owned agents → Separate consent model reviewed before any delegated approval.
+  - Owner approved advance design work. The [consent proposal](team-agent-consent.md) awaits independent review. Delegated authority remains disabled.
 - [ ] FUT-003 · P2 · Ready · QA-020 — Add custom roles → Demonstrate default-deny permission changes and audit history.
 - [ ] FUT-004 · P2 · Ready · QA-020 — Add integrations → Choose by measured demand and verify scope, receipts and revocation.
 - [ ] FUT-005 · P2 · Ready · QA-020 — Add external notifications → Opt-in delivery, redaction, preferences and unsubscribe verified.
+  - Owner approved implementation ahead of launch. [Daily limit notifications](workspace-notifications.md) use owner consent and a private worker destination. No route configured or delivery attempted. Acceptance remains deferred.
 - [ ] FUT-006 · P2 · Ready · QA-020 — Expand analytics → Verify tenant-scoped trends, privacy and aggregate coverage.
   - Owner approved implementation ahead of launch. The [opt-in usage chart](organization-quickstart.md#workspace-usage-trends) reads daily totals from the authenticated workspace. Disabled by default. Tenant isolation, privacy and aggregate coverage checks remain deferred with launch acceptance.
 - [ ] FUT-007 · P2 · Ready · SAAS-013, QA-020 — Explore subscriptions → Approve costs and test plan changes and billing reconciliation in a sandbox.

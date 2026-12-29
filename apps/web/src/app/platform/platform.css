@@ -694,3 +694,12 @@
   border-radius: inherit;
   background: currentColor;
 }
+
+.workspace-notifications {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.workspace-notifications .account-method {
+  max-width: 46rem;
+  margin: 8px 0;
+}
