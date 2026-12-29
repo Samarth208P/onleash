@@ -20,7 +20,7 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 | Task | Evidence needed |
 | --- | --- |
 | SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
-| AUTH-012 | Exercise rate limits through trusted hosted ingress using synthetic accounts. |
+| AUTH-012 | Verify the [source relay](account-recovery.md#vercel-web-and-api-rate-limits) across two hosted workspaces and direct API access. |
 | UX-016 | Measure load, interaction feedback and export memory on a constrained device. |
 | OPS-002 | Confirm synthetic data and independent signing, setup, runtime and seed credentials. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
@@ -132,6 +132,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
   - Codex · 22 December 2026 · 05967f3 · [Operator suspension](account-recovery.md#confirmed-provider-suspension) passed account scope, revocation, alternate recovery, last-passkey and replay checks. Live provider confirmation remains outstanding.
 - [ ] AUTH-012 · P0 · Verification · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
+  - Codex · 29 December 2026 · da1243e · [Source and account tests](../apps/api/test/platform.test.ts) passed behind a simulated web server. Request 121 now returns 429 across direct and relayed calls from one source. The other source retained access. Hosted verification remains open.
   - Codex, 27 December 2026, c4ba78e. [Local limits](account-recovery.md#sign-in-limits) passed. After BASE-009 verify trusted source addresses and isolation through hosted ingress.
 - [x] AUTH-013 · P0 · Done · AUTH-004, ORG-018 — Prove recovery isolation → No recovery case changes another user's agents or elevates workspace permissions.
   - Codex · 19 December 2026 · 2e55d3e · [Concurrent recovery](../apps/api/test/recovery.test.ts) preserved both tenants’ agents and memberships and ended only the recovered owner’s sessions.

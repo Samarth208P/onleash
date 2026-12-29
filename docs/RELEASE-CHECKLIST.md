@@ -17,6 +17,12 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+### Authentication limits through a web server
+
+29 December 2026 · Codex · AUTH-012 partial evidence at da1243e. The API-wide limiter originally missed synchronously registered routes. The regression test observed HTTP 200 on request 121. After registering routes after the limiter, the same test received 429 across a combination of web and direct requests while another source received 200.
+
+With disposable PostgreSQL, two owners created separate workspaces via one simulated web peer. After exhausting the first source and then the first account from another source, the second owner could still sign in and list only their own workspace. Local tests also checked route, method, expiry and environment separation for [source proofs](account-recovery.md#vercel-web-and-api-rate-limits). The compiled API smoke passed. The browser suite now runs ownership transfer and workspace switching separately, with both required and the production request ceiling unchanged. No hosted credential was provisioned. Confirm actual edge addresses and isolation in staging before closing AUTH-012.
+
 ### Owner journeys in three browsers
 
 29 December 2026 · Codex · UX-005, UX-010, QA-013 and QA-015. [Backend CI run 52340600965](https://github.com/Samarth208P/onleash/actions/runs/52340600965) passed on main at `7024ae128c9afe2baffec06c66b4b8e87364a7a9`. The backend job completed all required steps, including release guards, audits, package checks, PostgreSQL tests, builds, compiled smoke, browser suites and 13 contract tests. The scope warning job only runs outside the public upstream. Vitest reported 729 passes and one expected opt-in live GitHub repository read excluded without ONLEASH_READ_FIXTURE.
