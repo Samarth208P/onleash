@@ -60,6 +60,15 @@ test('Escape returns focus from a navigation link to the menu button', async ({ 
   }
 });
 
+test('a first visit to organizations shows no error', async ({ page }) => {
+  await page.goto('/platform/organizations');
+  const access = page.locator('.platform-panel', {
+    has: page.getByRole('heading', { name: 'Organization key' }),
+  });
+  await expect(access.getByRole('button', { name: 'Open organization workspace' })).toBeEnabled();
+  await expect(access.getByRole('alert')).toHaveCount(0);
+});
+
 test('the home menu does not open over the headline', async ({ page }) => {
   for (const width of [1024, 1280, 1360, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
