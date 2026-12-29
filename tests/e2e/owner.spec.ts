@@ -332,6 +332,7 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     }
     async function approve(name: string) {
       await expect(page.getByText('Step 2 of 2 · Review permissions')).toBeVisible();
+      await expect(page.getByLabel('Agent', { exact: true })).toHaveCSS('appearance', 'none');
       await expect(
         page.getByRole('combobox', { name: 'Agent', exact: true }).locator('option:checked'),
       ).toContainText(name);
@@ -418,6 +419,23 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await approve('External Scout');
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
     expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
+    const [revoked, other] = await sql`SELECT agent_id FROM platform_connections ORDER BY agent_id`;
+    await sql`UPDATE platform_connections SET revoked_at=now() WHERE agent_id=${revoked!.agent_id}`;
+    await page.goto(invitation + '#agent=' + revoked!.agent_id);
+    const choice = page.getByLabel('Agent', { exact: true });
+    await expect(choice).toHaveValue(revoked!.agent_id);
+    const consent = page.getByRole('checkbox', { name: 'I approve exactly this access' });
+    await consent.check();
+    await activate(button('Approve and connect'), touch);
+    await expect(page.getByText(/Access was revoked.*new event/)).toBeVisible();
+    await expect(button('Retry connection')).toHaveCount(0);
+    await expect(consent).not.toBeChecked();
+    await expect(consent).toBeDisabled();
+    await choice.selectOption(other!.agent_id);
+    await expect(consent).toBeEnabled();
+    await expect(consent).not.toBeChecked();
+    await choice.selectOption(revoked!.agent_id);
+    await expect(consent).toBeDisabled();
     const expiredAt = new Date(Date.now() - 60000).toISOString();
     await sql`UPDATE platform_events SET expires_at=${expiredAt},
       input=jsonb_set(input,'{expires_at}',to_jsonb(${expiredAt}::text)) WHERE id=${eventId}`;

@@ -730,7 +730,7 @@
   outline-color: var(--sticker-sun);
 }
 
-.desk select:not(.desk-theme select) {
+.desk select:not(.desk-theme select, .invite-field select) {
   appearance: auto;
   padding-right: 12px;
 }

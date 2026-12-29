@@ -19,7 +19,14 @@ const cookieOptions = {
 };
 type Reply =
   | { ok: true; data: unknown }
-  | { ok: false; error: string; rateLimited?: boolean; conflict?: boolean; unconfirmed?: boolean };
+  | {
+      ok: false;
+      error: string;
+      rateLimited?: boolean;
+      conflict?: boolean;
+      unconfirmed?: boolean;
+      connectionRevoked?: boolean;
+    };
 async function call(
   path: string,
   method: 'GET' | 'POST',
@@ -77,6 +84,9 @@ async function call(
       return {
         ok: false,
         conflict: response.status === 409,
+        ...(path === '/connections' && response.status === 409 && code === 'connection_revoked'
+          ? { connectionRevoked: true }
+          : {}),
         error: error.success
           ? error.data.error.message
           : response.status === 404

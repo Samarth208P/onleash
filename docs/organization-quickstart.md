@@ -6,7 +6,9 @@ Leash hosts agent consent and authorization. Your application enforces each deci
 
 ## Independent local trial
 
-Use a fresh checkout on your own computer with Node 22.16 or later in the Node 22 line, pnpm 11.9.0 and Docker running Linux containers. Allow ports 3001, 3290, 3292, 3293 and 5432 on loopback. Start with no Onleash shell settings or private environment files. Use only synthetic data. No hosted account or provider credentials are needed.
+Use a fresh checkout on your own computer with Node 22.16 or later in the Node 22 line, pnpm 11.9.0 and a disposable PostgreSQL 17 database. The commands below use Docker with Linux containers. Allow ports 3001, 3290, 3292, 3293 and the database port on loopback. Start with no Onleash shell settings or private environment files. Use only synthetic data. No hosted account or provider credentials are needed.
+
+**Without Docker**, skip the Compose commands and use your own disposable PostgreSQL 17 instance. Give the trial role permission to create schemas in the test database. Substitute its URL for the example below, using `127.0.0.1` with no query string or fragment. Stop the disposable instance when finished.
 
 ```sh
 git clone https://github.com/Samarth208P/onleash.git
@@ -67,7 +69,7 @@ Publishing creates immutable rules. Owners approve those exact rules. Changing p
 
 ## 3. Choose how people connect
 
-**Invitation:** copy the event's hosted invitation. Owners choose an agent and approve. The owner can issue a short-lived connection credential from their workspace for the agent. Your server uses that credential with the authorization endpoint.
+**Invitation** — Copy the event's hosted invitation. After the owner chooses an agent and approves, open **Agents → Manage access** on that connection. Under **Workspace and connection IDs**, copy **Connection** for `connection_id`. Under **Runtime credential**, choose **Issue credential** for `access_token`. The receiving server needs both values plus its own organization key. Keep them on the server. The website flow below obtains the connection ID and token through the callback instead.
 
 **Website integration with the [sample portal](../apps/sample-portal)**
 
@@ -84,9 +86,39 @@ For a different backend, follow the exact [connection protocol](agent-platform.m
 1. Open your app's `/connect`, choose **Connect with onleash**, select a registered agent and approve the role.
 2. Choose **Return to the event**, then **Read protected event resource**. Check the allowed decision and usage in Leash.
 3. Return to `/platform#agents` in the owner tab. Under **Agents**, refresh the list, find the connection and choose **Manage access**, **Revoke connection** and **Confirm revocation**. Keep the portal connected and repeat the read. Expect **Access denied: inactive**. Disconnecting the browser first would skip the test of the revoked connection.
-4. Check that an invalid token, wrong action/resource, expired event or unreachable API also prevents the protected operation.
+4. Use a separate active test grant for the [refusal checks](#check-refused-requests) below so revocation cannot mask the reason for refusal.
 
 Revocation is permanent for that agent/event pair; reconnecting an active grant does not reset its quota. Use a new event for another rehearsal after revocation. Never return protected content when the API times out or returns a denial. Usage counts authorized calls, not completed tasks or model tokens.
+
+### Check refused requests
+
+Use a separate invitation with the default read rules and a short future expiry. Send this request from a trusted server to the trial API. Replace the placeholders privately. Use a fresh UUID for each distinct operation and reuse it only when retrying the exact same request.
+
+```http
+POST /v1/platform/authorize HTTP/1.1
+Host: 127.0.0.1:3292
+Authorization: Bearer <organization-key>
+Content-Type: application/json
+Idempotency-Key: <operation-uuid>
+
+{
+  "connection_id": "<connection-uuid>",
+  "access_token": "<runtime-credential>",
+  "action": "tasks:read",
+  "resource": "demo:research"
+}
+```
+
+First confirm the original request returns HTTP 200, `allowed: true` and `replay: false`. Change one field at a time, starting each check from the original request. A successful HTTP status alone never authorizes a read.
+
+| Change | Expected result |
+| --- | --- |
+| Replace the token with 43 lowercase x characters | HTTP 403, `denied` |
+| Use `tasks:write` | HTTP 200, `allowed: false`, `permission_denied` |
+| Use `demo:other` | HTTP 200, `allowed: false`, `resource_denied` |
+| Wait until the event ends, then repeat the original request with a fresh operation ID | Denial. An expired token returns HTTP 403. An inactive grant with a still-valid token returns `allowed: false`. |
+
+For the outage check, start with a working portal read on an active connection. In the trial-only portal configuration, temporarily point `LEASH_API_URL` to an unused loopback port and restart only the portal. Repeat the read in the same tab. Confirm the portal withholds the protected content. Restore the original URL, restart the portal and confirm the active read works again.
 
 ## Troubleshooting
 

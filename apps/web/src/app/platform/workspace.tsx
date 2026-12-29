@@ -1501,6 +1501,7 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
                 <OwnerBoundary invite={sessionId ? 'session=' + sessionId : 'event=' + eventId}>
                   {() => (
                     <Consent
+                      key={event.id}
                       event={event}
                       initialRole={role}
                       sessionId={sessionId}
@@ -1543,6 +1544,7 @@ function Consent({
     [loadingAgents, setLoadingAgents] = useState(true),
     [complete, setComplete] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [revocations, setRevocations] = useState<Record<string, string>>({});
   const scopeId = useId();
   const confirmationId = useId();
   const confirmation = useRef<HTMLAnchorElement>(null);
@@ -1552,17 +1554,21 @@ function Consent({
   const policy = event.roles.find((r) => r.name === role);
   const changed = role !== initialRole || limit !== policy?.max_calls;
   const selected = agents.find((a) => a.id === agent);
-  const blocked = !selected
-    ? 'Select an agent'
-    : !policy?.permissions.length
-      ? 'Choose a role with permissions'
-      : !Number.isInteger(limit) || limit < 1 || limit > policy.max_calls
-        ? 'Enter a valid call limit'
-        : '';
+  const revoked = revocations[agent];
+  const blocked =
+    revoked ||
+    (!selected
+      ? 'Select an agent'
+      : !policy?.permissions.length
+        ? 'Choose a role with permissions'
+        : !Number.isInteger(limit) || limit < 1 || limit > policy.max_calls
+          ? 'Enter a valid call limit'
+          : '');
 
   const [create, setCreate] = useState<'managed' | 'external' | null>(null);
   function chooseAgent(id: string) {
     setAgreed(false);
+    setError('');
     setAgent(id);
     // Keep only the selection in the fragment. Reloads must fetch current grants and consent.
     const url = new URL(window.location.href);
@@ -1677,16 +1683,20 @@ function Consent({
             setBusy(true);
             setError('');
             try {
-              const r = value<{ connection_id: string; redirect_to?: string }>(
-                await platformWrite('/connections', 'owner', {
-                  event_id: event.id,
-                  agent_id: agent,
-                  role,
-                  max_calls: limit,
-                  consent: true,
-                  ...(sessionId ? { session_id: sessionId } : {}),
-                }),
-              );
+              const reply = await platformWrite('/connections', 'owner', {
+                event_id: event.id,
+                agent_id: agent,
+                role,
+                max_calls: limit,
+                consent: true,
+                ...(sessionId ? { session_id: sessionId } : {}),
+              });
+              if (!reply.ok && reply.connectionRevoked) {
+                setAgreed(false);
+                setRevocations((prior) => ({ ...prior, [agent]: reply.error }));
+                return;
+              }
+              const r = value<{ connection_id: string; redirect_to?: string }>(reply);
               if (r.redirect_to) {
                 const target = new URL(r.redirect_to),
                   registered = new URL(callback);
@@ -1819,6 +1829,8 @@ function Consent({
           >
             {busy ? (
               <State tone="busy">Connecting…</State>
+            ) : revoked ? (
+              'Access revoked'
             ) : error ? (
               'Retry connection'
             ) : (
