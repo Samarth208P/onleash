@@ -29,7 +29,16 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 
 Build the API with `pnpm --filter @leash/api build` after building its workspace dependencies. In an isolated operator session, supply `RETENTION_DATABASE_URL` and `RETENTION_DATABASE_SCHEMA` from the approved maintenance configuration. Keep maintenance credentials out of application and worker environments. The [command](../apps/api/src/cli.ts) requires both values. Before preview or apply, it verifies the selected schema and compares every migration version and checksum with the bundled ledger. It has no fallback to the API connection.
 
-From the repository root, run `node apps/api/dist/cli.js retention overview WORKSPACE_ID` with a workspace UUID to preview all workspace-only collections. The [overview](../apps/api/src/retention-command.ts) rejects apply flags and unknown workspaces. It returns counts for one batch of each collection, with no names or identifiers. The queries run in separate transactions, so the counts can change during inspection. Agent, account and global scopes require separate previews.
+From the repository root, run `node apps/api/dist/cli.js retention overview WORKSPACE_ID` with a workspace UUID to preview all workspace-only collections. The [overview](../apps/api/src/retention-command.ts) rejects apply flags and unknown workspaces. It returns counts for one batch of each collection, with no names or identifiers. The queries run in separate transactions, so the counts can change during inspection. For other scopes, use these read-only previews with UUIDs.
+
+| Arguments following `retention` | Counts returned |
+| --- | --- |
+| `overview account ACCOUNT_ID` | Sign-in restrictions, released markers and recovery maintenance |
+| `overview agent ACCOUNT_ID AGENT_ID` | Profile, audit history and retired keys for the named account's agent |
+| `overview connections WORKSPACE_ID ACCOUNT_ID AGENT_ID` | Receipts, actions, jobs, decisions, connection history and grants for this agent in one workspace |
+| `dispatch global` | Global dispatch history |
+
+Review each affected collection and its holds separately. A dependent record may become eligible after an earlier batch completes. Repeat the preview before deciding what to clear next.
 
 From the repository root, preview a single collection with `node apps/api/dist/cli.js retention COLLECTION SCOPE`. Replace COLLECTION with one name below. Replace SCOPE with the listed arguments in order. Use UUIDs for IDs. Only dispatch accepts the literal `global`.
 
@@ -185,6 +194,7 @@ Every 14 days, review each account in the private closure or recovery register. 
 | Count | What to review |
 | --- | --- |
 | `retiredIdentities` | Provider identity markers for accounts closed at least 336 hours ago. Check that registration replay remains a risk. |
+| `releasedIdentities` | Registration releases at least 336 hours old, including records whose case and operator fields have expired. Check that the replay boundary remains necessary. |
 | `disabledMethods` | Disabled sign-in methods at least 336 hours old. Refused recovery attempts are excluded. |
 | `providerSuspensions` | Confirmed provider restrictions at least 336 hours old. Match them to the original private incident. |
 | `unexpectedIdentities` | Identity entries outside the expected digest format on a closed account, even before 336 hours. Investigate immediately without copying values into reports. |

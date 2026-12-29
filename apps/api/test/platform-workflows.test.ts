@@ -1190,6 +1190,21 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     await sql`UPDATE platform_agents SET disabled_at=now()-interval '336 hours' WHERE id=${id}`;
     const [before] =
       await sql`SELECT disabled_at,name,description FROM platform_agents WHERE id=${id}`;
+    const overview = ['overview', 'agent', account!.id, id];
+    await expect(
+      retentionCommand(sql, [...overview, '--apply', '--agent-cleared']),
+    ).rejects.toThrow('Usage');
+    await expect(retentionCommand(sql, ['overview', 'agent', randomUUID(), id])).rejects.toThrow(
+      'scope',
+    );
+    expect(await retentionCommand(sql, overview)).toMatchObject({
+      applied: false,
+      agent: {
+        profiles: { applied: false, profiles: 1 },
+        keys: { applied: false },
+        agent: { applied: false },
+      },
+    });
     expect(await retentionCommand(sql, command)).toEqual({ applied: false, profiles: 1 });
     await sql.begin(async (tx) => {
       await tx`SELECT id FROM platform_agents WHERE id=${id} FOR UPDATE`;
@@ -2534,6 +2549,19 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     await sql`UPDATE platform_events SET closed_at=now()-interval '15 days' WHERE id=${event}`;
     expect(await events()).toMatchObject({ events: 0 });
     expect(await grants()).toMatchObject({ grants: 0 });
+    const overview = ['overview', 'connections', ...scope];
+    await expect(retentionCommand(sql, [...overview, ...review])).rejects.toThrow('Usage');
+    expect(await retentionCommand(sql, overview)).toMatchObject({
+      applied: false,
+      connections: {
+        connections: { applied: false, events: 2 },
+        grants: { applied: false, grants: 0 },
+        actions: { applied: false },
+        jobs: { applied: false },
+        receipts: { applied: false },
+        decisions: { applied: false },
+      },
+    });
     expect(await retentionCommand(sql, ['connections', ...scope, ...review])).toMatchObject({
       events: 2,
     });

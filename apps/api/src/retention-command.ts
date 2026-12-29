@@ -50,6 +50,7 @@ const workspaceJobs = {
   qualification: qualificationRetention,
   dispatch: dispatchRetention,
 };
+const agentJobs = { profiles: profileRetention, agent: agentAuditRetention, keys: keyRetention };
 const scopedJobs = {
   grants: grantRetention,
   actions: actionRetention,
@@ -70,9 +71,12 @@ function jobNames<T extends Record<string, unknown>>(jobs: T) {
 }
 const scope = z.union([
   z.tuple([z.literal('overview'), id]),
+  z.tuple([z.literal('overview'), z.literal('account'), id]),
+  z.tuple([z.literal('overview'), z.literal('agent'), id, id]),
+  z.tuple([z.literal('overview'), z.literal('connections'), id, id, id]),
   z.tuple([z.enum(jobNames(workspaceJobs)), id]),
   z.tuple([z.enum(jobNames(scopedJobs)), id, id, id]),
-  z.tuple([z.enum(['agent', 'profiles', 'keys']), id, id]),
+  z.tuple([z.enum(jobNames(agentJobs)), id, id]),
   z.tuple([z.literal('recovery'), id]),
   z.tuple([z.literal('suppression-review'), id]),
   z.tuple([z.literal('dispatch'), z.literal('global')]),
@@ -93,6 +97,17 @@ async function ownerFor(sql: Database, account: string, agent: string) {
   return row.subject;
 }
 
+async function reviewAccount(sql: Database, account: string) {
+  const counts = await suppressionReview(sql, account);
+  if (!counts) throw new RetentionInputError('Unknown account');
+  return counts;
+}
+
+async function requireWorkspace(sql: Database, workspace: string) {
+  if (!(await sql`SELECT id FROM organizations WHERE id=${workspace}`).length)
+    throw new RetentionInputError('Unknown workspace');
+}
+
 export async function retentionCommand(sql: Database, argv: string[]) {
   const separator = argv.indexOf('--apply');
   const parsed = scope.safeParse(separator < 0 ? argv : argv.slice(0, separator));
@@ -101,19 +116,41 @@ export async function retentionCommand(sql: Database, argv: string[]) {
   await assertMigrationReady(sql, AbortSignal.timeout(10000));
   if (args[0] === 'suppression-review') {
     if (separator >= 0) return invalid();
-    const counts = await suppressionReview(sql, args[1]);
-    if (!counts) throw new RetentionInputError('Unknown account');
-    return { applied: false, ...counts };
+    return { applied: false, ...(await reviewAccount(sql, args[1])) };
   }
   if (args[0] === 'overview') {
     if (separator >= 0) return invalid();
-    const org = args[1];
-    if (!(await sql`SELECT id FROM organizations WHERE id=${org}`).length)
-      throw new RetentionInputError('Unknown workspace');
     // Preview each bounded collection independently. Never fan out an apply.
+    const preview = { mode: 'preview' } as const;
+    if (args.length === 3) {
+      const restrictions = await reviewAccount(sql, args[2]);
+      const recovery = await recoveryRetention(sql, args[2], preview);
+      return { applied: false, account: { restrictions, recovery } };
+    }
+    if (args.length === 4) {
+      const owner = await ownerFor(sql, args[2], args[3]);
+      const agent: Record<string, unknown> = {};
+      for (const [name, run] of Object.entries(agentJobs))
+        agent[name] = await run(sql, owner, args[3], preview);
+      return { applied: false, agent };
+    }
+    if (args.length === 5) {
+      const [, , workspace, account, agent] = args;
+      await requireWorkspace(sql, workspace);
+      const owner = await ownerFor(sql, account, agent);
+      const connections: Record<string, unknown> = {};
+      for (const [name, run] of Object.entries(scopedJobs))
+        connections[name] = await run(sql, owner, agent, workspace, {
+          ...preview,
+          workspaceHold: true,
+        });
+      return { applied: false, connections };
+    }
+    const org = args[1];
+    await requireWorkspace(sql, org);
     const workspace: Record<string, unknown> = {};
     for (const [name, run] of Object.entries(workspaceJobs))
-      workspace[name] = await run(sql, org, { mode: 'preview' });
+      workspace[name] = await run(sql, org, preview);
     return { applied: false, workspace };
   }
   const options = (...required: string[]) => {
@@ -126,9 +163,7 @@ export async function retentionCommand(sql: Database, argv: string[]) {
   if (args[0] === 'recovery') return recoveryRetention(sql, args[1], options('--account-cleared'));
   if (args.length === 3) {
     const review = options('--agent-cleared');
-    const run = { profiles: profileRetention, agent: agentAuditRetention, keys: keyRetention }[
-      args[0]
-    ];
+    const run = agentJobs[args[0]];
     return run(sql, await ownerFor(sql, args[1], args[2]), args[2], review);
   }
   if (args.length === 4) {

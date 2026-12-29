@@ -46,6 +46,17 @@ describe.skipIf(!url)('Account recovery', () => {
         sql`UPDATE platform_registration_reviews SET case_ref=NULL,recorded_by=NULL`,
       ).rejects.toThrow();
       expect((await recoveryRetention(sql, account)).registrationReviews).toBe(0);
+      const overview = ['overview', 'account', other];
+      expect(await retentionCommand(sql, overview)).toMatchObject({
+        applied: false,
+        account: {
+          restrictions: { releasedIdentities: 1 },
+          recovery: { applied: false, registrationReviews: 1 },
+        },
+      });
+      await expect(
+        retentionCommand(sql, [...overview, '--apply', '--account-cleared']),
+      ).rejects.toThrow('Usage');
       expect((await recoveryRetention(sql, other)).registrationReviews).toBe(1);
       expect(
         (await recoveryRetention(sql, other, { mode: 'apply', hold: false })).registrationReviews,
@@ -61,6 +72,7 @@ describe.skipIf(!url)('Account recovery', () => {
         unexpectedIdentities: 1,
         disabledMethods: 1,
         providerSuspensions: 0,
+        releasedIdentities: 0,
       };
       expect(await retentionCommand(sql, args)).toEqual(report);
       await expect(
@@ -75,6 +87,7 @@ describe.skipIf(!url)('Account recovery', () => {
         unexpectedIdentities: 0,
         disabledMethods: 0,
         providerSuspensions: 1,
+        releasedIdentities: 1,
       });
       expect(await retentionCommand(sql, args)).toEqual(report);
       await sql`INSERT INTO platform_identities(account_id,provider,provider_id)
@@ -93,6 +106,7 @@ describe.skipIf(!url)('Account recovery', () => {
         unexpectedIdentities: 0,
         disabledMethods: 0,
         providerSuspensions: 0,
+        releasedIdentities: 0,
       });
     } finally {
       await sql.end();

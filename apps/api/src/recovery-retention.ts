@@ -7,6 +7,7 @@ export async function suppressionReview(sql: Database, account: string) {
   const [counts] = await sql<
     {
       retiredIdentities: number;
+      releasedIdentities: number;
       unexpectedIdentities: number;
       disabledMethods: number;
       providerSuspensions: number;
@@ -16,6 +17,8 @@ export async function suppressionReview(sql: Database, account: string) {
       AND i.provider_id ~ '^deleted:[0-9a-f]{64}$'))::int AS "retiredIdentities",
     (count(i.provider) FILTER (WHERE a.deleted_at IS NOT NULL
       AND i.provider_id !~ '^deleted:[0-9a-f]{64}$'))::int AS "unexpectedIdentities",
+    (SELECT count(*)::int FROM platform_registration_reviews r WHERE r.account_id=a.id
+      AND r.reviewed_at<=now()-interval '336 hours') AS "releasedIdentities",
     (SELECT count(*)::int FROM platform_recovery_events e WHERE e.account_id=a.id
       AND e.outcome='disabled' AND e.created_at<=now()-interval '336 hours') AS "disabledMethods",
     (SELECT count(*)::int FROM platform_provider_suspensions s WHERE s.account_id=a.id
