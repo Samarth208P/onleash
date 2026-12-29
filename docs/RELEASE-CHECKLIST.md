@@ -310,7 +310,7 @@ Local evidence for GH-001 and GH-004 on 19 December 2026 covers [migration 0017]
 - [ ] OPS-013, OPS-014 — Restore encrypted database and separately protected signing material in isolation. Compare observed recovery and loss against agreed targets and verify old and new evidence.
 - [ ] OPS-015 — Stop dispatch, reconcile leases, deploy a compatible rollback build and verify no replay or lost grant history.
 - [ ] OPS-018, OPS-020, QA-016 — Record seven consecutive days, realistic peak traffic, approval latency and monthly projection with headroom. Confirm service terms and no unapproved spending.
-- [ ] QA-019 — Require every P0 task except QA-019 and QA-020 Done, including tasks outside the dependency chain. Confirm evidence for all preceding gates and no unresolved launch blocker. Record approval and named rollback owner.
+- [ ] QA-019 — Run `node scripts/task-queue.mjs --candidate` on the proposed revision and keep the full result. The command exits with status 1 while any P0 task except QA-019 and QA-020 remains open, including tasks outside the rehearsal chain. A clean result permits manual review only. Confirm evidence for all preceding gates and no unresolved launch blocker. Record approval and named rollback owner.
 
 ## Canary and release
 

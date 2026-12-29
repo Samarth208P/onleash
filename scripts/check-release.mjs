@@ -3,6 +3,10 @@ import { lstatSync, readFileSync } from 'node:fs';
 import console from 'node:console';
 import process from 'node:process';
 import { findCredential, checkExceptions } from './release-guards.mjs';
+import { parseTasks, checkTotals } from './tracker.mjs';
+
+const tracker = readFileSync('docs/TRACKER.md', 'utf8');
+checkTotals(tracker, parseTasks(tracker));
 
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' });
 for (const file of tracked.split('\0').filter(Boolean)) {

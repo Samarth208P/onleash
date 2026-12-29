@@ -17,6 +17,8 @@
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
 
+Run `node scripts/task-queue.mjs --candidate` for the full list of remaining launch prerequisites. The [release check](../scripts/check-release.mjs) validates totals, dependencies and completion order in CI. The [manual review](RELEASE-CHECKLIST.md#operations) still requires evidence and approval.
+
 | Task | Evidence needed |
 | --- | --- |
 | SEC-010 | Resolve Neon's 30-day internal retention against the seven-day limit. Verify historical provider expiry and off-device copies. |
