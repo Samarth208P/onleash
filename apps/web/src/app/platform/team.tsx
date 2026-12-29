@@ -1,4 +1,5 @@
 'use client';
+import { describeRole, RoleAssignment, RoleEditor, type CustomRole } from './custom-roles';
 import { useEffect, useState } from 'react';
 import { platformRead, platformWrite, startGithubSetup } from './actions';
 
@@ -8,10 +9,15 @@ type Entry = {
   actor: string;
   target: string;
   operation: string;
+  role_change?: { before: CustomRole | null; after: CustomRole | null } | null;
   allowed: boolean;
   created_at: string;
 };
 const operations: Record<string, string> = {
+  create_role: 'Create custom role',
+  edit_role: 'Edit custom role',
+  delete_role: 'Delete custom role',
+  assign_role: 'Change custom role assignment',
   invite_member: 'Invite member',
   invite_admin: 'Invite admin',
   cancel: 'Cancel invitation',
@@ -35,7 +41,8 @@ type Roster = {
   history: { items: Entry[]; next_cursor: string | null };
   limit: number;
   role: Role;
-  members: { account: string; role: Role }[];
+  custom_roles?: CustomRole[];
+  members: { account: string; role: Role; custom_role_id: string | null }[];
   invitations: { id: string; recipient: string; role: Role; expires_at: string }[];
 };
 const path = (id: string) => '/organizations/' + id + '/team';
@@ -227,6 +234,25 @@ export function Team({
                 Members can view events. Admins can also create events and invite or remove members.
                 Only the owner can assign roles or transfer ownership.
               </p>
+              {owner && team.custom_roles && (
+                <section className="platform-section">
+                  <h3>Custom roles</h3>
+                  <p>
+                    Members keep event viewing access. Assign one role per member for extra
+                    permissions. A role cannot grant personal agent approvals or team management.
+                  </p>
+                  {team.custom_roles.map((role) => (
+                    <RoleEditor
+                      key={role.revision}
+                      role={role}
+                      assigned={team.members.filter((m) => m.custom_role_id === role.id).length}
+                      busy={busy}
+                      update={update}
+                    />
+                  ))}
+                  {team.custom_roles.length < 20 && <RoleEditor busy={busy} update={update} />}
+                </section>
+              )}
               {team.members.some((m) => m.role === 'member' || (owner && m.role === 'admin')) && (
                 <p>
                   Removing someone ends their workspace sessions and revokes their agent connections
@@ -236,6 +262,16 @@ export function Team({
               {team.members.map((m) => (
                 <div key={m.account} className="platform-row">
                   <code style={{ overflowWrap: 'anywhere' }}>{m.account}</code> · {m.role}
+                  {owner && m.role === 'member' && !!team.custom_roles?.length && (
+                    <RoleAssignment
+                      key={m.custom_role_id ?? 'unassigned'}
+                      account={m.account}
+                      current={m.custom_role_id}
+                      roles={team.custom_roles}
+                      busy={busy}
+                      update={update}
+                    />
+                  )}
                   {m.role !== 'owner' && (owner || m.role === 'member') && (
                     <div className="platform-actions">
                       {owner && offer && (
@@ -372,6 +408,9 @@ export function Team({
                     {new Date(entry.created_at).toLocaleString()}
                   </time>
                 </p>
+                {entry.role_change && (
+                  <p>{describeRole(entry.role_change.before)}  to  {describeRole(entry.role_change.after)}</p>
+                )}
                 <details>
                   <summary>Account and target IDs</summary>
                   <p>

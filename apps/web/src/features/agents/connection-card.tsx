@@ -13,10 +13,12 @@ const date = (s: string) => new Date(s).toLocaleString();
 export function ConnectionCard({
   connection: c,
   audience,
+  canRevoke = true,
   refresh,
 }: {
   connection: PlatformConnection;
   audience: 'owner' | 'organization';
+  canRevoke?: boolean;
   refresh: () => Promise<void>;
 }) {
   const [limit, setLimit] = useState(String(c.max_calls));
@@ -130,7 +132,7 @@ export function ConnectionCard({
           }
         }}
       >
-        <summary>{c.revoked_at ? 'Connection details' : 'Manage access'}</summary>
+        <summary>{c.revoked_at || !canRevoke ? 'Connection details' : 'Manage access'}</summary>
         <details>
           <summary>Workspace and connection IDs</summary>
           <p>Workspace</p>
@@ -245,7 +247,7 @@ export function ConnectionCard({
             </details>
           </>
         )}
-        {!c.revoked_at &&
+        {canRevoke && !c.revoked_at &&
           (confirm ? (
             <div className="scope-confirm">
               <Effect target={workspace + ' / ' + c.agent_name + ' / ' + c.event_name}>

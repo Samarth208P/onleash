@@ -217,6 +217,12 @@ export async function ownerOverview() {
 const count = z.number().int().nonnegative();
 const subscription = z.enum(['off', 'on', 'changed']);
 const workspaceSchema = z.object({
+  custom_role: z.object({
+    name: z.string(),
+    manage_events: z.boolean(),
+    read_activity: z.boolean(),
+    revoke_connections: z.boolean(),
+  }).optional(),
   notifications: z
     .object({
       target: z.object({ host: z.string(), version: z.string() }).nullable(),
@@ -297,7 +303,7 @@ export async function workspaceSnapshot() {
   if (!context.ok) return context;
   const parsed = workspaceSchema.safeParse(context.data);
   if (!parsed.success) return { ok: false as const, error: 'Unable to verify the workspace.' };
-  const member = parsed.data.role === 'member';
+  const member = parsed.data.role === 'member' && !parsed.data.custom_role?.read_activity;
   const empty = { ok: true as const, data: { items: [] } };
   const [events, connections, activity] = await Promise.all([
     platformRead('/events', 'organization'),

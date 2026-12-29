@@ -557,6 +557,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] FUT-002 · P2 · Ready · QA-020 — Explore team-owned agents → Separate consent model reviewed before any delegated approval.
   - Owner approved advance design work. The [consent proposal](team-agent-consent.md) awaits independent review. Delegated authority remains disabled.
 - [ ] FUT-003 · P2 · Ready · QA-020 — Add custom roles → Demonstrate default-deny permission changes and audit history.
+  - Approved for implementation before launch. [Custom member roles](connected-workflows.md#custom-member-roles) add owner-managed definitions, member assignments and before/after history. Disabled by default pending permission and tenant checks.
 - [ ] FUT-004 · P2 · Ready · QA-020 — Add integrations → Choose by measured demand and verify scope, receipts and revocation.
 - [ ] FUT-005 · P2 · Ready · QA-020 — Add external notifications → Opt-in delivery, redaction, preferences and unsubscribe verified.
   - Owner approved implementation ahead of launch. [Daily limit notifications](workspace-notifications.md) use owner consent and a private worker destination. No route configured or delivery attempted. Acceptance remains deferred.

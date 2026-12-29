@@ -22,6 +22,7 @@ try {
     await tx`GRANT USAGE ON SCHEMA public TO onleash_runtime`;
     await tx`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM onleash_runtime`;
     await tx`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM onleash_runtime`;
+    await tx`GRANT SELECT,INSERT,UPDATE,DELETE ON public.platform_custom_roles TO onleash_runtime`;
     await tx`GRANT SELECT,INSERT,UPDATE,DELETE ON public.platform_notifications TO onleash_runtime`;
     await tx`GRANT INSERT ON public.platform_github_bindings TO onleash_runtime`;
     await tx`GRANT SELECT, UPDATE ON public.platform_action_cursor TO onleash_runtime`;

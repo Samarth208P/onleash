@@ -123,6 +123,7 @@ const migrationFiles = [
   '0042_request_keys.sql',
   '0043_registration_reviews.sql',
   '0044_notifications.sql',
+  '0045_custom_roles.sql',
 ] as const;
 interface BundledMigration {
   version: number;

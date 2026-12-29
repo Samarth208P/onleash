@@ -1,3 +1,4 @@
+import { changeCustomRole, customRolesEnabled, listCustomRoles, roleCommands } from './custom-roles.js';
 import { plan } from './plan.js';
 import { githubSetupEnabled } from './github-setup.js';
 import { pageOrder, pageOf } from './paging.js';
@@ -15,6 +16,7 @@ const id = z
 const role = z.enum(['member', 'admin']);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const command = z.discriminatedUnion('action', [
+  ...roleCommands,
   z.object({ action: z.literal('invite'), account: id, role }),
   z.object({ action: z.literal('cancel'), invitation: id }),
   z.object({ action: z.literal('accept'), token }),
@@ -48,7 +50,7 @@ export function registerTeam(
      WHERE m.organization_id=${org} AND m.subject=${actor} AND (NOT o.disabled OR (o.archived_at IS NOT NULL AND m.role='owner')) FOR SHARE OF o,m`;
       if (!self || !permits(self.role, 'members.manage')) throw unavailable();
       const history = await tx`WITH visible AS NOT MATERIALIZED (
-        SELECT h.id,a.id AS actor,h.operation,h.target,h.allowed,h.created_at
+        SELECT h.id,a.id AS actor,h.operation,h.target,h.allowed,h.created_at,h.role_change
         FROM platform_team_history h JOIN platform_accounts a ON a.subject=h.actor
         WHERE h.organization_id=${org}
       ) ${pageOrder(sql, request.query, 10)}`;
@@ -59,10 +61,13 @@ export function registerTeam(
           : {}),
         limit,
         role: self.role,
+        ...(!self.archived && self.role === 'owner' && customRolesEnabled()
+          ? { custom_roles: await listCustomRoles(tx, org) }
+          : {}),
         history: pageOf(history, 10),
         members: self.archived
           ? []
-          : await tx`SELECT a.id AS account,m.role FROM platform_memberships m JOIN platform_accounts a ON a.subject=m.subject WHERE m.organization_id=${org} ORDER BY m.created_at`,
+          : await tx`SELECT a.id AS account,m.role,m.custom_role_id FROM platform_memberships m JOIN platform_accounts a ON a.subject=m.subject WHERE m.organization_id=${org} ORDER BY m.created_at`,
         invitations: self.archived
           ? []
           : await tx`SELECT id,recipient,role,expires_at FROM platform_invitations WHERE organization_id=${org}
@@ -116,6 +121,10 @@ export function registerTeam(
         return record(invitation.recipient, true);
       }
       if (!self) throw unavailable();
+      if (
+        input.action === 'create_role' || input.action === 'edit_role' ||
+        input.action === 'delete_role' || input.action === 'assign_role'
+      ) return changeCustomRole(tx, org, actor, self.role === 'owner', input);
       const target = 'account' in input ? input.account : input.invitation;
       const denied = () => record(target, false);
       if (!permits(self.role, 'members.manage')) return denied();

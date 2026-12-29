@@ -298,11 +298,12 @@ function registerRoutes(
     options.organizationRateLimit ?? 60,
   );
   app.get('/v1/platform/organization/context', async (request) => {
-    const { id, name, role } = await authorize(request.headers.authorization, 'events.read');
+    const { id, name, role, custom_role } = await authorize(request.headers.authorization, 'events.read');
     return {
       organization_id: id,
       name,
       role,
+      ...(custom_role ? { custom_role } : {}),
       usage: role === 'member' ? undefined : await planSnapshot(sql, id),
       notifications: role === 'owner' ? await notificationSettings(sql, id) : undefined,
       trends_available:

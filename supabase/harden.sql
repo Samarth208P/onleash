@@ -7,6 +7,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA leash FROM leash_app;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA leash FROM leash_app;
 GRANT INSERT ON leash.platform_github_bindings TO leash_app;
 GRANT SELECT, UPDATE ON leash.platform_action_cursor TO leash_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON leash.platform_custom_roles TO leash_app;
 GRANT SELECT,INSERT,UPDATE,DELETE ON leash.platform_notifications TO leash_app;
 GRANT SELECT (provider,marker,reviewed_at) ON leash.platform_registration_reviews TO leash_app;
 GRANT SELECT ON leash.platform_provider_suspensions, leash.platform_research_evidence, leash.platform_workspace_controls, leash.platform_dispatch_events, leash.leash_migrations, leash.platform_organization_owners, leash.platform_github_bindings TO leash_app;

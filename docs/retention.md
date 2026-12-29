@@ -21,6 +21,10 @@ A day is 24 hours measured in UTC. Compute each deadline from the event below. R
 - Backup expiry can lag live deletion by up to seven days. Restore into isolation with dispatch disabled. Reapply revocations, deletion requests and expired deadlines before restoring access. Check counts and unresolved operations using the [restore procedure](local-operations.md). Keep a minimal deletion record until every affected backup has expired.
 - Downloaded files, public chain records and GitHub posts are outside database cleanup. Explain their separate control to the owner. Never promise removal of public history.
 
+## Custom roles
+
+Active custom role definitions are workspace configuration. Removing a membership removes its assignment. Archival deletes the definitions. Before and after permission snapshots are part of the team history record and expire with it. Avoid personal identifiers in role names.
+
 ## Workspace notification preferences
 
 [Quota alerts](workspace-notifications.md) store a topic, workspace reference, destination digest and consent time while enabled. A pending delivery has an opaque reference, attempt count and retry deadline. A successful delivery clears these fields. Scheduled cleanup clears expired delivery fields after the UTC reset. Unsubscribe, ownership removal and archival delete the preference and pending delivery together. Receivers manage any copies already delivered. Remove obsolete routing settings from both services when retiring the integration.

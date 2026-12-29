@@ -998,6 +998,9 @@ export function OrganizationWorkspace({
       </>
     );
   const canManage = workspace.role !== 'member';
+  const canEditEvents = canManage || workspace.custom_role?.manage_events === true;
+  const canReadActivity = canManage || workspace.custom_role?.read_activity === true;
+  const canRevoke = canManage || workspace.custom_role?.revoke_connections === true;
   const usage = workspace.usage;
   return (
     <>
@@ -1005,7 +1008,7 @@ export function OrganizationWorkspace({
         <div className="platform-account-who platform-account-state">
           <span className="wallet-dot on" aria-hidden="true" />
           <span className="platform-account-label">
-            {workspace.name} · {workspace.role}
+            {workspace.name} · {workspace.custom_role?.name ?? workspace.role}
           </span>
           <code>{workspace.organization_id.slice(0, 8)}</code>
         </div>
@@ -1087,7 +1090,7 @@ export function OrganizationWorkspace({
       <section className="platform-section">
         <div className="platform-section-head">
           <h2>Your events and tasks</h2>
-          {canManage && (
+          {canEditEvents && (
             <button
               type="button"
               className="btn small black"
@@ -1101,7 +1104,7 @@ export function OrganizationWorkspace({
           <div className="platform-empty">
             <h3>No events yet</h3>
             <p>
-              {canManage
+              {canEditEvents
                 ? 'Choose a resource, permissions and call limits.'
                 : 'An administrator can create an event for this workspace.'}
             </p>
@@ -1130,7 +1133,7 @@ export function OrganizationWorkspace({
                       <Link className="btn black" href={`/platform/connect?event=${e.id}`}>
                         Open connection invitation
                       </Link>
-                      {canManage && (
+                      {canEditEvents && (
                         <details className="scope-controls">
                           <summary>More actions</summary>
                           <Button
@@ -1210,12 +1213,12 @@ export function OrganizationWorkspace({
                     <span>Closed or expired</span>
                   )}
                 </div>
-                {canManage && <IntegrationKit event={e} api={apiOrigin} />}
+                {canEditEvents && <IntegrationKit event={e} api={apiOrigin} />}
               </article>
             ))}
           </div>
         )}
-        {canManage && (
+        {canEditEvents && (
           <Dialog
             key={workspace.organization_id}
             title="Create event"
@@ -1235,8 +1238,10 @@ export function OrganizationWorkspace({
           </Dialog>
         )}
       </section>
-      {canManage && <Connections items={connections} audience="organization" refresh={load} />}
-      {canManage && <Activity items={activity} />}
+      {canReadActivity && (
+        <Connections items={connections} audience="organization" refresh={load} canRevoke={canRevoke} />
+      )}
+      {canReadActivity && <Activity items={activity} />}
     </>
   );
 }
@@ -1445,10 +1450,12 @@ function CreateEvent({ done, workspaceId }: { done: () => Promise<void>; workspa
   );
 }
 function Connections({
+  canRevoke = true,
   items,
   audience,
   refresh,
 }: {
+  canRevoke?: boolean;
   items: PlatformConnection[];
   audience: 'owner' | 'organization';
   refresh: () => Promise<void>;
@@ -1460,7 +1467,7 @@ function Connections({
         <p>No connections yet.</p>
       ) : (
         items.map((c) => (
-          <ConnectionCard key={c.id} connection={c} audience={audience} refresh={refresh} />
+          <ConnectionCard key={c.id} connection={c} audience={audience} refresh={refresh} canRevoke={canRevoke} />
         ))
       )}
     </section>

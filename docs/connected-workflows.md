@@ -49,7 +49,19 @@ Removal leaves personal agents, other workspaces and existing receipts intact. W
 
 The personal session authenticates GET and POST `/v1/platform/organizations/:id/team`. GET returns the roster and pending invitations to managers. POST accepts `invite` with account and role, `cancel` with invitation ID, `preview` or `accept` with token, `change` with account and role, or `remove` with account. Account and invitation identifiers are UUIDs. Links carry the token in a URL fragment. Only its digest is stored. The workspace session and integration key cannot manage the team.
 
-### Transfer ownership or change workspace settings
+### Custom member roles
+
+Set `ONLEASH_CUSTOM_ROLES=true` on the API after applying migration 0045 and matching grants to preview this feature. With the flag off, existing definitions have no effect. Only the owner can create, edit, delete and assign roles in **Manage team**. Each workspace supports up to 20 named roles. Give roles descriptive names without personal or customer information.
+
+1. Choose **Create a custom role**. A new role adds no permissions by default. Members retain their usual event viewing access.
+2. Choose event management, activity access or both. Activity includes workspace connections, jobs and action history. Only roles with activity access may additionally revoke connections. Revocation is permanent.
+3. Select the role beside an existing member and choose **Apply role**. Review the account and permissions. The next authorized request uses the current assignment. Refresh open dashboards to update controls.
+4. To remove access, choose **No custom role** and apply. Editing affects all assigned members. Deletion clears assignments. Promotion clears a member's custom assignment. The built-in owner, admin and integration roles cannot receive custom grants.
+5. Use **Team history** to inspect the actor, target and permission changes. Definition changes target a role ID. Assignments target an account ID. Team history follows the existing retention window.
+
+Custom permissions cannot grant personal agent approvals, qualification management, notification settings, team administration, key rotation, ownership or installation management.
+
+## Transfer ownership or change workspace settings
 
 Use **Workspaces → Your organizations**. Sign out and back in if the last sign-in was five minutes ago or longer. Only personal sessions can change ownership, workspace settings and integration keys.
 

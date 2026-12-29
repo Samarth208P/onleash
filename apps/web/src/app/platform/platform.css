@@ -703,3 +703,23 @@
   max-width: 46rem;
   margin: 8px 0;
 }
+
+.role-editor {
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.role-editor .platform-form {
+  margin-top: 16px;
+}
+.role-editor .platform-form label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.role-editor .platform-form input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  flex-shrink: 0;
+}
