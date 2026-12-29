@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { integration } from '@leash/sdk';
+import { integration, matchesCommentReceipt } from '@leash/sdk';
 
 const connection_id = '323b111e-262a-4f5c-9a2f-3097d9e3368d';
 const access_token = 'x'.repeat(43);
@@ -29,6 +29,13 @@ globalThis.fetch = async (url, options) => {
   });
 };
 const input = { action: 'github:repo', repo: 'example/project' };
-assert.equal((await client.propose(input, 'packed-test')).state, 'approved');
+const approved = await client.propose(input, 'packed-test');
+assert.equal(approved.state, 'approved');
+const expected = {
+  ...approved,
+  proposal: { action: 'github:comment', repo: 'example/project', issue: 1, body: 'Fixture' },
+  appId: 123,
+};
+assert.equal(matchesCommentReceipt(expected, approved, null), false);
 await assert.rejects(client.propose({ ...input, repo: '../project' }, 'packed-test'));
 assert.equal(calls, 1);

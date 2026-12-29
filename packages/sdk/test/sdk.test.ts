@@ -1,6 +1,49 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { afterEach, vi, it, expect } from 'vitest';
-import { integration } from '../src/index.js';
+import { integration, matchesCommentReceipt } from '../src/index.js';
+
+it('binds comment evidence to the reviewed action and an independent provider read', () => {
+  const expected = {
+    id: randomUUID(),
+    connection_id: randomUUID(),
+    digest: 'a'.repeat(64),
+    appId: 12,
+    proposal: {
+      action: 'github:comment',
+      repo: 'example/docs',
+      issue: 7,
+      body: 'Reviewed text',
+    } as const,
+  };
+  const receipt = { id: 34, url: 'https://github.com/example/docs/issues/7#issuecomment-34' };
+  const status = { ...expected, state: 'verified', expires_at: '2026-01-01T00:00:00Z', receipt };
+  const comment = {
+    id: 34,
+    issue_url: 'https://api.github.com/repos/example/docs/issues/7',
+    performed_via_github_app: { id: 12 },
+    body: 'Reviewed text\n\n<!-- onleash:' + expected.id + ' -->',
+  };
+  expect(matchesCommentReceipt(expected, status, comment)).toBe(true);
+  for (const patch of [
+    { id: randomUUID() },
+    { connection_id: randomUUID() },
+    { digest: 'b'.repeat(64) },
+    { state: 'unknown' },
+    { receipt: null },
+    { receipt: { ...receipt, id: 35 } },
+    { receipt: { ...receipt, url: receipt.url.replace('/7#', '/8#') } },
+  ])
+    expect(matchesCommentReceipt(expected, { ...status, ...patch }, comment)).toBe(false);
+  for (const patch of [
+    { id: 35 },
+    { issue_url: comment.issue_url + '0' },
+    { performed_via_github_app: { id: 13 } },
+    { body: comment.body + ' ' },
+    { body: expected.proposal.body },
+    { body: comment.body.replace(expected.id, randomUUID()) },
+  ])
+    expect(matchesCommentReceipt(expected, status, { ...comment, ...patch })).toBe(false);
+});
 afterEach(() => {
   vi.unstubAllGlobals();
 });

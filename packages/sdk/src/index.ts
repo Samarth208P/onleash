@@ -62,6 +62,51 @@ const outcome = z
   })
   .refine((value) => (value.state === 'verified') === (value.receipt !== null));
 export type Outcome = z.infer<typeof outcome>;
+
+const commentReadback = z.object({
+  id: z.number().int().positive(),
+  body: z.string(),
+  issue_url: z.string(),
+  performed_via_github_app: z.object({ id: z.number().int().positive() }),
+});
+
+/** Compare historical evidence from independent trusted sources. Never grants access. */
+export function matchesCommentReceipt(
+  expected: Pick<Outcome, 'id' | 'connection_id' | 'digest'> & {
+    proposal: Extract<Proposal, { action: 'github:comment' }>;
+    appId: number;
+  },
+  status: unknown,
+  readback: unknown,
+): boolean {
+  const input = proposal.safeParse(expected.proposal);
+  const result = outcome.safeParse(status);
+  const provider = commentReadback.safeParse(readback);
+  if (
+    !input.success ||
+    input.data.action !== 'github:comment' ||
+    !result.success ||
+    !provider.success
+  )
+    return false;
+  const { id, connection_id, digest, receipt, state } = result.data;
+  const { repo, issue, body } = input.data;
+  const comment = provider.data;
+  const target = repo + '/issues/' + issue;
+  return (
+    state === 'verified' &&
+    receipt !== null &&
+    id === expected.id &&
+    connection_id === expected.connection_id &&
+    digest === expected.digest &&
+    receipt.id === comment.id &&
+    receipt.url === 'https://github.com/' + target + '#issuecomment-' + comment.id &&
+    comment.issue_url.toLowerCase() === 'https://api.github.com/repos/' + target.toLowerCase() &&
+    comment.performed_via_github_app.id === expected.appId &&
+    comment.body === body + '\n\n<!-- onleash:' + id + ' -->'
+  );
+}
+
 export class OnleashError extends Error {
   constructor(readonly status: number) {
     super('Onleash request failed (' + status + ')');

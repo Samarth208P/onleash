@@ -24,6 +24,7 @@ import {
   type Database,
 } from '../src/database.js';
 import { runAction } from '../src/services/actions/index.js';
+import { matchesCommentReceipt } from '../../../packages/sdk/src/index.js';
 import { runPlatformJobOnce } from '../src/platform-worker.js';
 import type { PlatformRuntime } from '../src/services/platform-runtime.js';
 import type { CheckOutcome } from '@leash/shared';
@@ -2086,6 +2087,88 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     await runPlatformJobOnce(sql, runtime);
     expect(runtime.execute).not.toHaveBeenCalled();
     expect((await get('/jobs/' + job.id, org.api_key)).json().state).toBe('cancelled');
+  });
+
+  it('keeps verified comment evidence while refusing fresh work after owner revocation', async () => {
+    const grant = await connected(5, ['github:comment']);
+    const proposal = {
+      action: 'github:comment',
+      repo: 'Samarth208P/Leash',
+      issue: 7,
+      body: 'Reviewed fixture',
+    } as const;
+    const submit = () =>
+      post(
+        '/actions',
+        org.api_key,
+        {
+          ...proposal,
+          connection_id: grant.id,
+          access_token: grant.token,
+        },
+        randomUUID(),
+      );
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'Samarth208P/Leash',1,true,true)`;
+    const root = 'https://api.github.com/repos/' + proposal.repo;
+    let writes = 0;
+    const comment = {
+      id: 34,
+      issue_url: root + '/issues/7',
+      performed_via_github_app: { id: 123 },
+      body: '',
+    };
+    const provider = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/access_tokens')) return Response.json({ token: 'fixture' });
+      if (url === root)
+        return Response.json({
+          id: 1,
+          archived: false,
+          disabled: false,
+          has_issues: true,
+          full_name: proposal.repo,
+          description: null,
+        });
+      if (url === comment.issue_url) return Response.json({ id: 2, number: 7, title: 'Fixture' });
+      if (url === comment.issue_url + '/comments' && init.method === 'POST') {
+        writes++;
+        comment.body = JSON.parse(String(init.body)).body;
+        return Response.json(comment);
+      }
+      if (url === root + '/issues/comments/34' && writes) return Response.json(comment);
+      throw Error('Unexpected provider request');
+    });
+    vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+      .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+      .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
+    vi.stubGlobal('fetch', provider);
+    try {
+      const response = await submit();
+      expect(response.statusCode, response.body).toBe(202);
+      const { id, digest } = response.json();
+      const expected = { id, digest, connection_id: grant.id, proposal, appId: 123 };
+      expect(
+        (await post('/owner/actions/' + id + '/approve', ownerToken, { digest })).statusCode,
+      ).toBe(200);
+      await runAction(sql);
+      const status = async () => (await get('/actions/' + id, org.api_key)).json();
+      const evidence = await status();
+      expect(matchesCommentReceipt(expected, evidence, comment)).toBe(true);
+      expect(writes).toBe(1);
+      expect(
+        (await post('/owner/connections/' + grant.id + '/revoke', ownerToken)).statusCode,
+      ).toBe(200);
+      provider.mockClear();
+      expect((await submit()).statusCode).toBe(403);
+      await runAction(sql);
+      expect(provider).not.toHaveBeenCalled();
+      expect(matchesCommentReceipt(expected, await status(), comment)).toBe(true);
+      expect(await sql`SELECT id FROM platform_actions WHERE connection_id=${grant.id}`).toEqual([
+        { id },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each(['queued', 'preflight', 'read', 'rebind', 'stop', 'pause', 'policy', 'revoked'])(
