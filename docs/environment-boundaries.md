@@ -83,6 +83,22 @@ The final transaction locked and checked every application table except the ledg
 
 The staging projects keep their service credentials hidden. The role fixture verifies database privileges. Actual service login identities, provider backup expiry and production separation remain open. No staging service was deployed or external operation dispatched.
 
+### Local write blocking during migration 0042
+
+On 29 December 2026, [the load trial](../apps/api/test/migration-load.mjs) at `c537db2` upgraded three separate PostgreSQL 17 schemas from 0041 to 0042 on Windows. Each held 50,000 synthetic completed requests for one organization. A second connection attempted one insert after the migration acquired an exclusive table lock. The trial checked the full migration ledger, all backfilled key digests against the preserved fixture keys and the new insert's digest and cleared raw key.
+
+| Run | Migration (ms) | Insert round trip (ms) | Observed writer wait (ms) | Index activity window (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 2,271 | 2,125 | 1,956 | 343 |
+| 2 | 2,092 | 2,057 | 1,897 | 338 |
+| 3 | 2,477 | 2,444 | 2,389 | 341 |
+
+The insert waited for most of the upgrade. The observer samples PostgreSQL lock and index progress views with a five-millisecond pause between queries. Writer wait spans the first and last observations of an ungranted write lock. The index window spans the first and last samples of index creation on the table and can include gaps between builds. Neither interval gives exact per-statement timing.
+
+To repeat, build packages and the API with `pnpm build:packages` and `pnpm --filter @leash/api build`. Set `TEST_DATABASE_URL` to disposable PostgreSQL 17 on `127.0.0.1` without a tunnel or URL parameters. Run `pnpm test:migration-load`. It needs schema creation privileges, removes its private schema on exit and rejects insufficient samples. Discard the instance if interrupted.
+
+For OPS-004, measure representative data and concurrent writes on an isolated staging copy at the starting revision. Capture individual index durations, writer latency, hashes and restricted service permissions. Never rewind the deployed ledger. The local timings cannot determine a hosted maintenance window.
+
 ## Staging project bindings
 
 On 28 December 2026 a read-only review found five staging projects. The connected Neon account returned no matching staging project. Vercel listed one available Neon resource linked only to the staging migration project. Its 23 integration settings appeared only in Development. The other four projects listed settings only in their own Production scope, with no Preview variables. These labels refer to scopes within staging.

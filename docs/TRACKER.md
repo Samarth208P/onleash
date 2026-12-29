@@ -341,6 +341,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 29 December 2026 · 7024ae1 · [Staging review](environment-boundaries.md#staging-project-bindings) verified five projects and the migration-only integration. Hidden credential values and current data remain unverified.
 - [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
 - [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.
+  - Codex · 29 December 2026 · c537db2 · Three [local upgrades](environment-boundaries.md#local-write-blocking-during-migration-0042) verified 50,000 backfilled requests per run and measured up to 2.389 seconds of observed writer wait. Hosted timings and deployed permissions remain open.
   - Codex · 22 December 2026 · e4ead11 · [Empty staging database](environment-boundaries.md#staging-database-rehearsal) passed migration replay and ledger checks. Populated write blocking, grants and deployment verification remain pending.
 - [ ] OPS-005 · P0 · Blocked · OPS-003, GH-003 — Validate hosted integrations → Needs registered provider apps. Exercise OAuth, passkey origin and installation callback.
 - [x] OPS-006 · P0 · Done · SEC-001 — Structure operational logs → Emit correlation ID, operation, latency and safe outcome without raw provider content.
