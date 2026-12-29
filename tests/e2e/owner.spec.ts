@@ -289,11 +289,14 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     },
   });
   let failFirstRead = true;
+  let hideConnections = false;
   let finishRead!: () => void;
   const slowRead = new Promise<void>((resolve) => {
     finishRead = resolve;
   });
   app.addHook('onRequest', async (request, reply) => {
+    if (hideConnections && request.url.startsWith('/v1/platform/owner/connections'))
+      return reply.code(503).send({ error: { code: 'unavailable' } });
     if (
       failFirstRead &&
       request.method === 'GET' &&
@@ -332,6 +335,7 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     }
     async function approve(name: string) {
       await expect(page.getByText('Step 2 of 2 · Review permissions')).toBeVisible();
+      await expect(page.getByLabel('Agent', { exact: true })).toHaveCSS('appearance', 'none');
       await expect(
         page.getByRole('combobox', { name: 'Agent', exact: true }).locator('option:checked'),
       ).toContainText(name);
@@ -426,10 +430,30 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await activate(button('Refresh'), touch);
     await expect(button('Refresh')).toBeEnabled();
     await expect(page.locator('[data-kept]')).toBeVisible();
-    // A revoked agent is told so before the owner approves anything.
-    await sql`UPDATE platform_connections SET revoked_at=now()`;
-    await page.goto(invitation);
+    // Without the connection list, the API's own refusal still explains the revocation.
+    hideConnections = true;
+    const [revoked, other] = await sql`SELECT agent_id FROM platform_connections ORDER BY agent_id`;
+    await sql`UPDATE platform_connections SET revoked_at=now() WHERE agent_id=${revoked!.agent_id}`;
+    await page.goto(invitation + '#agent=' + revoked!.agent_id);
+    const choice = page.getByLabel('Agent', { exact: true });
+    await expect(choice).toHaveValue(revoked!.agent_id);
+    const consent = page.getByRole('checkbox', { name: 'I approve exactly this access' });
+    await consent.check();
+    await activate(button('Approve and connect'), touch);
+    await expect(page.getByText(/Access was revoked.*new event/)).toBeVisible();
+    await expect(button('Retry connection')).toHaveCount(0);
+    await expect(consent).not.toBeChecked();
+    await expect(consent).toBeDisabled();
+    await choice.selectOption(other!.agent_id);
+    await expect(consent).toBeEnabled();
+    await expect(consent).not.toBeChecked();
+    await choice.selectOption(revoked!.agent_id);
+    await expect(consent).toBeDisabled();
+    // With it, the owner is told before reviewing anything.
+    hideConnections = false;
+    await page.reload();
     await expect(page.getByText(/had its access to this event revoked/)).toBeVisible();
+    await expect(consent).toBeHidden();
     await expect(button('Approve and connect')).toBeHidden();
     const expiredAt = new Date(Date.now() - 60000).toISOString();
     await sql`UPDATE platform_events SET expires_at=${expiredAt},

@@ -422,10 +422,15 @@ export function registerPlatform(
       const [existing] = await tx<
         ConnectionRow[]
       >`SELECT * FROM platform_connections WHERE event_id=${e.id} AND agent_id=${a.id} FOR UPDATE`;
+      if (existing?.revoked_at)
+        throw new ApiError(
+          409,
+          'connection_revoked',
+          'Access was revoked for this agent. Ask the organizer for a new event to reconnect it.',
+        );
       if (
         existing &&
         (!session ||
-          existing.revoked_at ||
           existing.expires_at <= new Date() ||
           existing.role !== role.name ||
           input.max_calls > existing.max_calls)

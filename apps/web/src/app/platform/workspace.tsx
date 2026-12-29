@@ -1552,6 +1552,7 @@ function Connect({ eventId, sessionId, signedIn }: InvitationProps) {
                 >
                   {() => (
                     <Consent
+                      key={event.id}
                       event={event}
                       initialRole={role}
                       sessionId={sessionId}
@@ -1595,6 +1596,7 @@ function Consent({
     [loadingAgents, setLoadingAgents] = useState(true),
     [complete, setComplete] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [revocations, setRevocations] = useState<Record<string, string>>({});
   const scopeId = useId();
   const confirmationId = useId();
   const confirmation = useRef<HTMLAnchorElement>(null);
@@ -1609,12 +1611,18 @@ function Consent({
   const changed = role !== initialRole || limit !== cap;
   // The API refuses these. Say so before the owner reviews and approves.
   const refusal = !selected || !existing ? '' : refusalFor(existing, sessionId, role);
-  const blocked = !selected
-    ? 'Select an agent'
-    : !policy?.permissions.length
-      ? 'Choose a role with permissions'
-      : refusal ||
-        (!Number.isInteger(limit) || limit < 1 || limit > cap ? 'Enter a valid call limit' : '');
+  // Reported by the API when access was revoked after this page loaded.
+  const revoked = revocations[agent];
+  const blocked =
+    refusal ||
+    revoked ||
+    (!selected
+      ? 'Select an agent'
+      : !policy?.permissions.length
+        ? 'Choose a role with permissions'
+        : !Number.isInteger(limit) || limit < 1 || limit > cap
+          ? 'Enter a valid call limit'
+          : '');
 
   const [create, setCreate] = useState<'managed' | 'external' | null>(null);
   function limitFor(id: string, known: PlatformConnection[]) {
@@ -1623,6 +1631,7 @@ function Consent({
   }
   function chooseAgent(id: string) {
     setAgreed(false);
+    setError('');
     setAgent(id);
     limitFor(id, connections);
     // Keep only the selection in the fragment. Reloads must fetch current grants and consent.
@@ -1763,16 +1772,20 @@ function Consent({
             setBusy(true);
             setError('');
             try {
-              const r = value<{ connection_id: string; redirect_to?: string }>(
-                await platformWrite('/connections', 'owner', {
-                  event_id: event.id,
-                  agent_id: agent,
-                  role,
-                  max_calls: limit,
-                  consent: true,
-                  ...(sessionId ? { session_id: sessionId } : {}),
-                }),
-              );
+              const reply = await platformWrite('/connections', 'owner', {
+                event_id: event.id,
+                agent_id: agent,
+                role,
+                max_calls: limit,
+                consent: true,
+                ...(sessionId ? { session_id: sessionId } : {}),
+              });
+              if (!reply.ok && reply.connectionRevoked) {
+                setAgreed(false);
+                setRevocations((prior) => ({ ...prior, [agent]: reply.error }));
+                return;
+              }
+              const r = value<{ connection_id: string; redirect_to?: string }>(reply);
               if (r.redirect_to) {
                 const target = new URL(r.redirect_to),
                   registered = new URL(callback);
@@ -1920,6 +1933,8 @@ function Consent({
           >
             {busy ? (
               <State tone="busy">Connecting…</State>
+            ) : revoked ? (
+              'Access revoked'
             ) : error ? (
               'Retry connection'
             ) : (

@@ -792,6 +792,28 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     expect((await get('/owner/activity', strangerToken)).json().items).toEqual([]);
     expect((await get('/organization/activity', other.api_key)).json().items).toEqual([]);
   });
+  it('distinguishes a revoked connection from a duplicate active invitation', async () => {
+    const c = await connected();
+    const input = {
+      agent_id: c.a.id,
+      event_id: c.e.id,
+      role: 'Researcher',
+      max_calls: 2,
+      consent: true,
+    };
+    const connect = () => post('/connections', ownerToken, input);
+    expect((await connect()).json().error.code).toBe('conflict');
+    expect((await post('/owner/connections/' + c.id + '/revoke', ownerToken, {})).statusCode).toBe(
+      200,
+    );
+    const refused = await connect();
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error).toMatchObject({
+      code: 'connection_revoked',
+      message: expect.stringContaining('new event'),
+    });
+    expect((await authorize(c, 'still-revoked')).json().reason).toBe('inactive');
+  });
   it('reconnects an active grant without resetting usage or increasing consent', async () => {
     const c = await connected();
     await authorize(c, 'before-reconnect');
