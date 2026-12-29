@@ -20,7 +20,13 @@ export function SmoothScroll() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     function start() {
       if (reduce.matches || lenis) return;
-      lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.9, anchors: true });
+      lenis = new Lenis({
+        lerp: 0.1,
+        wheelMultiplier: 0.9,
+        anchors: true,
+        // Dialogs and boxes that scroll themselves keep the wheel instead of moving the page behind.
+        prevent: (node) => node.matches('dialog, [role="dialog"], textarea, pre, select'),
+      });
       lenis.on('scroll', ScrollTrigger.update);
       gsap.ticker.add(tick);
       gsap.ticker.lagSmoothing(0);
@@ -44,9 +50,11 @@ export function SmoothScroll() {
       stop();
     };
   }, []);
-  // A new page starts at the top, and scroll-linked animation measures the new layout.
+  // A new page starts at the top, unless its link names a section. Scroll-linked animation then
+  // measures the new layout.
   useEffect(() => {
-    lenis?.scrollTo(0, { immediate: true, force: true });
+    if (!document.getElementById(window.location.hash.slice(1)))
+      lenis?.scrollTo(0, { immediate: true, force: true });
     const id = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => cancelAnimationFrame(id);
   }, [path]);

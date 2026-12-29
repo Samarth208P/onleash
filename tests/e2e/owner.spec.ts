@@ -289,11 +289,14 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     },
   });
   let failFirstRead = true;
+  let hideConnections = false;
   let finishRead!: () => void;
   const slowRead = new Promise<void>((resolve) => {
     finishRead = resolve;
   });
   app.addHook('onRequest', async (request, reply) => {
+    if (hideConnections && request.url.startsWith('/v1/platform/owner/connections'))
+      return reply.code(503).send({ error: { code: 'unavailable' } });
     if (
       failFirstRead &&
       request.method === 'GET' &&
@@ -419,6 +422,16 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await approve('External Scout');
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
     expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
+    // Refreshing keeps the agents on screen while newer ones load.
+    await page.goto('/platform#agents');
+    const scout = page.getByRole('heading', { name: 'Managed Scout', exact: true });
+    await expect(scout).toBeVisible();
+    await scout.evaluate((node) => node.setAttribute('data-kept', ''));
+    await activate(button('Refresh'), touch);
+    await expect(button('Refresh')).toBeEnabled();
+    await expect(page.locator('[data-kept]')).toBeVisible();
+    // Without the connection list, the API's own refusal still explains the revocation.
+    hideConnections = true;
     const [revoked, other] = await sql`SELECT agent_id FROM platform_connections ORDER BY agent_id`;
     await sql`UPDATE platform_connections SET revoked_at=now() WHERE agent_id=${revoked!.agent_id}`;
     await page.goto(invitation + '#agent=' + revoked!.agent_id);
@@ -436,6 +449,12 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await expect(consent).not.toBeChecked();
     await choice.selectOption(revoked!.agent_id);
     await expect(consent).toBeDisabled();
+    // With it, the owner is told before reviewing anything.
+    hideConnections = false;
+    await page.reload();
+    await expect(page.getByText(/had its access to this event revoked/)).toBeVisible();
+    await expect(consent).toBeHidden();
+    await expect(button('Approve and connect')).toBeHidden();
     const expiredAt = new Date(Date.now() - 60000).toISOString();
     await sql`UPDATE platform_events SET expires_at=${expiredAt},
       input=jsonb_set(input,'{expires_at}',to_jsonb(${expiredAt}::text)) WHERE id=${eventId}`;

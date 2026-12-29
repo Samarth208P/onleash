@@ -217,6 +217,9 @@
   color: light-dark(#872638, #ffd4dc);
   background: light-dark(#fff0f1, #432c3a);
 }
+.wallet-status code {
+  white-space: nowrap;
+}
 .desk summary {
   cursor: pointer;
   font-size: 14px;
@@ -576,6 +579,10 @@
   .desk-login p {
     font-size: 14px;
     margin-bottom: 16px;
+  }
+  /* Keep the dot beside its text when the line is too long for a phone. */
+  .wallet-status .wallet-dot + span {
+    flex: 1 1 200px;
   }
   .desk-wallet {
     margin: 10px 0 16px;

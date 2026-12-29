@@ -239,3 +239,38 @@
     font-size: 12px;
   }
 }
+.invitation .invite-other {
+  margin: 4px 0 10px;
+  padding: 0;
+  border: 0;
+}
+.invitation .invite-other > summary {
+  min-height: 44px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+.invite-other > summary::after {
+  width: 24px;
+  height: 24px;
+  background-size: 11px;
+}
+.invitation .invite-other .platform-actions {
+  margin: 4px 0 8px;
+}
+.invitation .invite-refusal {
+  padding: 14px 16px;
+  font-size: 14px;
+}
+.invitation .invite-refusal a {
+  display: inline-block;
+  margin-top: 8px;
+}
+.invite-form > [hidden] {
+  display: none;
+}
+.invitation .invite-done h2 {
+  margin: 8px 0;
+}
+.invitation .invite-done .btn {
+  margin-top: 16px;
+}

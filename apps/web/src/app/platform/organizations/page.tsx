@@ -1,10 +1,12 @@
 import { Rise } from '../../rise';
 import Link from 'next/link';
+import { organizationCredential } from '../../../lib/organization-session';
+import { hasOwnerCookie } from '../../../lib/owner-session';
 import { OrganizationWorkspace } from '../workspace';
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Set up your organization' };
-export default function Organizations() {
+export default async function Organizations() {
   const receiver = process.env.NEXT_PUBLIC_RECEIVER_URL || 'https://onleash-portal.vercel.app';
   return (
     <main className="platform organization-setup">
@@ -60,7 +62,11 @@ export default function Organizations() {
         </li>
       </ol>
       <div id="organization-access">
-        <OrganizationWorkspace apiOrigin={process.env.LEASH_API_URL || 'http://127.0.0.1:3002'} />
+        <OrganizationWorkspace
+          signedIn={!!(await organizationCredential())}
+          ownerSignedIn={await hasOwnerCookie()}
+          apiOrigin={process.env.LEASH_API_URL || 'http://127.0.0.1:3002'}
+        />
       </div>
       <section className="platform-section">
         <h2>Choose your first connection</h2>

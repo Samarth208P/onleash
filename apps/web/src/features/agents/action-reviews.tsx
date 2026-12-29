@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { platformRead, platformWrite } from '../../app/platform/actions';
 import { State } from './status';
+import { Waiting } from './waiting';
 
 const path = '/owner/action-reviews';
 const outcomes = {
@@ -185,7 +186,10 @@ export function ReviewCase({
   );
 }
 
-export function ActionReviews({ onResolution }: { onResolution?: () => void } = {}) {
+export function ActionReviews({
+  version = 0,
+  onResolution,
+}: { version?: number; onResolution?: () => void } = {}) {
   const [closed, setClosed] = useState(false);
   const [cursor, setCursor] = useState('');
   const [revision, setRevision] = useState(0);
@@ -216,7 +220,7 @@ export function ActionReviews({ onResolution }: { onResolution?: () => void } = 
     return () => {
       active = false;
     };
-  }, [closed, cursor, revision]);
+  }, [closed, cursor, revision, version]);
   return (
     <section className="platform-section">
       <h2>Execution reviews</h2>
@@ -238,7 +242,7 @@ export function ActionReviews({ onResolution }: { onResolution?: () => void } = 
       {error ? (
         <p role="alert">{error}</p>
       ) : !page ? (
-        <p>Loading reviews…</p>
+        <Waiting label="Loading reviews…" />
       ) : !page.items.length ? (
         <p>{closed ? 'No closed cases.' : 'No open cases.'}</p>
       ) : (

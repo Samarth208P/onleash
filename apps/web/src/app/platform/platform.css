@@ -611,3 +611,43 @@
 .platform-form fieldset > button {
   justify-self: start;
 }
+/* The label can change to its busy form without moving the buttons beside it. */
+.platform .btn.steady {
+  min-width: 122px;
+}
+.platform-dialog {
+  overscroll-behavior: contain;
+}
+/* Mixed text, buttons and forms stacked in one panel. */
+.platform .flow > * + * {
+  margin-top: 16px;
+}
+.platform .flow > h3 {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule, #bbb);
+  font-weight: 700;
+}
+.platform .flow > h3 + * {
+  margin-top: 8px;
+}
+.platform .flow > .btn + .btn {
+  margin-left: 8px;
+}
+.platform .flow > :is(small, span) {
+  display: block;
+  margin-top: 6px;
+}
+.account-method {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule, #bbb);
+  border-radius: 16px;
+}
+.account-method code {
+  overflow-wrap: anywhere;
+}
