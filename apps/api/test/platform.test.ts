@@ -9,6 +9,7 @@ import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from '
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { buildApp } from '../src/app.js';
+import { edgeHeader, vercelIngress } from '@leash/shared/ingress';
 import {
   connectDatabase,
   createOrganization,
@@ -272,7 +273,13 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     await sql`TRUNCATE organizations,platform_agents,platform_challenges,platform_sessions,rate_buckets CASCADE`;
     org = await createOrganization(sql, 'Hackathon organizer');
     other = await createOrganization(sql, 'Other organizer');
-    app = buildApp({
+    app = testApp();
+    ownerToken = await login();
+    strangerToken = await login(privateKeyToAccount(generatePrivateKey()));
+  });
+  function testApp(ingress?: ReturnType<typeof vercelIngress>) {
+    return buildApp({
+      ingress,
       sql,
       signingKey: generateKeyPairSync('ed25519')
         .privateKey.export({ format: 'pem', type: 'pkcs8' })
@@ -281,8 +288,76 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
       publicUrl: 'https://leash.example',
       organizationRateLimit: 1000,
     });
-    ownerToken = await login();
-    strangerToken = await login(privateKeyToAccount(generatePrivateKey()));
+  }
+
+  it('isolates two workspaces behind one web server across source and account limits', async () => {
+    const ingress = vercelIngress({
+      VERCEL: '1',
+      LEASH_WEB_INGRESS_SECRET: randomBytes(32).toString('hex'),
+    })!;
+    await app.close();
+    app = testApp(ingress);
+    const first = '192.0.2.10';
+    const second = '192.0.2.11';
+    const peer = '192.0.2.12';
+    function request(ip: string, route: string, body?: object, token?: string) {
+      const method = body ? 'POST' : 'GET';
+      const url = base + route;
+      return app.inject({
+        method,
+        url,
+        remoteAddress: peer,
+        headers: {
+          [edgeHeader]: peer,
+          ...ingress.forward(ip, method, url),
+          ...(token ? headers(token) : {}),
+        },
+        ...(body ? { payload: body } : {}),
+      });
+    }
+    async function signIn(ip: string, wallet: typeof operator) {
+      const challenge = await request(ip, '/auth/challenge', { address: wallet.address });
+      expect(challenge.statusCode).toBe(200);
+      const { challenge_id, message } = challenge.json();
+      return request(ip, '/auth/verify', {
+        challenge_id,
+        signature: await wallet.signMessage({ message }),
+      });
+    }
+    const neighbor = privateKeyToAccount(generatePrivateKey());
+    const firstSession = await signIn(first, operator);
+    const secondSession = await signIn(second, neighbor);
+    for (const [ip, session, name] of [
+      [first, firstSession, 'North'],
+      [second, secondSession, 'South'],
+    ] as const) {
+      expect(session.statusCode).toBe(200);
+      expect((await request(ip, '/organizations', { name }, session.json().token)).statusCode).toBe(
+        201,
+      );
+    }
+    const firstId = ingress.resolve(first, undefined, 'POST', base + '/auth/challenge')!;
+    const sourceBucket = 'auth:start:' + createHash('sha256').update(firstId).digest('hex');
+    const accountBucket =
+      'auth:account:' + (await get('/organizations', ownerToken)).json().account_id;
+    // Repeat once if the database clock rolls into the next minute.
+    for (const [bucket, limit, attempt] of [
+      [sourceBucket, 60, () => request(first, '/auth/challenge', { address: operator.address })],
+      [accountBucket, 10, () => signIn(second, operator)],
+    ] as const) {
+      let status = 0;
+      for (let retry = 0; retry < 2 && status !== 429; retry++) {
+        const changed =
+          await sql`UPDATE rate_buckets SET count=${limit},window_start=date_trunc('minute',now()) WHERE subject=${bucket}`;
+        expect(changed.count).toBe(1);
+        status = (await attempt()).statusCode;
+      }
+      expect(status).toBe(429);
+      const login = await signIn(second, neighbor);
+      expect(login.statusCode).toBe(200);
+      const list = await request(second, '/organizations', undefined, login.json().token);
+      expect(list.json().items).toEqual([expect.objectContaining({ name: 'South' })]);
+    }
   });
   it('shares source limits across sign-in methods while keeping other sources independent', async () => {
     const address = operator.address;
@@ -296,6 +371,31 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
       payload: { address },
     });
     expect(otherSource.statusCode).toBe(200);
+  });
+
+  it('applies the API-wide ceiling to the same source through direct and relayed requests', async () => {
+    const ingress = vercelIngress({
+      VERCEL: '1',
+      LEASH_WEB_INGRESS_SECRET: randomBytes(32).toString('hex'),
+    })!;
+    await app.close();
+    app = testApp(ingress);
+    const url = base + '/capabilities';
+    const source = '192.0.2.1';
+    const relay = (ip: string) =>
+      app.inject({
+        method: 'GET',
+        url,
+        headers: { [edgeHeader]: '192.0.2.3', ...ingress.forward(ip, 'GET', url) },
+      });
+    for (let i = 0; i < 120; i++) expect((await relay(source)).statusCode).toBe(200);
+    const direct = await app.inject({
+      method: 'GET',
+      url,
+      headers: { [edgeHeader]: source, 'x-forwarded-for': '192.0.2.2' },
+    });
+    expect(direct.statusCode).toBe(429);
+    expect((await relay('192.0.2.2')).statusCode).toBe(200);
   });
 
   it('charges failed verification separately and rejects excess attempts before consuming a challenge', async () => {

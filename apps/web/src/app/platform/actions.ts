@@ -1,5 +1,6 @@
 'use server';
 import { cookies, headers } from 'next/headers';
+import { apiFetch } from '../../lib/api-fetch';
 import { z } from 'zod';
 import { isEvidencePath } from '../../features/agents/evidence-path';
 import {
@@ -27,24 +28,19 @@ async function call(
   idempotencyKey?: string,
 ): Promise<Reply> {
   try {
-    const response = await fetch(
-      (process.env.LEASH_API_URL || 'http://127.0.0.1:3002') + '/v1/platform' + path,
-      {
-        method,
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(path.endsWith('/github/verify') ? 25000 : 12000),
-        headers: {
-          ...(path === '/auth/verify'
-            ? { 'user-agent': (await headers()).get('user-agent') ?? '' }
-            : {}),
-          ...(token ? { authorization: `Bearer ${token}` } : {}),
-          ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    const response = await apiFetch('/v1/platform' + path, {
+      method,
+      signal: AbortSignal.timeout(path.endsWith('/github/verify') ? 25000 : 12000),
+      headers: {
+        ...(path === '/auth/verify'
+          ? { 'user-agent': (await headers()).get('user-agent') ?? '' }
+          : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
-    );
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
     const data: unknown = await response.json();
     if (!response.ok) {
       const error = z

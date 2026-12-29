@@ -1,3 +1,4 @@
+import { apiFetch } from './api-fetch';
 import { cookies } from 'next/headers';
 
 const sessionCookie = 'leash-organization-session';
@@ -37,17 +38,12 @@ export async function endOrganizationSession() {
   );
   await Promise.allSettled(
     [...tokens].map((token) =>
-      fetch(
-        (process.env.LEASH_API_URL || 'http://127.0.0.1:3002') + '/v1/platform/organization/logout',
-        {
-          method: 'POST',
-          cache: 'no-store',
-          redirect: 'error',
-          signal: AbortSignal.timeout(12000),
-          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-          body: '{}',
-        },
-      ),
+      apiFetch('/v1/platform/organization/logout', {
+        method: 'POST',
+        signal: AbortSignal.timeout(12000),
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: '{}',
+      }),
     ),
   );
   jar.set(sessionCookie, '', { ...options, maxAge: 0 });

@@ -59,7 +59,7 @@ export function registerPasskeys(
   for (const op of ['login', 'enroll'] as const) {
     const purpose = 'passkey_' + op;
     app.post(base + op + '/start', async (req) => {
-      await limitAuthSource(sql, req.ip, 'start');
+      await limitAuthSource(sql, req.rateSource, 'start');
       const a = op === 'enroll' ? await account(req.headers.authorization) : undefined;
       const id = randomUUID();
       const options = a
@@ -78,7 +78,7 @@ export function registerPasskeys(
       return { id, options };
     });
     app.post(base + op + '/finish', async (req) => {
-      await limitAuthSource(sql, req.ip, 'finish');
+      await limitAuthSource(sql, req.rateSource, 'finish');
       const { id, response } = z
         .object({ id: z.string().uuid(), response: z.object({ id: z.string() }).passthrough() })
         .parse(req.body);

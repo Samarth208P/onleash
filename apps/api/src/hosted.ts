@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { vercelIngress } from '@leash/shared/ingress';
 import { bounded } from './adapters.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
@@ -10,8 +11,10 @@ import { platformWorkflowOptions } from './services/platform-runtime.js';
 /** HTTP only. Durable polling belongs to the worker process, never a frozen function. */
 export async function createHostedApp() {
   const config = await loadConfig();
+  const ingress = vercelIngress();
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
   const app = buildApp({
+    ingress,
     sql,
     githubLogin:
       config.GITHUB_LOGIN_CLIENT_ID && config.GITHUB_LOGIN_CLIENT_SECRET

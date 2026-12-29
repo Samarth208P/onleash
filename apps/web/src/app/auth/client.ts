@@ -1,4 +1,5 @@
 import { cookies, headers } from 'next/headers';
+import { apiFetch } from '../../lib/api-fetch';
 import { z } from 'zod';
 
 export const flowCookie = 'leash-github-flow';
@@ -15,23 +16,20 @@ export async function saveSession(data: unknown) {
 }
 export async function api(path: string, body?: unknown, authenticated = true) {
   const token = authenticated ? (await cookies()).get(ownerCookie)?.value : undefined;
-  const response = await fetch(
-    (process.env.LEASH_API_URL || 'http://127.0.0.1:3002') + '/v1/platform/auth/' + path,
-    {
-      method: body ? 'POST' : 'GET',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(12000),
-      headers: {
-        ...(['verify', 'github/verify', 'passkeys/login/finish'].includes(path)
-          ? { 'user-agent': (await headers()).get('user-agent') ?? '' }
-          : {}),
-        ...(token ? { authorization: 'Bearer ' + token } : {}),
-        ...(body ? { 'content-type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+  const route = '/v1/platform/auth/' + path;
+  const method = body ? 'POST' : 'GET';
+  const response = await apiFetch(route, {
+    method,
+    signal: AbortSignal.timeout(12000),
+    headers: {
+      ...(['verify', 'github/verify', 'passkeys/login/finish'].includes(path)
+        ? { 'user-agent': (await headers()).get('user-agent') ?? '' }
+        : {}),
+      ...(token ? { authorization: 'Bearer ' + token } : {}),
+      ...(body ? { 'content-type': 'application/json' } : {}),
     },
-  );
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
   if (!response.ok) throw Error('Account request failed');
   return response.json() as Promise<unknown>;
 }

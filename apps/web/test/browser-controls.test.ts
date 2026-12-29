@@ -1,11 +1,51 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { edgeHeader, sourceHeader, vercelIngress } from '@leash/shared/ingress';
 const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
-vi.mock('next/headers', () => ({ cookies: async () => jar, headers: async () => new Headers() }));
+const incoming = vi.hoisted(() => vi.fn(() => new Headers()));
+vi.mock('next/headers', () => ({ cookies: async () => jar, headers: async () => incoming() }));
 afterEach(() => {
+  incoming.mockReset();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.resetModules();
   vi.clearAllMocks();
+});
+
+it('relays only the edge source for wallet and GitHub calls, without exposing the address', async () => {
+  vi.stubEnv('VERCEL', '1');
+  vi.stubEnv('LEASH_API_URL', 'https://api.example');
+  vi.stubEnv('LEASH_WEB_INGRESS_SECRET', '1'.repeat(64));
+  const ingress = vercelIngress()!;
+  const ip = '2001:db8::1';
+  const supplied = new Headers({
+    [edgeHeader]: ip,
+    'x-forwarded-for': '192.0.2.2',
+    [sourceHeader]: 'untrusted',
+  });
+  incoming.mockReturnValue(supplied);
+  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json({}));
+  vi.stubGlobal('fetch', fetch);
+  const { ownerChallenge } = await import('../src/app/platform/actions');
+  const { api } = await import('../src/app/auth/client');
+  await ownerChallenge('owner');
+  await api('github/verify', {}, false);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const [url, options] of fetch.mock.calls) {
+    const path = new URL(String(url)).pathname;
+    const outgoing = new Headers(options?.headers);
+    const proof = outgoing.get(sourceHeader)!;
+    expect(proof).not.toContain(ip);
+    expect(outgoing.has(edgeHeader)).toBe(false);
+    expect(outgoing.has('x-forwarded-for')).toBe(false);
+    expect(ingress.resolve(undefined, proof, 'POST', path)).toBe(
+      ingress.resolve(ip, undefined, 'POST', path),
+    );
+  }
+  incoming.mockReturnValue(new Headers());
+  await expect(api('github/verify', {}, false)).rejects.toThrow('Missing trusted request source');
+  vi.stubEnv('LEASH_API_URL', 'http://api.example');
+  await expect(api('github/verify', {}, false)).rejects.toThrow('HTTPS API origin');
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it('keeps owner and workspace credentials server-only and short-lived in production', async () => {

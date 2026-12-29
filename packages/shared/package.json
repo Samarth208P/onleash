@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ingress": {
+      "types": "./dist/ingress.d.ts",
+      "default": "./dist/ingress.js"
+    },
     ".": {
       "default": "./dist/index.js",
       "development": "./src/index.ts",

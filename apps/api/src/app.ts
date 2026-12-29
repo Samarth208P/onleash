@@ -11,8 +11,9 @@ import { approvalTypedData, newChainOpening } from '@leash/identity';
 import { verifyConsentSignature } from '@leash/operator';
 import { createReadinessCheck } from './readiness.js';
 import { createHmac, randomUUID } from 'node:crypto';
-import Fastify, { LogController, type FastifyReply } from 'fastify';
+import Fastify, { LogController, type FastifyInstance, type FastifyReply } from 'fastify';
 import rateLimitPlugin from '@fastify/rate-limit';
+import { edgeHeader, sourceHeader, type vercelIngress } from '@leash/shared/ingress';
 import { z, ZodError } from 'zod';
 import {
   addressSchema,
@@ -44,7 +45,14 @@ import {
 import { ApiError } from './errors.js';
 import { validateOutcome } from './outcomes.js';
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    rateSource: string;
+  }
+}
+
 export interface AppOptions {
+  ingress?: ReturnType<typeof vercelIngress>;
   sql: Database;
   signingKey: string;
   setupSecret: string;
@@ -123,11 +131,7 @@ export function buildApp(options: AppOptions) {
     publicUrl.pathname !== '/'
   )
     throw new Error('PUBLIC_API_URL must be an HTTPS origin (loopback HTTP allowed locally)');
-  const { sql } = options;
-  const adapters = options.adapters ?? {};
   const signer = createResultSigner(options.signingKey);
-  const tokenFor = (id: string) =>
-    createHmac('sha256', options.setupSecret).update(`leash.setup.v1:${id}`).digest('base64url');
   function responseHeaders(reply: FastifyReply, requestId: string) {
     reply
       .header('X-Request-Id', requestId)
@@ -156,10 +160,34 @@ export function buildApp(options: AppOptions) {
     trustProxy: false,
     logController: new LogController({ disableRequestLogging: true }),
     logger: options.logger
-      ? { redact: ['req.headers.authorization', 'req.url', 'req.body', 'res.headers.location'] }
+      ? {
+          redact: [
+            'req.headers.authorization',
+            'req.headers["x-onleash-rate-source"]',
+            'req.url',
+            'req.body',
+            'res.headers.location',
+          ],
+        }
       : false,
   });
-  void app.register(rateLimitPlugin, { max: 120, timeWindow: '1 minute' });
+  app.decorateRequest('rateSource', '');
+  app.addHook('onRequest', async (request) => {
+    const edge = request.headers[edgeHeader];
+    const proof = request.headers[sourceHeader];
+    request.rateSource =
+      options.ingress?.resolve(
+        typeof edge === 'string' ? edge : undefined,
+        typeof proof === 'string' ? proof : undefined,
+        request.method,
+        request.url,
+      ) ?? request.ip;
+  });
+  void app.register(rateLimitPlugin, {
+    max: 120,
+    timeWindow: '1 minute',
+    ...(options.ingress ? { keyGenerator: (request) => request.rateSource } : {}),
+  });
   app.setNotFoundHandler((request, reply) =>
     reply
       .code(404)
@@ -232,6 +260,21 @@ export function buildApp(options: AppOptions) {
       request_id: request.id,
     });
   });
+  // The limiter installs an onRoute hook during plugin startup. Register routes after it.
+  void app.register(async (server) => registerRoutes(server, options, publicUrl, signer));
+  return app;
+}
+
+function registerRoutes(
+  app: FastifyInstance,
+  options: AppOptions,
+  publicUrl: URL,
+  signer: ReturnType<typeof createResultSigner>,
+) {
+  const { sql } = options;
+  const adapters = options.adapters ?? {};
+  const tokenFor = (id: string) =>
+    createHmac('sha256', options.setupSecret).update(`leash.setup.v1:${id}`).digest('base64url');
   registerGithubWebhook(app, sql);
   const verifyOrganization = async (authorization: string | undefined) => {
     if (!authorization?.startsWith('Bearer ') || authorization.length > 256)
@@ -918,5 +961,4 @@ export function buildApp(options: AppOptions) {
       },
     );
   }
-  return app;
 }

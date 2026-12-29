@@ -1,3 +1,4 @@
+import { apiFetch } from '../api-fetch';
 import type { ZodType } from 'zod';
 
 import {
@@ -18,10 +19,6 @@ import {
  * requests and referrers. Import this only from server components and server actions.
  */
 
-function apiBase(): string {
-  return process.env.LEASH_API_URL ?? 'http://127.0.0.1:3002';
-}
-
 const notFound = {
   ok: false,
   status: 404,
@@ -36,19 +33,15 @@ export async function participantCall<T>(
   body?: unknown,
 ): Promise<ApiResult<T>> {
   if (!setupTokenPattern.test(token)) return notFound;
-  // Typed so `cache` (added to RequestInit by Next.js) also compiles under plain Node types in tests.
-  const init: RequestInit & { cache: 'no-store' } = {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
-    body: body === undefined ? null : JSON.stringify(body),
-    cache: 'no-store',
-    redirect: 'error',
-    // The API bounds each provider call to 15 seconds.
-    signal: AbortSignal.timeout(20_000),
-  };
   let response: Response;
   try {
-    response = await fetch(`${apiBase()}/participant/${token}${suffix}`, init);
+    response = await apiFetch(`/participant/${token}${suffix}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      body: body === undefined ? null : JSON.stringify(body),
+      // The API bounds each provider call to 15 seconds.
+      signal: AbortSignal.timeout(20_000),
+    });
   } catch {
     return {
       ok: false,

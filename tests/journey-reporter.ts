@@ -8,6 +8,7 @@ const required = [
   '@keyboard-setup',
   '@keyboard-decision',
   '@workspace',
+  '@team-transfer',
   '@archive',
   '@passkey',
   '@github-signup',

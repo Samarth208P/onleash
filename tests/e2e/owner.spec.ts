@@ -594,135 +594,173 @@ test('@provider-recovery a suspended GitHub login offers recovery through the en
   });
 });
 
-test('@workspace an owner creates and switches between isolated workspaces', async ({
-  browser,
-  page,
-  context,
-  baseURL,
-}) => {
-  test.setTimeout(120000);
-  page.setDefaultTimeout(10000);
-  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  if (!['127.0.0.1', 'localhost'].includes(url.hostname))
-    throw Error('Use local disposable PostgreSQL');
-  const schema = 'browser_' + randomUUID().replaceAll('-', '');
-  const admin = connectDatabase(url.href);
-  const sql = connectDatabase(url.href, schema);
-  const app = buildApp({
-    sql,
-    signingKey: generateKeyPairSync('ed25519')
-      .privateKey.export({ format: 'pem', type: 'pkcs8' })
-      .toString(),
-    setupSecret: randomBytes(32).toString('hex'),
-    publicUrl: 'http://127.0.0.1:3292',
-  });
-  const guest = await browser.newContext({ baseURL });
-  let release!: () => void, entered!: () => void;
-  const blocked = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const waiting = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  let delay = false;
-  app.addHook('onRequest', async (req) => {
-    if (delay && req.url.endsWith('/organization/context')) {
-      delay = false;
-      entered();
-      await blocked;
+// Each workflow runs against a fresh API and schema, with the same production limits.
+const workspaceTest = test.extend<{
+  workspace: {
+    sql: ReturnType<typeof connectDatabase>;
+    button: (name: string) => Locator;
+    workspaces: Locator;
+    pauseNextContext: () => void;
+    waiting: Promise<void>;
+    release: () => void;
+  };
+}>({
+  workspace: async ({ page, context, baseURL }, use) => {
+    test.setTimeout(120000);
+    page.setDefaultTimeout(10000);
+    const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+    if (!['127.0.0.1', 'localhost'].includes(url.hostname))
+      throw Error('Use local disposable PostgreSQL');
+    const schema = 'browser_' + randomUUID().replaceAll('-', '');
+    const admin = connectDatabase(url.href);
+    const sql = connectDatabase(url.href, schema);
+    const app = buildApp({
+      sql,
+      signingKey: generateKeyPairSync('ed25519')
+        .privateKey.export({ format: 'pem', type: 'pkcs8' })
+        .toString(),
+      setupSecret: randomBytes(32).toString('hex'),
+      publicUrl: 'http://127.0.0.1:3292',
+    });
+    let release!: () => void, entered!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const waiting = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let delay = false;
+    app.addHook('onRequest', async (req) => {
+      if (delay && req.url.endsWith('/organization/context')) {
+        delay = false;
+        entered();
+        await blocked;
+      }
+    });
+    try {
+      await admin`CREATE SCHEMA ${admin(schema)}`;
+      await migrate(sql);
+      await app.listen({ host: '127.0.0.1', port: 3292 });
+      await signInTestOwner(context, page, baseURL!, temporaryOwner());
+      const workspaces = page
+        .getByRole('navigation', { name: 'Owner workspace' })
+        .getByRole('link', { name: 'Workspaces' });
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      await workspaces.click();
+      for (const name of ['North', 'South', 'West']) {
+        await page.getByLabel('New organization name').fill(name);
+        await button('Create organization').click();
+        await expect(button('Open ' + name)).toBeDisabled();
+        await button('Saved securely').click();
+        await expect(button('Open ' + name)).toBeEnabled();
+      }
+      await expect(button('Create organization')).toBeDisabled();
+      await use({
+        sql,
+        button,
+        workspaces,
+        pauseNextContext: () => {
+          delay = true;
+        },
+        waiting,
+        release,
+      });
+    } finally {
+      release();
+      await closeApi(app, sql, admin, schema);
     }
-  });
-  try {
-    await admin`CREATE SCHEMA ${admin(schema)}`;
-    await migrate(sql);
-    await app.listen({ host: '127.0.0.1', port: 3292 });
-    await signInTestOwner(context, page, baseURL!, temporaryOwner());
-    const workspaces = page
-      .getByRole('navigation', { name: 'Owner workspace' })
-      .getByRole('link', { name: 'Workspaces' });
-    const button = (name: string) => page.getByRole('button', { name, exact: true });
-    await workspaces.click();
-    for (const name of ['North', 'South', 'West']) {
-      await page.getByLabel('New organization name').fill(name);
-      await button('Create organization').click();
-      await expect(button('Open ' + name)).toBeDisabled();
-      await button('Saved securely').click();
-      await expect(button('Open ' + name)).toBeEnabled();
+  },
+});
+
+workspaceTest(
+  '@team-transfer two owners transfer control, revoke a key and remove a member',
+  async ({ browser, page, context, baseURL, workspace }) => {
+    const { sql, button, workspaces } = workspace;
+    const guest = await browser.newContext({ baseURL });
+    try {
+      const recipient = await guest.newPage();
+      await signInTestOwner(guest, recipient, baseURL!, temporaryOwner());
+      await recipient.getByRole('link', { name: 'Workspaces' }).click();
+      const account = recipient.getByText(/Your account ID for invitations/).locator('code');
+      await expect(account).toHaveText(/^[a-f0-9-]{36}$/);
+      const [west] = await sql`SELECT id FROM organizations WHERE name='West'`;
+      if (!west) throw Error('Missing West fixture');
+      // Exercise the same resource from both browser sessions, even when the UI hides it.
+      const teamStatus = async (session: BrowserContext) => {
+        const cookie = (await session.cookies()).find((c) => c.name === 'leash-platform-owner');
+        if (!cookie) throw Error('Missing owner session');
+        const response = await session.request.get(
+          'http://127.0.0.1:3292/v1/platform/organizations/' + west.id + '/team',
+          { headers: { authorization: 'Bearer ' + cookie.value }, maxRedirects: 0 },
+        );
+        return response.status();
+      };
+      expect(await Promise.all([teamStatus(context), teamStatus(guest)])).toEqual([200, 404]);
+      await page.getByText('Manage team for West').click();
+      await page.getByLabel('Recipient account ID').fill(await account.innerText());
+      await button('Create invitation').click();
+      await expect(page.getByText('Pending invitations (1)')).toBeVisible();
+      await expect(page.getByText(/Each invitation reserves a seat/)).toBeVisible();
+      await expect(page.getByText(/Only the owner can assign roles/)).toBeVisible();
+      await recipient.goto(await page.getByLabel('Invitation link').inputValue());
+      await recipient.getByRole('button', { name: 'Accept invitation' }).click();
+      await expect(recipient.getByText('West · member', { exact: true })).toBeVisible();
+      await button('Refresh team status').click();
+      await expect(page.getByText('Pending invitations (0)')).toBeVisible();
+      await expect(page.getByLabel('Invitation link')).toHaveCount(0);
+      await expect(page.getByText(/Removing someone ends their workspace sessions/)).toBeVisible();
+      await page.reload();
+      await workspaces.click();
+      await page.getByText('Manage team for West').click();
+      page.on('dialog', (dialog) => void dialog.accept());
+      await button('Make admin').click();
+      await expect(button('Make member')).toBeVisible();
+      expect(await teamStatus(guest)).toBe(200);
+      recipient.on('dialog', (dialog) => void dialog.accept());
+      await button('Offer ownership').click();
+      await expect(button('Cancel transfer')).toBeVisible();
+      const guestButton = (name: string) => recipient.getByRole('button', { name, exact: true });
+      await guestButton('Refresh organizations').click();
+      await guestButton('Accept ownership').click();
+      await expect(recipient.getByText('West · owner', { exact: true })).toBeVisible();
+      await button('Refresh organizations').click();
+      await expect(page.getByText('West · member', { exact: true })).toBeVisible();
+      await expect(page.getByText(/Ask an admin or owner to create events/).first()).toBeVisible();
+      await guestButton('Revoke integration key').click();
+      await expect(recipient.getByText(/Key revoked\./)).toBeVisible();
+      await recipient.getByText('Manage team for West').click();
+      await guestButton('Offer ownership').click();
+      await expect(guestButton('Cancel transfer')).toBeVisible();
+      await button('Refresh organizations').click();
+      await button('Accept ownership').click();
+      await expect(page.getByText('West · owner', { exact: true })).toBeVisible();
+      await page.getByText('Manage team for West').click();
+      await button('Remove member').click();
+      await expect(page.getByText(/1 member · 0 reserved/)).toBeVisible();
+      expect(await Promise.all([teamStatus(context), teamStatus(guest)])).toEqual([200, 404]);
+      const history = page.getByRole('region', { name: 'Team history for West' });
+      await expect(history.getByText('Remove member · Allowed')).toBeVisible();
+      await expect(history.getByText('Accept invitation · Allowed')).toBeVisible();
+      await history.getByText('Account and target IDs').first().click();
+      await expect(
+        history.getByText(await account.innerText(), { exact: true }).first(),
+      ).toBeVisible();
+      await recipient.reload();
+      await recipient.getByRole('link', { name: 'Workspaces' }).click();
+      await expect(
+        recipient.getByText(/Your account ID for invitations/).locator('code'),
+      ).toHaveText(/^[a-f0-9-]{36}$/);
+      await expect(recipient.getByRole('button', { name: 'Open West' })).toHaveCount(0);
+    } finally {
+      await guest.close();
     }
-    await expect(button('Create organization')).toBeDisabled();
-    const recipient = await guest.newPage();
-    await signInTestOwner(guest, recipient, baseURL!, temporaryOwner());
-    await recipient.getByRole('link', { name: 'Workspaces' }).click();
-    const account = recipient.getByText(/Your account ID for invitations/).locator('code');
-    await expect(account).toHaveText(/^[a-f0-9-]{36}$/);
-    const [west] = await sql`SELECT id FROM organizations WHERE name='West'`;
-    if (!west) throw Error('Missing West fixture');
-    // Exercise the same resource from both browser sessions, even when the UI hides it.
-    const teamStatus = async (session: BrowserContext) => {
-      const cookie = (await session.cookies()).find((c) => c.name === 'leash-platform-owner');
-      if (!cookie) throw Error('Missing owner session');
-      const response = await session.request.get(
-        'http://127.0.0.1:3292/v1/platform/organizations/' + west.id + '/team',
-        { headers: { authorization: 'Bearer ' + cookie.value }, maxRedirects: 0 },
-      );
-      return response.status();
-    };
-    expect(await Promise.all([teamStatus(context), teamStatus(guest)])).toEqual([200, 404]);
-    await page.getByText('Manage team for West').click();
-    await page.getByLabel('Recipient account ID').fill(await account.innerText());
-    await button('Create invitation').click();
-    await expect(page.getByText('Pending invitations (1)')).toBeVisible();
-    await expect(page.getByText(/Each invitation reserves a seat/)).toBeVisible();
-    await expect(page.getByText(/Only the owner can assign roles/)).toBeVisible();
-    await recipient.goto(await page.getByLabel('Invitation link').inputValue());
-    await recipient.getByRole('button', { name: 'Accept invitation' }).click();
-    await expect(recipient.getByText('West · member', { exact: true })).toBeVisible();
-    await button('Refresh team status').click();
-    await expect(page.getByText('Pending invitations (0)')).toBeVisible();
-    await expect(page.getByLabel('Invitation link')).toHaveCount(0);
-    await expect(page.getByText(/Removing someone ends their workspace sessions/)).toBeVisible();
-    await page.reload();
-    await workspaces.click();
-    await page.getByText('Manage team for West').click();
-    page.on('dialog', (dialog) => void dialog.accept());
-    await button('Make admin').click();
-    await expect(button('Make member')).toBeVisible();
-    expect(await teamStatus(guest)).toBe(200);
-    recipient.on('dialog', (dialog) => void dialog.accept());
-    await button('Offer ownership').click();
-    await expect(button('Cancel transfer')).toBeVisible();
-    const guestButton = (name: string) => recipient.getByRole('button', { name, exact: true });
-    await guestButton('Refresh organizations').click();
-    await guestButton('Accept ownership').click();
-    await expect(recipient.getByText('West · owner', { exact: true })).toBeVisible();
-    await button('Refresh organizations').click();
-    await expect(page.getByText('West · member', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Ask an admin or owner to create events/).first()).toBeVisible();
-    await guestButton('Revoke integration key').click();
-    await expect(recipient.getByText(/Key revoked\./)).toBeVisible();
-    await recipient.getByText('Manage team for West').click();
-    await guestButton('Offer ownership').click();
-    await expect(guestButton('Cancel transfer')).toBeVisible();
-    await button('Refresh organizations').click();
-    await button('Accept ownership').click();
-    await expect(page.getByText('West · owner', { exact: true })).toBeVisible();
-    await page.getByText('Manage team for West').click();
-    await button('Remove member').click();
-    await expect(page.getByText(/1 member · 0 reserved/)).toBeVisible();
-    expect(await Promise.all([teamStatus(context), teamStatus(guest)])).toEqual([200, 404]);
-    const history = page.getByRole('region', { name: 'Team history for West' });
-    await expect(history.getByText('Remove member · Allowed')).toBeVisible();
-    await expect(history.getByText('Accept invitation · Allowed')).toBeVisible();
-    await history.getByText('Account and target IDs').first().click();
-    await expect(
-      history.getByText(await account.innerText(), { exact: true }).first(),
-    ).toBeVisible();
-    await recipient.reload();
-    await recipient.getByRole('link', { name: 'Workspaces' }).click();
-    await expect(recipient.getByText(/Your account ID for invitations/).locator('code')).toHaveText(
-      /^[a-f0-9-]{36}$/,
-    );
-    await expect(recipient.getByRole('button', { name: 'Open West' })).toHaveCount(0);
+  },
+);
+
+workspaceTest(
+  '@workspace an owner creates and switches between isolated workspaces',
+  async ({ page, context, workspace }) => {
+    const { sql, button, workspaces, pauseNextContext, waiting, release } = workspace;
     await sql`INSERT INTO platform_events(id,organization_id,input,expires_at)
       SELECT gen_random_uuid(),id,jsonb_build_object('name',name || ' only','roles','[]'::jsonb,
         'expires_at',now() + interval '1 day'),now() + interval '1 day' FROM organizations`;
@@ -743,7 +781,7 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
     await expect(
       tab.locator('.platform-row').filter({ hasText: 'Current workspace' }),
     ).toContainText('West');
-    delay = true;
+    pauseNextContext();
     await button('Refresh').click();
     await waiting;
     await tab.getByRole('button', { name: 'Open South' }).click();
@@ -798,12 +836,8 @@ test('@workspace an owner creates and switches between isolated workspaces', asy
         page.locator('.platform-row').filter({ hasText: 'Current workspace' }),
       ).toContainText(name);
     }
-  } finally {
-    release();
-    await guest.close();
-    await closeApi(app, sql, admin, schema);
-  }
-});
+  },
+);
 
 test('@archive owner renames and archives a workspace with read-only history', async ({
   page,

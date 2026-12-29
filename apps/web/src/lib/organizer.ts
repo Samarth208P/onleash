@@ -1,4 +1,5 @@
 'use server';
+import { apiFetch } from './api-fetch';
 import { createPublicKey } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -28,7 +29,6 @@ const envelope = z.object({
 });
 const uuid = z.string().uuid(),
   idem = z.string().regex(/^[a-zA-Z0-9_.:-]{8,128}$/);
-const base = () => process.env.LEASH_API_URL || 'http://127.0.0.1:3002';
 /** `locked`: no workspace is connected, or its session was not accepted. */
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string; locked?: true };
 const locked = {
@@ -46,9 +46,7 @@ async function api<T>(
   try {
     const credential = await organizationCredential();
     if (!credential) return locked;
-    const res = await fetch(base() + '/v1/agent-requests' + path, {
-      cache: 'no-store',
-      redirect: 'error',
+    const res = await apiFetch('/v1/agent-requests' + path, {
       signal: AbortSignal.timeout(12000),
       method: body === undefined ? 'GET' : 'POST',
       headers: {
@@ -81,10 +79,8 @@ async function api<T>(
   }
 }
 async function organizationSession(path: 'session' | 'logout', credential: string) {
-  return fetch(base() + '/v1/platform/organization/' + path, {
+  return apiFetch('/v1/platform/organization/' + path, {
     method: 'POST',
-    cache: 'no-store',
-    redirect: 'error',
     signal: AbortSignal.timeout(12000),
     headers: { Authorization: 'Bearer ' + credential, 'content-type': 'application/json' },
     body: '{}',

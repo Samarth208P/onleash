@@ -27,6 +27,7 @@ it('flags missing, skipped and expected-failure journeys independently of export
     '@keyboard-setup',
     '@keyboard-decision',
     '@workspace',
+    '@team-transfer',
     '@archive',
     '@passkey',
     '@github-signup',
