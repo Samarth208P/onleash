@@ -356,7 +356,9 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] OPS-012 · P0 · Done · OPS-011 — Protect recovery material → Restore signing keys, seeds, roles and secrets from separately protected copies.
   - Codex · 28 December 2026 · cbd5e83 · [Offline credential restore](credential-inventory.md#offline-recovery-rehearsal) passed signing, managed proof, shared secret and restricted role checks. Cross-device recovery and hosted restoration remain unverified.
 - [ ] OPS-013 · P0 · Verification · OPS-012, OPS-003 — Restore isolated staging → Keep dispatch disabled, compare checksums and counts and record recovery time and data loss.
+  - Codex · 29 December 2026 · [Synthetic local recovery](local-operations.md#signed-delivery-recovery-drill) restored a PostgreSQL 17 schema in 743 ms through ledger verification, with one matching pending delivery. Staging counts, recovery and loss measurements remain open.
 - [ ] OPS-014 · P0 · Verification · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.
+  - Codex · 29 December 2026 · [Signed delivery drill](local-operations.md#signed-delivery-recovery-drill) verified the old envelope and nested result, signed a fresh challenge with recovered test material and reconciled a lost acknowledgement. Two attempts produced one receiver record. Staging keys, action receipts and external reconciliation remain open.
 - [ ] OPS-015 · P0 · Verification · OPS-014 — Rehearse rollback → Compatible prior build reads history, grants survive and resumed workers do not replay writes.
 - [x] OPS-016 · P0 · Done · BASE-010 — Track releases → Record revision, schema compatibility, rollout owner, canary and rollback target.
   - Codex · 21 December 2026 · 8e8a530 · [Local release record](RELEASE-CHECKLIST.md#release-records) pins the canary, owner and fallback with a matching migration tree. Production gates remain open.

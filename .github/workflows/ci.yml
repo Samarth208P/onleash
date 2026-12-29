@@ -61,6 +61,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm test:smoke
+      - run: pnpm test:restore
       - run: pnpm test:capacity
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Check independent trial setup

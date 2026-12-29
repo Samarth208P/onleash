@@ -33,6 +33,14 @@ The first command records an encrypted PostgreSQL custom archive only after a su
 
 The archive lives in `~/.onleash/backups`. Its matching AES-256-GCM key is in `~/.onleash/recovery-keys`. Both directories are initially on this device. Keep separate protected off-device copies for recovery after a disk loss. The tool operates in memory with a 128 MiB archive limit. It does not include Docker signing, seed or shared-secret volumes, OAuth credentials, grants or roles. Preserve these separately. A database copy alone cannot recover signing authority. Reapply role permissions after a restore and review outstanding actions before enabling workers. Do not replay uncertain provider operations.
 
+### Signed delivery recovery drill
+
+From a checkout with the frozen dependencies installed, run `pnpm build:packages` and then `pnpm test:restore`. Use a local Docker engine with the exact PostgreSQL 17 image pinned in [Compose](../compose.yaml) already present. The [launcher](../scripts/restore-trial.mjs) refuses a remote Docker endpoint, disables image pulls and creates a disposable container on a random loopback port. It overrides the test database URL for the child process. No project database volumes or real recovery keys are used.
+
+The [API test](../apps/api/test/api.test.ts) issues a synthetic signed result. A loopback receiver commits it, but the sender loses the acknowledgement. The [restore fixture](../apps/api/test/restore-fixture.ts) seals a custom-format schema dump and a generated signing key separately in memory. It restores a new database in one transaction, with no background worker. It checks the migration ledger, compares the pending delivery with the source, verifies the original delivery and nested result and checks a fresh challenge against the original public key. Only then does the test retry the same delivery. A passing run requires one receiver record, two attempts, a successful duplicate acknowledgement and no additional queued delivery. The original source must remain pending and unchanged.
+
+On 29 December 2026 the local run recorded 743 ms from scratch database creation through migration verification. One delivery, two attempts and one receiver record were observed. The container was removed. The timer excludes capture, recovery of external credentials, reconciliation and service startup. The receiver stayed running throughout. This does not measure a hosted recovery objective, independent key custody, restricted database grants, physical data loss or GitHub write recovery.
+
 ### Local backup expiry
 
 Run `node scripts/docker-restore-check.mjs inventory` in a private operator session. It reads both local directories and opens matching encrypted archives one at a time. It prints only counts and accepts no additional arguments. It never starts a restore or deletes a file. Missing or inaccessible directories fail the command.

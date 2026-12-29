@@ -1,4 +1,5 @@
 import { independentReceiver } from './independent-receiver.js';
+import { restoreFixture } from './restore-fixture.js';
 import {
   approvedForObservation,
   issueApproval,
@@ -1319,6 +1320,66 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
       await receiver.close();
     }
   });
+  const restoreContainer = process.env.ONLEASH_RESTORE_FIXTURE;
+  if (restoreContainer)
+    it('restores signed delivery evidence before retrying a lost acknowledgement', async () => {
+      const { receiver, deliveryId, envelope } = await receiverTrial();
+      try {
+        await deliverOnce(sql, async (...args) => {
+          await receiver.send(...args);
+          throw Error('Lost response');
+        });
+        expect(receiver.effects()).toBe(1);
+        const snapshot = async (db: Database) =>
+          db`SELECT id,request_id,run_id,envelope,state,attempts,last_status FROM outbox ORDER BY id`;
+        const before = await snapshot(sql);
+        expect(before).toMatchObject([
+          { id: deliveryId, state: 'pending', attempts: 1, last_status: null },
+        ]);
+        await restoreFixture(
+          restoreContainer,
+          schema,
+          signingKey,
+          async (restored, pem, restoreMs) => {
+            const rows = await snapshot(restored);
+            expect(rows).toEqual(before);
+            const row = rows[0]!;
+            expect(row.envelope).toEqual(envelope);
+            const delivery = verifyEnvelope<DeliveryPayload>(row.envelope, signer.jwks);
+            expect(delivery.delivery_id).toBe(deliveryId);
+            const report = verifyResult(delivery.result, signer.jwks, {
+              organizationId: org.organization_id,
+              requestId: row.request_id,
+              requiredChecks: ['runtime'],
+            });
+            expect(report.run_id).toBe(row.run_id);
+            const challenge = { purpose: 'restore-test', nonce: randomUUID() };
+            const proof = createResultSigner(pem).sign(challenge);
+            expect(verifyEnvelope(proof, signer.jwks)).toEqual(challenge);
+            await restored`UPDATE outbox SET next_attempt_at=now() WHERE id=${deliveryId}`;
+            expect(await deliverOnce(restored, receiver.send)).toBe(true);
+            expect(await snapshot(restored)).toMatchObject([
+              { id: deliveryId, state: 'delivered', attempts: 2, last_status: 200 },
+            ]);
+            expect(await deliverOnce(restored, receiver.send)).toBe(false);
+            expect(receiver.effects()).toBe(1);
+            expect(await snapshot(sql)).toEqual(before);
+            process.stdout.write(
+              'Restore evidence: ' +
+                JSON.stringify({
+                  restoreMs,
+                  deliveries: rows.length,
+                  attempts: 2,
+                  effects: receiver.effects(),
+                }) +
+                '\n',
+            );
+          },
+        );
+      } finally {
+        await receiver.close();
+      }
+    }, 90000);
   it('retries a lost acknowledgement without repeating the receiver effect', async () => {
     const { receiver, deliveryId, envelope } = await receiverTrial();
     try {
