@@ -58,8 +58,8 @@ describe('one organization session across workspaces', () => {
     );
     expect(await workspaceSnapshot()).toEqual({
       ok: false,
-      conflict: false,
-      error: 'This part of onleash is unavailable right now. Try again later.',
+      error:
+        'The workspace service is unavailable. Ask the operator to check that the website and API are on matching releases.',
     });
   });
   it('rejects event creation from a stale tab before sending a write', async () => {

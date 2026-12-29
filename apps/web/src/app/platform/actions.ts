@@ -48,6 +48,13 @@ async function call(
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    // An older API or a proxy may return HTML for a missing context route.
+    if (path === '/organization/context' && response.status === 404)
+      return {
+        ok: false,
+        error:
+          'The workspace service is unavailable. Ask the operator to check that the website and API are on matching releases.',
+      };
     const data: unknown = await response.json();
     if (!response.ok) {
       const error = z
@@ -142,7 +149,8 @@ export async function organizationSignIn(key: string): Promise<Reply> {
     .safeParse(session.data);
   if (!parsed.success) return { ok: false, error: 'Unexpected sign-in response.' };
   await saveOrganizationSession(parsed.data.token);
-  return call('/events', 'GET', undefined, parsed.data.token);
+  // The subsequent snapshot loads events with the verified workspace context.
+  return { ok: true, data: null };
 }
 export async function platformSignOut(audience: 'owner' | 'organization') {
   if (audience !== 'owner' && audience !== 'organization') return;

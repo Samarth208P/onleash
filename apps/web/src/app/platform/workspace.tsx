@@ -1,4 +1,5 @@
 'use client';
+import { notifyWorkspaceChange, workspaceChangeKey } from './workspace-change';
 import { Rise } from '../rise';
 import { Logo } from '../chrome';
 import '../invitation-base.css';
@@ -836,6 +837,8 @@ export function OrganizationWorkspace({
     [confirmClose, setConfirmClose] = useState(''),
     [loading, setLoading] = useState(false),
     [checking, setChecking] = useState(signedIn),
+    [loadFailure, setLoadFailure] = useState(''),
+    [disconnecting, setDisconnecting] = useState(false),
     [connecting, setConnecting] = useState(false),
     [error, setError] = useState(''),
     [key, setKey] = useState(''),
@@ -848,6 +851,7 @@ export function OrganizationWorkspace({
       const r = await workspaceSnapshot();
       if (current !== revision.current) return;
       if ('signedOut' in r) {
+        setLoadFailure('');
         setWorkspace(null);
         setError('');
         return;
@@ -857,11 +861,15 @@ export function OrganizationWorkspace({
       setConnections(value<{ items: PlatformConnection[] }>(r.connections).items);
       setActivity(value<{ items: PlatformDecision[] }>(r.activity).items);
       setWorkspace(r.workspace);
+      setLoadFailure('');
       setError('');
     } catch (e) {
       if (current !== revision.current) return;
       setWorkspace(null);
-      setError(errorText(e));
+      setCreating('');
+      setConfirmClose('');
+      setError('');
+      setLoadFailure(errorText(e));
     } finally {
       if (current === revision.current) {
         setLoading(false);
@@ -872,7 +880,8 @@ export function OrganizationWorkspace({
   useEffect(() => {
     void load();
     function switched(event: StorageEvent) {
-      if (event.key !== 'onleash.workspace.changed') return;
+      if (event.key !== workspaceChangeKey) return;
+      setKey('');
       setCreating('');
       setConfirmClose('');
       setWorkspace(null);
@@ -882,7 +891,60 @@ export function OrganizationWorkspace({
     window.addEventListener('storage', switched);
     return () => window.removeEventListener('storage', switched);
   }, [load]);
+  async function disconnect() {
+    setDisconnecting(true);
+    setError('');
+    try {
+      await platformSignOut('organization');
+      ++revision.current;
+      setWorkspace(null);
+      setCreating('');
+      setConfirmClose('');
+      setKey('');
+      setLoadFailure('');
+      setChecking(false);
+      setLoading(false);
+      notifyWorkspaceChange();
+    } catch {
+      setError('Could not confirm disconnection. Refresh this page and try again.');
+    } finally {
+      setDisconnecting(false);
+    }
+  }
+  const disconnectButton = (
+    <button
+      type="button"
+      className="btn small black"
+      disabled={disconnecting || loading}
+      onClick={() => void disconnect()}
+    >
+      {disconnecting ? 'Disconnecting…' : 'Disconnect organization'}
+    </button>
+  );
   if (checking && !workspace) return <Waiting label="Checking organization access…" tall />;
+  if (!workspace && loadFailure)
+    return (
+      <section className="platform-panel flow">
+        <h2>Couldn’t load your workspace</h2>
+        <p role="alert">{loadFailure}</p>
+        <p>
+          Retry with your current session. If it expired, disconnect and open your existing
+          organization again.
+        </p>
+        <div className="platform-account-actions">
+          <button
+            type="button"
+            className="btn small steady"
+            disabled={loading || disconnecting}
+            onClick={() => void load()}
+          >
+            {loading ? 'Loading…' : 'Retry workspace'}
+          </button>
+          {disconnectButton}
+        </div>
+        <Notice text={error} error />
+      </section>
+    );
   if (!workspace)
     return (
       <>
@@ -906,6 +968,7 @@ export function OrganizationWorkspace({
               try {
                 value(await organizationSignIn(key.trim()));
                 setKey('');
+                notifyWorkspaceChange();
                 await load();
               } catch (e) {
                 setError(errorText(e));
@@ -958,20 +1021,7 @@ export function OrganizationWorkspace({
           >
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
-          <button
-            type="button"
-            className="btn small black"
-            onClick={async () => {
-              await platformSignOut('organization');
-              ++revision.current;
-              setWorkspace(null);
-              setCreating('');
-              setLoading(false);
-              setError('');
-            }}
-          >
-            Disconnect organization
-          </button>
+          {disconnectButton}
         </div>
       </div>
       <Notice text={error} error />

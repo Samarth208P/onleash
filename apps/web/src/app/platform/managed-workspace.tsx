@@ -1,4 +1,5 @@
 'use client';
+import { notifyWorkspaceChange, workspaceChangeKey } from './workspace-change';
 import { Team, JoinTeam } from './team';
 import { Effect, State } from '../../features/agents/status';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -213,7 +214,7 @@ export function OwnedOrganizations() {
   useEffect(() => {
     void load();
     function switched(event: StorageEvent) {
-      if (event.key === 'onleash.workspace.changed') void load();
+      if (event.key === workspaceChangeKey) void load();
     }
     window.addEventListener('storage', switched);
     return () => {
@@ -274,11 +275,7 @@ export function OwnedOrganizations() {
       const r = await openOwnedOrganization(id);
       if (!r.ok) throw Error(r.error);
       // Reload the organization page's client session after switching organizations.
-      try {
-        localStorage.setItem('onleash.workspace.changed', crypto.randomUUID());
-      } catch {
-        // Storage can be disabled. Mutations still check the server-side session.
-      }
+      notifyWorkspaceChange();
       window.location.assign('/platform/organizations');
     } catch (e) {
       setError(message(e));

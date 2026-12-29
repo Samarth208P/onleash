@@ -132,6 +132,7 @@ For the outage check, start with a working portal read on an active connection. 
 
 | Symptom | Check |
 | --- | --- |
+| Workspace fails to load after sign-in | Choose **Retry workspace** to reuse the session. If it expired, disconnect and reopen the existing organization. For a missing context route, check that the dashboard targets the matching API release and that the proxy routes `GET /v1/platform/organization/context`. Creating another workspace or rotating the key will not restore a missing route. |
 | Workspace cannot sign in | Correct organization's key, API readiness, disabled organization, expired session |
 | Connection cannot start | Event is active, selected role exists, callback matches exactly |
 | Callback fails | Start again in the same browser; codes last 60 seconds and work once |

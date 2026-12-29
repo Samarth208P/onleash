@@ -456,6 +456,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 29 December 2026 · 7024ae1 · [Three CPU-throttled runs](RELEASE-CHECKLIST.md#constrained-export-sample) recorded median navigation of 635.8 ms, feedback of 75 ms and highest sampled JS heap of 33,967,896 bytes. Physical-device evidence remains open.
 - [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
 - [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.
+  - The [workspace recovery flow](organization-quickstart.md#troubleshooting) now separates a failed workspace load from registration and key entry. Retrying uses the existing session. Hosted routing and owner trials remain open.
 - [x] UX-019 · P0 · Done · OPS-017 — Publish help and support → Provide recovery guidance, known limits and a working contact for each critical flow.
   - Codex · 22 December 2026 · 5728e7b · [Hosted help](https://onleash-pearl.vercel.app/help) returned 200 with recovery and both reporting routes. [Mobile navigation](../tests/e2e/help.spec.ts) passed.
 - [x] UX-020 · P1 · Done · UX-001 — Separate developer navigation → Owner onboarding stays free of technical setup and developer examples remain discoverable.
