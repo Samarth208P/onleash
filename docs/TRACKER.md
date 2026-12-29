@@ -329,6 +329,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] SEC-015 · P0 · Done · SEC-005 — Rehearse key compromise → Freeze writes, replace affected material, reauthorize and flag compromised verification periods.
   - Codex · 28 December 2026 · [Signing recovery drills](incident-response.md#agent-signing-recovery) passed against disposable PostgreSQL 17 and local keys.
 - [ ] SEC-016 · P0 · Blocked · SEC-002, SEC-013 — Arrange independent security review → Record scope, reviewer and disposition before accepting sensitive workloads.
+  - Codex · 29 December 2026 · 14b7840 · [Review scope and local baseline](independent-security-review.md) cover 114 operations and 19 passing checks, including shared admin removal. Reviewer assignment and independent disposition remain open.
 - [x] SEC-017 · P0 · Done · SEC-009 — Align local archive inspection and expiry under SEC-010 → Reject empty snapshots, invalid encoding and missing dump signatures before verification or expiry. Preserve both files.
   - Codex · 24 December 2026 · ad8e8f6 · [Archive tests](../apps/api/test/backup-expiry.test.ts) passed four invalid fixtures. The Compose rehearsal restored a valid dump. Legacy dates and independent copies remain under SEC-010.
 

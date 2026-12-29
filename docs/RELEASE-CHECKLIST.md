@@ -300,7 +300,7 @@ Local evidence for GH-001 and GH-004 on 19 December 2026 covers [migration 0017]
 - [ ] UX-013, QA-013, QA-014 — Critical paths pass keyboard, contrast, reduced motion, screen-reader, mobile and WCAG 2.2 AA review.
 - [ ] UX-018 — At least four of five owners connect in under three minutes and finish the approved workflow in under five unaided. Confirm receipt lookup and revocation.
 - [ ] SEC-010, SEC-011, AUTH-010 — Publish reviewed privacy, acceptable-use and service terms. Demonstrate export, deletion, retention expiry and appropriate evidence preservation.
-- [ ] SEC-003, SEC-006, SEC-008, SEC-016 — Verify effective hosted grants, ingress and log redaction. Record independent review scope, remediation and remaining restrictions.
+- [ ] SEC-003, SEC-006, SEC-008, SEC-016 — Verify effective hosted grants, ingress and log redaction. Record [independent review scope](independent-security-review.md), remediation and remaining restrictions.
 - [ ] INT-004, INT-006, QA-018 — Independent integration, signed delivery and duplicate handling work from the published instructions. Support and private incident reporting contacts are reachable.
 
 ## Operations
