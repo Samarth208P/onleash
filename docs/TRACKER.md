@@ -360,6 +360,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [ ] OPS-014 · P0 · Verification · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.
   - Codex · 29 December 2026 · [Signed delivery drill](local-operations.md#signed-delivery-recovery-drill) verified the old envelope and nested result, signed a fresh challenge with recovered test material and reconciled a lost acknowledgement. Two attempts produced one receiver record. Staging keys, action receipts and external reconciliation remain open.
 - [ ] OPS-015 · P0 · Verification · OPS-014 — Rehearse rollback → Compatible prior build reads history, grants survive and resumed workers do not replay writes.
+  - Codex · 29 December 2026 · 632691e · Three [local rollbacks](local-operations.md#local-rollback-drill) to bee4c3b preserved histories and revocation, reconciled an uncertain write without replay and drained the queued read after resume. Worker source was unchanged. Staging release rehearsal remains open.
 - [x] OPS-016 · P0 · Done · BASE-010 — Track releases → Record revision, schema compatibility, rollout owner, canary and rollback target.
   - Codex · 21 December 2026 · 8e8a530 · [Local release record](RELEASE-CHECKLIST.md#release-records) pins the canary, owner and fallback with a matching migration tree. Production gates remain open.
 - [x] OPS-017 · P0 · Done · SEC-012 — Assign incident ownership → Document responsible contact, escalation, containment, recovery and post-incident review.

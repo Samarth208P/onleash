@@ -33,6 +33,16 @@ The first command records an encrypted PostgreSQL custom archive only after a su
 
 The archive lives in `~/.onleash/backups`. Its matching AES-256-GCM key is in `~/.onleash/recovery-keys`. Both directories are initially on this device. Keep separate protected off-device copies for recovery after a disk loss. The tool operates in memory with a 128 MiB archive limit. It does not include Docker signing, seed or shared-secret volumes, OAuth credentials, grants or roles. Preserve these separately. A database copy alone cannot recover signing authority. Reapply role permissions after a restore and review outstanding actions before enabling workers. Do not replay uncertain provider operations.
 
+### Local rollback drill
+
+Build the candidate and a trusted previous revision in separate checkouts. In each, run `pnpm install --frozen-lockfile`, `pnpm build:packages` and `pnpm --filter @leash/api build`. Keep both checkouts intact. The [drill](../apps/api/test/rollback-trial.mjs) imports executable modules from the previous checkout.
+
+In the candidate checkout, set `TEST_DATABASE_URL` to a disposable PostgreSQL 17 instance on `127.0.0.1` with no query parameters or tunnel. Use a local test administrator able to create schemas and login roles. Run `pnpm test:rollback <absolute-path-to-previous-apps/api/dist>`. The drill creates a random schema and two restricted logins, applies the candidate migrations and grants, and removes its schema and roles on exit. Discard the instance if interrupted.
+
+The candidate completes one simulated GitHub write, loses the acknowledgement for another and queues a read. After a global stop, the previous build checks its own migration and role requirements, reads both histories and rejects cross-workspace access. It must refuse early resumption, recover the uncertain write by reading it back and leave the read queued until reviewed resumption. A revoked connection must stay denied with zero usage. Expect two publications and three verified actions with receipts and usage records.
+
+On 29 December 2026, three runs from `632691e` back to `bee4c3b` took 2,237, 2,225 and 2,254 ms. `rollbackMs` measures time after the stop through the final checks. Both builds shared worker source and the same migration ledger. The drill invokes workers directly in one process and excludes deployment, process restart and traffic switching. A staging rehearsal with the release artifacts remains outstanding.
+
 ### Signed delivery recovery drill
 
 From a checkout with the frozen dependencies installed, run `pnpm build:packages` and then `pnpm test:restore`. Use a local Docker engine with the exact PostgreSQL 17 image pinned in [Compose](../compose.yaml) already present. The [launcher](../scripts/restore-trial.mjs) refuses a remote Docker endpoint, disables image pulls and creates a disposable container on a random loopback port. It overrides the test database URL for the child process. No project database volumes or real recovery keys are used.

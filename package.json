@@ -31,6 +31,7 @@
     "test:smoke": "node apps/api/test/smoke.mjs",
     "test:capacity": "node apps/api/test/capacity-trial.mjs",
     "test:restore": "node scripts/restore-trial.mjs",
+    "test:rollback": "node apps/api/test/rollback-trial.mjs",
     "test:e2e": "playwright test",
     "demo:review": "pnpm build:packages && pnpm --filter @leash/api build && node apps/api/demo/local-approvals.mjs --with-fork --interactive",
     "demo:local": "pnpm build:packages && pnpm --filter @leash/api build && node apps/api/demo/local-approvals.mjs --with-fork",
