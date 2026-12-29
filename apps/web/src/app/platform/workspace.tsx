@@ -815,6 +815,11 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
     try {
       const r = await workspaceSnapshot();
       if (current !== revision.current) return;
+      if ('signedOut' in r) {
+        setWorkspace(null);
+        setError('');
+        return;
+      }
       if (!r.ok) throw Error(r.error);
       setEvents(value<{ items: PlatformEvent[] }>(r.events).items);
       setConnections(value<{ items: PlatformConnection[] }>(r.connections).items);

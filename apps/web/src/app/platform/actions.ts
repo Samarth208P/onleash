@@ -77,7 +77,11 @@ async function call(
       return {
         ok: false,
         conflict: response.status === 409,
-        error: error.success ? error.data.error.message : 'This action could not be completed.',
+        error: error.success
+          ? error.data.error.message
+          : response.status === 404
+            ? 'This part of onleash is unavailable right now. Try again later.'
+            : 'This action could not be completed.',
       };
     }
     return { ok: true, data };
@@ -224,12 +228,10 @@ export async function activeWorkspaceId() {
 
 // Read one request's cookies for the whole snapshot, even if another tab switches workspace.
 export async function workspaceSnapshot() {
-  const context = await call(
-    '/organization/context',
-    'GET',
-    undefined,
-    await organizationCredential(),
-  );
+  const token = await organizationCredential();
+  // Not being signed in is the normal first visit, not a failure to report.
+  if (!token) return { ok: false as const, signedOut: true as const, error: '' };
+  const context = await call('/organization/context', 'GET', undefined, token);
   if (!context.ok) return context;
   const parsed = workspaceSchema.safeParse(context.data);
   if (!parsed.success) return { ok: false as const, error: 'Unable to verify the workspace.' };

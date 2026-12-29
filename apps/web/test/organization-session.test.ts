@@ -17,6 +17,7 @@ import {
   platformRead,
   platformSignOut,
   platformWrite,
+  workspaceSnapshot,
 } from '../src/app/platform/actions';
 import { listRequests, connectOrg, disconnectOrg } from '../src/lib/organizer';
 
@@ -46,6 +47,21 @@ afterEach(() => {
 });
 
 describe('one organization session across workspaces', () => {
+  it('treats a visitor without a session as signed out, not as an error', async () => {
+    expect(await workspaceSnapshot()).toEqual({ ok: false, signedOut: true, error: '' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('still reports a failure for a visitor with a session', async () => {
+    await saveOrganizationSession('S'.repeat(43));
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ message: 'Route not found', statusCode: 404 }, { status: 404 }),
+    );
+    expect(await workspaceSnapshot()).toEqual({
+      ok: false,
+      conflict: false,
+      error: 'This part of onleash is unavailable right now. Try again later.',
+    });
+  });
   it('rejects event creation from a stale tab before sending a write', async () => {
     await saveOrganizationSession('S'.repeat(43));
     vi.mocked(fetch).mockResolvedValueOnce(
