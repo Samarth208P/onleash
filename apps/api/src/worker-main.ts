@@ -1,13 +1,12 @@
 import { writeFile } from 'node:fs/promises';
 import { createResultSigner } from '@leash/identity';
-import { bounded } from './adapters.js';
 import { startBackgroundWorkers } from './background.js';
 import { loadConfig } from './config.js';
 import { serviceReadiness } from './service-binding.js';
 import { connectDatabase, pruneExpired, throttled } from './database.js';
 import { createAdapters } from './integrations.js';
 import { deliverOnce } from './outbox.js';
-import { readinessTimeoutMs } from './readiness.js';
+import { createWorkerReadiness } from './readiness.js';
 import { runOnce } from './worker.js';
 import { createPlatformRuntime } from './services/platform-runtime.js';
 import { expirePendingActions, runAction } from './services/actions/index.js';
@@ -18,9 +17,9 @@ try {
   if (process.env.LEASH_EXTERNAL_WORKER === 'true') throw Error('HTTP-only configuration');
   const config = await loadConfig();
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
-  const databaseReady = serviceReadiness(sql, config, 'worker');
+  const ready = createWorkerReadiness(serviceReadiness(sql, config, 'worker'));
   try {
-    await bounded(databaseReady, readinessTimeoutMs);
+    await ready();
   } catch {
     await sql.end({ timeout: 5 });
     throw new Error('Database unavailable');
@@ -30,7 +29,6 @@ try {
   const runtime = createPlatformRuntime(config);
   async function heartbeat() {
     if (process.env.LEASH_WORKER_HEARTBEAT !== 'true') return;
-    await bounded(databaseReady, readinessTimeoutMs);
     await writeFile('/tmp/leash-worker-ready', String(process.pid));
   }
   try {
@@ -54,6 +52,7 @@ try {
     },
     (task, details) => console.error('Background operation failed:', task, details),
     5000,
+    ready,
   );
   console.info('Leash durable worker ready');
   let closing = false;

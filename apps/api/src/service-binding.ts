@@ -35,6 +35,21 @@ export function neonEndpointFingerprint(value: string): string {
 export async function checkServicePrivileges(tx: TransactionSql, service: Service) {
   const [row] = await tx`SELECT
     has_table_privilege('platform_sessions','INSERT') AS login,
+    NOT EXISTS (
+      SELECT FROM unnest(ARRAY[
+        'platform_sessions','platform_connect_sessions','platform_challenges',
+        'platform_codes','platform_github_setup','platform_tokens'
+      ]::regclass[]) AS credential(rel)
+      WHERE NOT has_column_privilege(rel,'expires_at','UPDATE')
+        OR NOT has_table_privilege(rel,'DELETE')
+        OR has_table_privilege(rel,'UPDATE,TRIGGER')
+        OR NOT EXISTS (
+          SELECT FROM pg_catalog.pg_trigger t
+          WHERE t.tgrelid=rel AND t.tgname='worker_lock_only'
+            AND t.tgenabled IN ('O','A') AND NOT t.tgisinternal
+            AND t.tgfoid='reject_scope_change()'::regprocedure
+        )
+    ) AS cleanup_guarded,
     has_table_privilege('platform_action_receipts','INSERT') AS receipt,
     has_table_privilege('platform_execution_usage','INSERT') AS charge,
     has_column_privilege('platform_registration_reviews','provider','SELECT') AND
@@ -60,6 +75,7 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
   if (
     !row ||
     row.elevated ||
+    (service === 'worker' && row.cleanup_guarded !== true) ||
     row.review_lookup !== (service === 'api') ||
     row.review_access !== (service === 'api') ||
     row.login !== (service === 'api') ||

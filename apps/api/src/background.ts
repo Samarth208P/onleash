@@ -21,6 +21,7 @@ export function startBackgroundWorkers(
     details: { category: 'timeout' | 'operation'; durationMs: number; failures: number },
   ) => void,
   pollIntervalMs = 500,
+  beforeClaim?: () => Promise<void>,
 ) {
   const budget = actionBudget();
   let closing = false;
@@ -40,7 +41,9 @@ export function startBackgroundWorkers(
           // even when the batch deadline or shutdown arrives mid-request.
           const limit = name === 'actions' ? budget.count : 1;
           for (let i = 0; i < limit && !closing; i++) {
-            if (i > 0 && Date.now() - start >= budget.ms) break;
+            if (beforeClaim) await beforeClaim();
+            // Shutdown or the batch deadline can arrive while checking readiness.
+            if (closing || (i > 0 && Date.now() - start >= budget.ms)) break;
             if ((await task()) !== true) break;
           }
         } catch (error) {

@@ -1,5 +1,5 @@
 import { bounded } from './adapters.js';
-import { readinessTimeoutMs } from './readiness.js';
+import { createWorkerReadiness, readinessTimeoutMs } from './readiness.js';
 import { createResultSigner } from '@leash/identity';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
@@ -74,6 +74,8 @@ try {
           { task, ...details },
           'Background operation failed; durable lease will permit recovery',
         ),
+      500,
+      createWorkerReadiness(databaseReady),
     );
 } catch {
   app.log.error(

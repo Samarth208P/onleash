@@ -89,6 +89,8 @@ GRANT SELECT (token_hash,expires_at), DELETE ON leash.platform_sessions TO onlea
 GRANT SELECT (code_hash,session_id,expires_at), DELETE ON leash.platform_codes TO onleash_worker;
 GRANT SELECT (subject,window_start), UPDATE (count), DELETE ON leash.rate_buckets TO onleash_worker;
 GRANT DELETE ON leash.platform_tokens TO onleash_worker;
+GRANT UPDATE (expires_at) ON leash.platform_github_setup, leash.platform_challenges,
+  leash.platform_connect_sessions, leash.platform_sessions, leash.platform_codes TO onleash_worker;
 
 -- A lock-only grant must never permit a worker to alter a credential,
 -- refresh a deadline, or rewrite the creation time used by reporting.
@@ -97,7 +99,9 @@ DECLARE
   target text;
 BEGIN
   FOREACH target IN ARRAY ARRAY['organizations', 'platform_agents', 'platform_events',
-    'platform_github_bindings', 'platform_tokens', 'challenges', 'rate_buckets']
+    'platform_github_bindings', 'platform_tokens', 'challenges', 'rate_buckets',
+    'platform_github_setup', 'platform_challenges', 'platform_connect_sessions',
+    'platform_sessions', 'platform_codes']
   LOOP
     EXECUTE format(
       'CREATE OR REPLACE TRIGGER worker_lock_only BEFORE UPDATE ON leash.%I

@@ -229,16 +229,33 @@ export async function pruneExpired(sql: Database | TransactionSql, batch = 1000)
   const grace = sql`now() - interval '1 hour'`;
   const counts = [
     await sql`DELETE FROM challenges WHERE id IN (SELECT id FROM challenges WHERE expires_at < ${grace} ORDER BY expires_at,id LIMIT ${batch} FOR UPDATE SKIP LOCKED)`,
-    await sql`DELETE FROM platform_github_setup WHERE state_hash IN (SELECT state_hash FROM platform_github_setup WHERE expires_at < ${grace} LIMIT ${batch})`,
-    await sql`DELETE FROM platform_challenges WHERE id IN (SELECT id FROM platform_challenges WHERE expires_at < ${grace} LIMIT ${batch})`,
-    await sql`DELETE FROM platform_sessions WHERE token_hash IN (SELECT token_hash FROM platform_sessions WHERE expires_at < ${grace} LIMIT ${batch})`,
+    await sql`DELETE FROM platform_github_setup WHERE state_hash IN (
+      SELECT state_hash FROM platform_github_setup WHERE expires_at < ${grace}
+      ORDER BY expires_at, state_hash LIMIT ${batch} FOR UPDATE SKIP LOCKED
+    )`,
+    await sql`DELETE FROM platform_challenges WHERE id IN (
+      SELECT id FROM platform_challenges WHERE expires_at < ${grace}
+      ORDER BY expires_at, id LIMIT ${batch} FOR UPDATE SKIP LOCKED
+    )`,
+    await sql`DELETE FROM platform_sessions WHERE token_hash IN (
+      SELECT token_hash FROM platform_sessions WHERE expires_at < ${grace}
+      ORDER BY expires_at, token_hash LIMIT ${batch} FOR UPDATE SKIP LOCKED
+    )`,
     await sql`DELETE FROM platform_tokens WHERE token_hash IN (
       SELECT token_hash FROM platform_tokens WHERE expires_at < ${grace}
       ORDER BY expires_at, token_hash LIMIT ${batch} FOR UPDATE SKIP LOCKED
     )`,
-    await sql`DELETE FROM platform_codes WHERE code_hash IN (SELECT code_hash FROM platform_codes WHERE expires_at < ${grace} LIMIT ${batch})`,
+    await sql`DELETE FROM platform_codes WHERE code_hash IN (
+      SELECT code_hash FROM platform_codes WHERE expires_at < ${grace}
+      ORDER BY expires_at, code_hash LIMIT ${batch} FOR UPDATE SKIP LOCKED
+    )`,
     // A session row stays while its code row exists (foreign key); codes go first.
-    await sql`DELETE FROM platform_connect_sessions WHERE id IN (SELECT s.id FROM platform_connect_sessions s WHERE s.expires_at < ${grace} AND NOT EXISTS (SELECT 1 FROM platform_codes c WHERE c.session_id = s.id) LIMIT ${batch})`,
+    await sql`DELETE FROM platform_connect_sessions WHERE id IN (
+      SELECT s.id FROM platform_connect_sessions s
+      WHERE s.expires_at < ${grace}
+        AND NOT EXISTS (SELECT 1 FROM platform_codes c WHERE c.session_id = s.id)
+      ORDER BY s.expires_at, s.id LIMIT ${batch} FOR UPDATE OF s SKIP LOCKED
+    )`,
     // A provider cooldown can outlive its original request window.
     await sql`DELETE FROM platform_github_budgets WHERE installation_id IN (
       SELECT installation_id FROM platform_github_budgets

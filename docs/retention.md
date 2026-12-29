@@ -86,6 +86,8 @@ The [PostgreSQL fixtures](../apps/api/test/delivery-retention.test.ts) verify ol
 
 [Migration 0032](../apps/api/migrations/0032_expired_proofs.sql) indexes participant challenge expiry and rate bucket windows. The existing scheduled [credential cleanup](../apps/api/src/database.ts) now deletes participant wallet and agent challenge proofs one hour after expiry, regardless of consumption, in oldest-first bounded batches. IDs in request history and normalized verification outcomes remain available. Fresh challenges and the one-hour grace period remain intact. For rate windows, cleanup skips rows locked by concurrent requests, preserving the count when a stale bucket is refreshed.
 
+Scheduled cleanup also skips locked GitHub setup records, sign-in challenges, dashboard sessions, runtime tokens, authorization codes and connection sessions. Each batch selects the oldest eligible unlocked rows first. A skipped code continues to protect its parent session until a later pass removes it. Refresh the [worker grants](../scripts/staging-grants.sql) transactionally before upgrading a split service. The expiry column grant supports row locks. A statement trigger rejects worker updates, and dedicated worker readiness checks for that guard and the required permissions.
+
 [API](../apps/api/test/api.test.ts), [platform](../apps/api/test/platform.test.ts) and [restricted role](../apps/api/test/privileges.test.ts) fixtures verify eligible proof deletion, request history preservation, bounded repeat execution, active rate counters and permission in both local and hosted grant configurations. These are local database results. Hosted migration and scheduled cleanup verification remain pending.
 
 ## Approval setup
