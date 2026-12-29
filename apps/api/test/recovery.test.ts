@@ -1,6 +1,7 @@
 import { recoveryRetention } from '../src/recovery-retention.js';
 import { retentionCommand } from '../src/retention-command.js';
 import { suspendGithubLogin } from '../src/provider-suspension.js';
+import { releaseRegistration } from '../src/registration-review.js';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
@@ -32,6 +33,27 @@ describe.skipIf(!url)('Account recovery', () => {
       await sql`INSERT INTO platform_provider_suspensions(account_id,case_id,created_at) VALUES
         (${account},${randomUUID()},now()-interval '335 hours'),
         (${other},${randomUUID()},now()-interval '336 hours')`;
+      for (const closed of [account, other]) {
+        await expect(
+          releaseRegistration(sql, [closed, 'github', 'CASE-22', '--reviewed']),
+        ).rejects.toThrow('No eligible registration hold');
+      }
+      expect(await sql`SELECT 1 FROM platform_registration_reviews`).toHaveLength(0);
+      const marker = 'deleted:' + sha256('wallet:reviewed');
+      await sql`INSERT INTO platform_registration_reviews(account_id,provider,marker,case_ref,reviewed_at)
+        VALUES (${other},'wallet',${marker},'CASE-23',now()-interval '720 hours')`;
+      await expect(
+        sql`UPDATE platform_registration_reviews SET case_ref=NULL,recorded_by=NULL`,
+      ).rejects.toThrow();
+      expect((await recoveryRetention(sql, account)).registrationReviews).toBe(0);
+      expect((await recoveryRetention(sql, other)).registrationReviews).toBe(1);
+      expect(
+        (await recoveryRetention(sql, other, { mode: 'apply', hold: false })).registrationReviews,
+      ).toBe(1);
+      expect(
+        await sql`SELECT marker,case_ref,recorded_by FROM platform_registration_reviews`,
+      ).toEqual([{ marker, case_ref: null, recorded_by: null }]);
+      expect((await recoveryRetention(sql, other)).registrationReviews).toBe(0);
       const args = ['suppression-review', account];
       const report = {
         applied: false,
@@ -322,6 +344,7 @@ describe.skipIf(!url)('Account recovery', () => {
         applied: false,
         claims: 2,
         proofs: 1,
+        registrationReviews: 0,
       });
       await expect(
         sql`UPDATE platform_recovery_events SET proof=NULL WHERE outcome='disabled'`,

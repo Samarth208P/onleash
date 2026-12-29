@@ -24,6 +24,7 @@ try {
     await tx`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM onleash_runtime`;
     await tx`GRANT INSERT ON public.platform_github_bindings TO onleash_runtime`;
     await tx`GRANT SELECT, UPDATE ON public.platform_action_cursor TO onleash_runtime`;
+    await tx`GRANT SELECT (provider,marker,reviewed_at) ON public.platform_registration_reviews TO onleash_runtime`;
     await tx`GRANT SELECT ON public.platform_provider_suspensions, public.platform_research_evidence, public.platform_workspace_controls, public.platform_dispatch_events, public.leash_migrations, public.platform_organization_owners, public.platform_github_bindings TO onleash_runtime`;
     await tx`GRANT SELECT, INSERT ON public.platform_execution_usage, public.platform_recovery_events, public.platform_action_reviews, public.platform_github_deliveries, public.platform_transfers, public.platform_removed_members, public.platform_team_history, public.platform_agent_audit, public.platform_decisions, public.platform_action_transitions, public.platform_action_receipts TO onleash_runtime`;
     await tx`GRANT UPDATE (revoked_at) ON public.platform_github_bindings TO onleash_runtime`;

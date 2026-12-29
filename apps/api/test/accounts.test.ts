@@ -2,6 +2,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { buildApp } from '../src/app.js';
+import { releaseRegistration } from '../src/registration-review.js';
 import {
   bundledMigrations,
   connectDatabase,
@@ -26,8 +27,10 @@ describe.skipIf(!url)('Account upgrade', () => {
         .toString(),
       githubLogin: { clientId: 'test', clientSecret: 'secret' },
     });
+    let remoteAddress = '127.0.0.1';
     const post = (path: string, payload: object, token = '') =>
       app.inject({
+        remoteAddress,
         method: 'POST',
         url: '/v1/platform/auth/' + path,
         payload,
@@ -38,6 +41,7 @@ describe.skipIf(!url)('Account upgrade', () => {
       });
     const get = (path: string, token: string) =>
       app.inject({
+        remoteAddress,
         method: 'GET',
         url: '/v1/platform/' + path,
         headers: { authorization: 'Bearer ' + token },
@@ -60,6 +64,9 @@ describe.skipIf(!url)('Account upgrade', () => {
         await sql`INSERT INTO platform_decisions(id,connection_id,idempotency_key,input_hash,action,resource,allowed,reason) VALUES (gen_random_uuid(),${grant},'key','hash','read','resource',true,'ok')`;
       }
       for (const m of migrations.slice(4)) await sql.unsafe(m.migration);
+      await sql`CREATE TABLE leash_migrations (version integer PRIMARY KEY, checksum text NOT NULL)`;
+      for (const m of migrations)
+        await sql`INSERT INTO leash_migrations VALUES (${m.version},${m.checksum})`;
       expect(await sql`SELECT organization_id,subject,role FROM platform_memberships`).toEqual([
         {
           organization_id: org.organization_id,
@@ -391,6 +398,67 @@ describe.skipIf(!url)('Account upgrade', () => {
       ]);
       expect((await signIn(wallet)).statusCode).toBe(403);
       expect((await github()).error.code).toBe('denied');
+      // A new client signs in after the operator review.
+      remoteAddress = '127.0.0.2';
+      const pendingGithub = (await post('github/start', { link: false })).json();
+      const review = [login.owner_id, 'github', 'CASE-12', '--reviewed'];
+      await expect(releaseRegistration(sql, review.slice(0, 3))).rejects.toThrow('review');
+      await expect(
+        releaseRegistration(sql, [stranger.owner_id, ...review.slice(1)]),
+      ).rejects.toThrow('eligible');
+      const approvals = await Promise.allSettled([
+        releaseRegistration(sql, review),
+        releaseRegistration(sql, review),
+      ]);
+      expect(approvals.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      expect(
+        await sql`SELECT account_id,provider,case_ref,recorded_by=session_user AS attributed
+        FROM platform_registration_reviews`,
+      ).toEqual([
+        { account_id: login.owner_id, provider: 'github', case_ref: 'CASE-12', attributed: true },
+      ]);
+      await expect(sql`DELETE FROM platform_registration_reviews`).rejects.toThrow();
+      expect(
+        (
+          await post('github/verify', {
+            state: pendingGithub.state,
+            verifier: pendingGithub.verifier,
+            code: 'abc',
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect((await signIn(wallet)).statusCode).toBe(403);
+      const unrelatedOwner = (await signIn(privateKeyToAccount(generatePrivateKey()))).json();
+      expect(unrelatedOwner.token).toBeTruthy();
+      expect((await github(unrelatedOwner.token)).error.code).toBe('denied');
+      const fresh = await github();
+      expect(fresh.owner_id).toBeTruthy();
+      expect(fresh.owner_id).not.toBe(login.owner_id);
+      expect(await snapshot(fresh.token)).toEqual([[], [], [], []]);
+      expect((await github()).owner_id).toBe(fresh.owner_id);
+      const walletReview = [login.owner_id, 'wallet', 'CASE-13', '--reviewed'];
+      await expect(
+        releaseRegistration(sql, [login.owner_id, 'wallet', 'CASE-12', '--reviewed']),
+      ).rejects.toThrow('conflict');
+      expect((await signIn(wallet)).statusCode).toBe(403);
+      const stale = (await post('challenge', { address: wallet.address })).json();
+      await releaseRegistration(sql, walletReview);
+      expect(
+        (
+          await post('verify', {
+            challenge_id: stale.challenge_id,
+            signature: await wallet.signMessage({ message: stale.message }),
+          })
+        ).statusCode,
+      ).toBe(403);
+      const renewed = (await signIn(wallet)).json();
+      expect(renewed.owner_id).toBeTruthy();
+      expect(renewed.owner_id).not.toBe(login.owner_id);
+      expect(renewed.owner).not.toBe(current.owner);
+      expect(await snapshot(renewed.token)).toEqual([[], [], [], []]);
+      expect((await remove(renewed.token, renewed.owner_id)).statusCode).toBe(200);
+      await expect(releaseRegistration(sql, walletReview)).rejects.toThrow('eligible');
+      expect((await signIn(wallet)).statusCode).toBe(403);
       await expect(sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key)
         VALUES (gen_random_uuid(),${current.owner},'Late','','','new-key')`).rejects.toThrow(
         'Account unavailable',

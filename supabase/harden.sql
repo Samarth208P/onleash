@@ -7,6 +7,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA leash FROM leash_app;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA leash FROM leash_app;
 GRANT INSERT ON leash.platform_github_bindings TO leash_app;
 GRANT SELECT, UPDATE ON leash.platform_action_cursor TO leash_app;
+GRANT SELECT (provider,marker,reviewed_at) ON leash.platform_registration_reviews TO leash_app;
 GRANT SELECT ON leash.platform_provider_suspensions, leash.platform_research_evidence, leash.platform_workspace_controls, leash.platform_dispatch_events, leash.leash_migrations, leash.platform_organization_owners, leash.platform_github_bindings TO leash_app;
 GRANT UPDATE (revoked_at) ON leash.platform_github_bindings TO leash_app;
 GRANT SELECT, INSERT ON leash.platform_execution_usage, leash.platform_recovery_events, leash.platform_action_reviews, leash.platform_github_deliveries, leash.platform_transfers, leash.platform_removed_members, leash.platform_team_history, leash.platform_agent_audit, leash.platform_decisions, leash.platform_action_transitions, leash.platform_action_receipts TO leash_app;
@@ -21,7 +22,8 @@ BEGIN
   FOR relation IN
     SELECT c.relname AS tablename FROM pg_catalog.pg_class AS c
     WHERE c.relnamespace = 'leash'::regnamespace AND c.relkind IN ('r','p')
-      AND has_table_privilege('leash_app', c.oid, 'SELECT')
+      AND (has_table_privilege('leash_app', c.oid, 'SELECT')
+        OR (c.relname='platform_registration_reviews' AND has_any_column_privilege('leash_app', c.oid, 'SELECT')))
   LOOP
     EXECUTE format('ALTER TABLE leash.%I ENABLE ROW LEVEL SECURITY', relation.tablename);
     EXECUTE format('DROP POLICY IF EXISTS leash_backend_access ON leash.%I', relation.tablename);

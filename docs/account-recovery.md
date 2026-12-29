@@ -28,7 +28,7 @@ Open Settings and choose **Download account profile** within five minutes of sig
 
 Transfer ownership or archive each workspace where you are the only owner. Sign in again with an enrolled method, choose **Delete account** and confirm. Deletion signs you out everywhere, removes memberships and passkeys, disables your agents, clears their profile fields and revokes their connections. Pending approvals and queued jobs are cancelled. Already dispatched operations may finish. Shared workspaces, public posts and audit evidence can remain.
 
-The API requires a matching account ID and explicit confirmation. [Migration 0033](../apps/api/migrations/0033_account_deletion.sql) records the closure time and rejects late membership and agent creation. The service reserves linked methods by digest to prevent reactivation. Those methods cannot currently register another account. Historical subject references can include a wallet address. The [retention policy](retention.md) governs remaining evidence, suppression markers and backups. Final erasure and backup expiry still require verification.
+The API requires a matching account ID and explicit confirmation. [Migration 0033](../apps/api/migrations/0033_account_deletion.sql) records the closure time and rejects late membership and agent creation. The service reserves linked methods by digest to prevent reactivation. Registration stays blocked unless an operator approves a specific method after a documented review. Historical subject references can include a wallet address. The [retention policy](retention.md) governs remaining evidence, suppression markers and backups. Final erasure and backup expiry still require verification.
 
 The [passkey journey](../tests/e2e/passkeys.spec.ts) closes a disposable account with a fresh passkey session. The virtual authenticator retains its credential and signs a new challenge. The server rejects the response and creates no session. Account closure cannot remove a credential from the user's device.
 
@@ -44,7 +44,19 @@ Account closure immediately retires agent keys and cancels queued or running res
 
 On 22 December 2026 the disposable [closure test](../apps/api/test/accounts.test.ts) verified that a portable profile excludes credentials, last-owner deletion fails and two concurrent deletion requests close the account once. Closure removes available wallet login, linking, passkey enrollment and agent registration challenges associated with the account. An unrelated account keeps its pending link. An in-flight wallet challenge cannot create a session after closure even when its row is locked. Expiry removes that row later.
 
-The test also verified that the login map holds only provider-specific digests in place of both former identifiers. Removing these markers would permit re-registration while historical agent ownership and grant references still exist. Keep them under the [account suppression review procedure](retention.md#account-suppression-review). Account closure is an access decision. Recurring marker review, eventual evidence erasure and backup expiry remain under SEC-010.
+The test also verified that the login map holds only provider-specific digests in place of both former identifiers. Never delete markers manually. Historical agent ownership and grant references can outlive closure. Follow the [account suppression review procedure](retention.md#account-suppression-review). Account closure is an access decision. Recurring marker review, eventual evidence erasure and backup expiry remain under SEC-010.
+
+## Reviewed registration after deletion
+
+Verify control of the requested sign-in method independently. Check the closed account, any provider restrictions and pending recovery disputes. Refuse unresolved claims and disabled methods. Record the evidence, decision, reviewer, date, closed account and provider in a private case before proceeding. Use a unique case number with one to twelve digits and no leading zero.
+
+With migration 0043 installed, use the maintenance role for the intended DATABASE_URL and DATABASE_SCHEMA. Replace CLOSED_ACCOUNT_UUID and CASE-123 with the reviewed values. Choose either github or wallet per case.
+
+```sh
+node apps/api/dist/cli.js release-registration CLOSED_ACCOUNT_UUID github CASE-123 --reviewed
+```
+
+The [command](../apps/api/src/registration-review.ts) moves only the eligible method's hold into the review ledger. If it refuses a request, check the case and ledger before taking further action. Never override a suspension. Start sign-in again after approval. Earlier challenges cannot be used. Registration restrictions still apply. The new account receives no former agents, grants or memberships. The old account remains closed. Another deletion requires a new review.
 
 ## Browser recovery after suspension
 

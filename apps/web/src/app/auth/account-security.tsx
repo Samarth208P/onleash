@@ -288,8 +288,9 @@ export function AccountSecurity() {
       </p>
       <p>
         Deletion ends all sessions, removes your memberships and passkeys, disables your agents and
-        revokes their access. Linked sign-in methods stay reserved. Audit records and public posts
-        may remain.
+        revokes their access. Linked sign-in methods stay reserved unless an operator approves a
+        fresh account after review. A new account starts empty. Audit records and public posts may
+        remain.
       </p>
       <button
         type="button"

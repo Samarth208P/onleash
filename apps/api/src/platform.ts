@@ -201,6 +201,7 @@ export function registerPlatform(
         tx,
         'wallet',
         c.subject,
+        data.challenge_id,
         c.data.hash ?? undefined,
         request.headers['user-agent'],
       );

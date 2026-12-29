@@ -51,13 +51,21 @@ export async function authenticateIdentity(
   tx: TransactionSql,
   provider: 'wallet' | 'github',
   providerId: string,
+  challengeId: string,
   linkHash?: string,
   agent?: string,
 ) {
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${provider + ':' + providerId},0))`;
+  const marker = 'deleted:' + sha256(provider + ':' + providerId);
   const [existing] = await tx<
     { id: string; subject: string }[]
-  >`SELECT a.id,a.subject FROM platform_accounts a JOIN platform_identities i ON a.id=i.account_id WHERE i.provider=${provider} AND i.provider_id IN (${providerId},${'deleted:' + sha256(provider + ':' + providerId)})`;
+  >`SELECT a.id,a.subject FROM platform_accounts a JOIN platform_identities i ON a.id=i.account_id WHERE i.provider=${provider} AND i.provider_id IN (${providerId},${marker})`;
+  // Compare at database precision, even after another fresh login has succeeded.
+  const [review] = await tx`SELECT EXISTS (
+    SELECT FROM platform_challenges WHERE id=${challengeId} AND issued_at>r.reviewed_at
+  ) AS fresh FROM platform_registration_reviews r
+    WHERE provider=${provider} AND marker=${marker} ORDER BY reviewed_at DESC LIMIT 1`;
+  if (review && (!review.fresh || (linkHash && !existing))) throw invalid();
   let account = existing;
   if (linkHash) {
     await lockSessionAccount(tx, linkHash);
@@ -78,7 +86,7 @@ export async function authenticateIdentity(
   if (!account) {
     admit('registration');
     const id = randomUUID();
-    account = { id, subject: provider === 'wallet' ? providerId : id };
+    account = { id, subject: provider === 'wallet' && !review ? providerId : id };
     await tx`INSERT INTO platform_accounts(id,subject) VALUES (${id},${account.subject})`;
   }
   if (!existing) {
@@ -193,7 +201,14 @@ export function registerAccounts(
     if (!flow) throw invalid();
     const id = await githubId(config, redirect_uri, code, verifier);
     return sql.begin((tx) =>
-      authenticateIdentity(tx, 'github', id, flow.hash ?? undefined, request.headers['user-agent']),
+      authenticateIdentity(
+        tx,
+        'github',
+        id,
+        state,
+        flow.hash ?? undefined,
+        request.headers['user-agent'],
+      ),
     );
   });
   app.post(prefix + '/auth/recovery', async (request) => {

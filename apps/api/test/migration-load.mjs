@@ -23,7 +23,7 @@ assert.ok(
   'Use disposable loopback PostgreSQL',
 );
 const migrations = bundledMigrations();
-assert.equal(migrations.at(-1).version, 42, 'Reassess the load fixture for the new migration');
+assert.equal(migrations.at(-1).version, 43, 'Reassess the load fixture for the new migration');
 const schema = 'migration_load_' + randomUUID().replaceAll('-', '');
 const db = connectDatabase(url.href, schema);
 const org = randomUUID();
@@ -34,7 +34,7 @@ async function seed() {
   await db.begin(async (tx) => {
     await tx`CREATE SCHEMA ${tx(schema)}`;
     await tx`CREATE TABLE leash_migrations (version integer PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`;
-    for (const m of migrations.slice(0, -1)) {
+    for (const m of migrations.slice(0, 41)) {
       await tx.unsafe(m.migration);
       await tx`INSERT INTO leash_migrations(version,checksum) VALUES (${m.version},${m.checksum})`;
     }

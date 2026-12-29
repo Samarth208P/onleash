@@ -52,6 +52,19 @@ export async function recoveryRetention(
     if (apply && proofs.length)
       await tx`UPDATE platform_recovery_events SET proof=NULL WHERE account_id=${account}
         AND id IN ${tx(proofs.map((row) => row.id))}`;
-    return { applied: apply, claims: rows.length, proofs: proofs.length };
+    const reviews = await tx<
+      { provider: string }[]
+    >`SELECT provider FROM platform_registration_reviews
+      WHERE account_id=${account} AND reviewed_at<=now()-interval '720 hours' AND case_ref IS NOT NULL
+      ORDER BY reviewed_at,provider LIMIT ${batch} ${apply ? tx`FOR UPDATE SKIP LOCKED` : tx``}`;
+    if (apply && reviews.length)
+      await tx`UPDATE platform_registration_reviews SET case_ref=NULL, recorded_by=NULL
+        WHERE account_id=${account} AND provider IN ${tx(reviews.map((row) => row.provider))}`;
+    return {
+      applied: apply,
+      claims: rows.length,
+      proofs: proofs.length,
+      registrationReviews: reviews.length,
+    };
   });
 }

@@ -191,6 +191,8 @@ Every 14 days, review each account in the private closure or recovery register. 
 
 Counts can overlap. A single person can have multiple records. A marker stays visible on repeated checks. Record the decision, operator, reason and next review date in the private register. The [review command](../apps/api/src/recovery-retention.ts) does not schedule reminders, record decisions or remove markers. The [fixture](../apps/api/test/recovery.test.ts) covers the age boundary, immediate format checks, account isolation, repeat review and refusal to write.
 
+Suppression review is read-only. Only the [documented registration procedure](account-recovery.md#reviewed-registration-after-deletion) can release an eligible hold. Include released markers in the private 14-day review. The recovery batch counts eligible reviews under `registrationReviews`. After 720 hours and explicit hold clearance, applying the batch removes the operator and case reference. The account, provider, digest and review time remain to separate fresh registrations from prior ownership and reject earlier challenges.
+
 ## Recovery claims
 
 [Recovery maintenance](../apps/api/src/recovery-retention.ts) previews up to 100 unsuccessful claims per account by default, with a maximum of 500. The suspended outcome records a refused request. It does not suspend the identity. Claims expire after 720 hours, subject to explicit hold clearance. Apply skips locked rows and requires maintenance access. There is no runtime endpoint or scheduled purge.

@@ -64,7 +64,9 @@ it.skipIf(!local)(
            FROM pg_tables WHERE schemaname=${schema}`;
             expect(rows.length).toBeGreaterThan(30);
             for (const row of rows) {
-              expect(row.readable, row.tablename).toBe(row.tablename !== 'unrelated');
+              expect(row.readable, row.tablename).toBe(
+                !['unrelated', 'platform_registration_reviews'].includes(row.tablename),
+              );
               if (
                 [
                   'unrelated',
@@ -75,6 +77,7 @@ it.skipIf(!local)(
                   'platform_action_reviews',
                   'platform_recovery_events',
                   'platform_provider_suspensions',
+                  'platform_registration_reviews',
                   'platform_execution_usage',
                   'platform_organization_owners',
                   'platform_github_bindings',
@@ -226,6 +229,9 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
           has_table_privilege('platform_action_receipts','INSERT') AS receipt,
           has_table_privilege('platform_passkeys','SELECT') AS passkeys,
           has_table_privilege('platform_sessions','INSERT') AS login,
+          has_column_privilege('platform_registration_reviews','marker','SELECT') AS review_lookup,
+          has_column_privilege('platform_registration_reviews','case_ref','SELECT') AS private_case,
+          has_table_privilege('platform_registration_reviews','INSERT,UPDATE,DELETE,TRUNCATE') AS alter_reviews,
           has_table_privilege('platform_actions','INSERT') AS propose,
           has_table_privilege('platform_execution_usage','INSERT') AS charge,
           has_table_privilege('platform_dispatch_events','INSERT') AS dispatch`
@@ -236,6 +242,9 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
             receipt: role === worker,
             passkeys: role === api,
             login: role === api,
+            review_lookup: role === api,
+            private_case: false,
+            alter_reviews: false,
             propose: role === api,
             charge: role === worker,
             dispatch: false,

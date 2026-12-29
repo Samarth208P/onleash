@@ -4,6 +4,10 @@
 
 Recorded 18 December 2026. Accepted product decisions describe the intended release. Implementation defaults can change with evidence. Document a dated replacement and link affected tasks when a decision changes.
 
+## 29 December 2026 · Registration after closure
+
+A deleted account stays closed. A [documented operator review](account-recovery.md#reviewed-registration-after-deletion) may permit a fresh account for one eligible method. Disabled methods remain blocked. Historical access never transfers.
+
 ## Verification scope on 24 December 2026
 
 BASE-013 separates repeatable staging role checks from BASE-009. Testing role restrictions locally leaves hosted environment verification open.
