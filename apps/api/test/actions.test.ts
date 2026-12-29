@@ -482,9 +482,13 @@ describe.skipIf(!url)('Action review and recovery', () => {
     }
     await sql`UPDATE platform_connections SET permissions='["github:comment"]'`;
   });
-  it.each(['before', 'after'])(
-    'recovers a process killed %s mock publication without replay',
-    async (phase) => {
+  it.each([
+    { phase: 'before', matches: 0 },
+    { phase: 'after', matches: 1 },
+    { phase: 'after', matches: 2 },
+  ])(
+    'recovers a process killed $phase mock publication with $matches matches without replay',
+    async ({ phase, matches }) => {
       await sql`UPDATE platform_connections SET max_calls=used_calls+5, permissions='["github:comment"]' WHERE id=${connection_id}`;
       const { id, digest } = (await post('', comment)).json();
       expect((await post('/' + id + '/decision', { decision: 'approve', digest })).statusCode).toBe(
@@ -525,6 +529,7 @@ describe.skipIf(!url)('Action review and recovery', () => {
         performed_via_github_app: { id: 123 },
         body: writes[0],
       };
+      const pages: number[] = [];
       vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
         if (path.endsWith('/access_tokens')) return Response.json({ token: 'scoped' });
         if (path.endsWith('/docs'))
@@ -538,6 +543,16 @@ describe.skipIf(!url)('Action review and recovery', () => {
           });
         if (path.endsWith('/issues/42')) return Response.json({ id: 2, number: 42, title: 'Docs' });
         if (path.endsWith('/comments')) writes.push(JSON.parse(String(init.body)).body);
+        if (matches === 2 && path.includes('?')) {
+          const page = Number(new URL(path).searchParams.get('page'));
+          pages.push(page);
+          // Both pages contain the exact approved marker, but the IDs disagree.
+          if (page === 1)
+            return Response.json([record], {
+              headers: { link: '<https://api.github.com/next>; rel="next"' },
+            });
+          return Response.json([{ ...record, id: 46 }]);
+        }
         return Response.json(path.includes('?') ? (writes.length ? [record] : []) : record);
       });
       expect(await runAction(sql)).toBe(false);
@@ -545,12 +560,13 @@ describe.skipIf(!url)('Action review and recovery', () => {
       await runAction(sql);
       expect(await runAction(sql)).toBe(false);
       expect(writes).toHaveLength(phase === 'after' ? 1 : 0);
+      if (matches === 2) expect(pages).toEqual([1, 2]);
       expect(await sql`SELECT state FROM platform_actions WHERE id=${id}`).toEqual([
-        { state: phase === 'after' ? 'verified' : 'manual_review' },
+        { state: matches === 1 ? 'verified' : 'manual_review' },
       ]);
       expect(
         await sql`SELECT action_id FROM platform_action_receipts WHERE action_id=${id}`,
-      ).toHaveLength(writes.length);
+      ).toHaveLength(matches === 1 ? 1 : 0);
       expect(
         await sql`SELECT kind FROM platform_action_attempts WHERE action_id=${id} ORDER BY kind`,
       ).toEqual([{ kind: 'dispatch' }, { kind: 'reconcile' }]);
