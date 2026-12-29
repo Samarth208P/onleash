@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Database } from './database.js';
+import { assertMigrationReady, type Database } from './database.js';
 
 const confirmation = z.tuple([
   z.string().uuid(),
@@ -20,6 +20,7 @@ export async function suspendGithubLogin(sql: Database, argv: string[]) {
       'Provider confirmation required: suspend-github <account-uuid> <github-id> <case-uuid> --provider-confirmed',
     );
   const [account, provider, incident] = parsed.data;
+  await assertMigrationReady(sql, AbortSignal.timeout(10000));
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'github:' + provider},0))`;
     const [owner] = await tx`SELECT a.subject FROM platform_accounts a

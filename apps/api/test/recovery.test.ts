@@ -136,6 +136,17 @@ describe.skipIf(!url)('Account recovery', () => {
       const incident = randomUUID();
       const args = [initial.owner_id, '42', incident, '--provider-confirmed'];
       await expect(suspendGithubLogin(sql, args.slice(0, 3))).rejects.toThrow('confirmation');
+      const [latest] =
+        await sql`SELECT version, checksum FROM leash_migrations ORDER BY version DESC LIMIT 1`;
+      await sql`UPDATE leash_migrations SET checksum='incompatible' WHERE version=${latest!.version}`;
+      try {
+        await expect(suspendGithubLogin(sql, args)).rejects.toThrow(
+          'Incompatible migration ledger',
+        );
+        expect(await sql`SELECT 1 FROM platform_provider_suspensions`).toHaveLength(0);
+      } finally {
+        await sql`UPDATE leash_migrations SET checksum=${latest!.checksum} WHERE version=${latest!.version}`;
+      }
       await expect(suspendGithubLogin(sql, [other.owner_id, ...args.slice(1)])).rejects.toThrow(
         'match',
       );
