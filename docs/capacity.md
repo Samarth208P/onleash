@@ -10,6 +10,26 @@ For an operational review, copy the example outside the repository. Use only agg
 - Leave an unknown resource out or use null. Missing readings and projections at or above 100% exit with status 1. Invalid data also fails. A partial maximum is a lower bound. Never use it to relax limits.
 - Review projected units over allowance against current supplier pricing and any spending approval. The report makes no assumptions about tariffs and cannot enable paid usage. Daily workspace quotas and provider rate windows still apply independently.
 
+## Mixed workspace burst trial
+
+After building the packages and API, run `pnpm test:capacity` with TEST_DATABASE_URL pointing to disposable PostgreSQL on 127.0.0.1 without query parameters. The [standalone trial](../apps/api/test/capacity-trial.mjs) creates and removes a private schema. It starts a loopback HTTP server, uses separate API and worker connection pools, and exercises the action scheduler with its ten-item, four-second batch budget and one-second polling cadence. GitHub calls stay inside a local fixture with generated keys. Do not point this command at a database tunnel.
+
+The declared synthetic burst is 24 simultaneous proposals across two workspaces, split 20 and four. Each submits one comment for approval and uses the remaining slots for repository reads. The trial repeats both comments with their original idempotency keys, checks two cross-workspace approval denials and tries one request above the busy connection's pending limit. The worker starts with all 24 actions queued. Each provider call incurs 25 ms of simulated delay. The busy installation receives one HTTP 429 with a three-second retry interval. The worker must advance the other installation during the delay, respect the retry interval and drain the backlog within the 30-second test timeout. A missing or duplicate receipt, usage charge, publication or unexpected retry fails the trial.
+
+### Local results on 29 December 2026
+
+At 807ec87, three fresh runs on Windows, Node 22.23.5 and PostgreSQL 17.12 produced these measurements in milliseconds. The HTTP columns measure round trips through response parsing. Approval excludes human review. Receipt time runs from proposal creation to receipt creation in PostgreSQL. Drain time starts when the worker starts and includes up to one polling interval of 50 ms for observing completion.
+
+| Run | Burst | Proposal p50 / p95 | Approval max | Busy receipt p50 / p95 | Quiet receipt p50 / p95 | Drain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 399 | 328.8 / 380.2 | 10.8 | 6206.7 / 6884.3 | 1501.0 / 1639.7 | 6853 |
+| 2 | 288 | 202.0 / 278.9 | 5.0 | 5972.2 / 6906.0 | 1548.8 / 1689.8 | 6932 |
+| 3 | 330 | 242.6 / 319.1 | 8.9 | 6129.1 / 6841.8 | 1554.9 / 1685.8 | 6846 |
+
+Across the three runs, all 93 HTTP responses matched expectations. Each run produced 26 accepted responses including two replays, two approvals, two expected 404 denials and one expected 429. All 72 distinct operations had exactly one charge and one receipt. Each run made 55 simulated provider requests with one retry. All three schemas were removed. Nearest-rank p95 is the maximum for the four quiet samples per run.
+
+This measures a short local burst with a deliberately delayed worker start. OPS-019 and QA-016 still require a declared staging peak, sustained mixed traffic including the other queues, real provider and network timings, resource headroom and repeatable recovery measurements before publishing supported throughput.
+
 ## Apply the [capacity policy](DECISIONS.md)
 
 Record the review time, period, limiting resource and rounded-up percentage. Set `ONLEASH_CAPACITY_PERCENT` on every API replica to the report's highest percentage and restart through the normal deployment process. This step is manual. Check the public `GET /v1/platform/capabilities` response after each change.

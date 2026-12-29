@@ -333,6 +333,7 @@ pnpm --filter @leash/contracts build
 pnpm test
 pnpm build
 pnpm test:smoke
+pnpm test:capacity
 pnpm exec playwright install chromium firefox webkit
 ONLEASH_REQUIRE_JOURNEYS=1 ONLEASH_BROWSER=chromium pnpm test:e2e
 ONLEASH_REQUIRE_JOURNEYS=1 ONLEASH_BROWSER=firefox pnpm test:e2e

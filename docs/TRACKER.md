@@ -361,6 +361,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Repository owner · 22 December 2026 · [Incident ownership and recovery](incident-response.md) recorded in 8dbf5ae.
 - [ ] OPS-018 · P0 · Blocked · OPS-003, OPS-009, SAAS-012 — Meter seven consecutive days → Requires staging traffic. Record daily usage, monthly projection and remaining headroom.
 - [ ] OPS-019 · P0 · Verification · OPS-003, WORK-016, SAAS-007 — Measure realistic capacity → Exercise mixed tenants, bursts, provider delays and backlog recovery at declared peak.
+  - Codex · 29 December 2026 · 807ec87 · [Three local bursts](capacity.md#mixed-workspace-burst-trial) verified 72 actions and independent progress through a simulated provider delay. Worst drain time was 6.932 seconds. Staging peak and sustained traffic remain open.
 - [ ] OPS-020 · P0 · Ready · OPS-018, OPS-019 — Define scaling thresholds → Record measured safe limits, recovery objectives, expansion triggers and cost risks.
 
 ## 8 · Self-service and usage controls
@@ -508,6 +509,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] QA-015 · P0 · Done · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
   - Codex · 29 December 2026 · 7024ae1 · [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/52340600965) passed all required steps. [Release record](RELEASE-CHECKLIST.md#owner-journeys-in-three-browsers) includes the exact SHA and expected exclusions.
 - [ ] QA-016 · P0 · Verification · OPS-019 — Record performance baseline → Document traffic mix, percentiles, error rates and supported capacity.
+  - Codex · 29 December 2026 · 807ec87 · [Local measurements](capacity.md#local-results-on-29-december-2026) cover request and receipt percentiles, automated approvals and 93 expected HTTP outcomes. Supported hosted capacity remains unmeasured.
 - [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Requires staging. Capture alert, canary, stop, recovery and rollback timings.
 - [x] QA-018 · P0 · Done · UX-019, INT-001 — Finalize support documentation → Public onboarding, known limits, API reference and escalation routes agree.
   - Codex · 22 December 2026 · 5728e7b · [Support routes](support.md), [onboarding](organization-quickstart.md) and [API reference](api-contract.md) aligned. GitHub Issues and private reporting enabled.
