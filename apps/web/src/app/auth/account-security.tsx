@@ -96,7 +96,7 @@ export function AccountSecurity() {
     }
   }
   return (
-    <section className="platform-panel">
+    <section className="platform-panel flow">
       <h2>Sign-in and recovery</h2>
       <Passkey />
       <p>
@@ -129,10 +129,12 @@ export function AccountSecurity() {
         have no remaining proof, access cannot be restored.
       </p>
       {methods.map((m) => (
-        <div key={m.provider}>
-          {m.provider === 'github' ? 'GitHub ID' : 'Wallet'} <code>{m.provider_id}</code>
+        <div key={m.provider} className="account-method">
+          <span>
+            {m.provider === 'github' ? 'GitHub ID' : 'Wallet'} <code>{m.provider_id}</code>
+          </span>
           {disabled.includes(m.provider) ? (
-            <span> · Sign-in disabled</span>
+            <span>Sign-in disabled</span>
           ) : (
             <button
               type="button"
@@ -291,7 +293,7 @@ export function AccountSecurity() {
       </p>
       <button
         type="button"
-        className="btn"
+        className="btn danger"
         disabled={busy || !account}
         onClick={async () => {
           if (

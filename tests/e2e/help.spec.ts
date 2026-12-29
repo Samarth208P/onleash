@@ -60,6 +60,19 @@ test('Escape returns focus from a navigation link to the menu button', async ({ 
   }
 });
 
+test('signed-out visitors get the sign-in options without a session check', async ({ request }) => {
+  for (const path of ['/platform', '/platform/organizations'])
+    expect(await (await request.get(path)).text()).toContain('Continue with GitHub');
+});
+
+test('a link to a section opens at that section with smooth scrolling on', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto('/platform/organizations#organization-access');
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('#organization-access')).toBeInViewport();
+});
+
 test('a first visit to organizations shows no error', async ({ page }) => {
   await page.goto('/platform/organizations');
   const access = page.locator('.platform-panel', {

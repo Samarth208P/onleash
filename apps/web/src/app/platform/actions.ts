@@ -2,6 +2,7 @@
 import { cookies, headers } from 'next/headers';
 import { apiFetch } from '../../lib/api-fetch';
 import { z } from 'zod';
+import { ownerCookie } from '../../lib/owner-session';
 import { isEvidencePath } from '../../features/agents/evidence-path';
 import {
   organizationCredential,
@@ -9,7 +10,6 @@ import {
   endOrganizationSession,
 } from '../../lib/organization-session';
 
-const ownerCookie = 'leash-platform-owner';
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
@@ -187,6 +187,14 @@ export async function platformRead(
     if (!result.ok) return result;
     data = result.data;
   }
+}
+/** Agents and their connections, read side by side. Separate actions would queue one after another. */
+export async function ownerOverview() {
+  const [agents, connections] = await Promise.all([
+    platformRead('/agents', 'owner'),
+    platformRead('/owner/connections', 'owner'),
+  ]);
+  return { agents, connections };
 }
 const count = z.number().int().nonnegative();
 const workspaceSchema = z.object({

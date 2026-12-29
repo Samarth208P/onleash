@@ -9,10 +9,11 @@ import { AccountSecurity, SignInStatus } from '../auth/account-security';
 import { Effect, State, walletError } from '../../features/agents/status';
 import { EmergencyPause, PairingGuide } from '../../features/agents/controls';
 import { ConnectionCard } from '../../features/agents/connection-card';
-import { invitationPath } from '../../features/agents/invitation';
+import { invitationPath, refusalFor } from '../../features/agents/invitation';
 import { Inbox, AgentProfile } from '../../features/agents/dashboard';
 import { ActionReviews } from '../../features/agents/action-reviews';
 import { DeskBar, Scene } from '../../features/agents/desk';
+import { Waiting } from '../../features/agents/waiting';
 import { github } from '../auth/actions';
 
 import {
@@ -41,6 +42,7 @@ import {
   ownerSignIn,
   organizationSignIn,
   workspaceSnapshot,
+  ownerOverview,
   platformRead,
   platformSignOut,
   platformWrite,
@@ -162,7 +164,7 @@ function Notice({ text, error = false }: { text: string; error?: boolean }) {
     </p>
   ) : null;
 }
-function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
+function WalletLogin({ done, invite }: { done: () => Promise<void>; invite: string }) {
   const { address } = useAccount(),
     { openConnectModal } = useConnectModal(),
     { signMessageAsync } = useSignMessage();
@@ -224,7 +226,7 @@ function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
                     setError(verified.error);
                     return;
                   }
-                  done();
+                  await done();
                 } catch (e) {
                   setError(
                     signing
@@ -250,22 +252,24 @@ function WalletLogin({ done, invite }: { done: () => void; invite: string }) {
 }
 function OwnerBoundary({
   children,
+  signedIn,
   landing = false,
   invite = '',
 }: {
+  /** From the session cookie. A signed-out visitor sees the sign-in options straight away. */
+  signedIn: boolean;
   landing?: boolean;
   invite?: string;
   children: (owner: string, signOut: () => Promise<void>) => ReactNode;
 }) {
   const [owner, setOwner] = useState(''),
-    [loading, setLoading] = useState(true);
+    [checking, setChecking] = useState(signedIn);
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const r = await platformRead('/me', 'owner');
       setOwner(r.ok ? value<{ owner: string }>(r).owner : '');
     } finally {
-      setLoading(false);
+      setChecking(false);
     }
   }, []);
   useEffect(() => {
@@ -273,9 +277,15 @@ function OwnerBoundary({
   }, [load]);
   return (
     <>
-      {!loading && <SignInStatus signedIn={!!owner} />}
-      {loading ? (
-        <p role="status">Checking your session…</p>
+      {!checking && <SignInStatus signedIn={!!owner} />}
+      {checking ? (
+        landing ? (
+          <div className="desk-body">
+            <Waiting label="Checking your session…" tall />
+          </div>
+        ) : (
+          <Waiting label="Checking your session…" />
+        )
       ) : owner ? (
         children(owner, async () => {
           await platformSignOut('owner');
@@ -296,7 +306,7 @@ function OwnerBoundary({
             <Scene />
           </section>
           <div className="desk-entry">
-            <WalletLogin invite={invite} done={() => void load()} />
+            <WalletLogin invite={invite} done={load} />
             <Link className="desk-demo" href="/demo">
               <span>
                 Try the guided demo<small>Sample data · No sign-in required</small>
@@ -306,19 +316,20 @@ function OwnerBoundary({
           </div>
         </div>
       ) : (
-        <WalletLogin invite={invite} done={() => void load()} />
+        <WalletLogin invite={invite} done={load} />
       )}
     </>
   );
 }
-export function PlatformWorkspace({ apiOrigin }: { apiOrigin: string }) {
+type SessionProps = { apiOrigin: string; signedIn: boolean };
+export function PlatformWorkspace(props: SessionProps) {
   return (
     <WalletProviders>
-      <Workspace apiOrigin={apiOrigin} />
+      <Workspace {...props} />
     </WalletProviders>
   );
 }
-function Workspace({ apiOrigin }: { apiOrigin: string }) {
+function Workspace({ apiOrigin, signedIn }: SessionProps) {
   const [tab, setTab] = useState<'owner' | 'organization'>('owner');
   return (
     <main className="platform desk">
@@ -328,7 +339,7 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
         </button>
       </DeskBar>
       {tab === 'owner' ? (
-        <OwnerBoundary landing>
+        <OwnerBoundary landing signedIn={signedIn}>
           {(owner, signOut) => <OwnerWorkspace key={owner} owner={owner} signOut={signOut} />}
         </OwnerBoundary>
       ) : (
@@ -336,7 +347,7 @@ function Workspace({ apiOrigin }: { apiOrigin: string }) {
           <h1>
             <Rise>Organizations</Rise>
           </h1>
-          <OrganizationWorkspace apiOrigin={apiOrigin} />
+          <OrganizationWorkspace apiOrigin={apiOrigin} signedIn ownerSignedIn />
         </div>
       )}
     </main>
@@ -420,23 +431,28 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
     [connections, setConnections] = useState<PlatformConnection[]>([]),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true),
+    // Panels stay on screen while they refresh; only the first load has nothing to show.
+    [ready, setReady] = useState(false),
+    [refreshes, setRefreshes] = useState(0),
     [dialog, setDialog] = useState<'managed' | 'register' | null>(null);
   const load = useCallback(async () => {
     setError('');
     setLoading(true);
     try {
-      const [a, c] = await Promise.all([
-        platformRead('/agents', 'owner'),
-        platformRead('/owner/connections', 'owner'),
-      ]);
+      const { agents: a, connections: c } = await ownerOverview();
       setAgents(value<{ items: PlatformAgent[] }>(a).items);
       setConnections(value<{ items: PlatformConnection[] }>(c).items);
+      setReady(true);
     } catch (e) {
       setError(errorText(e));
     } finally {
       setLoading(false);
     }
   }, []);
+  const refresh = useCallback(async () => {
+    await load();
+    setRefreshes((n) => n + 1);
+  }, [load]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -463,7 +479,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
   async function registered(id: string) {
     setDialog(null);
     setCreated(id);
-    await load();
+    await refresh();
     window.location.hash = 'agents';
   }
   return (
@@ -482,8 +498,13 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           </h1>
           {home && (
             <p>
-              {agents.length} {agents.length === 1 ? 'agent' : 'agents'} ·{' '}
-              {connections.filter((c) => c.active).length} active connections
+              {ready
+                ? `${agents.length} ${agents.length === 1 ? 'agent' : 'agents'} · ${
+                    connections.filter((c) => c.active).length
+                  } active connections`
+                : loading
+                  ? 'Loading your agents…'
+                  : 'Agents unavailable'}
             </p>
           )}
         </div>
@@ -501,38 +522,41 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           </Link>
           <button
             type="button"
-            className="btn small"
+            className="btn small steady"
             disabled={loading}
-            onClick={() => void load()}
+            onClick={() => void refresh()}
           >
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
-          {!!agents.length && <EmergencyPause refresh={load} />}
+          {!!agents.length && <EmergencyPause refresh={refresh} />}
           <button type="button" className="btn small black" onClick={() => void signOut()}>
             Sign out
           </button>
         </div>
       </div>
       <Notice text={error} error />
-      {!loading && (
-        <OwnerNotices
-          revision={revision}
-          view={view}
-          open={() => {
-            if (view === 2) setInboxVersion((v) => v + 1);
-          }}
-        />
-      )}
+      <OwnerNotices
+        revision={revision + refreshes}
+        view={view}
+        open={() => {
+          if (view === 2) setInboxVersion((v) => v + 1);
+        }}
+      />
       <div key={`panel-${view}`} className={(home ? 'desk-overview ' : '') + 'desk-panel-view'}>
-        {!loading && view === 2 && reviewsFirst && <ActionReviews onResolution={refreshNotices} />}
-        {!loading && (home || view === 2 || view === 3) && (
+        {view === 2 && reviewsFirst && (
+          <ActionReviews version={refreshes} onResolution={refreshNotices} />
+        )}
+        {(home || view === 2 || view === 3) && (
           <Inbox
             key={view + '-' + inboxVersion}
+            version={refreshes}
             outcomes={view === 3}
             onDecision={refreshNotices}
           />
         )}
-        {!loading && view === 2 && !reviewsFirst && <ActionReviews onResolution={refreshNotices} />}
+        {view === 2 && !reviewsFirst && (
+          <ActionReviews version={refreshes} onResolution={refreshNotices} />
+        )}
         {(home || view === 1) && (
           <>
             <section className="platform-section desk-agents">
@@ -568,8 +592,8 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                   <PairingGuide />
                 </>
               )}
-              {loading && !agents.length ? (
-                <p role="status">Loading agents…</p>
+              {!ready ? (
+                loading && <Waiting label="Loading agents…" />
               ) : !agents.length ? (
                 <div className="platform-empty">
                   <img src="/art/pass.webp" alt="" width="76" height="92" />
@@ -587,7 +611,7 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
                 <div className="agent-cards">
                   {agents.map((a) => (
                     <article className="platform-row agent-card scope-card" key={a.id}>
-                      <AgentProfile agent={a} connections={connections} refresh={load} />
+                      <AgentProfile agent={a} connections={connections} refresh={refresh} />
                     </article>
                   ))}
                 </div>
@@ -615,11 +639,13 @@ function OwnerWorkspace({ owner, signOut }: { owner: string; signOut: () => Prom
           </>
         )}
       </div>
-      {view === 1 && <Connections items={connections} audience="owner" refresh={load} />}
-      {view === 3 && !loading && (
+      {view === 1 && ready && (
+        <Connections items={connections} audience="owner" refresh={refresh} />
+      )}
+      {view === 3 && (
         <>
-          <OwnerJobs />
-          <OwnerActivity />
+          <OwnerJobs version={refreshes} />
+          <OwnerActivity version={refreshes} />
         </>
       )}
       {view === 4 && <AccountSecurity />}
@@ -794,7 +820,11 @@ function RegisterAgent({ done }: { done: (id: string) => Promise<void> }) {
     </div>
   );
 }
-export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
+export function OrganizationWorkspace({
+  apiOrigin,
+  signedIn,
+  ownerSignedIn,
+}: SessionProps & { ownerSignedIn: boolean }) {
   const revision = useRef(0);
   const [workspace, setWorkspace] = useState<
     Extract<Awaited<ReturnType<typeof workspaceSnapshot>>, { ok: true }>['workspace'] | null
@@ -804,7 +834,9 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
     [activity, setActivity] = useState<PlatformDecision[]>([]),
     [closing, setClosing] = useState(''),
     [confirmClose, setConfirmClose] = useState(''),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(false),
+    [checking, setChecking] = useState(signedIn),
+    [connecting, setConnecting] = useState(false),
     [error, setError] = useState(''),
     [key, setKey] = useState(''),
     [creating, setCreating] = useState(''),
@@ -831,7 +863,10 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
       setWorkspace(null);
       setError(errorText(e));
     } finally {
-      if (current === revision.current) setLoading(false);
+      if (current === revision.current) {
+        setLoading(false);
+        setChecking(false);
+      }
     }
   }, []);
   useEffect(() => {
@@ -841,12 +876,13 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
       setCreating('');
       setConfirmClose('');
       setWorkspace(null);
+      setChecking(true);
       void load();
     }
     window.addEventListener('storage', switched);
     return () => window.removeEventListener('storage', switched);
   }, [load]);
-  if (loading && !workspace) return <p role="status">Checking organization access…</p>;
+  if (checking && !workspace) return <Waiting label="Checking organization access…" tall />;
   if (!workspace)
     return (
       <>
@@ -854,7 +890,9 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
           <h2>Create your organization</h2>
           <p>Free to set up. No gas and no onchain transaction.</p>
           <WalletProviders>
-            <OwnerBoundary invite="organizations">{() => <OwnedOrganizations />}</OwnerBoundary>
+            <OwnerBoundary invite="organizations" signedIn={ownerSignedIn}>
+              {() => <OwnedOrganizations />}
+            </OwnerBoundary>
           </WalletProviders>
         </section>
         <section className="platform-panel">
@@ -864,7 +902,7 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
             className="platform-form"
             onSubmit={async (e) => {
               e.preventDefault();
-              setLoading(true);
+              setConnecting(true);
               try {
                 value(await organizationSignIn(key.trim()));
                 setKey('');
@@ -872,7 +910,7 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
               } catch (e) {
                 setError(errorText(e));
               } finally {
-                setLoading(false);
+                setConnecting(false);
               }
             }}
           >
@@ -886,8 +924,8 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
                 autoComplete="off"
               />
             </label>
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Connecting…' : 'Open organization workspace'}
+            <Button type="submit" disabled={connecting}>
+              {connecting ? 'Connecting…' : 'Open organization workspace'}
             </Button>
           </form>
           <Notice text={error} error />
@@ -914,7 +952,7 @@ export function OrganizationWorkspace({ apiOrigin }: { apiOrigin: string }) {
           )}
           <button
             type="button"
-            className="btn small"
+            className="btn small steady"
             disabled={loading}
             onClick={() => void load()}
           >
@@ -1365,14 +1403,16 @@ function Connections({
     </section>
   );
 }
-function OwnerActivity() {
+function OwnerActivity({ version }: { version: number }) {
   const [items, setItems] = useState<PlatformDecision[]>();
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
     platformRead('/owner/activity', 'owner')
       .then((reply) => {
-        if (active) setItems(value<{ items: PlatformDecision[] }>(reply).items);
+        if (!active) return;
+        setItems(value<{ items: PlatformDecision[] }>(reply).items);
+        setError('');
       })
       .catch((e) => {
         if (active) setError(errorText(e));
@@ -1380,9 +1420,16 @@ function OwnerActivity() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [version]);
   if (error) return <Notice text={error} error />;
-  return items ? <Activity items={items} /> : <p role="status">Loading history…</p>;
+  return items ? (
+    <Activity items={items} />
+  ) : (
+    <section className="platform-section">
+      <h2>Authorization history</h2>
+      <Waiting label="Loading history…" />
+    </section>
+  );
 }
 function Activity({ items }: { items: PlatformDecision[] }) {
   return (
@@ -1412,15 +1459,16 @@ function Activity({ items }: { items: PlatformDecision[] }) {
     </section>
   );
 }
-export function ConnectionPage({ eventId, sessionId }: { eventId: string; sessionId: string }) {
+type InvitationProps = { eventId: string; sessionId: string; signedIn: boolean };
+export function ConnectionPage(props: InvitationProps) {
   return (
     <WalletProviders>
-      <Connect key={sessionId || eventId} eventId={eventId} sessionId={sessionId} />
+      <Connect key={props.sessionId || props.eventId} {...props} />
     </WalletProviders>
   );
 }
 const linkId = /^[0-9a-f-]{36}$/;
-function Connect({ eventId, sessionId }: { eventId: string; sessionId: string }) {
+function Connect({ eventId, sessionId, signedIn }: InvitationProps) {
   const [attempt, setAttempt] = useState(0);
   const validLink = linkId.test(sessionId || eventId);
   const [event, setEvent] = useState<PlatformEvent | null>(null),
@@ -1498,7 +1546,10 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
               {event.closed_at || new Date(event.expires_at) <= new Date() ? (
                 <Notice text="This event has closed. No new connection can be approved." error />
               ) : (
-                <OwnerBoundary invite={sessionId ? 'session=' + sessionId : 'event=' + eventId}>
+                <OwnerBoundary
+                  signedIn={signedIn}
+                  invite={sessionId ? 'session=' + sessionId : 'event=' + eventId}
+                >
                   {() => (
                     <Consent
                       event={event}
@@ -1511,7 +1562,7 @@ function Connect({ eventId, sessionId }: { eventId: string; sessionId: string })
               )}
             </>
           ) : (
-            !error && <p role="status">Loading the organization’s request…</p>
+            !error && <Waiting label="Loading the organization’s request…" tall />
           )}
         </div>
         <div className="invite-footer">
@@ -1535,6 +1586,7 @@ function Consent({
   callback: string;
 }) {
   const [agents, setAgents] = useState<PlatformAgent[]>([]),
+    [connections, setConnections] = useState<PlatformConnection[]>([]),
     [agent, setAgent] = useState(''),
     [role, setRole] = useState(initialRole),
     [limit, setLimit] = useState(event.roles.find((r) => r.name === initialRole)?.max_calls ?? 1),
@@ -1550,20 +1602,29 @@ function Consent({
     if (complete) confirmation.current?.focus();
   }, [complete]);
   const policy = event.roles.find((r) => r.name === role);
-  const changed = role !== initialRole || limit !== policy?.max_calls;
   const selected = agents.find((a) => a.id === agent);
+  const existing = connections.find((c) => c.agent_id === agent);
+  // An existing connection can be renewed through an app’s link, but never widened.
+  const cap = Math.min(policy?.max_calls ?? 1, existing?.max_calls ?? Infinity);
+  const changed = role !== initialRole || limit !== cap;
+  // The API refuses these. Say so before the owner reviews and approves.
+  const refusal = !selected || !existing ? '' : refusalFor(existing, sessionId, role);
   const blocked = !selected
     ? 'Select an agent'
     : !policy?.permissions.length
       ? 'Choose a role with permissions'
-      : !Number.isInteger(limit) || limit < 1 || limit > policy.max_calls
-        ? 'Enter a valid call limit'
-        : '';
+      : refusal ||
+        (!Number.isInteger(limit) || limit < 1 || limit > cap ? 'Enter a valid call limit' : '');
 
   const [create, setCreate] = useState<'managed' | 'external' | null>(null);
+  function limitFor(id: string, known: PlatformConnection[]) {
+    const held = known.find((c) => c.agent_id === id)?.max_calls ?? Infinity;
+    setLimit(Math.min(policy?.max_calls ?? 1, held));
+  }
   function chooseAgent(id: string) {
     setAgreed(false);
     setAgent(id);
+    limitFor(id, connections);
     // Keep only the selection in the fragment. Reloads must fetch current grants and consent.
     const url = new URL(window.location.href);
     url.hash = id ? 'agent=' + id : '';
@@ -1574,15 +1635,30 @@ function Consent({
     setAgreed(false);
     setError('');
     try {
-      const r = await platformRead('/agents', 'owner');
-      const a = value<{ items: PlatformAgent[] }>(r).items.filter(
+      const overview = await ownerOverview();
+      const a = value<{ items: PlatformAgent[] }>(overview.agents).items.filter(
         (a) => !a.disabled_at && !('paused_at' in a && a.paused_at),
       );
+      // Without this list the owner can still continue; the API makes the final check.
+      const known = overview.connections.ok
+        ? value<{ items: PlatformConnection[] }>(overview.connections).items.filter(
+            (c) => c.event_id === event.id,
+          )
+        : [];
       setAgents(a);
+      setConnections(known);
       const requested = newId ?? /^#agent=([a-f0-9-]{36})$/.exec(window.location.hash)?.[1];
-      const match = requested ? a.find((item) => item.id === requested) : a[0];
+      const match = requested
+        ? a.find((item) => item.id === requested)
+        : (a.find((item) => {
+            const held = known.find((c) => c.agent_id === item.id);
+            return !held || !refusalFor(held, sessionId, initialRole);
+          }) ?? a[0]);
       if (newId && match) chooseAgent(match.id);
-      else setAgent(match?.id ?? '');
+      else {
+        setAgent(match?.id ?? '');
+        limitFor(match?.id ?? '', known);
+      }
       if (requested && !match)
         setError(
           'This agent is unavailable. Select an active agent or resume it in your workspace.',
@@ -1600,9 +1676,19 @@ function Consent({
     setCreate(null);
     await loadAgents(id);
   }
+  const newAgent = (
+    <div className="platform-actions">
+      <button type="button" className="btn" onClick={() => setCreate('managed')}>
+        Create research agent
+      </button>
+      <button type="button" className="btn" onClick={() => setCreate('external')}>
+        Register external agent
+      </button>
+    </div>
+  );
   if (complete)
     return (
-      <div className="platform-panel">
+      <div className="platform-panel invite-done">
         <div id={confirmationId}>
           <h2>Agent connected.</h2>
           <p>Start work in the receiving app.</p>
@@ -1622,7 +1708,7 @@ function Consent({
       <h2 className="sr-only">Review access</h2>
       {!loadingAgents && !error && (
         <p className="mock-eyebrow" role="status">
-          {selected
+          {selected && !refusal
             ? 'Step 2 of 2 · Review permissions'
             : 'Step 1 of 2 · Choose or create an agent'}
         </p>
@@ -1636,14 +1722,14 @@ function Consent({
               signing key. You’ll review this invitation before granting access.
             </p>
           )}
-          <div className="platform-actions">
-            <button type="button" className="btn" onClick={() => setCreate('managed')}>
-              Create research agent
-            </button>
-            <button type="button" className="btn" onClick={() => setCreate('external')}>
-              Register external agent
-            </button>
-          </div>
+          {agents.length ? (
+            <details className="invite-other">
+              <summary>Use a new agent instead</summary>
+              {newAgent}
+            </details>
+          ) : (
+            newAgent
+          )}
         </>
       )}
       <Dialog
@@ -1661,7 +1747,7 @@ function Consent({
         <RegisterAgent done={created} />
       </Dialog>
       {loadingAgents ? (
-        <p role="status">Loading your agents…</p>
+        <Waiting label="Loading your agents…" tall />
       ) : !agents.length && error ? (
         <Button onClick={() => void loadAgents()}>Retry</Button>
       ) : !agents.length ? (
@@ -1729,7 +1815,12 @@ function Consent({
               onChange={(e) => {
                 setAgreed(false);
                 setRole(e.target.value);
-                setLimit(event.roles.find((r) => r.name === e.target.value)?.max_calls ?? 1);
+                setLimit(
+                  Math.min(
+                    event.roles.find((r) => r.name === e.target.value)?.max_calls ?? 1,
+                    existing?.max_calls ?? Infinity,
+                  ),
+                );
               }}
             >
               {event.roles.map((r) => (
@@ -1743,7 +1834,7 @@ function Consent({
               aria-label="Call limit"
               type="number"
               min={1}
-              max={policy?.max_calls ?? 1}
+              max={cap}
               required
               disabled={busy}
               value={limit || ''}
@@ -1799,8 +1890,17 @@ function Consent({
               </p>
             </details>
           </div>
-          {blocked && <small role="alert">{blocked}</small>}
-          <label className="mock-row mock-agree">
+          {refusal ? (
+            <div className="platform-note invite-refusal" role="status">
+              <p>
+                <strong>{selected?.name}</strong> {refusal}
+              </p>
+              <Link href="/platform#agents">Manage connection</Link>
+            </div>
+          ) : (
+            blocked && <small role="alert">{blocked}</small>
+          )}
+          <label className="mock-row mock-agree" hidden={!!refusal}>
             <input
               type="checkbox"
               aria-describedby={scopeId}
@@ -1814,6 +1914,7 @@ function Consent({
           <button
             className="mock-btn"
             type="submit"
+            hidden={!!refusal}
             disabled={busy || !!blocked || !agreed}
             title={blocked || (!agreed ? 'Check the approval box first' : undefined)}
           >

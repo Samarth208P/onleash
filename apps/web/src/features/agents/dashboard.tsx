@@ -17,6 +17,7 @@ import {
 import { Effect, State } from './status';
 import { Rotation } from './controls';
 import { Review, useClock } from './review';
+import { Waiting } from './waiting';
 import './owner.css';
 
 async function read<T>(path: string) {
@@ -34,9 +35,12 @@ function message(reason: unknown) {
 type InboxPage = { items: Proposal[]; next_cursor: string | null; pending_count: number };
 const unfinished = (item: Proposal) => ['approved', 'running', 'unknown'].includes(item.state);
 export function Inbox({
+  version = 0,
   outcomes = false,
   onDecision,
 }: {
+  /** Changes when the workspace refreshes. Requests stay on screen while they reload. */
+  version?: number;
   outcomes?: boolean;
   onDecision?: () => void;
 }) {
@@ -50,6 +54,7 @@ export function Inbox({
   const [next, setNext] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [stale, setStale] = useState(false);
+  const [loaded, setLoaded] = useState('');
   const path = history ? '/actions?history=all' : '/actions?status=pending';
   const now = useClock();
   function accept(page: InboxPage, append = false) {
@@ -72,12 +77,12 @@ export function Inbox({
     let active = true;
     setBusy(true);
     setStale(false);
-    setNext(null);
-    setItems([]);
     setError('');
     read<InboxPage>(path)
       .then((result) => {
-        if (active) accept(result);
+        if (!active) return;
+        accept(result);
+        setLoaded(path);
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -88,7 +93,7 @@ export function Inbox({
     return () => {
       active = false;
     };
-  }, [revision, path]);
+  }, [revision, version, path]);
   // Only follow unfinished writes already on screen. Never reorder a review under the pointer.
   const tracked =
     history && !busy && !error
@@ -173,9 +178,9 @@ export function Inbox({
         <div className="owner-meta">
           <h2>
             {outcomes ? 'Requests and receipts' : 'Approvals'}
-            {!history && (
+            {!history && loaded && (
               <span className="desk-count">
-                {Math.max(0, total - items.length + pending.length)}
+                {loaded === path ? Math.max(0, total - items.length + pending.length) : total}
               </span>
             )}
           </h2>
@@ -190,8 +195,13 @@ export function Inbox({
         </div>
         {error && <p role="alert">{error}</p>}
         <div key={String(history)} className="desk-panel-view">
-          {busy ? (
-            <p role="status">Updating requests…</p>
+          {busy && loaded === path && (
+            <p role="status" className="sr-only">
+              Updating requests…
+            </p>
+          )}
+          {busy && loaded !== path && !visible.length ? (
+            <Waiting label="Updating requests…" />
           ) : (
             !visible.length &&
             !error && (
@@ -243,7 +253,7 @@ export function Inbox({
             reload((n) => n + 1);
           }}
         >
-          Refresh inbox
+          {busy ? 'Refreshing…' : 'Refresh inbox'}
         </button>
       </section>
     </>

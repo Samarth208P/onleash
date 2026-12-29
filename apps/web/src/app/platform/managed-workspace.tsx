@@ -286,7 +286,7 @@ export function OwnedOrganizations() {
     }
   };
   return (
-    <section className="platform-section">
+    <section className="platform-section flow">
       <h2>Your organizations</h2>
       <JoinTeam account={account} reload={load} />
       <p className="platform-muted">
@@ -324,7 +324,7 @@ export function OwnedOrganizations() {
         </details>
       )}
       {items.map((org) => (
-        <div className="platform-row" key={org.organization_id}>
+        <div className="platform-row flow" key={org.organization_id}>
           <strong>
             {org.name} · {org.role}
           </strong>
@@ -555,7 +555,7 @@ export function OwnedOrganizations() {
   );
 }
 
-export function OwnerJobs() {
+export function OwnerJobs({ version }: { version: number }) {
   const [cancelling, setCancelling] = useState('');
   const [loading, setLoading] = useState(false);
   const [jobs, setJobs] = useState<PlatformJob[]>([]),
@@ -575,7 +575,7 @@ export function OwnerJobs() {
   }, []);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, version]);
   useEffect(() => {
     if (!jobs.some((job) => job.state === 'queued' || job.state === 'running')) return;
     const timer = setTimeout(() => void load(), 5000);
@@ -587,7 +587,7 @@ export function OwnerJobs() {
         <h2>Research jobs</h2>
         <button
           type="button"
-          className="btn small"
+          className="btn small steady"
           disabled={loading || !!cancelling}
           onClick={() => void load()}
         >

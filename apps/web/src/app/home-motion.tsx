@@ -60,7 +60,7 @@ export function HomeMotion() {
         gsap.to('.h-hero .o-pass', { yPercent: -60, rotation: 8, scrollTrigger: away });
 
         // Idle life: the art breathes slightly while the visitor reads.
-        q('.h-hero .h-drag img').forEach((img, i) =>
+        const idle = q('.h-hero .h-drag img').map((img, i) =>
           gsap.to(img, {
             y: -8 - i * 3,
             rotation: i % 2 ? 4 : -4,
@@ -70,6 +70,13 @@ export function HomeMotion() {
             repeat: -1,
           }),
         );
+        // Nothing off screen keeps animating while the visitor reads further down.
+        ScrollTrigger.create({
+          trigger: hero,
+          start: 'top bottom',
+          end: 'bottom top',
+          onToggle: (self) => idle.forEach((tween) => tween.paused(!self.isActive)),
+        });
 
         // On a mouse or trackpad, the stickers can be picked up and thrown inside the hero.
         if (fine)
@@ -164,11 +171,13 @@ export function HomeMotion() {
           track: row.querySelector<HTMLElement>('.h-track')!,
           dir: Number(row.dataset.dir),
           x: 0,
+          view: ScrollTrigger.create({ trigger: row, start: 'top bottom', end: 'bottom top' }),
         }));
         const wrap = gsap.utils.wrap(-50, 0);
         function tick(_: number, dt: number) {
           velocity *= 0.92;
           for (const r of rows) {
+            if (!r.view.isActive) continue;
             r.x = wrap(r.x + r.dir * direction * (0.0016 + velocity * 0.004) * dt);
             gsap.set(r.track, { xPercent: r.x });
           }

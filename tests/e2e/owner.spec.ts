@@ -418,6 +418,19 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await approve('External Scout');
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
     expect(await sql`SELECT id FROM platform_connections`).toHaveLength(2);
+    // Refreshing keeps the agents on screen while newer ones load.
+    await page.goto('/platform#agents');
+    const scout = page.getByRole('heading', { name: 'Managed Scout', exact: true });
+    await expect(scout).toBeVisible();
+    await scout.evaluate((node) => node.setAttribute('data-kept', ''));
+    await activate(button('Refresh'), touch);
+    await expect(button('Refresh')).toBeEnabled();
+    await expect(page.locator('[data-kept]')).toBeVisible();
+    // A revoked agent is told so before the owner approves anything.
+    await sql`UPDATE platform_connections SET revoked_at=now()`;
+    await page.goto(invitation);
+    await expect(page.getByText(/had its access to this event revoked/)).toBeVisible();
+    await expect(button('Approve and connect')).toBeHidden();
     const expiredAt = new Date(Date.now() - 60000).toISOString();
     await sql`UPDATE platform_events SET expires_at=${expiredAt},
       input=jsonb_set(input,'{expires_at}',to_jsonb(${expiredAt}::text)) WHERE id=${eventId}`;

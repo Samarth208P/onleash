@@ -294,9 +294,11 @@
   .desk-shell :is(button:not(:disabled), .desk-nav a, .owner-exit):active {
     scale: 0.96;
   }
-  .site:not(.is-home)
-    :is(.card, .platform-panel, .owner-review, .owner-record, .agent-card):focus-within {
-    animation: none;
+  /* Only scroll-linked cards: anything else would replay its entrance when focus leaves. */
+  @supports (animation-timeline: view()) {
+    .site:not(.is-home) .card:focus-within {
+      animation: none;
+    }
   }
   @supports (animation-timeline: view()) {
     .site:not(.is-home) .band,

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { beginPasskey, finishPasskey, managePasskeys } from './actions';
 
-export function Passkey({ login }: { login?: () => void }) {
+export function Passkey({ login }: { login?: () => void | Promise<void> }) {
   const [confirm, setConfirm] = useState('');
   const [phase, setPhase] = useState('');
   const [failed, setFailed] = useState(false);
@@ -43,7 +43,7 @@ export function Passkey({ login }: { login?: () => void }) {
             });
       setPhase('Verifying passkey…');
       await finishPasskey(mode, id, response);
-      if (login) login();
+      if (login) await login();
       else {
         setMessage('Passkey registered.');
         setKeys((await managePasskeys()).items);
