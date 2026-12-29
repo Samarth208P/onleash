@@ -95,7 +95,7 @@ Do not infer team assignments from draft planning documents.
 
 ## Owner preview retention · 19 December 2026
 
-The owner selected [14 days for operational records, 30 days for audit evidence and seven days for backups](retention.md). SEC-010 covers enforcement. Hosted backup expiry and recovery still need verification.
+The owner selected [14 days for operational records, 30 days for audit evidence and seven days for backups](retention.md). On 29 December 2026 the owner confirmed that the seven-day limit includes provider recovery copies. Neon is [incompatible pending verification](retention.md#recovery-copy-inventory) because its published internal version retention is 30 days. SEC-010 covers enforcement. Hosted backup expiry and recovery still need verification.
 
 ## 27 December 2026 - Independent local work
 

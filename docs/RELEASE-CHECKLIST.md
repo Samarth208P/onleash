@@ -10,6 +10,7 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 | Schema version, rollback build and migration owner | Pending |
 | Rollout owner, canary cohort, stop conditions and observed result | Pending |
 | Environment, allowed origins and release contact | Pending |
+| Seven-day expiry for every backup copy | **HOLD** · [Neon retains internal file versions for 30 days](retention.md#recovery-copy-inventory). Require written evidence covering the selected service or a verified compliant replacement. |
 | Measured capacity and configured free limits | [Continuous worker exceeds free limits](capacity.md#free-hosting-review). Measurements pending |
 | Agreed recovery time and data-loss objectives | Pending |
 | Test artifacts, skipped checks and exception owners | Pending |

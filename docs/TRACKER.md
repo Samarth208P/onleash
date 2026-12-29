@@ -19,7 +19,7 @@ Use the generated queue for current prerequisite counts. The [owner trial guide]
 
 | Task | Evidence needed |
 | --- | --- |
-| SEC-010 | Inventory off-device archives and recovery keys. Confirm how long providers retain deleted copies. |
+| SEC-010 | Resolve Neon's 30-day internal retention against the seven-day limit. Verify historical provider expiry and off-device copies. |
 | AUTH-012 | Verify the [source relay](account-recovery.md#vercel-web-and-api-rate-limits) across two hosted workspaces and direct API access. |
 | UX-016 | Measure load, interaction feedback and export memory on a constrained device. |
 | OPS-002 | Confirm synthetic data and independent signing, setup, runtime and seed credentials. |
@@ -268,6 +268,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
 - [ ] SEC-010 · P0 · Verification · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - Codex · 29 December 2026 · [Provider and local inventory](retention.md#recovery-copy-inventory) found a 30-day Neon internal version policy. Owner retained the seven-day limit. Both Neon stores are incompatible pending verification. No matching copies were found in four additional local roots. Four entries were skipped. [Expiry tests](../apps/api/test/backup-expiry.test.ts) verified read-only warnings and overdue failures. Historical provider and off-device coverage remain unresolved.
   - Codex · 27 December 2026 · 9f1f2fb · [Read-only Neon review](retention.md#recovery-copy-inventory) confirmed a six-hour history window, no snapshots and no schedule on both main branches. Physical deletion and independent exports remain unverified.
   - Codex · 27 December 2026 · 69652c2 · Reproduced partial key and archive failures, then passed all five [write tests](../scripts/backup-pair.test.mjs). Rechecked both [local inventories](retention.md#recovery-copy-inventory) without modifying backups. Independent copies and provider deletion timelines remain open.
   - Antigravity · 25 December 2026 · 58072d8 working tree · After explicit owner approval and a verified scratch restore of the fresh ledger 0016 backup, retired all five overdue 18 December legacy pairs (ledgers 0010 and 0012–0015, key first then archive) in [legacy capture review](retention.md#legacy-capture-review). Both local inventories now report 1 retained and 0 legacy/expired/invalid/missing/unexpected. Off-device copies and hosted provider deletion timelines remain open.

@@ -10,9 +10,10 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 // Restore only into a fresh, randomly named database on this Compose project.
 const mode = process.argv[2] ?? 'drill';
 const coverage = mode === 'coverage';
-if (!['drill', 'backup', 'inventory', 'coverage', 'verify', 'expire'].includes(mode))
+const retention = mode === 'retention';
+if (!['drill', 'backup', 'inventory', 'coverage', 'retention', 'verify', 'expire'].includes(mode))
   throw Error(
-    'Use drill, backup, inventory, coverage <first-run-UTC> <interval-minutes>, verify <id> [--legacy-captured-at <UTC>] or expire <id> [--apply]',
+    'Use drill, backup, inventory, retention, coverage <first-run-UTC> <interval-minutes>, verify <id> [--legacy-captured-at <UTC>] or expire <id> [--apply]',
   );
 const stored = mode === 'verify' || mode === 'expire';
 const apply = mode === 'expire' && process.argv[4] === '--apply';
@@ -105,8 +106,9 @@ function open(bytes, recoveryKey = key) {
     plaintext.fill(0);
   }
 }
-const retentionMs = 7 * 24 * 60 * 60 * 1000;
-function ageStatus({ createdAt, id: recordedId, project: source }, expectedId) {
+const dayMs = 24 * 60 * 60 * 1000;
+const retentionMs = 7 * dayMs;
+function ageStatus({ createdAt, id: recordedId, project: source }, expectedId, now = Date.now()) {
   // Pre-separation archives remain in the original store. Never accept them in rehearsal.
   if (source === undefined ? project !== 'onleash-owner' : source !== project)
     throw Error('Backup project mismatch');
@@ -115,10 +117,10 @@ function ageStatus({ createdAt, id: recordedId, project: source }, expectedId) {
     recordedId !== expectedId ||
     !Number.isSafeInteger(createdAt) ||
     createdAt <= 0 ||
-    createdAt > Date.now()
+    createdAt > now
   )
     throw Error('Invalid backup identity or creation time');
-  return Date.now() - createdAt >= retentionMs ? 'expired' : 'retained';
+  return now - createdAt >= retentionMs ? 'expired' : 'retained';
 }
 
 function verifyLegacyAge(archive, timestamp) {
@@ -169,6 +171,7 @@ function scheduleWindows([anchor, minutes]) {
 
 function inventory(windows) {
   checkDirectories();
+  const now = windows?.now ?? Date.now();
   const counts = {
     retained: 0,
     expired: 0,
@@ -177,6 +180,7 @@ function inventory(windows) {
     missingKeys: 0,
     missingArchives: 0,
     unexpected: 0,
+    ...(retention && { dueWithinDay: 0 }),
     ...(windows && { previous: false, current: false }),
   };
   function identifiers(dir, suffix) {
@@ -202,8 +206,10 @@ function inventory(windows) {
       checkPair(archive, recovery);
       recoveryKey = readFileSync(recovery);
       const payload = open(readFileSync(archive), recoveryKey);
-      const status = ageStatus(payload, name);
+      const status = ageStatus(payload, name, now);
       counts[status]++;
+      if (retention && status === 'retained' && now - payload.createdAt >= retentionMs - dayMs)
+        counts.dueWithinDay++;
       if (windows && status === 'retained' && payload.project === project) {
         const at = payload.createdAt;
         if (at >= windows.first && at <= windows.now) {
@@ -290,23 +296,21 @@ function run() {
   }
 }
 try {
-  if (mode === 'inventory' || coverage) {
+  if (mode === 'inventory' || coverage || retention) {
     const windows = coverage ? scheduleWindows(args) : undefined;
     try {
       const counts = inventory(windows);
       process.stdout.write(JSON.stringify(counts) + '\n');
-      if (
-        coverage &&
-        (!counts.previous ||
-          !counts.current ||
-          counts.invalid ||
-          counts.missingKeys ||
-          counts.missingArchives ||
-          counts.unexpected ||
-          counts.expired ||
-          counts.legacy)
-      )
-        process.exitCode = 1;
+      const exceptions =
+        counts.invalid ||
+        counts.missingKeys ||
+        counts.missingArchives ||
+        counts.unexpected ||
+        counts.expired ||
+        counts.legacy;
+      if (coverage && (!counts.previous || !counts.current || exceptions)) process.exitCode = 1;
+      if (retention && exceptions) process.exitCode = 1;
+      else if (retention && counts.dueWithinDay) process.exitCode = 2;
     } catch {
       throw Error('Backup inventory unavailable. Check both private directories.');
     }

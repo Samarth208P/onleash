@@ -75,6 +75,37 @@ function fixture() {
   return { home, root, prepare, run, rehearsal, create };
 }
 
+it('flags upcoming and overdue archive deadlines independently of the backup schedule', () => {
+  const { home, root, prepare, run, create } = fixture();
+  const check = () => run('retention');
+  try {
+    expect(check().status).toBe(1);
+    prepare(root);
+    expect(JSON.parse(check().stdout)).toMatchObject({ retained: 0, dueWithinDay: 0 });
+    const current = create(120);
+    expect(check().status).toBe(0);
+    const due = create(145);
+    const warning = check();
+    expect(warning.status).toBe(2);
+    expect(JSON.parse(warning.stdout)).toMatchObject({ retained: 2, dueWithinDay: 1, expired: 0 });
+    const overdue = create(168);
+    const failure = check();
+    expect(failure.status).toBe(1);
+    expect(JSON.parse(failure.stdout)).toMatchObject({ expired: 1, dueWithinDay: 1 });
+    expect(run('retention', '--apply').status).toBe(1);
+    for (const pair of [current, due, overdue]) {
+      expect(pair.exists()).toEqual([true, true]);
+      expect(failure.stdout + failure.stderr).not.toContain(pair.id);
+    }
+    expect(run('expire', overdue.id, '--apply').status).toBe(0);
+    expect(check().status).toBe(2);
+    rmSync(due.keyFile);
+    expect(check().status).toBe(1);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 20000);
+
 it('checks two distinct scheduled windows using authenticated project and capture time', () => {
   const { home, root, prepare, run, create } = fixture();
   try {
