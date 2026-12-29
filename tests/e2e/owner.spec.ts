@@ -261,6 +261,7 @@ async function checkWorkspaceDialog(dialog: Locator, title: string) {
 
 async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
   test.setTimeout(120000);
+  page.setDefaultTimeout(10000);
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
   if (!['localhost', '127.0.0.1'].includes(url.hostname))
     throw Error('Use disposable local PostgreSQL');
@@ -290,13 +291,20 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
   });
   let failFirstRead = true;
   let hideConnections = false;
+  let holdRefresh = false;
+  let releaseRefresh!: () => void;
+  const refreshGate = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
   let finishRead!: () => void;
   const slowRead = new Promise<void>((resolve) => {
     finishRead = resolve;
   });
   app.addHook('onRequest', async (request, reply) => {
-    if (hideConnections && request.url.startsWith('/v1/platform/owner/connections'))
-      return reply.code(503).send({ error: { code: 'unavailable' } });
+    if (request.url.startsWith('/v1/platform/owner/connections')) {
+      if (hideConnections) return reply.code(503).send({ error: { code: 'unavailable' } });
+      if (holdRefresh) await refreshGate;
+    }
     if (
       failFirstRead &&
       request.method === 'GET' &&
@@ -427,7 +435,12 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     const scout = page.getByRole('heading', { name: 'Managed Scout', exact: true });
     await expect(scout).toBeVisible();
     await scout.evaluate((node) => node.setAttribute('data-kept', ''));
+    holdRefresh = true;
     await activate(button('Refresh'), touch);
+    await expect(button('Refreshing…')).toBeDisabled();
+    await expect(page.locator('[data-kept]')).toBeVisible();
+    releaseRefresh();
+    holdRefresh = false;
     await expect(button('Refresh')).toBeEnabled();
     await expect(page.locator('[data-kept]')).toBeVisible();
     // Without the connection list, the API's own refusal still explains the revocation.
@@ -463,6 +476,7 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
     await expect(button('Approve and connect')).toHaveCount(0);
   } finally {
     finishRead();
+    releaseRefresh();
     await closeApi(app, sql, admin, schema);
   }
 }
