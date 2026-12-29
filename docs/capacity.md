@@ -19,6 +19,14 @@ Run `node scripts/forecast.mjs docs/capacity.daily.example.json` to check the [s
 3. Review every delta (provider minus internal), including opposite changes on adjacent days. Check the [request summary](../scripts/request-summary.mjs) exclusions, retries, unit rounding and shared traffic. Only enter `health_checks`, `retries`, `rounding` or `shared_usage` when supported by evidence. The tool records the operator's explanation and cannot verify it.
 4. Recheck `reporting_delay` once readings are final. Pending delays, missing internal readings, unexplained differences or projected use at or above 100% cause a nonzero exit. Negative headroom shows the projected excess. Retain the dated input, report and supporting evidence together.
 
+### Import daily API request counts
+
+Pipe the private API log export into `node scripts/forecast.mjs PATH --request-log`. Use a daily forecast file for PATH. Include the complete UTC window for every API replica exactly once. Use newline-delimited JSON with the original numeric millisecond timestamp in `time`. Do not use the local check's truncated sample.
+
+The [streaming summary](../scripts/request-summary.mjs) fills null internal API readings in memory. Existing counts are compared without overwriting them. Readiness and health probes appear separately. A claimed health-check difference must match the probe count. No completion records for a date means missing coverage. A day with only probes has zero application requests. Malformed records, missing dates and mismatches prevent reconciliation and put a scaling review on hold.
+
+Only aggregate counts enter the report. The command never writes back to the input file. Confirm log completeness and non-overlapping exports independently. A partial day with some requests is indistinguishable from a quiet day without provider evidence.
+
 ## Scaling review
 
 Add the contents of the [fictional scaling example](scaling.example.json) as the top-level `scaling` field of a private [daily report](capacity.daily.example.json). Run `node scripts/forecast.mjs PATH` as above. The example supports 40 completed operations per minute under its fictional objectives. The second run at 60 misses throughput, latency and drain targets. Projected worker usage of 70% calls for review.

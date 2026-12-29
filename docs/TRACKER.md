@@ -483,6 +483,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] DATA-008 · P1 · Done · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
   - Codex · 21 December 2026 · ed93eaf · [Timing reconciliation](../apps/api/test/metrics-reconciliation.test.ts) separates approval and completion windows, counts retries once and checks four failure categories.
 - [ ] DATA-009 · P0 · Verification · OPS-018 — Reconcile usage → Compare provider measurements with internal counters and explain discrepancies.
+  - [Daily API log import](capacity.md#import-daily-api-request-counts) compares UTC request totals and probe differences without saving raw log entries. Independent staging readings remain outstanding.
   - Codex · 29 December 2026 · [Capacity tests](../scripts/capacity.test.mjs) cover offsetting differences, missing counters and pending provider reports. Actual discrepancies require independent readings and supporting evidence.
 
 ## 10b · Integrations
