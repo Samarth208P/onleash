@@ -22,6 +22,10 @@ assert.ok(
   'Use disposable loopback PostgreSQL',
 );
 const localFetch = globalThis.fetch;
+const sustained = process.argv[2] === '--sustained';
+assert.equal(process.argv.length, sustained ? 3 : 2, 'Expected no arguments or --sustained');
+const waves = sustained ? 10 : 0;
+const waveIntervalMs = 6000;
 const throttleMs = 3000;
 const providerLatencyMs = 25;
 const busy = { name: 'busy', count: 20, installation: 11, repo: 'fixture/busy' };
@@ -51,9 +55,8 @@ function summary(values) {
   };
 }
 
-async function burst(origin, fixtures) {
-  const statuses = {};
-  async function post(path, credential, body, expected, idempotency = randomUUID()) {
+function client(origin, statuses) {
+  return async function post(path, credential, body, expected, idempotency = randomUUID()) {
     const start = performance.now();
     const response = await localFetch(origin + '/v1/platform/actions' + path, {
       method: 'POST',
@@ -74,7 +77,10 @@ async function burst(origin, fixtures) {
       'Unexpected status ' + response.status + ' for ' + (path ? 'decision' : 'proposal'),
     );
     return { result, ms: performance.now() - start };
-  }
+  };
+}
+
+async function burst(post, fixtures) {
   const submissions = fixtures.flatMap((fixture) =>
     Array.from({ length: fixture.tenant.count }, (_, i) => ({
       fixture,
@@ -120,14 +126,42 @@ async function burst(origin, fixtures) {
   }
   return {
     acceptedIds,
-    statuses,
     burstMs: Math.round(burstMs),
     proposalMs: summary(accepted.map((a) => a.ms)),
     approvalMs: summary(approvals),
   };
 }
 
-async function drain(sql, workerDb, total) {
+async function sustain(sql, post, fixtures, acceptedIds, start) {
+  const [primary, secondary] = fixtures;
+  const latencies = [];
+  const pending = [];
+  const lag = [];
+  for (let wave = 1; wave <= waves; wave++) {
+    const due = start + wave * waveIntervalMs;
+    await wait(Math.max(0, due - performance.now()));
+    const delay = performance.now() - due;
+    assert.ok(delay < waveIntervalMs, 'Load generator missed a wave');
+    lag.push(Math.max(0, delay));
+    const responses = await Promise.all(
+      [primary, secondary, secondary].map((fixture) =>
+        post('', fixture.credential, { ...fixture.proposal, action: 'github:repo' }, 202),
+      ),
+    );
+    for (const { result, ms } of responses) {
+      assert.equal(result.state, 'approved');
+      assert.ok(!acceptedIds.has(result.id), 'Repeated proposal');
+      acceptedIds.add(result.id);
+      latencies.push(ms);
+    }
+    const [row] =
+      await sql`SELECT count(*)::int AS n FROM platform_actions WHERE state <> 'verified'`;
+    pending.push(row.n);
+  }
+  return { waves, waveIntervalMs, lagMs: summary(lag), proposalMs: summary(latencies), pending };
+}
+
+async function drain(sql, workerDb, acceptedIds, post, fixtures) {
   const start = performance.now();
   let failed = false;
   const workers = startBackgroundWorkers(
@@ -142,11 +176,14 @@ async function drain(sql, workerDb, total) {
     5000,
   );
   try {
-    while (performance.now() - start < 30000) {
+    const load = sustained ? await sustain(sql, post, fixtures, acceptedIds, start) : undefined;
+    const lastWave = sustained ? performance.now() : start;
+    while (performance.now() - lastWave < 30000) {
       assert.ok(!failed, 'Worker failed');
       const [row] =
         await sql`SELECT count(*)::int AS verified FROM platform_actions WHERE state='verified'`;
-      if (row.verified === total) return Math.round(performance.now() - start);
+      if (row.verified === acceptedIds.size)
+        return { load, drainMs: Math.round(performance.now() - lastWave) };
       await wait(50);
     }
     const states = await sql`SELECT state,count(*)::int AS n FROM platform_actions GROUP BY state`;
@@ -163,6 +200,7 @@ async function verify(sql, fixtures, acceptedIds) {
     (SELECT count(*)::int FROM platform_execution_usage) AS charges`;
   for (const [name, count] of Object.entries(totals)) assert.equal(count, acceptedIds.size, name);
   assert.equal(comments.size, 2);
+  assert.equal(provider.publications, 2);
   const { limitedAt } = provider;
   assert.ok(limitedAt !== undefined);
   const inDelay = calls.filter((c) => c.at > limitedAt && c.at < limitedAt + throttleMs);
@@ -176,16 +214,17 @@ async function verify(sql, fixtures, acceptedIds) {
   );
   const results = {};
   for (const { tenant, org, connection } of fixtures) {
+    const expected = tenant.count + waves * (tenant === busy ? 1 : 2);
     const rows = await sql`SELECT p.id,p.action,r.receipt,
       extract(epoch from r.created_at-p.created_at)*1000 AS latency,
       (SELECT count(*)::int FROM platform_action_attempts WHERE action_id=p.id) AS attempts
       FROM platform_actions p JOIN platform_action_receipts r ON r.action_id=p.id
       JOIN platform_execution_usage u ON u.operation_id=p.id AND u.organization_id=p.organization_id
       WHERE p.organization_id=${org} AND p.connection_id=${connection} AND p.state='verified'`;
-    assert.equal(rows.length, tenant.count);
-    assert.equal(new Set(rows.map((row) => row.id)).size, tenant.count);
+    assert.equal(rows.length, expected);
+    assert.equal(new Set(rows.map((row) => row.id)).size, expected);
     const [grant] = await sql`SELECT used_calls FROM platform_connections WHERE id=${connection}`;
-    assert.equal(grant.used_calls, tenant.count);
+    assert.equal(grant.used_calls, expected);
     for (const row of rows) {
       assert.ok(acceptedIds.delete(row.id), 'Unexpected or duplicate receipt');
       assert.equal(row.receipt.id, tenant.installation);
@@ -196,7 +235,7 @@ async function verify(sql, fixtures, acceptedIds) {
         );
     }
     const attempts = rows.reduce((sum, r) => sum + r.attempts, 0);
-    assert.equal(attempts, tenant.count + Number(tenant === busy));
+    assert.equal(attempts, expected + Number(tenant === busy));
     results[tenant.name] = { attempts, receiptMs: summary(rows.map((row) => Number(row.latency))) };
   }
   assert.equal(acceptedIds.size, 0);
@@ -220,8 +259,10 @@ try {
   await migrate(sql);
   const fixtures = await Promise.all(tenants.map((t) => seed(sql, t)));
   const origin = await app.listen({ host: '127.0.0.1', port: 0 });
-  const { acceptedIds, ...traffic } = await burst(origin, fixtures);
-  const drainMs = await drain(sql, workerDb, acceptedIds.size);
+  const statuses = {};
+  const post = client(origin, statuses);
+  const { acceptedIds, ...traffic } = await burst(post, fixtures);
+  const timing = await drain(sql, workerDb, acceptedIds, post, fixtures);
   const results = await verify(sql, fixtures, acceptedIds);
   console.log(
     JSON.stringify({
@@ -229,7 +270,8 @@ try {
       providerLatencyMs,
       throttleMs,
       providerCalls: calls.length,
-      drainMs,
+      statuses,
+      ...timing,
       results,
     }),
   );

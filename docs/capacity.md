@@ -39,6 +39,20 @@ Across the three runs, all 93 HTTP responses matched expectations. Each run prod
 
 This measures a short local burst with a deliberately delayed worker start. OPS-019 and QA-016 still require a declared staging peak, sustained mixed traffic including the other queues, real provider and network timings, resource headroom and repeatable recovery measurements before publishing supported throughput.
 
+### Sustained local action traffic
+
+Use the same disposable database setup and run `pnpm test:capacity --sustained`. After the initial burst, ten waves start at six-second intervals measured from worker startup. Each adds one read for the initially busy workspace and two for its peer. This reverses the traffic mix while the worker recovers. Each run covers 52 reads and two approved comments. The test fails if the generator falls a full wave behind, a response differs from the expected status, a charge or receipt is missing or duplicated, or draining exceeds 30 seconds after the last sample.
+
+Three runs on 29 December 2026 produced the following measurements in milliseconds. Wave proposal times cover the 30 additional reads. Receipt times cover all 54 actions split by workspace. Final drain starts immediately after the last queue sample.
+
+| Run | Burst proposal p95 | Wave proposal p50 / p95 | Approval max | Busy receipt p50 / p95 | Quiet receipt p50 / p95 | Final drain |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 283.6 | 9.4 / 22.9 | 5.2 | 5801.4 / 7285.7 | 420.4 / 1624.9 | 1572 |
+| 2 | 305.6 | 9.4 / 16.2 | 5.9 | 5732.4 / 7332.6 | 494.7 / 1673.1 | 1667 |
+| 3 | 315.1 | 9.4 / 25.4 | 7.4 | 5833.4 / 7308.4 | 445.3 / 1661.8 | 1618 |
+
+All 183 HTTP responses matched expectations, including six cross-workspace denials and three pending-limit rejections. All 162 actions verified exactly once. Each run made 115 simulated provider calls. The largest observed wave start delay was 15.6 ms. Immediately after each wave the outstanding counts were 13, then three for eight waves, then four. These samples exclude peaks between observations. This local action-only trial leaves staging throughput and competing queues unmeasured.
+
 ## Apply the [capacity policy](DECISIONS.md)
 
 Record the review time, period, limiting resource and rounded-up percentage. Set `ONLEASH_CAPACITY_PERCENT` on every API replica to the report's highest percentage and restart through the normal deployment process. This step is manual. Check the public `GET /v1/platform/capabilities` response after each change.
