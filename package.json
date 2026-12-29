@@ -12,6 +12,7 @@
     "dev": "pnpm build:packages && pnpm --parallel --filter \"./apps/*\" dev",
     "dev:web": "pnpm --filter @leash/web dev",
     "dev:portal": "pnpm --filter @leash/sample-portal dev",
+    "trial:integration": "node apps/web/test/phone-trial.mjs --integration",
     "dev:api": "pnpm build:packages && pnpm --filter @leash/api dev",
     "dev:runtime": "pnpm --filter @leash/agent... -r build && pnpm --filter @leash/agent start",
     "build:packages": "pnpm --filter \"./packages/*\" -r build",

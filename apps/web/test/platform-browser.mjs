@@ -154,7 +154,7 @@ try {
   const receiver = await context.newPage();
   await receiver.goto(portalOrigin + '/connect');
   const popupPromise = context.waitForEvent('page');
-  await receiver.getByRole('button', { name: 'Connect with Leash' }).click();
+  await receiver.getByRole('button', { name: 'Connect with onleash' }).click();
   const popup = await popupPromise;
   await expect(popup.getByRole('heading', { name: 'Review access' })).toBeVisible();
   await expect(popup.getByText('Open research hackathon', { exact: true }).last()).toBeVisible();
@@ -396,7 +396,7 @@ try {
   });
   assert.equal(secondAgentResponse.status, 201);
   const secondPopupPromise = context.waitForEvent('page');
-  await researchPage.getByRole('button', { name: 'Connect with Leash' }).click();
+  await researchPage.getByRole('button', { name: 'Connect with onleash' }).click();
   const secondPopup = await secondPopupPromise;
   await expect(secondPopup.getByRole('heading', { name: 'Review access' })).toBeVisible();
   await secondPopup.getByRole('combobox', { name: 'Agent', exact: true }).selectOption(

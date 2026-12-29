@@ -63,6 +63,8 @@ jobs:
       - run: pnpm test:smoke
       - run: pnpm test:capacity
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - name: Check independent trial setup
+        run: node apps/web/test/phone-trial.mjs --integration-smoke
       - name: Run required Chromium journeys
         env:
           ONLEASH_REQUIRE_JOURNEYS: '1'

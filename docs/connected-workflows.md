@@ -90,7 +90,7 @@ Job views contain IDs, repository, `queued/running/succeeded/failed/cancelled` s
 
 Submission atomically reserves one authorized call and stores the job/decision. Retries reuse that job without another charge. A connection can have three pending jobs. Queue lifetime is at most ten minutes, with three attempts and sixty-second leases. Execution is read-only and at-least-once: recovery may repeat a repository read. Failed/cancelled attempts retain their reservation in audit history.
 
-The research portal offers **Connect and run research**. This explicit choice is retained with the PKCE flow in an HttpOnly cookie and queues one job after successful code exchange. If submission is uncertain, a retry reuses the same operation key. Ordinary **Connect with Leash** grants access without starting work. Neither action authorizes a chain transaction.
+The research portal offers **Connect and run research**. This explicit choice is retained with the PKCE flow in an HttpOnly cookie and queues one job after successful code exchange. If submission is uncertain, a retry reuses the same operation key. Ordinary **Connect with onleash** grants access without starting work. Neither action authorizes a chain transaction.
 
 The worker validates observation freshness, rubric and one nonzero digest. Revocation, agent disablement, event closure, organization disablement, token expiry, cancellation or job expiry prevents dispatch or suppresses an in-flight result. Expired/replaced leases cannot publish. A public read already underway cannot be recalled; previously downloaded reports cannot be erased. Owners retain their own audit history.
 
