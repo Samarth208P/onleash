@@ -1,5 +1,6 @@
 import type { TransactionSql } from 'postgres';
 import {
+  assertMigrationReady,
   bundledMigrations,
   connectDatabase,
   isCompatibleLedger,
@@ -36,7 +37,18 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
     has_table_privilege('platform_sessions','INSERT') AS login,
     has_table_privilege('platform_action_receipts','INSERT') AS receipt,
     has_table_privilege('platform_execution_usage','INSERT') AS charge,
-    has_table_privilege('agent_requests','DELETE') OR
+    has_column_privilege('platform_registration_reviews','provider','SELECT') AND
+      has_column_privilege('platform_registration_reviews','marker','SELECT') AND
+      has_column_privilege('platform_registration_reviews','reviewed_at','SELECT') AS review_lookup,
+    has_any_column_privilege('platform_registration_reviews','SELECT') AS review_access,
+    has_column_privilege('platform_registration_reviews','account_id','SELECT') OR
+      has_column_privilege('platform_registration_reviews','recorded_by','SELECT') OR
+      has_column_privilege('platform_registration_reviews','case_ref','SELECT') OR
+      has_any_column_privilege('platform_registration_reviews','INSERT,UPDATE,REFERENCES') OR
+      has_table_privilege('platform_registration_reviews','DELETE,TRUNCATE,TRIGGER') OR
+      has_any_column_privilege('platform_provider_suspensions','INSERT,UPDATE') OR
+      has_table_privilege('platform_provider_suspensions','DELETE,TRUNCATE') OR
+      has_table_privilege('agent_requests','DELETE') OR
       has_table_privilege('leash_migrations','INSERT,UPDATE,DELETE,TRUNCATE') OR
       has_schema_privilege(current_schema(),'CREATE') OR
       EXISTS (
@@ -48,6 +60,8 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
   if (
     !row ||
     row.elevated ||
+    row.review_lookup !== (service === 'api') ||
+    row.review_access !== (service === 'api') ||
     row.login !== (service === 'api') ||
     row.receipt !== (service === 'worker') ||
     row.charge !== (service === 'worker')
@@ -74,9 +88,41 @@ export async function verifyServiceBinding(service: Service, endpoint: string) {
   }
 }
 
-export async function verifyServiceDatabase(sql: Database, service: Service) {
+// Use the live service pool so a successful probe on a separate login cannot
+// substitute for the identity actually serving HTTP or claiming jobs.
+export function serviceReadiness(
+  sql: Database,
+  config: { DATABASE_URL: string; DATABASE_SCHEMA: string; LEASH_EXTERNAL_WORKER?: string | undefined },
+  service: Service,
+) {
+  const endpoint = new URL(config.DATABASE_URL);
+  const expected = process.env.ONLEASH_DATABASE_FINGERPRINT;
+  const neon = endpoint.hostname.toLowerCase().replace(/\.$/, '').endsWith('.neon.tech');
+  if (!neon && !expected)
+    return (signal: AbortSignal) => assertMigrationReady(sql, signal);
+
+  return async (signal: AbortSignal) => {
+    if (
+      !expected ||
+      neonEndpointFingerprint(config.DATABASE_URL) !== expected ||
+      config.DATABASE_SCHEMA !== 'leash' ||
+      process.env.DATABASE_URL_UNPOOLED ||
+      process.env.LEASH_MIGRATION_DATABASE_URL ||
+      (config.LEASH_EXTERNAL_WORKER === 'true') !== (service === 'api')
+    )
+      throw Error('Service configuration mismatch');
+    await verifyServiceDatabase(sql, service, signal);
+  };
+}
+
+export async function verifyServiceDatabase(
+  sql: Database,
+  service: Service,
+  signal = AbortSignal.timeout(10000),
+) {
   const ledger = bundledMigrations();
   if (!ledger.length) throw Error('Missing service ledger');
+  signal.throwIfAborted();
   await sql.begin('read only', async (tx) => {
     await tx`SET LOCAL statement_timeout = '4s'`;
     const [identity] = await tx`SELECT current_user=session_user
@@ -89,6 +135,6 @@ export async function verifyServiceDatabase(sql: Database, service: Service) {
         SELECT version,checksum FROM leash_migrations ORDER BY version LIMIT ${ledger.length + 1}`;
     if (!isCompatibleLedger(rows, ledger)) throw Error('Service ledger mismatch');
     await checkServicePrivileges(tx, service);
-  });
+  }).signal(signal);
   return ledger.length;
 }

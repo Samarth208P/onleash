@@ -2,7 +2,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { createResultSigner } from '@leash/identity';
 import { bounded } from './adapters.js';
 import { loadConfig } from './config.js';
-import { assertMigrationReady, connectDatabase, pruneExpired, sha256 } from './database.js';
+import { serviceReadiness } from './service-binding.js';
+import { connectDatabase, pruneExpired, sha256 } from './database.js';
 import { createHostedApp } from './hosted.js';
 import { createAdapters } from './integrations.js';
 import { deliverOnce } from './outbox.js';
@@ -114,8 +115,9 @@ export async function drainQueues(request: Request) {
   const deadline = Date.now() + 120000;
   const config = await loadConfig();
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
+  const databaseReady = serviceReadiness(sql, config, 'worker');
   try {
-    await bounded((signal) => assertMigrationReady(sql, signal), readinessTimeoutMs);
+    await bounded(databaseReady, readinessTimeoutMs);
     const adapters = createAdapters(config, { sql });
     const signer = createResultSigner(config.signingKey);
     const runtime = createPlatformRuntime(config);

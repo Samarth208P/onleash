@@ -114,6 +114,14 @@ No project listed GitHub or OAuth variables. The private inventory passed the [e
 
 On 24 December 2026, separate unpromoted builds in the staging API and worker projects ran the [read-only binding check](../apps/api/src/service-binding.ts). Each project used its own configured database secret. The API authenticated as `onleash_api` and the worker as `onleash_worker`. Both connections matched the staging migration endpoint, database, schema and all 42 migration checksums. Neither login had role memberships, elevated attributes, schema creation rights, ledger mutation rights or request deletion rights. The API could insert sessions. Only the worker could insert receipts and execution charges. Actions were disabled.
 
+### API and worker startup
+
+Direct Neon deployments require `ONLEASH_DATABASE_FINGERPRINT` from the migration project on both services. Follow the binding procedure below to obtain it independently. Keep `DATABASE_SCHEMA=leash`. Use the dedicated `onleash_api` login with `LEASH_EXTERNAL_WORKER=true` on the API and the `onleash_worker` login with the flag unset on the worker. Keep the action signing key exclusively on the worker. The scoped launcher strips that key from split API processes. Configure directly hosted projects separately.
+
+[Service readiness](../apps/api/src/service-binding.ts) checks the endpoint before querying the service pool. The API checks at startup and on readiness requests. A dedicated worker checks before polling and on enabled heartbeats. A scheduled drain checks before claiming work. A failed heartbeat prevents renewal of the readiness file. Operators must supervise the worker and stop it if health expires.
+
+The API needs read access to provider, marker and review time in the registration ledger. The worker needs no access. Neither role may read private case details, modify registration reviews or change provider suspensions. Apply the matching [grants](../scripts/staging-grants.sql) before starting services. Non-Neon installations without a fingerprint continue to use migration readiness alone. Passing these checks does not resolve [backup retention](retention.md#recovery-copy-inventory) or authorize deployment.
+
 ### Verify a service database binding
 
 Use the [same command](../apps/api/src/verify-binding.ts) in staging and the production candidate. Build the API and keep its migration directory alongside `dist`. Run these commands from the API directory in three separate environments.

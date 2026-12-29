@@ -22,6 +22,7 @@ const github = [
 ];
 const api = [
   ...database,
+  'ONLEASH_DATABASE_FINGERPRINT',
   ...runtime,
   ...chainReads,
   ...github,
@@ -42,6 +43,7 @@ const api = [
 export const scopes = Object.freeze({
   api: [
     ...api,
+    'LEASH_EXTERNAL_WORKER',
     'ONLEASH_GITHUB_WEB_ORIGIN',
     'ONLEASH_GITHUB_CLIENT_ID',
     'ONLEASH_GITHUB_CLIENT_SECRET',
@@ -183,6 +185,9 @@ export function serviceEnvironment(scope, rootValues, inherited, rootDirectory) 
     selected[name] =
       !fromProcess && fileVariables.has(name) ? resolve(rootDirectory, value) : value;
   }
+  // A split HTTP process only needs the App ID to accept proposals.
+  if (scope === 'api' && selected.LEASH_EXTERNAL_WORKER === 'true')
+    delete selected.ONLEASH_GITHUB_PRIVATE_KEY;
   if (scope === 'migration') {
     for (const suffix of ['URL', 'SCHEMA']) {
       const source = `LEASH_MIGRATION_DATABASE_${suffix}`;

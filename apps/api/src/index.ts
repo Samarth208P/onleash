@@ -3,7 +3,8 @@ import { readinessTimeoutMs } from './readiness.js';
 import { createResultSigner } from '@leash/identity';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-import { assertMigrationReady, connectDatabase, pruneExpired, throttled } from './database.js';
+import { serviceReadiness } from './service-binding.js';
+import { connectDatabase, pruneExpired, throttled } from './database.js';
 import { runOnce } from './worker.js';
 import { deliverOnce } from './outbox.js';
 import { createAdapters } from './integrations.js';
@@ -14,9 +15,11 @@ import { runPlatformJobOnce } from './platform-worker.js';
 
 const config = await loadConfig();
 const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
+const databaseReady = serviceReadiness(sql, config, 'api');
 const adapters = createAdapters(config, { sql });
 const workflows = platformWorkflowOptions(config);
 const app = buildApp({
+  databaseReady,
   sql,
   githubLogin:
     config.GITHUB_LOGIN_CLIENT_ID && config.GITHUB_LOGIN_CLIENT_SECRET
@@ -54,7 +57,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
     void close();
   });
 try {
-  await bounded((signal) => assertMigrationReady(sql, signal), readinessTimeoutMs);
+  await bounded(databaseReady, readinessTimeoutMs);
   await app.listen({ host: config.HOST, port: config.PORT });
   if (!closing && process.env.LEASH_EXTERNAL_WORKER !== 'true')
     workers = startBackgroundWorkers(

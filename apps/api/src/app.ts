@@ -54,6 +54,7 @@ declare module 'fastify' {
 export interface AppOptions {
   ingress?: ReturnType<typeof vercelIngress>;
   sql: Database;
+  databaseReady?: (signal: AbortSignal) => Promise<void>;
   signingKey: string;
   setupSecret: string;
   publicUrl: string;
@@ -417,7 +418,9 @@ function registerRoutes(
     });
   };
   app.get('/health', async () => ({ status: 'ok' }));
-  const checkReadiness = createReadinessCheck((signal) => assertMigrationReady(sql, signal));
+  const checkReadiness = createReadinessCheck(
+    options.databaseReady ?? ((signal) => assertMigrationReady(sql, signal)),
+  );
   app.get('/ready', async (_request, reply) => {
     try {
       await checkReadiness();

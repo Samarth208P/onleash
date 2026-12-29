@@ -3,7 +3,8 @@ import { vercelIngress } from '@leash/shared/ingress';
 import { bounded } from './adapters.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-import { assertMigrationReady, connectDatabase } from './database.js';
+import { serviceReadiness } from './service-binding.js';
+import { connectDatabase } from './database.js';
 import { createAdapters } from './integrations.js';
 import { readinessTimeoutMs } from './readiness.js';
 import { platformWorkflowOptions } from './services/platform-runtime.js';
@@ -13,7 +14,9 @@ export async function createHostedApp() {
   const config = await loadConfig();
   const ingress = vercelIngress();
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
+  const databaseReady = serviceReadiness(sql, config, 'api');
   const app = buildApp({
+    databaseReady,
     ingress,
     sql,
     githubLogin:
@@ -36,7 +39,7 @@ export async function createHostedApp() {
     await sql.end({ timeout: 5 });
   });
   try {
-    await bounded((signal) => assertMigrationReady(sql, signal), readinessTimeoutMs);
+    await bounded(databaseReady, readinessTimeoutMs);
     await app.ready();
     return app;
   } catch (error) {
