@@ -65,9 +65,11 @@ it.skipIf(!local)(
       async function personal() {
         const subject = randomUUID(),
           token = secret();
-        await db`INSERT INTO platform_accounts(subject) VALUES (${subject})`;
+        const [account] = await db<
+          { id: string }[]
+        >`INSERT INTO platform_accounts(subject) VALUES (${subject}) RETURNING id`;
         await db`INSERT INTO platform_sessions(token_hash,owner,expires_at) VALUES (${sha256(token)},${subject},now()+interval '1 hour')`;
-        return { subject, token };
+        return { subject, token, accountId: account!.id };
       }
       const shared = await personal(),
         outsider = await personal();
@@ -230,6 +232,35 @@ it.skipIf(!local)(
       expect(
         await sql`SELECT id FROM platform_connections WHERE revoked_at IS NOT NULL`,
       ).toHaveLength(0);
+
+      // Both delegated sessions belong to the same person. Removing one membership
+      // must invalidate only that workspace's session for both reads and writes.
+      await call(a.person.token, 'platform/organizations/' + a.org + '/team', 200, {
+        action: 'remove',
+        account: shared.accountId,
+      });
+      const [remaining, independent] = await Promise.all([
+        call(b.session, 'platform/events', 200),
+        call(a.key, 'platform/actions/' + a.action, 200),
+        call(a.session, 'platform/events', 401),
+        call(a.session, 'platform/organization/connections/' + a.connection + '/revoke', 401, {}),
+        call(shared.token, 'platform/organizations/' + a.org + '/session', 404, {}),
+        call(b.session, 'platform/organization/connections/' + a.connection + '/revoke', 404, {}),
+      ]);
+      expect(remaining.items).toMatchObject([{ id: b.event }]);
+      expect(independent.receipt).toEqual({ name: a.name });
+      expect(
+        await sql`SELECT id FROM platform_connections WHERE revoked_at IS NOT NULL`,
+      ).toHaveLength(0);
+      await call(
+        b.session,
+        'platform/organization/connections/' + b.connection + '/revoke',
+        200,
+        {},
+      );
+      expect(await sql`SELECT id FROM platform_connections WHERE revoked_at IS NOT NULL`).toEqual([
+        { id: b.connection },
+      ]);
     } finally {
       await app?.close();
       await runtime?.end();
