@@ -510,23 +510,31 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     const pending = await snapshot();
     expect(pending.pending_owner).toBe(1);
     expect(pending.actions.oldest_owner_wait_seconds).toBeGreaterThanOrEqual(180);
-    expect(pending.actions.stalled).toBe(false);
+    expect(pending.actions).toMatchObject({ dispatch_warning: false, stalled: false });
     await sql`UPDATE platform_actions SET state='approved' WHERE id=${id}`;
     const approved = await snapshot();
-    expect(approved.actions.stalled).toBe(false);
+    expect(approved.actions).toMatchObject({ dispatch_warning: false, stalled: false });
     expect(
       approved.queues.find((q: { name: string }) => q.name === 'actions').oldest_due_seconds,
     ).toBeLessThan(30);
+    await sql`UPDATE platform_action_transitions SET created_at=now()-interval '30 seconds' WHERE action_id=${id} AND state='approved'`;
+    expect((await snapshot()).actions).toMatchObject({ dispatch_warning: true, stalled: false });
     await sql`UPDATE platform_action_transitions SET created_at=now()-interval '75 seconds' WHERE action_id=${id} AND state='approved'`;
     const delayed = await snapshot();
-    expect(delayed.actions.stalled).toBe(true);
+    expect(delayed.actions).toMatchObject({ dispatch_warning: true, stalled: true });
     expect(delayed.actions.oldest_approved_seconds).toBeGreaterThanOrEqual(75);
     expect(delayed.actions.shortest_remaining_seconds).toBeGreaterThan(0);
     expect((await app.inject({ method: 'GET', url: '/ready' })).statusCode).toBe(200);
     await sql`UPDATE platform_actions SET state='running' WHERE id=${id}`;
     await sql`UPDATE platform_actions SET state='failed' WHERE id=${id}`;
     const report = await snapshot();
-    expect(report.actions).toMatchObject({ stalled: false, claimed: 1, failed: 1, verified: 0 });
+    expect(report.actions).toMatchObject({
+      dispatch_warning: false,
+      stalled: false,
+      claimed: 1,
+      failed: 1,
+      verified: 0,
+    });
     expect(report.actions.approval_to_claim_p95_ms).toBeGreaterThanOrEqual(75000);
     expect(report.actions.owner_wait_p95_ms).toBeGreaterThanOrEqual(100000);
     expect(report.actions.remaining_at_claim_min_ms).toBeGreaterThan(0);

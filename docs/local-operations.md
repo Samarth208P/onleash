@@ -16,7 +16,7 @@ The local report separates readiness probes from application traffic. `recent_ap
 
 Database size is in bytes. Compare server-wide client connections with max connections and track the service's open connections, active queries and lock waiters. The local API and worker each use a pool of up to ten connections. These figures cannot measure client-side queue depth. The provider section shows the fewest calls left under the local 60-per-minute GitHub installation budget, blocked installations and longest wait in seconds. With no active binding, remaining capacity is unknown. Provider account quotas and hosting storage ceilings require separate measurements.
 
-Run `node scripts/local-check.mjs` to check all five containers, API readiness, selected database privileges and queue counts. A nonzero exit indicates a failure, expired lease, an item needing review or a queue due for at least 60 seconds. Run `node scripts/local-check.mjs --load` for 60 readiness probes at concurrency four. This measures HTTP and database readiness only. It does not establish capacity for agent work. See [worker operations](worker-operations.md) before retrying uncertain actions.
+Run `node scripts/local-check.mjs` to check all five containers, API readiness, selected database privileges and queue counts. A nonzero exit indicates a failure, expired lease, an item needing review, dispatch waiting at least 30 seconds after approval or a queue due for at least 60 seconds. Run `node scripts/local-check.mjs --load` for 60 readiness probes at concurrency four. This measures HTTP and database readiness only. It does not establish capacity for agent work. See [worker operations](worker-operations.md) before retrying uncertain actions.
 
 ## Database and recovery
 

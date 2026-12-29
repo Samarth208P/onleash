@@ -47,6 +47,8 @@ progress AS (
       WHERE state='approved') AS oldest_approved_seconds,
     (SELECT floor(extract(epoch FROM min(expires_at)-now())) FROM waiting
       WHERE state='approved') AS shortest_remaining_seconds,
+    -- Reserve time for polling and notification before the one-minute deadline.
+    EXISTS (SELECT 1 FROM waiting WHERE state='approved' AND since<=now()-interval '30 seconds') AS dispatch_warning,
     EXISTS (SELECT 1 FROM waiting WHERE state='approved' AND since<=now()-interval '60 seconds') AS stalled
   FROM timings
 ),
