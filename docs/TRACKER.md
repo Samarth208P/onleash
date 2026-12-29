@@ -18,7 +18,7 @@
 | Phase | Remaining launch work |
 | --- | --- |
 | Implementation | [Dispatch notifications](worker-operations.md#dispatch-notifications) (OPS-010), the [policy draft](preview-policy-draft.md) (SEC-011) and the [integration guide](organization-quickstart.md#pair-a-local-assistant) (INT-009) are ready for review. Configuration and publication remain open. |
-| Evidence-dependent changes | Set scaling limits from observed usage (OPS-020) and address friction reported by owners (UX-018). |
+| Evidence-dependent changes | Apply the [scaling review](capacity.md#scaling-review) to observed usage (OPS-020) and address friction reported by owners (UX-018). |
 | Deferred verification and release | Resume staging, device trials, independent reviews, load and recovery drills, publication and launch approvals after implementation. The 17 expansion and research options remain separate. |
 
 Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
@@ -386,6 +386,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 29 December 2026 · 10c09dd · Three [one-minute local trials](capacity.md#sustained-local-action-traffic) verified 162 actions with one receipt and one charge each. The slowest final drain took 1.667 seconds. Staging and competing queues remain open.
   - Codex · 29 December 2026 · 807ec87 · [Three local bursts](capacity.md#mixed-workspace-burst-trial) verified 72 actions and independent progress through a simulated provider delay. Worst drain time was 6.932 seconds. Staging peak and sustained traffic remain open.
 - [ ] OPS-020 · P0 · Ready · OPS-018, OPS-019 — Define scaling thresholds → Record measured safe limits, recovery objectives, expansion triggers and cost risks.
+  - The [forecast](../scripts/forecast.mjs) now combines daily reconciliation, repeated throughput measurements and recovery objectives. Actual staging limits and approved objectives remain open.
 
 ## 8 · Self-service and usage controls
 

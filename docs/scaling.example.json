@@ -1,0 +1,51 @@
+{
+  "peakPerMinute": 40,
+  "objectives": {
+    "durationSeconds": 300,
+    "receiptP95Ms": 5000,
+    "drainMs": 15000,
+    "restoreSeconds": 3600,
+    "dataLossSeconds": 900
+  },
+  "recovery": { "restoreSeconds": 2700, "dataLossSeconds": 600 },
+  "tiers": [
+    {
+      "perMinute": 40,
+      "runs": [
+        {
+          "durationSeconds": 300,
+          "completed": 200,
+          "errors": 0,
+          "receiptP95Ms": 4100,
+          "drainMs": 8700
+        },
+        {
+          "durationSeconds": 300,
+          "completed": 200,
+          "errors": 0,
+          "receiptP95Ms": 4300,
+          "drainMs": 9100
+        }
+      ]
+    },
+    {
+      "perMinute": 60,
+      "runs": [
+        {
+          "durationSeconds": 300,
+          "completed": 300,
+          "errors": 0,
+          "receiptP95Ms": 4900,
+          "drainMs": 13500
+        },
+        {
+          "durationSeconds": 300,
+          "completed": 299,
+          "errors": 0,
+          "receiptP95Ms": 5200,
+          "drainMs": 15200
+        }
+      ]
+    }
+  ]
+}

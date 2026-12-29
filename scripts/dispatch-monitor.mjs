@@ -1,6 +1,9 @@
+import console from 'node:console';
+import { performance } from 'node:perf_hooks';
+import process from 'node:process';
 import { execFile } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -27,10 +30,10 @@ async function observe() {
 }
 
 async function deliver(url, status) {
-  const response = await fetch(url, {
+  const response = await globalThis.fetch(url, {
     method: 'POST',
     redirect: 'error',
-    signal: AbortSignal.timeout(5000),
+    signal: globalThis.AbortSignal.timeout(5000),
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       service: 'onleash-dispatch',

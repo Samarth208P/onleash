@@ -2,6 +2,7 @@ import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { scalingReview } from './scaling.mjs';
 import { forecast, reconcile } from './capacity.mjs';
 
 const week = () =>
@@ -113,4 +114,53 @@ test('projects the complete example and never extrapolates declining storage bel
   assert.equal(report.percent, 75);
   assert.equal(report.limiting, 'worker_seconds');
   assert.equal(report.resources.backup_bytes.projected, 400);
+});
+
+const scaling = () =>
+  JSON.parse(readFileSync(new URL('../docs/scaling.example.json', import.meta.url), 'utf8'));
+
+test('a higher passing tier cannot erase a failed repeat at a lower rate', () => {
+  const input = scaling();
+  input.tiers.push({
+    perMinute: 80,
+    runs: input.tiers[0].runs.map((run) => ({ ...run, completed: 400 })),
+  });
+  const result = scalingReview(reconcile(week(), cutoff), input);
+  assert.equal(result.measuredLimitPerMinute, 40);
+  assert.equal(result.marginPerMinute, 0);
+  assert.deepEqual(result.measurements[1].failures, ['throughput', 'latency', 'drain']);
+  assert.equal(result.decision, 'review');
+});
+
+test('recovery, reconciliation, load and allowance each independently block expansion', () => {
+  const input = scaling();
+  const readings = week();
+  readings.daily[0].api_requests.internal = null;
+  readings.resources.worker_seconds.allowance = 2800;
+  input.recovery = { restoreSeconds: 3601, dataLossSeconds: 901 };
+  input.tiers[0].runs[0].errors = 1;
+  const result = scalingReview(reconcile(readings, cutoff), input);
+  assert.equal(result.decision, 'hold');
+  assert.equal(result.measuredLimitPerMinute, 0);
+  assert.deepEqual(result.triggers, [
+    'reconcile_usage',
+    'restore_time_exceeded',
+    'data_loss_exceeded',
+    'peak_above_measured_limit',
+    'reduce_load',
+    'allowance_exhausted',
+  ]);
+});
+
+test('scaling rejects partial evidence, missing repeats and unordered load tiers', () => {
+  const report = reconcile(week(), cutoff);
+  assert.throws(() =>
+    scalingReview(forecast({ days: 7, periodDays: 28, resources: {} }), scaling()),
+  );
+  const input = scaling();
+  input.tiers.reverse();
+  assert.throws(() => scalingReview(report, input));
+  input.tiers.reverse();
+  input.tiers[0].runs.pop();
+  assert.throws(() => scalingReview(report, input));
 });

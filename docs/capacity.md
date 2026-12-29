@@ -19,6 +19,18 @@ Run `node scripts/forecast.mjs docs/capacity.daily.example.json` to check the [s
 3. Review every delta (provider minus internal), including opposite changes on adjacent days. Check the [request summary](../scripts/request-summary.mjs) exclusions, retries, unit rounding and shared traffic. Only enter `health_checks`, `retries`, `rounding` or `shared_usage` when supported by evidence. The tool records the operator's explanation and cannot verify it.
 4. Recheck `reporting_delay` once readings are final. Pending delays, missing internal readings, unexplained differences or projected use at or above 100% cause a nonzero exit. Negative headroom shows the projected excess. Retain the dated input, report and supporting evidence together.
 
+## Scaling review
+
+Add the contents of the [fictional scaling example](scaling.example.json) as the top-level `scaling` field of a private [daily report](capacity.daily.example.json). Run `node scripts/forecast.mjs PATH` as above. The example supports 40 completed operations per minute under its fictional objectives. The second run at 60 misses throughput, latency and drain targets. Projected worker usage of 70% calls for review.
+
+Before collecting data, agree on the peak rate, traffic mix, minimum sustained duration, receipt latency, backlog drain deadline and recovery objectives. Use the same release, environment, resource limits and mix throughout. Keep dated evidence for every run alongside the report. Include competing queues, bursts, delayed providers and multiple tenants. The tool cannot establish these conditions from aggregate counts.
+
+- For each increasing target rate, record at least two independent runs. Count distinct verified completions during the sustained interval only. Round measured delays up to whole units. Include unexpected failures, missing or duplicate effects and tenant isolation failures in `errors`. Measure receipt p95 from approval to verification and drain from the last submission until backlog clears.
+- Record recovery time from interruption until service is restored and verified. Measure data loss as the gap between the last recoverable committed state and interruption. Missing evidence must stay missing. Zero means a measured zero.
+- The [review](../scripts/scaling.mjs) stops raising the measured limit at the first tier with any failed repeat. A negative margin means the declared peak exceeds demonstrated capacity. Reduce offered traffic or resolve the limiting resource before repeating the measurements.
+- `hold` flags unresolved usage, a recovery miss, insufficient throughput or at least 75% projected consumption. `review` flags consumption from 50% to below 75% when all other objectives pass. Both exit nonzero. Inspect each resource's headroom and projected excess before considering costs. Apply the [admission policy](#apply-the-capacity-policy) independently.
+- `within_targets` describes only the supplied measurements. The command cannot authorize spending, deployment or changes to admission limits. Reassess after a change in traffic mix, release, pricing or infrastructure.
+
 ## Mixed workspace burst trial
 
 After building the packages and API, run `pnpm test:capacity` with TEST_DATABASE_URL pointing to disposable PostgreSQL on 127.0.0.1 without query parameters. The [standalone trial](../apps/api/test/capacity-trial.mjs) creates and removes a private schema. It starts a loopback HTTP server, uses separate API and worker connection pools, and exercises the action scheduler with its ten-item, four-second batch budget and one-second polling cadence. GitHub calls stay inside a local fixture with generated keys. Do not point this command at a database tunnel.
