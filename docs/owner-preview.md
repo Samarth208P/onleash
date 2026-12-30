@@ -35,7 +35,7 @@ The runtime version is self-reported metadata outside the signature. A missing v
 
 The root .env is ignored. Set GITHUB_LOGIN_CLIENT_ID and GITHUB_LOGIN_CLIENT_SECRET for a GitHub OAuth application registered with callback `http://localhost:3000/auth/github/callback`. Recreate the API after changing its environment. GitHub login does not grant repository access. Existing wallet users should sign in first and link GitHub from Settings to preserve ownership.
 
-GitHub actions default to disabled. Follow [installation binding](../apps/api/src/services/actions/README.md) and [assistant pairing](../examples/integrations/README.md). Each workspace can have one active installation. Workspace owners and admins can verify a selected installation and consent to one repository. Live validation remains open. Use a test repository. Grant only required operations. An organization key belongs only on the receiving server. The local assistant receives a scoped credential. After revocation, already published comments remain on GitHub.
+GitHub actions default to disabled. Follow [installation binding](../apps/api/src/services/actions/README.md) and [assistant pairing](../examples/integrations/README.md). Each workspace has one installation slot by default and up to three with the [multi-installation preview](connected-workflows.md#multiple-github-installations). Workspace owners and admins can verify a selected installation and consent to one repository. Live validation remains open. Use a test repository. Grant only required operations. An organization key belongs only on the receiving server. The local assistant receives a scoped credential. After revocation, already published comments remain on GitHub.
 
 ## Local verification
 

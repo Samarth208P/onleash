@@ -17,6 +17,7 @@ const role = z.enum(['member', 'admin']);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const command = z.discriminatedUnion('action', [
   ...roleCommands,
+  z.object({ action: z.literal('disconnect_github'), binding: id }).strict(),
   z.object({ action: z.literal('invite'), account: id, role }),
   z.object({ action: z.literal('cancel'), invitation: id }),
   z.object({ action: z.literal('accept'), token }),
@@ -56,6 +57,15 @@ export function registerTeam(
       ) ${pageOrder(sql, request.query, 10)}`;
       return {
         archived: self.archived,
+        ...(!self.archived && permits(self.role, 'installation.manage')
+          ? {
+              installation_limit: plan.installations,
+              github_bindings: await tx`SELECT id,repository,allow_issues,allow_comments,
+                  slot<=${plan.installations} AS available
+                FROM platform_github_bindings WHERE organization_id=${org}
+                  AND revoked_at IS NULL ORDER BY slot`,
+            }
+          : {}),
         ...(!self.archived && permits(self.role, 'installation.manage') && githubSetupEnabled()
           ? { github_setup: true }
           : {}),
@@ -121,6 +131,18 @@ export function registerTeam(
         return record(invitation.recipient, true);
       }
       if (!self) throw unavailable();
+      if (input.action === 'disconnect_github') {
+        if (!permits(self.role, 'installation.manage')) return record(input.binding, false);
+        // Clear pending setup for this exact installation before taking the
+        // binding lock, in the same order as provider removal webhooks.
+        await tx`DELETE FROM platform_github_setup s USING platform_github_bindings b
+          WHERE b.organization_id=${org} AND b.id=${input.binding} AND b.revoked_at IS NULL
+            AND s.organization_id=b.organization_id AND s.app_id=b.app_id
+            AND s.installation_id=b.installation_id`;
+        const [removed] = await tx`UPDATE platform_github_bindings SET revoked_at=clock_timestamp()
+          WHERE id=${input.binding} AND organization_id=${org} AND revoked_at IS NULL RETURNING id`;
+        return record(input.binding, !!removed);
+      }
       if (
         input.action === 'create_role' || input.action === 'edit_role' ||
         input.action === 'delete_role' || input.action === 'assign_role'

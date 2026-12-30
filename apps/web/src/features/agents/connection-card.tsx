@@ -199,6 +199,12 @@ export function ConnectionCard({
                 )}
               </form>
             </details>
+            {c.github_bound === false && c.permissions.some((p) => p.startsWith('github:')) && (
+              <p>
+                This connection has no active GitHub installation. Ask the workspace manager to
+                connect the repository and issue a new event invitation.
+              </p>
+            )}
             {canPair(c) && (
               <details>
                 <summary>Pair MCP</summary>

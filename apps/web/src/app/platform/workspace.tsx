@@ -1956,6 +1956,12 @@ function Consent({
               {policy?.permissions.some((p) => p === 'github:repo' || p === 'github:issue') && (
                 <p>Granted GitHub reads run automatically.</p>
               )}
+              {policy?.permissions.some((p) => p.startsWith('github:')) && (
+                <p>
+                  GitHub access stays with the installation for this repository. Replacing it
+                  requires a new invitation and your approval.
+                </p>
+              )}
               {policy?.permissions.includes('github:comment') && (
                 <p>Each comment needs separate approval.</p>
               )}

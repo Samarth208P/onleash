@@ -23,7 +23,7 @@ assert.ok(
   'Use disposable loopback PostgreSQL',
 );
 const migrations = bundledMigrations();
-assert.equal(migrations.at(-1).version, 45, 'Reassess the load fixture for the new migration');
+assert.equal(migrations.at(-1).version, 46, 'Reassess the load fixture for the new migration');
 const schema = 'migration_load_' + randomUUID().replaceAll('-', '');
 const db = connectDatabase(url.href, schema);
 const org = randomUUID();

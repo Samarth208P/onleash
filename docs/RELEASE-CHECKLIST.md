@@ -2,7 +2,7 @@
 
 **HOLD · Owner preview.** Free self-service signup is the target. No release candidate has qualified yet. [Tracker](TRACKER.md) · [Roadmap](ROADMAP.md) · [Decisions](DECISIONS.md)
 
-**Migration 0045 rollout.** Stop earlier API and worker processes before migrating. Apply all migrations through 0045 and refresh role grants even when notifications are disabled. Use a rollback build compatible with ledger 0045. Keep [notification routes](workspace-notifications.md) unset until authorized. Hosted rollout remains pending.
+**Migration 0046 rollout.** Review the [connection backfill](connected-workflows.md#multiple-github-installations) and plan fresh invitations for any unmatched GitHub grants. Stop earlier API and worker processes before migrating. Apply all migrations through 0046 and refresh role grants even when notifications are disabled. Use a rollback build compatible with ledger 0046. Keep [notification routes](workspace-notifications.md) unset until authorized. Hosted rollout remains pending.
 
 Copy this checklist for each candidate. Treat missing evidence as open. Link sanitized results next to each checked gate with date, reviewer and exact candidate revision. Local evidence from the [audit](production-readiness-2026-12-18.md) is a starting point only.
 

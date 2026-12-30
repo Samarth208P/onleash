@@ -21,7 +21,7 @@ const topics = [
   ],
   [
     'My workspace is limited or suspended',
-    'Check Workspaces for usage. The preview allows three owned workspaces. Each workspace allows five members, five connected agents, one installation and 20 outstanding proposals. The daily limits of 50 executions and 10 comments reset at 00:00 UTC. Each comment uses an execution. For a suspension, ask the owner to request a review without posting account details.',
+    'Check Workspaces for usage. The preview allows three owned workspaces. Each workspace allows five members, five connected agents, one installation by default and 20 outstanding proposals. The optional multi-installation preview allows up to three installations. The daily limits of 50 executions and 10 comments reset at 00:00 UTC. Each comment uses an execution. For a suspension, ask the owner to request a review without posting account details.',
   ],
   [
     'I need to export or close my account',

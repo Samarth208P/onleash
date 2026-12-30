@@ -19,7 +19,7 @@ Keep hosted dispatch disabled until independent live checks pass.
 
 ### Execution
 
-The connection determines the workspace. Its active binding must match the configured app. Each proposal digest includes the app, installation, binding UUID and repository ID. Reinstallation requires a new row and new proposals. Old proposals cannot dispatch, and uncertain writes with obsolete bindings require manual review.
+The connection determines the workspace and pins one installation binding at creation. Its repository, workspace, binding ID and configured app must still match at pairing, exchange and dispatch. See [multiple GitHub installations](../../../../../docs/connected-workflows.md#multiple-github-installations) for the optional three-slot preview. Keep the API and worker settings identical. Each proposal digest includes the app, installation, binding UUID and repository ID. Reinstallation requires a new binding, a fresh event invitation, a new connection and new proposals. Old proposals cannot dispatch, and uncertain writes with obsolete bindings require manual review.
 
 Docker Compose passes the private key to the worker only. Check the [worker runbook](../../../../../docs/worker-operations.md) before enabling dispatch.
 

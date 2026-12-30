@@ -101,7 +101,8 @@ async function grant(tx: TransactionSql, id: string, org: string | null, token: 
  least(t.expires_at,c.expires_at,e.expires_at) AS expiry
  FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id
  JOIN organizations o ON o.id=e.organization_id JOIN platform_tokens t ON t.connection_id=c.id
- JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
+ JOIN platform_github_bindings b ON b.id=c.github_binding_id AND b.organization_id=e.organization_id
+   AND b.slot<=${plan.installations} AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
  WHERE c.id=${id} AND (${org}::uuid IS NULL OR e.organization_id=${org}) AND t.token_hash=${token}
  AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND NOT o.disabled
  FOR UPDATE OF c FOR SHARE OF a,e,o,t,b`;
@@ -146,7 +147,8 @@ export function registerActions(
     const [row] = await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at)
  SELECT ${'pair:' + sha256(code)},c.id,least(c.expires_at,e.expires_at,now()+interval '60 seconds')
  FROM platform_agents a JOIN platform_connections c ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
- JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
+ JOIN platform_github_bindings b ON b.id=c.github_binding_id AND b.organization_id=e.organization_id
+   AND b.slot<=${plan.installations} AND b.revoked_at IS NULL AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
  WHERE c.id=${id} AND a.owner=${owner} AND NOT o.disabled AND c.revoked_at IS NULL AND a.disabled_at IS NULL AND a.paused_at IS NULL AND e.closed_at IS NULL AND least(c.expires_at,e.expires_at)>now() AND c.used_calls<c.max_calls
  FOR SHARE OF a,c,e,o,b
  RETURNING connection_id,expires_at`;
@@ -165,7 +167,8 @@ export function registerActions(
       SELECT c.id,least(c.expires_at,e.expires_at,clock_timestamp()+interval '1 hour') AS expires_at
       FROM platform_agents a JOIN platform_connections c ON c.agent_id=a.id
       JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
-      JOIN platform_github_bindings b ON b.organization_id=e.organization_id AND b.revoked_at IS NULL
+      JOIN platform_github_bindings b ON b.id=c.github_binding_id AND b.organization_id=e.organization_id
+   AND b.slot<=${plan.installations} AND b.revoked_at IS NULL
         AND b.app_id=${cfg.app} AND c.resource='github:' || b.repository
       JOIN platform_tokens t ON t.connection_id=c.id
       WHERE t.token_hash=${pairHash} AND t.expires_at>clock_timestamp()

@@ -1,7 +1,7 @@
 import { addressSchema } from '@leash/shared';
 import { limitAuthSource } from './auth-limits.js';
 import { admit } from './capacity.js';
-import { reserveAgentSeat } from './plan.js';
+import { plan, reserveAgentSeat } from './plan.js';
 import type { DashboardAuth } from './workspace-policy.js';
 import { pageOrder, pageOf } from './paging.js';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
@@ -133,7 +133,10 @@ export function registerPlatform(
   });
   const connections = async (subject: string, organization: boolean, query: unknown) => {
     const rows =
-      await sql`WITH visible AS NOT MATERIALIZED (SELECT c.*, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, COALESCE(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at,
+      await sql`WITH visible AS NOT MATERIALIZED (SELECT c.*, CASE WHEN c.resource LIKE 'github:%' THEN EXISTS (
+        SELECT FROM platform_github_bindings b WHERE b.id=c.github_binding_id AND b.organization_id=e.organization_id
+          AND b.revoked_at IS NULL AND b.slot<=${plan.installations} AND c.resource='github:' || b.repository
+      ) END AS github_bound, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, COALESCE(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at,
       e.organization_id, e.input->>'name' AS event_name, o.name AS organization_name, (o.disabled OR workspace_suspended(o.id)) AS organization_disabled
       FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id
       JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id
@@ -144,7 +147,7 @@ export function registerPlatform(
       ...page,
       items: page.items.map((row) => {
         const view = { ...row };
-        for (const key of ['owner', 'disabled_at', 'closed_at', 'organization_disabled'])
+        for (const key of ['owner', 'disabled_at', 'closed_at', 'organization_disabled', 'github_binding_id'])
           delete view[key];
         return {
           ...view,
@@ -445,6 +448,20 @@ export function registerPlatform(
         await tx`UPDATE platform_connections SET max_calls=${input.max_calls} WHERE id=${id}`;
       else
         await tx`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at) VALUES (${id},${a.id},${e.id},${role.name},${tx.json(role.permissions)},${e.input.resource},${input.max_calls},${e.expires_at})`;
+      if (
+        plan.installations > 1 &&
+        role.permissions.some((permission) =>
+          ['github:repo', 'github:issue', 'github:comment'].includes(permission),
+        )
+      ) {
+        const [bound] = await tx`SELECT b.id FROM platform_connections c
+          JOIN platform_github_bindings b ON b.id=c.github_binding_id
+          WHERE c.id=${id} AND b.organization_id=${e.organization_id}
+            AND c.resource='github:' || b.repository AND b.revoked_at IS NULL
+            AND b.app_id::text=${process.env.ONLEASH_GITHUB_APP_ID ?? ''} FOR SHARE OF b`;
+        if (!bound)
+          throw denied('Connect the GitHub repository first, then use a new event invitation.');
+      }
       if (!session) return { connection_id: id };
       const code = secret();
       await tx`UPDATE platform_connect_sessions SET consumed_at=now() WHERE id=${session.id}`;

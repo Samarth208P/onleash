@@ -123,6 +123,7 @@ export interface PlatformEvent extends PlatformEventInput {
   closed_at: string | null;
 }
 export interface PlatformConnection {
+  github_bound?: boolean | null;
   agent_endpoint: string;
   agent_public_key: string;
   id: string;

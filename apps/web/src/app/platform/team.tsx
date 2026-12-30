@@ -18,6 +18,7 @@ const operations: Record<string, string> = {
   edit_role: 'Edit custom role',
   delete_role: 'Delete custom role',
   assign_role: 'Change custom role assignment',
+  disconnect_github: 'Disconnect GitHub repository',
   invite_member: 'Invite member',
   invite_admin: 'Invite admin',
   cancel: 'Cancel invitation',
@@ -37,6 +38,14 @@ const operations: Record<string, string> = {
 };
 type Roster = {
   github_setup?: boolean;
+  installation_limit?: number;
+  github_bindings?: {
+    id: string;
+    repository: string;
+    allow_issues: boolean;
+    allow_comments: boolean;
+    available: boolean;
+  }[];
   archived: boolean;
   history: { items: Entry[]; next_cursor: string | null };
   limit: number;
@@ -197,12 +206,48 @@ export function Team({
           {' '}
           {!team.archived && (
             <>
-              {team.github_setup && (
+              {!!team.github_bindings?.length && (
+                <section className="platform-section">
+                  <h3>Connected GitHub repositories</h3>
+                  {team.github_bindings.map((binding) => (
+                    <div className="account-method" key={binding.id}>
+                      <div>
+                        <strong>{binding.repository}</strong>
+                        <p>
+                          {!binding.available
+                            ? 'Installation slot paused'
+                            : binding.allow_comments
+                              ? 'Repository, issues and approved comments'
+                              : binding.allow_issues
+                                ? 'Repository and issues'
+                                : 'Repository only'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="btn small steady"
+                        onClick={() => {
+                          if (window.confirm(
+                            'Disconnect ' + binding.repository +
+                            '? Affected agents will need new invitations. Other repositories stay connected.',
+                          ))
+                            void update({ action: 'disconnect_github', binding: binding.id });
+                        }}
+                      >
+                        Disconnect repository
+                      </button>
+                    </div>
+                  ))}
+                  <p>Disconnecting here leaves the app installed on GitHub.</p>
+                </section>
+              )}
+              {team.github_setup && (team.github_bindings?.length ?? 0) < (team.installation_limit ?? 1) && (
                 <section className="platform-note">
                   <h3>GitHub setup</h3>
                   <p>
                     Choose a GitHub installation for {name}. After verification, select one
-                    repository and review permissions before connecting.
+                    repository and review permissions before connecting. Connect it before inviting agents.
                   </p>
                   <button
                     type="button"

@@ -64,7 +64,7 @@ Removing a member also revokes that account's agent connections in the workspace
 
 ### Accounting rules · 19 December 2026
 
-The [server plan](../apps/api/src/plan.ts) supplies launch values. The database additionally enforces one active GitHub installation. Change that invariant only with a corresponding migration. A paused agent retains its seat because resuming restores access. Multiple live grants for the same agent share one seat. When all its grants are expired, closed, exhausted or revoked, a new agent can use that seat.
+The [server plan](../apps/api/src/plan.ts) supplies launch values. One active GitHub installation remains the default. The owner authorized a separate [multi-installation preview](connected-workflows.md#multiple-github-installations). Migration 0046 bounds the workspace to three unique installation slots and binds each connection to a specific repository installation. A paused agent retains its seat because resuming restores access. Multiple live grants for the same agent share one seat. When all its grants are expired, closed, exhausted or revoked, a new agent can use that seat.
 
 [Migration 0028](../apps/api/migrations/0028_execution_usage.sql) records the first dispatch of a GitHub read or comment and the first claim of a research job. It imports earlier first attempts and known job starts. Pause workers during migration, refresh grants and restart only compatible builds. Measure the backfill against staging history before rollout.
 

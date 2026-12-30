@@ -1,9 +1,10 @@
 import { decisionFileSize } from '@leash/shared';
 import type { PlatformDecision } from '@leash/shared';
 
-export function canPair(connection: { active: boolean; resource: string; permissions: string[] }) {
+export function canPair(connection: { active: boolean; resource: string; permissions: string[]; github_bound?: boolean | null }) {
   return (
     connection.active &&
+    connection.github_bound !== false &&
     connection.resource.startsWith('github:') &&
     connection.permissions.some((permission) =>
       ['github:comment', 'github:issue', 'github:repo'].includes(permission),

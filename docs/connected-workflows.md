@@ -49,6 +49,17 @@ Removal leaves personal agents, other workspaces and existing receipts intact. W
 
 The personal session authenticates GET and POST `/v1/platform/organizations/:id/team`. GET returns the roster and pending invitations to managers. POST accepts `invite` with account and role, `cancel` with invitation ID, `preview` or `accept` with token, `change` with account and role, or `remove` with account. Account and invitation identifiers are UUIDs. Links carry the token in a URL fragment. Only its digest is stored. The workspace session and integration key cannot manage the team.
 
+### Multiple GitHub installations
+
+One installation is the default. Apply migration 0046 before starting the new API and worker. Set `ONLEASH_MULTI_INSTALLATIONS=true` on both for up to three installations per workspace. The [local Compose stack](../compose.local.yaml) passes this setting to both processes. Recreate the API and worker after changing it. Keep `ONLEASH_ACTIONS_ENABLED=false` until external dispatch is separately approved. The installation setting alone never enables provider writes.
+
+1. As an owner or admin, open **Manage team** and complete GitHub setup for one repository per installation. Repeat for each additional installation. Two active bindings cannot share an installation, and a workspace cannot bind the same repository twice.
+2. Publish an event with the exact approved resource, such as `github:acme/docs`. Use separate events for other repositories. The connection records the matching binding at creation. Pairing and dispatch require this same binding, workspace, app and repository. The client cannot choose another installation.
+3. Under **Connected GitHub repositories**, disconnect just the affected repository. Provider removal events likewise affect only matching bindings. An existing connection cannot move to a replacement installation. Reconnect the repository and issue a new event invitation. Previous approvals do not carry over.
+4. Disabling the preview pauses higher slots. Review them before re-enabling. Disconnect unwanted bindings individually. This leaves the GitHub App installed and does not erase existing content or receipts.
+
+Migration preserves the original installation in slot one. It pins existing live connections only when the matching active binding was created no later than the connection. Unmatched grants require a fresh invitation for GitHub actions. Other connection permissions are unchanged.
+
 ### Custom member roles
 
 Set `ONLEASH_CUSTOM_ROLES=true` on the API after applying migration 0045 and matching grants to preview this feature. With the flag off, existing definitions have no effect. Only the owner can create, edit, delete and assign roles in **Manage team**. Each workspace supports up to 20 named roles. Give roles descriptive names without personal or customer information.
@@ -61,7 +72,7 @@ Set `ONLEASH_CUSTOM_ROLES=true` on the API after applying migration 0045 and mat
 
 Custom permissions cannot grant personal agent approvals, qualification management, notification settings, team administration, key rotation, ownership or installation management.
 
-## Transfer ownership or change workspace settings
+### Transfer ownership or change workspace settings
 
 Use **Workspaces → Your organizations**. Sign out and back in if the last sign-in was five minutes ago or longer. Only personal sessions can change ownership, workspace settings and integration keys.
 

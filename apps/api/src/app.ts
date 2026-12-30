@@ -316,7 +316,7 @@ function registerRoutes(
     return changeNotification(sql, id, header!, request.body);
   });
   app.get('/v1/platform/organization/usage-trends', async (request) => {
-    const { id } = await authorize(request.headers.authorization, 'activity.read');
+    const { id } = await authorize(request.headers.authorization, 'usage.read');
     if (process.env.ONLEASH_WORKSPACE_ANALYTICS !== 'true')
       throw new ApiError(404, 'not_found', 'Usage trends are unavailable');
     return workspaceTrends(sql, id);

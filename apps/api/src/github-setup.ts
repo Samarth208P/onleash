@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { TransactionSql } from 'postgres';
 import { z } from 'zod';
+import { plan } from './plan.js';
 import { verifyGithubInstallation } from './github-verification.js';
 import { jsonValue, sha256, type Database } from './database.js';
 import { ApiError } from './errors.js';
@@ -222,12 +223,22 @@ export function registerGithubSetup(
       const repo = verified.repositories.find((r) => r.id === repository_id);
       if (!repo || (issues && !repo.canReadIssues) || (comments && (!issues || !repo.canComment)))
         throw denied();
+      // Assign the first available slot under a workspace lock. Never trust a
+      // slot or installation selected by the browser.
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'github-slots:' + org},0))`;
+      const active = await tx<{ slot: number }[]>`SELECT slot FROM platform_github_bindings
+        WHERE organization_id=${org} AND revoked_at IS NULL`;
+      if (active.length >= plan.installations)
+        throw new ApiError(409, 'conflict', 'All GitHub installation slots are in use.');
+      const used = new Set(active.map((row) => row.slot));
+      let slot = 1;
+      while (used.has(slot)) slot++;
       const [binding] = await tx`INSERT INTO platform_github_bindings
-        (organization_id,app_id,installation_id,account_id,installer_id,authorized_by,repository,repository_id,allow_issues,allow_comments)
-        VALUES (${org},${app_id},${installation_id},${verified.accountId},${verified.userId},${actor},${repo.fullName},${repo.id},${issues},${comments})
+        (organization_id,slot,app_id,installation_id,account_id,installer_id,authorized_by,repository,repository_id,allow_issues,allow_comments)
+        VALUES (${org},${slot},${app_id},${installation_id},${verified.accountId},${verified.userId},${actor},${repo.fullName},${repo.id},${issues},${comments})
         ON CONFLICT DO NOTHING RETURNING id`;
       if (!binding)
-        throw new ApiError(409, 'conflict', 'The installation or workspace is already connected.');
+        throw new ApiError(409, 'conflict', 'This installation or repository is already connected.');
       await tx`DELETE FROM platform_github_setup WHERE review_id=${review}`;
       return { status: 'connected', repository: repo.fullName };
     });

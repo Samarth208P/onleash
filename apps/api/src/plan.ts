@@ -7,7 +7,7 @@ export const plan = Object.freeze({
   ownedWorkspaces: 3,
   members: 5,
   connectedAgents: 5,
-  installations: 1,
+  installations: process.env.ONLEASH_MULTI_INSTALLATIONS === 'true' ? 3 : 1,
   outstandingProposals: 20,
   dailyExecutions: 50,
   dailyComments: 10,

@@ -28,6 +28,7 @@ const authorities = {
   'events.read': [...dashboard, 'member'],
   'events.manage': dashboard,
   'activity.read': dashboard,
+  'usage.read': dashboard,
   'connections.revoke': dashboard,
   'qualification.manage': dashboard,
   'members.manage': ['owner', 'admin'],

@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { platformWrite } from '../actions';
 
 interface ConsentProps {
@@ -33,6 +34,13 @@ export function Consent({
         <p>
           <strong>{connected}</strong> is connected to <strong>{workspaceName}</strong>.
         </p>
+        <p>
+          Use <code>github:{connected}</code> as the resource for a new event. Existing grants
+          cannot switch to a replacement installation.
+        </p>
+        <Link className="btn black" href="/platform/organizations">
+          Return to workspaces
+        </Link>
       </section>
     );
   return (

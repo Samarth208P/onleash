@@ -554,6 +554,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 ## 12 · Future options
 
 - [ ] FUT-001 · P2 · Ready · QA-020 — Support multiple installations → Choose per-connection binding and verify independent removal.
+  - Approved for advance implementation. [Multiple installation slots](connected-workflows.md#multiple-github-installations) use immutable connection bindings and repository-specific disconnect controls. Independent removal and live trials remain deferred.
 - [ ] FUT-002 · P2 · Ready · QA-020 — Explore team-owned agents → Separate consent model reviewed before any delegated approval.
   - Owner approved advance design work. The [consent proposal](team-agent-consent.md) awaits independent review. Delegated authority remains disabled.
 - [ ] FUT-003 · P2 · Ready · QA-020 — Add custom roles → Demonstrate default-deny permission changes and audit history.
