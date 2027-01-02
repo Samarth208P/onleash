@@ -16,10 +16,14 @@ function delegated(workspace: Resolved, permission: WorkspacePermission) {
   if (workspace.role !== 'member' || !workspace.custom_role || !customRolesEnabled()) return false;
   const role = workspace.custom_role;
   switch (permission) {
-    case 'events.manage': return role.manage_events === true;
-    case 'activity.read': return role.read_activity === true;
-    case 'connections.revoke': return role.read_activity === true && role.revoke_connections === true;
-    default: return false;
+    case 'events.manage':
+      return role.manage_events === true;
+    case 'activity.read':
+      return role.read_activity === true;
+    case 'connections.revoke':
+      return role.read_activity === true && role.revoke_connections === true;
+    default:
+      return false;
   }
 }
 

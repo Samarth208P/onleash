@@ -1,3 +1,16 @@
+.registration-notice {
+  background: #ffd731;
+  color: #151515;
+  padding: 12px 20px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.registration-notice a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .platform {
   --control-height: 44px;
   --form-gap: 16px;

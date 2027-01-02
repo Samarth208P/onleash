@@ -8,6 +8,9 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { buildApp } from '../dist/app.js';
 import { startBackgroundWorkers } from '../dist/background.js';
 import { connectDatabase, migrate } from '../dist/database.js';
+import { createResultSigner, verifyEnvelope } from '@leash/identity';
+import { runOnce } from '../dist/worker.js';
+import { deliverOnce } from '../dist/outbox.js';
 import { runAction } from '../dist/services/actions/index.js';
 
 // Standalone process. Only the loopback HTTP client below can use the real network.
@@ -22,8 +25,15 @@ assert.ok(
   'Use disposable loopback PostgreSQL',
 );
 const localFetch = globalThis.fetch;
-const sustained = process.argv[2] === '--sustained';
-assert.equal(process.argv.length, sustained ? 3 : 2, 'Expected no arguments or --sustained');
+const mode = process.argv[2];
+const mixed = mode === '--mixed-30' || mode === '--mixed-60';
+const sustained = mixed || mode === '--sustained';
+assert.equal(
+  process.argv.length,
+  sustained ? 3 : 2,
+  'Expected --sustained, --mixed-30, --mixed-60 or no arguments',
+);
+const batches = mode === '--mixed-60' ? 2 : 1;
 const waves = sustained ? 10 : 0;
 const waveIntervalMs = 6000;
 const throttleMs = 3000;
@@ -137,38 +147,135 @@ async function sustain(sql, post, fixtures, acceptedIds, start) {
   const latencies = [];
   const pending = [];
   const lag = [];
+  const ids = [];
+  let windowStart;
   for (let wave = 1; wave <= waves; wave++) {
     const due = start + wave * waveIntervalMs;
     await wait(Math.max(0, due - performance.now()));
+    if (wave === 1) {
+      const [sample] = await sql`SELECT clock_timestamp()::text AS instant`;
+      windowStart = sample.instant;
+    }
     const delay = performance.now() - due;
     assert.ok(delay < waveIntervalMs, 'Load generator missed a wave');
     lag.push(Math.max(0, delay));
     const responses = await Promise.all(
-      [primary, secondary, secondary].map((fixture) =>
-        post('', fixture.credential, { ...fixture.proposal, action: 'github:repo' }, 202),
-      ),
+      Array.from({ length: batches }, () => [primary, secondary, secondary])
+        .flat()
+        .map((fixture) =>
+          post('', fixture.credential, { ...fixture.proposal, action: 'github:repo' }, 202),
+        ),
     );
     for (const { result, ms } of responses) {
       assert.equal(result.state, 'approved');
       assert.ok(!acceptedIds.has(result.id), 'Repeated proposal');
       acceptedIds.add(result.id);
+      ids.push(result.id);
       latencies.push(ms);
     }
     const [row] =
       await sql`SELECT count(*)::int AS n FROM platform_actions WHERE state <> 'verified'`;
     pending.push(row.n);
   }
-  return { waves, waveIntervalMs, lagMs: summary(lag), proposalMs: summary(latencies), pending };
+  return {
+    ids,
+    windowStart,
+    metrics: {
+      waves,
+      waveIntervalMs,
+      lagMs: summary(lag),
+      proposalMs: summary(latencies),
+      pending,
+    },
+  };
+}
+
+// Keep burst traffic and late completions out of sustained throughput. Include
+// slow tail completions in latency so a missed window can't improve the p95.
+async function measureWindow(sql, { ids, windowStart, metrics }) {
+  const durationMs = waves * waveIntervalMs;
+  const rows = await sql`WITH transitions AS (
+    SELECT action_id, min(created_at) FILTER (WHERE state='approved') AS approved,
+      min(created_at) FILTER (WHERE state='verified') AS verified
+    FROM platform_action_transitions WHERE action_id IN ${sql(ids)}
+    GROUP BY action_id
+  )
+  SELECT verified < ${windowStart}::timestamptz + ${durationMs} * interval '1 millisecond' AS on_time,
+    ceil(extract(epoch FROM verified-approved)*1000)::int AS latency
+  FROM transitions WHERE approved>=${windowStart}::timestamptz AND verified>=approved`;
+  assert.equal(rows.length, ids.length, 'Missing or invalid wave transitions');
+  return {
+    ...metrics,
+    durationMs,
+    completed: rows.filter((row) => row.on_time).length,
+    approvalToVerificationMs: summary(rows.map((row) => row.latency)),
+  };
+}
+
+// Alternate tenants and exercise real lease, signing and delivery paths.
+// Missing consent must result in a signed denial and no provisioned agent.
+async function competingQueues(sql, fixtures) {
+  const signer = createResultSigner(key('ed25519'));
+  const expected = new Map();
+  const delivered = new Set();
+  const webhook = 'https://receiver.example/hooks';
+  for (let i = 0; i < 10; i++) {
+    const { org } = fixtures[i % fixtures.length];
+    const request = randomUUID();
+    const run = randomUUID();
+    const input = {
+      reference: request,
+      action: 'provision',
+      checks: ['runtime'],
+      webhook_url: webhook,
+    };
+    await sql.begin(async (tx) => {
+      await tx`INSERT INTO agent_requests(id,organization_id,input,state,idempotency_key,input_hash,setup_token_hash,setup_expires_at,deadline)
+        VALUES (${request},${org},${tx.json(input)},'provisioning',${request},'fixture',${request},now(),now()+interval '1 hour')`;
+      await tx`INSERT INTO check_runs(id,request_id,checks,idempotency_key,input_hash)
+        VALUES (${run},${request},'["runtime"]',${run},'fixture')`;
+      await tx`UPDATE agent_requests SET latest_run_id=${run} WHERE id=${request}`;
+    });
+    expected.set(request, org);
+  }
+  async function receive(url, body, id) {
+    assert.equal(url, webhook);
+    const envelope = verifyEnvelope(JSON.parse(body), signer.jwks);
+    assert.equal(envelope.delivery_id, id);
+    assert.equal(expected.get(envelope.request_id), envelope.organization_id);
+    const result = verifyEnvelope(envelope.result, signer.jwks);
+    assert.equal(result.state, 'action_required');
+    assert.equal(result.request_id, envelope.request_id);
+    assert.ok(!delivered.has(envelope.request_id));
+    delivered.add(envelope.request_id);
+    await wait(providerLatencyMs);
+    return 204;
+  }
+  return {
+    checks: () => runOnce(sql, {}, signer),
+    webhooks: () => deliverOnce(sql, receive),
+    async verify() {
+      const [row] = await sql`SELECT
+        (SELECT count(*)::int FROM check_runs WHERE state='completed' AND attempts=1) AS checks,
+        (SELECT count(*)::int FROM outbox WHERE state='delivered' AND attempts=1) AS deliveries,
+        (SELECT count(*)::int FROM agents) AS agents`;
+      assert.equal(delivered.size, expected.size);
+      assert.deepEqual({ ...row }, { checks: expected.size, deliveries: expected.size, agents: 0 });
+      return row;
+    },
+  };
 }
 
 async function drain(sql, workerDb, acceptedIds, post, fixtures) {
+  const queues = mixed ? await competingQueues(workerDb, fixtures) : undefined;
   const start = performance.now();
   let failed = false;
+  const deferrals = [];
   const workers = startBackgroundWorkers(
     {
-      checks: async () => false,
-      webhooks: async () => false,
-      actions: () => runAction(workerDb),
+      checks: queues?.checks ?? (async () => false),
+      webhooks: queues?.webhooks ?? (async () => false),
+      actions: () => runAction(workerDb, (delay) => deferrals.push(delay)),
     },
     () => {
       failed = true;
@@ -182,8 +289,21 @@ async function drain(sql, workerDb, acceptedIds, post, fixtures) {
       assert.ok(!failed, 'Worker failed');
       const [row] =
         await sql`SELECT count(*)::int AS verified FROM platform_actions WHERE state='verified'`;
-      if (row.verified === acceptedIds.size)
-        return { load, drainMs: Math.round(performance.now() - lastWave) };
+      if (row.verified === acceptedIds.size) {
+        const drainMs = Math.ceil(performance.now() - lastWave);
+        const window = load && (await measureWindow(sql, load));
+        if (mixed) {
+          await wait(Math.max(0, start + (waves + 1) * waveIntervalMs - performance.now()));
+          await workers.stop();
+          assert.ok(!failed, 'Competing worker failed');
+        }
+        return {
+          load: window,
+          drainMs,
+          retryDelayMs: summary(deferrals),
+          competing: await queues?.verify(),
+        };
+      }
       await wait(50);
     }
     const states = await sql`SELECT state,count(*)::int AS n FROM platform_actions GROUP BY state`;
@@ -193,7 +313,17 @@ async function drain(sql, workerDb, acceptedIds, post, fixtures) {
   }
 }
 
-async function verify(sql, fixtures, acceptedIds) {
+async function verify(sql, fixtures, acceptedIds, deferred) {
+  // A higher rate can exhaust the per-installation minute budget. Accept only
+  // retries scheduled before publication and claimed after their deadline.
+  const dispatchAttempts = await sql`SELECT kind, ordinal, created_at >=
+    lag(retry_at) OVER (PARTITION BY action_id ORDER BY ordinal) AS authorized
+    FROM platform_action_attempts`;
+  assert.equal(dispatchAttempts.length, acceptedIds.size + deferred);
+  for (const attempt of dispatchAttempts) {
+    assert.equal(attempt.kind, 'dispatch');
+    if (attempt.ordinal > 1) assert.equal(attempt.authorized, true, 'Early or unscheduled retry');
+  }
   const [totals] = await sql`SELECT
     (SELECT count(*)::int FROM platform_actions) AS actions,
     (SELECT count(*)::int FROM platform_action_receipts) AS receipts,
@@ -214,7 +344,7 @@ async function verify(sql, fixtures, acceptedIds) {
   );
   const results = {};
   for (const { tenant, org, connection } of fixtures) {
-    const expected = tenant.count + waves * (tenant === busy ? 1 : 2);
+    const expected = tenant.count + waves * batches * (tenant === busy ? 1 : 2);
     const rows = await sql`SELECT p.id,p.action,r.receipt,
       extract(epoch from r.created_at-p.created_at)*1000 AS latency,
       (SELECT count(*)::int FROM platform_action_attempts WHERE action_id=p.id) AS attempts
@@ -235,7 +365,8 @@ async function verify(sql, fixtures, acceptedIds) {
         );
     }
     const attempts = rows.reduce((sum, r) => sum + r.attempts, 0);
-    assert.equal(attempts, expected + Number(tenant === busy));
+    if (batches === 1) assert.equal(attempts, expected + Number(tenant === busy));
+    else assert.ok(attempts >= expected + Number(tenant === busy));
     results[tenant.name] = { attempts, receiptMs: summary(rows.map((row) => Number(row.latency))) };
   }
   assert.equal(acceptedIds.size, 0);
@@ -252,20 +383,52 @@ const app = buildApp({
   setupSecret: randomBytes(32).toString('hex'),
   publicUrl: 'http://127.0.0.1',
 });
+// Compare completed server requests against the independent loopback client.
+// Payload bytes exclude headers, TLS and provider traffic.
+const serverStatuses = {};
+let responseBytes = 0;
+app.addHook('onResponse', async (_, reply) => {
+  const code = reply.statusCode;
+  serverStatuses[code] = (serverStatuses[code] ?? 0) + 1;
+  responseBytes += Number(reply.getHeader('content-length'));
+});
+
+async function databaseBytes() {
+  const [row] = await sql`SELECT sum(pg_total_relation_size(c.oid))::bigint AS bytes
+    FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname=${schema} AND c.relkind IN ('r','S')`;
+  const bytes = Number(row.bytes);
+  assert.ok(Number.isSafeInteger(bytes) && bytes > 0);
+  return bytes;
+}
+
 let created = false;
 try {
   await admin`CREATE SCHEMA ${admin(schema)}`;
   created = true;
   await migrate(sql);
-  const fixtures = await Promise.all(tenants.map((t) => seed(sql, t)));
+  const openingBytes = await databaseBytes();
+  const fixtures = await Promise.all(tenants.map((t) => seed(sql, t, mixed ? 50 : 30)));
   const origin = await app.listen({ host: '127.0.0.1', port: 0 });
   const statuses = {};
   const post = client(origin, statuses);
   const { acceptedIds, ...traffic } = await burst(post, fixtures);
+  const workerStart = performance.now();
   const timing = await drain(sql, workerDb, acceptedIds, post, fixtures);
-  const results = await verify(sql, fixtures, acceptedIds);
+  const workerMs = Math.ceil(performance.now() - workerStart);
+  const results = await verify(sql, fixtures, acceptedIds, timing.retryDelayMs.samples);
+  assert.deepEqual(serverStatuses, statuses, 'Client and server request counts differ');
+  assert.ok(Number.isSafeInteger(responseBytes) && responseBytes > 0);
   console.log(
     JSON.stringify({
+      usage: {
+        measuredAt: new Date().toISOString(),
+        serverStatuses,
+        responseBytes,
+        workerMs,
+        openingBytes,
+        closingBytes: await databaseBytes(),
+      },
       ...traffic,
       providerLatencyMs,
       throttleMs,

@@ -25,11 +25,7 @@ export function ServiceReadiness() {
   }, []);
   return (
     <details className="platform-readiness">
-      <summary>Service configuration</summary>
-      <p>
-        Configuration enables a workflow. A completed task and current evidence establish its
-        outcome. Live identity publication still needs separate approval.
-      </p>
+      <summary>Available services</summary>
       {error ? (
         <p role="alert">Configuration could not be checked. {error}</p>
       ) : state ? (
@@ -42,9 +38,7 @@ export function ServiceReadiness() {
               state.research_jobs,
               state.capacity === 'limited' || state.capacity === 'reduced',
             ],
-            ['GitHub verification adapter', state.qualification.github],
-            ['Qualification runtime', state.qualification.runtime],
-            ['Qualification chain reads', state.qualification.chain_reads],
+            ['GitHub sign-in', state.github_login],
           ].map(([label, configured, paused]) => (
             <div key={String(label)}>
               <dt>{label}</dt>
@@ -62,7 +56,7 @@ export function ServiceReadiness() {
         <p role="status">Checking configuration…</p>
       )}
       <p className="platform-muted">
-        Participant GitHub sign-in also requires the web app’s OAuth configuration.
+        Signing in with GitHub does not grant access to repositories.
       </p>
     </details>
   );
@@ -81,15 +75,43 @@ export function ManagedAgent({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const operation = useRef<{ key: string; body: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    void platformRead('/capabilities', 'public').then((r) => {
-      if (r.ok) {
-        const capabilities = r.data as PlatformCapabilities;
-        setLimited(capabilities.capacity === 'limited');
-        setEnabled(capabilities.managed_agents);
-      } else setError(r.error);
-    });
-  }, []);
+    let current = true;
+    void platformRead('/capabilities', 'public')
+      .then((r) => {
+        if (!current) return;
+        if (r.ok) {
+          const capabilities = r.data as PlatformCapabilities;
+          setLimited(capabilities.capacity === 'limited');
+          setEnabled(capabilities.managed_agents);
+        } else setError(r.error);
+      })
+      .catch(() => {
+        if (current) setError('Could not load agent setup. Check your connection and try again.');
+      });
+    return () => {
+      current = false;
+    };
+  }, [attempt]);
+  if (enabled === null) {
+    if (!error) return <p role="status">Loading agent setup…</p>;
+    return (
+      <div>
+        <p role="alert">{error}</p>
+        <button
+          className="btn"
+          type="button"
+          onClick={() => {
+            setError('');
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Retry setup
+        </button>
+      </div>
+    );
+  }
   if (limited)
     return (
       <p role="status">
@@ -98,13 +120,22 @@ export function ManagedAgent({
     );
   return (
     <div>
-      <p>onleash manages signing. Approve public repository research separately.</p>
-      <p className="platform-muted">No wallet, ENS publication or private repository access.</p>
-      {enabled === false && <p role="status">Managed runtime unavailable.</p>}
+      <p>
+        Onleash manages the signing key. You choose which public repository the agent can research
+        when you connect it.
+      </p>
+      <p className="platform-muted">
+        Creating an agent grants no access to your apps or private repositories.
+      </p>
+      {enabled === false && (
+        <p role="status">
+          Managed agents are unavailable right now. You can still connect an existing agent.
+        </p>
+      )}
       {enabled === false && onRegister ? (
         <div className="platform-actions">
           <button type="button" className="btn black" onClick={onRegister}>
-            Register agent
+            Register an external agent
           </button>
         </div>
       ) : enabled === false ? null : (
@@ -287,7 +318,8 @@ export function OwnedOrganizations() {
       <h2>Your organizations</h2>
       <JoinTeam account={account} reload={load} />
       <p className="platform-muted">
-        Key changes and ownership transfers require a sign-in within five minutes.
+        Creating a workspace, changing keys and transferring ownership require a sign-in within five
+        minutes.
       </p>
       <button className="btn small" disabled={busy} onClick={() => void load()}>
         Refresh organizations

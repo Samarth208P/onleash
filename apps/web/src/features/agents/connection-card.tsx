@@ -253,7 +253,8 @@ export function ConnectionCard({
             </details>
           </>
         )}
-        {canRevoke && !c.revoked_at &&
+        {canRevoke &&
+          !c.revoked_at &&
           (confirm ? (
             <div className="scope-confirm">
               <Effect target={workspace + ' / ' + c.agent_name + ' / ' + c.event_name}>

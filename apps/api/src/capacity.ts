@@ -12,7 +12,21 @@ export function capacity(raw = process.env.ONLEASH_CAPACITY_PERCENT) {
   return 'normal';
 }
 
+// Keep local development usable. A hosted rollout needs an explicit opt-in
+// after review, even when there is ample capacity.
+export function registrationOpen(env = process.env) {
+  const setting = env.ONLEASH_REGISTRATION_OPEN;
+  if (setting !== undefined) return setting === 'true';
+  return !(env.VERCEL || env.NETLIFY || env.ONLEASH_DATABASE_FINGERPRINT);
+}
+
 export function admit(kind: 'registration' | 'research' | 'action') {
+  if (kind === 'registration' && !registrationOpen())
+    throw new ApiError(
+      503,
+      'registration_closed',
+      'Registration is closed. Existing accounts can still sign in.',
+    );
   const state = capacity();
   if (state === 'limited' || (state === 'reduced' && kind === 'research'))
     throw new ApiError(

@@ -166,20 +166,20 @@ it.skipIf(!local)(
   },
 );
 
-it.skipIf(!local)('isolates staging API and worker authority on a fresh database', async () => {
+it.skipIf(!local)('isolates API and worker authority on a fresh database', async () => {
   const suffix = randomUUID().replaceAll('-', '');
   const schema = 'test_' + suffix,
     api = 'api_' + suffix,
     worker = 'worker_' + suffix;
   const sql = connectDatabase(url!, schema);
   const grants = readFileSync(
-    new URL('../../../scripts/staging-grants.sql', import.meta.url),
+    new URL('../../../scripts/service-grants.sql', import.meta.url),
     'utf8',
   )
     .replaceAll('onleash_api', api)
     .replaceAll('onleash_worker', worker)
     .replace(/\bleash\b/g, schema);
-  const fixture = readFileSync(new URL('./staging-grant-fixture.sql', import.meta.url), 'utf8')
+  const fixture = readFileSync(new URL('./service-grant-fixture.sql', import.meta.url), 'utf8')
     .replaceAll('onleash_api', api)
     .replaceAll('onleash_worker', worker);
   const rollback = Error('discard test roles');
@@ -207,12 +207,44 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
                 await nested.unsafe(setup);
                 await nested.unsafe(grants);
               }),
-            ).rejects.toMatchObject({ code: '42501', message: 'Unsafe staging runtime role' });
+            ).rejects.toMatchObject({ code: '42501', message: 'Unsafe service role' });
           }
         }
         await tx.unsafe(grants);
         await tx.unsafe(grants);
         await tx.unsafe(fixture);
+        const monitor = 'monitor_' + suffix;
+        const monitorGrants = readFileSync(
+          new URL('../../../scripts/dispatch-monitor-grants.sql', import.meta.url),
+          'utf8',
+        )
+          .replaceAll('onleash_monitor', monitor)
+          .replace(/\bleash\b/g, schema);
+        const dispatch = readFileSync(
+          new URL('../../../scripts/dispatch-status.sql', import.meta.url),
+          'utf8',
+        );
+        await tx`CREATE ROLE ${tx(monitor)} NOLOGIN NOINHERIT`;
+        await tx.unsafe(monitorGrants);
+        await tx`SET LOCAL ROLE ${tx(monitor)}`;
+        const [snapshot] = await tx.unsafe(dispatch);
+        expect(snapshot!.status).toEqual({ dispatch_warning: false, stalled: false });
+        for (const forbidden of [
+          'SELECT body FROM platform_actions',
+          'SELECT repo FROM platform_actions',
+          'SELECT token_hash FROM platform_actions',
+          'SELECT token_hash FROM platform_sessions',
+          'UPDATE platform_actions SET state = state',
+          'DELETE FROM platform_action_transitions',
+        ]) {
+          await expect(
+            tx.savepoint(async (nested) => {
+              await nested.unsafe(forbidden);
+            }),
+            forbidden,
+          ).rejects.toMatchObject({ code: '42501' });
+        }
+        await tx`RESET ROLE`;
         for (const role of [api, worker]) {
           await tx`SET LOCAL ROLE ${tx(role)}`;
           await tx`SELECT version FROM leash_migrations`;
@@ -279,6 +311,47 @@ it.skipIf(!local)('isolates staging API and worker authority on a fresh database
             await tx`INSERT INTO organizations(id,name,api_key_hash) VALUES (gen_random_uuid(),'Fixture','fixture')`;
           }
           await tx`RESET ROLE`;
+          const changes =
+            role === api
+              ? [
+                  'GRANT INSERT (receipt) ON platform_action_receipts TO',
+                  'GRANT INSERT (organization_id) ON platform_execution_usage TO',
+                  'GRANT UPDATE (attempts) ON platform_notifications TO',
+                  'REVOKE DELETE ON platform_custom_roles FROM',
+                ]
+              : [
+                  'GRANT INSERT (owner) ON platform_sessions TO',
+                  'GRANT SELECT (owner) ON platform_sessions TO',
+                  'GRANT SELECT (message) ON platform_challenges TO',
+                  'GRANT UPDATE (owner) ON platform_sessions TO',
+                  'GRANT SELECT (api_key_hash) ON organizations TO',
+                  'GRANT SELECT ON platform_provider_suspensions TO',
+                  'GRANT SELECT ON platform_passkeys TO',
+                  'GRANT SELECT (subject) ON platform_accounts TO',
+                  'GRANT SELECT (provider_id) ON platform_identities TO',
+                  'REVOKE SELECT (session_id) ON platform_codes FROM',
+                  'REVOKE UPDATE (expires_at) ON platform_challenges FROM',
+                  'GRANT UPDATE (target_hash) ON platform_notifications TO',
+                  'GRANT SELECT ON platform_custom_roles TO',
+                  'REVOKE UPDATE (attempts) ON platform_notifications FROM',
+                ];
+          for (const change of [
+            'GRANT UPDATE (checksum) ON leash_migrations TO',
+            'GRANT INSERT (version) ON leash_migrations TO',
+            'GRANT TRIGGER ON leash_migrations TO',
+            'GRANT UPDATE (receipt) ON platform_action_receipts TO',
+            'GRANT DELETE ON platform_execution_usage TO',
+            ...changes,
+          ]) {
+            await expect(
+              tx.savepoint(async (nested) => {
+                await nested.unsafe(change + ' ' + role);
+                await nested`SET LOCAL ROLE ${nested(role)}`;
+                await checkServicePrivileges(nested, service);
+              }),
+              change,
+            ).rejects.toThrow('Unexpected service privileges');
+          }
           // A grant review can go stale if ownership changes after provisioning.
           await expect(
             tx.savepoint(async (nested) => {

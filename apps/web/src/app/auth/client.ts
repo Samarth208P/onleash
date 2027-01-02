@@ -1,6 +1,7 @@
 import { cookies, headers } from 'next/headers';
 import { apiFetch } from '../../lib/api-fetch';
 import { z } from 'zod';
+import { RegistrationClosed } from './destination';
 
 export const flowCookie = 'leash-github-flow';
 const options = {
@@ -30,6 +31,10 @@ export async function api(path: string, body?: unknown, authenticated = true) {
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+  if (response.status === 503 && path === 'github/verify') {
+    const result = z.object({ error: z.object({ code: z.literal('registration_closed') }) });
+    if (result.safeParse(await response.json()).success) throw new RegistrationClosed();
+  }
   if (!response.ok) throw Error('Account request failed');
   return response.json() as Promise<unknown>;
 }

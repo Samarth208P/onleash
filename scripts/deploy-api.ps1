@@ -20,7 +20,7 @@ try {
     $source = [IO.Path]::GetFullPath((Join-Path $repo $relative))
     $target = [IO.Path]::GetFullPath((Join-Path $stage $relative))
     if (-not $source.StartsWith($repo + [IO.Path]::DirectorySeparatorChar) -or
-        -not $target.StartsWith($stage + [IO.Path]::DirectorySeparatorChar)) { throw 'Upload path escaped staging boundary' }
+        -not $target.StartsWith($stage + [IO.Path]::DirectorySeparatorChar)) { throw 'Upload path escaped temporary upload directory' }
     New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
     Copy-Item -LiteralPath $source -Destination $target
   }

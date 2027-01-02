@@ -1,3 +1,4 @@
+import { localDockerHost } from './local-docker.mjs';
 import { lstatSync, readdirSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { writeBackupPair } from './backup-pair.mjs';
 import { homedir } from 'node:os';
@@ -33,12 +34,18 @@ const keyDir = join(storage, 'recovery-keys');
 const keyPath = join(keyDir, id + '.key');
 const archivePath = join(backupDir, id + '.enc');
 const db = 'restore_' + randomBytes(8).toString('hex');
+let dockerHost;
 function pg(args, input, { quiet = false } = {}) {
-  return execFileSync('docker', ['compose', '-p', project, 'exec', '-T', 'postgres', ...args], {
-    input,
-    stdio: ['pipe', 'pipe', quiet ? 'ignore' : 'inherit'],
-    maxBuffer: 128 * 1024 * 1024,
-  });
+  dockerHost ??= localDockerHost();
+  return execFileSync(
+    'docker',
+    ['--host', dockerHost, 'compose', '-p', project, 'exec', '-T', 'postgres', ...args],
+    {
+      input,
+      stdio: ['pipe', 'pipe', quiet ? 'ignore' : 'inherit'],
+      maxBuffer: 128 * 1024 * 1024,
+    },
+  );
 }
 const snapshot = (name) =>
   pg([
@@ -172,6 +179,7 @@ function scheduleWindows([anchor, minutes]) {
 function inventory(windows) {
   checkDirectories();
   const now = windows?.now ?? Date.now();
+  let nextExpiry = Infinity;
   const counts = {
     retained: 0,
     expired: 0,
@@ -208,8 +216,11 @@ function inventory(windows) {
       const payload = open(readFileSync(archive), recoveryKey);
       const status = ageStatus(payload, name, now);
       counts[status]++;
-      if (retention && status === 'retained' && now - payload.createdAt >= retentionMs - dayMs)
-        counts.dueWithinDay++;
+      if (retention && status === 'retained') {
+        const expires = payload.createdAt + retentionMs;
+        nextExpiry = Math.min(nextExpiry, expires);
+        if (expires <= now + dayMs) counts.dueWithinDay++;
+      }
       if (windows && status === 'retained' && payload.project === project) {
         const at = payload.createdAt;
         if (at >= windows.first && at <= windows.now) {
@@ -224,6 +235,8 @@ function inventory(windows) {
     }
   }
   counts.missingArchives = keys.size;
+  if (retention)
+    counts.nextExpiryUtc = Number.isFinite(nextExpiry) ? new Date(nextExpiry).toISOString() : null;
   return counts;
 }
 

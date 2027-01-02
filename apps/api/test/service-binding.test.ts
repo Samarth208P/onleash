@@ -38,13 +38,13 @@ it('prints only the fingerprint and fails closed on ambiguous or invalid service
   }
 }, 20000);
 
-it('pins the direct staging database independently of the login', () => {
+it('pins the direct database independently of the login', () => {
   expect(neonEndpointFingerprint(endpoint)).toBe(expected);
   expect(neonEndpointFingerprint(endpoint.replace('onleash_api', 'onleash_worker'))).toBe(expected);
   expect(neonEndpointFingerprint(endpoint.replace('fixture.', 'other.'))).not.toBe(expected);
 });
 
-it('rejects ambiguous staging targets without including input in errors', () => {
+it('rejects ambiguous targets without including input in errors', () => {
   for (const value of [
     'example',
     endpoint.replace('fixture.', 'fixture-pooler.'),

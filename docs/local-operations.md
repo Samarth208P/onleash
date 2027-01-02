@@ -41,7 +41,17 @@ In the candidate checkout, set `TEST_DATABASE_URL` to a disposable PostgreSQL 17
 
 The candidate completes one simulated GitHub write, loses the acknowledgement for another and queues a read. After a global stop, the previous build checks its own migration and role requirements, reads both histories and rejects cross-workspace access. It must refuse early resumption, recover the uncertain write by reading it back and leave the read queued until reviewed resumption. A revoked connection must stay denied with zero usage. Expect two publications and three verified actions with receipts and usage records.
 
-On 29 December 2026, three runs from `632691e` back to `bee4c3b` took 2,237, 2,225 and 2,254 ms. `rollbackMs` measures time after the stop through the final checks. Both builds shared worker source and the same migration ledger. The drill invokes workers directly in one process and excludes deployment, process restart and traffic switching. A staging rehearsal with the release artifacts remains outstanding.
+Append `--rehearse` to include an alert in the same drill. The worker leaves the approved read waiting while the monitor polls the actual queue every 500 ms. The receiver is in memory. The drill requires a warning within 45 seconds and a healthy transition after reviewed resumption. Canary timing includes role checks, the revoked-access probe and the first verified comment. Warning timing starts with the candidate still listening. Recovery runs from warning receipt to the healthy notification.
+
+Each compiled API runs in its own [child process](../apps/api/test/rollback-api.mjs) with the restricted API login. The client opens a fresh loopback HTTP connection per request. After the stop, the candidate exits and the previous build binds the same address and port. Startup covers process creation through listening. Switch time covers the interval from stop completion through the first successful history read on the previous build. It includes shutdown, module loading, startup and role checks. Workers run in the parent with simulated providers. This tests a local API restart and excludes hosted routing, web deployment and worker process startup.
+
+1 January 2027 · The candidate started in 1,748 ms. The canary took 1,939 ms and the monitor warned after 30,446 ms. Dispatch stopped in 5 ms. The separately compiled 6f52f4d API started in 1,759 ms and served the switch check at 1,927 ms. Warning to healthy took 2,092 ms and rollback through final assertions took 2,094 ms after the stop. Two simulated publications produced exactly two comments. All three operations verified. A repeat after rebuilding the API and its dependencies switched in 2,175 ms and finished verification in 2,347 ms with the same counts.
+
+31 December 2026 · QA-017. The local candidate based on 6f52f4d passed the canary in 424 ms. Warning arrived after 30,502 ms. The stop took 6 ms, warning to healthy took 6,855 ms and rollback through final assertions took 6,857 ms after the stop. Three operations verified with two simulated publications. This earlier run used in-process requests.
+
+On 29 December 2026, three runs from `632691e` back to `bee4c3b` took 2,237, 2,225 and 2,254 ms. `rollbackMs` measures time after the stop through the final checks. Both builds shared worker source and the same migration ledger. The drill invokes workers directly in one process and excludes deployment, process restart and traffic switching.
+
+30 December 2026 · OPS-015. The current API and worker used disposable PostgreSQL 17.9, then loaded a separately compiled archive of 6f52f4d with frozen dependencies. After the stop, checks finished in 1,985 ms. All three operations had a receipt and usage entry, both simulated comments appeared exactly once, and the revoked grant had zero calls. This tests compatible code on ledger 0046. Process restart, traffic switching and the signed release artifact remain part of QA-017.
 
 ### Signed delivery recovery drill
 
@@ -49,15 +59,27 @@ From a checkout with the frozen dependencies installed, run `pnpm build:packages
 
 The [API test](../apps/api/test/api.test.ts) issues a synthetic signed result. A loopback receiver commits it, but the sender loses the acknowledgement. The [restore fixture](../apps/api/test/restore-fixture.ts) seals a custom-format schema dump and a generated signing key separately in memory. It restores a new database in one transaction, with no background worker. It checks the migration ledger, compares the pending delivery with the source, verifies the original delivery and nested result and checks a fresh challenge against the original public key. Only then does the test retry the same delivery. A passing run requires one receiver record, two attempts, a successful duplicate acknowledgement and no additional queued delivery. The original source must remain pending and unchanged.
 
+30 December 2026 · OPS-013 and OPS-014. Three runs on the pinned PostgreSQL 17 image restored all 56 tables and 60 rows from each snapshot. Counts and SHA-256 digests over sorted JSON rows matched before reconciliation. Each run deliberately committed one extra login challenge after capture. That row was absent in the restored copy and present in the source. No captured rows were missing. Each run verified the earlier signed evidence and a fresh signature. The receiver recorded one effect across both attempts.
+
+| Run | Restore through integrity checks (ms) | Through reconciliation (ms) | Capture start to simulated outage (ms) |
+| --- | ---: | ---: | ---: |
+| 1 | 1,108 | 1,149 | 382 |
+| 2 | 1,007 | 1,047 | 374 |
+| 3 | 956 | 998 | 361 |
+
+The last column bounds the age of this fresh snapshot. It does not predict losses between scheduled backups. The owner requested measurements only. Production recovery objectives remain undecided. The fixture excludes end-user access recovery and provider outages.
+
 On 29 December 2026 the local run recorded 743 ms from scratch database creation through migration verification. One delivery, two attempts and one receiver record were observed. The container was removed. The timer excludes capture, recovery of external credentials, reconciliation and service startup. The receiver stayed running throughout. This does not measure a hosted recovery objective, independent key custody, restricted database grants, physical data loss or GitHub write recovery.
 
 ### Local backup expiry
 
 Run `node scripts/docker-restore-check.mjs inventory` in a private operator session. It reads both local directories and opens matching encrypted archives one at a time. It prints only counts and accepts no additional arguments. It never starts a restore or deletes a file. Missing or inaccessible directories fail the command.
 
-Use `node scripts/docker-restore-check.mjs retention` to check deadlines separately from schedule coverage. Run it for each project more often than once per day to catch the warning. It accepts no arguments and makes no changes. Exit 2 means at least one retained pair has 24 hours or less remaining. The `dueWithinDay` count is a subset of `retained`. Exit 1 takes precedence for overdue, invalid, unmatched, unexpected or legacy entries and unavailable inventories. Check holds and independent recovery coverage before any retirement. Exit 0 means there are no deadline or inventory exceptions. An empty store can pass this check, so also [verify schedule coverage](#monitor-recurring-backups). No monitor is installed automatically.
+Use `node scripts/docker-restore-check.mjs retention` to check deadlines separately from schedule coverage. Run it for each project more often than once per day to catch the warning. It accepts no arguments and makes no changes. Exit 2 means at least one retained pair has 24 hours or less remaining. The `dueWithinDay` count is a subset of `retained`. The `nextExpiryUtc` field reports the earliest authenticated deadline among retained pairs, or null if none remain. Review the expired and invalid counts separately. Exit 1 takes precedence for overdue, invalid, unmatched, unexpected or legacy entries and unavailable inventories. Check holds and independent recovery coverage before any retirement. Exit 0 means there are no deadline or inventory exceptions. An empty store can pass this check, so also [verify schedule coverage](#monitor-recurring-backups). No monitor is installed automatically.
 
 Review `expired` pairs individually. `retained` counts pairs inside the seven-day window. `legacy` requires independent age evidence. Resolve `invalid`, `missingKeys`, `missingArchives` and `unexpected` entries privately before relying on coverage. Invalid pairs include unsafe links and unreadable archives. Unexpected entries are files or directories outside the naming convention. Counts alone cannot prove restorability or identify remote copies.
+
+The [local Docker check](../scripts/local-docker.mjs) pins the selected context’s local socket or Windows named pipe for the entire backup or restore. Unset `DOCKER_HOST` before using these operations. Read-only inventory, retention and coverage checks run without a daemon.
 
 New archives include the original creation time and the backup identifier inside the authenticated payload. Verify refuses these archives at 168 hours. A copy keeps its original deadline. Use the same identifier on each authorized storage location. Preview one pair before deletion.
 
@@ -146,11 +168,21 @@ After fixture registration, run `node scripts/github-local.mjs YOUR_LOGIN --chec
 
 ## Installation removal rehearsal
 
-On 27 December 2026 the read-only `--check` verified one selected installation, one private repository and issue 1. The subsequent local binding check failed. The fixture organization existed but the owner database had zero GitHub bindings. Actions were disabled on the API and worker. The owner chose to leave access unchanged. The disposable `--check-reads` result below establishes provider read behavior only. Use the [separate staging setup](owner-trials.md#3-prepare-a-second-github-installation-gh-015) for GH-015.
+On 27 December 2026 the read-only `--check` verified one selected installation, one private repository and issue 1. The subsequent local binding check failed. The fixture organization existed but the owner database had zero GitHub bindings. Actions were disabled on the API and worker. The owner chose to leave access unchanged. The disposable `--check-reads` result below establishes provider read behavior only. Use the [separate test installation](owner-trials.md#3-prepare-a-second-github-installation-gh-015) for GH-015.
 
 On 25 December 2026 the [two-workspace test](../apps/api/test/github-installations.test.ts) queued a repository read in each workspace, then submitted two simultaneous signed removal deliveries for one installation. PostgreSQL stored one delivery. The affected read was cancelled without an attempt, charge or receipt. A new read was denied. The second installation completed both its queued read and a subsequent read against its own repository.
 
 The provider responses and signed event were simulated. A separate live read verified the single selected private fixture. The local helper deliberately accepts only one installation. To finish GH-015, use two independently authorized installations in the hosted test environment. Record the installation and repository separation, signed removal, revoked read denial and unaffected receipt using sanitized evidence. Keep the personal fixture isolated.
+
+## Single approved comment on 1 January 2027
+
+Codex used the local app and disposable PostgreSQL on the working tree based on 6f52f4d. On 31 December 2026 the separate live read trial passed for one selected private fixture repository and issue 1. It rejected an unrelated repository and denied publication under read-only consent.
+
+The owner then authorized one comment on the same fixture. A dedicated local harness checked the installation, private repository ID, open issue and exact approved body. It submitted the proposal (202), approved its digest (200) and created an exclusive attempt record before issuing the sole comment POST. GitHub returned 201 with comment ID **8274257099**. The harness discarded that acknowledgement before the worker saw it. The one-write authorization has been used. Do not post again.
+
+The worker reported `unknown` and recovered to `verified` by reading the existing comment. An independent read token confirmed one additional comment and exactly one matching body with the action marker. The [SDK receiver](../packages/sdk/src/index.ts) matched the approved digest, action, connection, app, issue, receipt ID, URL and text. The ledger held two attempts (dispatch and reconciliation), one execution charge and one receipt. Revoking the disposable grant returned 200. A fresh proposal returned 403 with no further provider request. The historical receipt still matched.
+
+This trial used a synthetic local session and fixture binding. It leaves production OAuth, installation consent, deployed worker verification and an independent developer trial open. No candidate worker or public registration was enabled.
 
 ## Isolated GitHub and MCP read trial
 

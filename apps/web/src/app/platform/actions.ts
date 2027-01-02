@@ -3,6 +3,7 @@ import { cookies, headers } from 'next/headers';
 import { apiFetch } from '../../lib/api-fetch';
 import { z } from 'zod';
 import { ownerCookie } from '../../lib/owner-session';
+import { registrationNotice } from '../auth/destination';
 import { isEvidencePath } from '../../features/agents/evidence-path';
 import {
   organizationCredential,
@@ -23,6 +24,7 @@ type Reply =
       ok: false;
       error: string;
       rateLimited?: boolean;
+      registrationClosed?: boolean;
       conflict?: boolean;
       unconfirmed?: boolean;
       connectionRevoked?: boolean;
@@ -73,6 +75,12 @@ async function call(
         return { ok: false, rateLimited: true, error: hint };
       }
       if (response.status >= 500) {
+        if (response.status === 503 && code === 'registration_closed')
+          return {
+            ok: false,
+            registrationClosed: true,
+            error: registrationNotice,
+          };
         if (response.status === 503 && code === 'capacity_limited')
           return {
             ok: false,
@@ -114,6 +122,7 @@ async function call(
   }
 }
 function signInFailure(result: Extract<Reply, { ok: false }>, fallback: string): Reply {
+  if (result.registrationClosed) return result;
   return {
     ...result,
     error: result.rateLimited
@@ -217,12 +226,14 @@ export async function ownerOverview() {
 const count = z.number().int().nonnegative();
 const subscription = z.enum(['off', 'on', 'changed']);
 const workspaceSchema = z.object({
-  custom_role: z.object({
-    name: z.string(),
-    manage_events: z.boolean(),
-    read_activity: z.boolean(),
-    revoke_connections: z.boolean(),
-  }).optional(),
+  custom_role: z
+    .object({
+      name: z.string(),
+      manage_events: z.boolean(),
+      read_activity: z.boolean(),
+      revoke_connections: z.boolean(),
+    })
+    .optional(),
   notifications: z
     .object({
       target: z.object({ host: z.string(), version: z.string() }).nullable(),

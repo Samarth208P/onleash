@@ -6,7 +6,14 @@ export function destinationTag(value: unknown) {
   const match = typeof value === 'string' && /^(session|event)=([^&]+)$/.exec(value);
   return match && z.string().uuid().safeParse(match[2]).success ? match[0] : '';
 }
-export function signInDestination(value: unknown, status?: 'unavailable' | 'failed' | 'cancelled') {
+export class RegistrationClosed extends Error {}
+export const registrationNotice =
+  'Registration is closed. Existing accounts can still sign in and manage access.';
+
+export function signInDestination(
+  value: unknown,
+  status?: 'unavailable' | 'failed' | 'cancelled' | 'closed',
+) {
   const tag = destinationTag(value);
   const notice = status ? 'signin=' + status : '';
   if (tag === 'organizations')

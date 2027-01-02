@@ -58,10 +58,9 @@ export function ErrorBubble({ text }: { text: string }) {
 const links = [
   ['/platform', 'Agent platform'],
   ['/platform/organizations', 'For organizations'],
-  ['/evidence', 'Sepolia status'],
+  ['/demo', 'Try the demo'],
   ['/guide', 'Guide'],
-  ['/dashboard', 'Legacy qualification'],
-  ['/setup', 'Legacy participant setup'],
+  ['/help', 'Help and recovery'],
 ] as const;
 /** The held mark: an "o" whose opening curves around the agent, the dot, without touching it. */
 export function Logo() {
@@ -177,8 +176,8 @@ function Footer() {
         <span>For organizations</span>
         <i aria-hidden>↗</i>
       </Link>
-      <Link className="foot-tile lav" href="/evidence">
-        <span>Sepolia status</span>
+      <Link className="foot-tile lav" href="/demo">
+        <span>Try the demo</span>
         <i aria-hidden>↗</i>
       </Link>
       <Link className="foot-tile white" href="/guide">
@@ -188,8 +187,6 @@ function Footer() {
       <div className="foot-base">
         <span>onleash · Agent identity &amp; access</span>
         <div className="foot-links">
-          <Link href="/dashboard">Legacy qualification</Link>
-          <Link href="/setup">Legacy participant setup</Link>
           <Link href="/help">Help and recovery</Link>
         </div>
       </div>

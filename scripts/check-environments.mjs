@@ -25,7 +25,7 @@ for (const [address, prefix] of [
 ])
   blockedV4.addSubnet(address, prefix, 'ipv4');
 
-const stages = ['preview', 'staging', 'production'];
+const stages = ['preview', 'production'];
 const roles = [
   'migrationDb',
   'apiDb',

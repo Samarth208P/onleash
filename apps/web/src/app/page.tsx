@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { HomeMotion } from './home-motion';
 import { Logo } from './chrome';
-import { chainEvidence, short, txUrl } from '../lib/chain-evidence';
 import './invitation-base.css';
 import './home.css';
 
@@ -69,11 +68,11 @@ function ConsentMock() {
       <p className="mock-title">Review permissions.</p>
       <div className="mock-row">
         <span>Role</span>
-        <b>Judge assistant</b>
+        <b>Report reader</b>
       </div>
       <div className="mock-row">
         <span>Call limit</span>
-        <b>500 calls</b>
+        <b>10 calls</b>
       </div>
       <div className="mock-row mock-agree">
         <i className="mock-tick" />
@@ -84,12 +83,12 @@ function ConsentMock() {
   );
 }
 
-function EvidenceMock() {
+function ActivityMock() {
   const rows: [string, string, string][] = [
-    ['GitHub account age', 'Verified', 'ok'],
-    ['Repository contributions', 'Verified', 'ok'],
-    ['Onchain activity', 'Verified', 'ok'],
-    ['Team membership', 'Waiting', 'wait'],
+    ['Agent connected', 'Approved', 'ok'],
+    ['Read report', 'Allowed', 'ok'],
+    ['Edit report', 'Denied', 'no'],
+    ['Connection', 'Revoked', 'no'],
   ];
   return (
     <div className="mock mock-wide" aria-hidden="true">
@@ -97,7 +96,7 @@ function EvidenceMock() {
         <span className="mock-logo">
           <Logo />
         </span>
-        Builder qualification
+        Access history
         <span className="mock-chip">Example</span>
       </div>
       {rows.map(([label, state, tone], i) => (
@@ -118,7 +117,7 @@ function RevokeMock() {
         <span>Revoke access</span>
         <b className="mock-state no">Any time</b>
       </div>
-      <p className="mock-toast">Credentials stop working immediately.</p>
+      <p className="mock-toast">The next access check will be denied.</p>
     </div>
   );
 }
@@ -127,7 +126,7 @@ const features = [
   {
     tone: 'lav',
     title: 'Approve exactly what’s needed',
-    text: 'Organizations ask for a role and a call limit. You see the full scope, sign once and your agent connects. Nothing more.',
+    text: 'Choose your agent, review the actions an app requests and set a call limit before connecting.',
     href: '/platform',
     cta: 'Open platform',
     mock: <ConsentMock />,
@@ -138,20 +137,20 @@ const features = [
   },
   {
     tone: 'sun',
-    title: 'Pull the leash any time',
-    text: 'Revoke a connection or disable an agent from your workspace. Its credentials stop working at once.',
-    href: '/platform',
+    title: 'Stay in control',
+    text: 'Lower the call limit or revoke one connection. Your other connections keep working.',
+    href: '/platform#agents',
     cta: 'Manage access',
     mock: <RevokeMock />,
     art: [['leash', 'f-leash']],
   },
   {
     tone: 'mint',
-    title: 'Verify before you trust',
-    text: 'Ask participants for GitHub and onchain checks. Every result carries its source and its timestamp.',
-    href: '/dashboard/new',
-    cta: 'Create a legacy request',
-    mock: <EvidenceMock />,
+    title: 'Set the rules in your app',
+    text: 'Choose the resource, actions and expiry. Your server asks Onleash for a decision before each operation.',
+    href: '/platform/organizations',
+    cta: 'Set up your app',
+    mock: <ActivityMock />,
     art: [['shield', 'f-shield']],
   },
 ] as const;
@@ -169,43 +168,36 @@ const sides = [
   {
     tone: 'mint',
     art: 'shield',
-    who: 'For organizers',
-    title: 'Ask. Verify. Decide.',
-    text: 'Create a request, choose the checks and review verified evidence for every participant.',
-    href: '/dashboard',
-    cta: 'Open legacy qualification',
+    who: 'For organizations',
+    title: 'Define agent access.',
+    text: 'Publish your requirements and connect your product through a guided consent session.',
+    href: '/platform/organizations',
+    cta: 'Set up a workspace',
   },
   {
     tone: 'lav',
     art: 'pass',
-    who: 'For participants',
-    title: 'Sign only what you agree to.',
-    text: 'Open your private link, review the request and approve the access you are comfortable with.',
-    href: '/setup',
-    cta: 'Legacy participant setup',
+    who: 'For agent owners',
+    title: 'Choose what to share.',
+    text: 'See what an app requests, how long access lasts and how to stop it.',
+    href: '/demo',
+    cta: 'Try a connection',
   },
 ] as const;
 
-/** Real recorded outcomes: a scripted policy test appears only once its rejection was mined. */
-const proof = [
+const decisions = [
   {
     tone: 'ok',
     tag: 'Allowed',
-    title: 'Research receipt submitted',
-    text: 'The agent recorded its verified result. Its governed account permits exactly this call.',
-    hash: chainEvidence.allowed.hash,
+    title: 'Read the monthly report',
+    text: 'The agent has permission to read this report and has calls left.',
   },
-  ...(chainEvidence.rejected
-    ? [
-        {
-          tone: 'no',
-          tag: 'Stopped',
-          title: 'Forbidden call reverted',
-          text: 'A scripted test called a target outside the policy. The account refused it onchain.',
-          hash: chainEvidence.rejected.transaction_hash,
-        },
-      ]
-    : []),
+  {
+    tone: 'no',
+    tag: 'Denied',
+    title: 'Edit the monthly report',
+    text: 'The user approved read access only. The app blocks the edit.',
+  },
 ];
 
 const tiles = ['sky', 'sun', 'mint', 'lav', 'blue', 'ember'] as const;
@@ -237,15 +229,15 @@ export default function Home() {
         <Art name="pass" w={800} h={1424} className="o-pass" drag />
         <div className="h-foot">
           <p>
-            One identity for every agent. Scoped access, signed consent and a full record of use.
-            Revoke it any time.
+            Add AI agent authentication to your product. You define what agents can do. Users choose
+            which agent to connect and when to revoke access.
           </p>
           <div className="actions">
-            <Link href="/platform" className="btn black go">
-              Get started
+            <Link href="/platform/organizations" className="btn black go">
+              Connect your app
             </Link>
-            <Link href="/demo" className="btn">
-              Try with sample data
+            <Link href="/platform" className="btn">
+              Manage agents
             </Link>
           </div>
         </div>
@@ -256,7 +248,7 @@ export default function Home() {
 
       <section className="panel h-features" aria-labelledby="features-title">
         <h2 id="features-title" className="say h-intro split">
-          Your shortcut to agents you can trust.
+          How agent access works.
         </h2>
         {features.map((f) => (
           <article className="h-feat" key={f.title}>
@@ -313,25 +305,22 @@ export default function Home() {
       <section className="panel h-proof" aria-labelledby="proof-title">
         <div className="h-proof-copy">
           <h2 id="proof-title" className="h-big split">
-            See it hold.
+            One role. Two decisions.
           </h2>
           <p>
-            One real agent, one real request, run on {chainEvidence.network}. One call went through
-            and one was stopped. Check both on a public explorer.
+            Imagine giving an agent permission to read one report ten times. The app checks every
+            request against that permission.
           </p>
-          <Link href="/evidence" className="btn black go">
-            See the evidence
+          <Link href="/demo" className="btn black go">
+            Try with sample data
           </Link>
         </div>
         <ul className="h-proof-list">
-          {proof.map((p) => (
-            <li key={p.hash}>
+          {decisions.map((p) => (
+            <li key={p.title}>
               <b className={`mock-state ${p.tone}`}>{p.tag}</b>
               <h3>{p.title}</h3>
               <p>{p.text}</p>
-              <a href={txUrl(p.hash)} target="_blank" rel="noreferrer noopener">
-                Transaction {short(p.hash)} ↗
-              </a>
             </li>
           ))}
         </ul>
@@ -339,7 +328,7 @@ export default function Home() {
 
       <section className="panel h-sides" aria-labelledby="sides-title">
         <h2 id="sides-title" className="h-big h-center split">
-          One leash. <span className="slant">Three sides.</span>
+          Where do you <span className="slant">start?</span>
         </h2>
         <div className="h-side-grid">
           {sides.map((s) => {
@@ -361,7 +350,7 @@ export default function Home() {
         <img className="c-art c-shield" src="/art/shield.webp" alt="" loading="lazy" />
         <img className="c-art c-agent" src="/art/agent.webp" alt="" loading="lazy" />
         <h2 id="close-title" className="say split">
-          Govern your agents without the hassle.
+          Connect your first agent.
         </h2>
         <div className="actions">
           <Link href="/platform" className="btn black go">

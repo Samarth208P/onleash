@@ -17,7 +17,7 @@ import { Inbox, AgentProfile } from '../../features/agents/dashboard';
 import { ActionReviews } from '../../features/agents/action-reviews';
 import { DeskBar, Scene } from '../../features/agents/desk';
 import { Waiting } from '../../features/agents/waiting';
-import { github } from '../auth/actions';
+import { GithubButton } from '../auth/github-button';
 
 import {
   useCallback,
@@ -179,11 +179,7 @@ function WalletLogin({ done, invite }: { done: () => Promise<void>; invite: stri
       <h2>
         <Rise>Sign in</Rise>
       </h2>
-      <p>Signing in with GitHub doesn’t grant repository access.</p>
-      <form action={github.bind(null, false)}>
-        <input type="hidden" name="invite" value={invite} />
-        <button className="btn black">Continue with GitHub</button>
-      </form>
+      <GithubButton invite={invite} />
       <Passkey login={done} />
       <details className="desk-wallet">
         <summary>Already use a wallet?</summary>
@@ -952,7 +948,7 @@ export function OrganizationWorkspace({
       <>
         <section className="platform-panel">
           <h2>Create your organization</h2>
-          <p>Free to set up. No gas and no onchain transaction.</p>
+          <p>Sign in to create a workspace, define agent permissions and get your server key.</p>
           <WalletProviders>
             <OwnerBoundary invite="organizations" signedIn={ownerSignedIn}>
               {() => <OwnedOrganizations />}
@@ -1105,7 +1101,7 @@ export function OrganizationWorkspace({
             <h3>No events yet</h3>
             <p>
               {canEditEvents
-                ? 'Choose a resource, permissions and call limits.'
+                ? 'Create an event to define what agents can access. Add your app’s callback URL to start guided sessions.'
                 : 'An administrator can create an event for this workspace.'}
             </p>
           </div>
@@ -1213,7 +1209,9 @@ export function OrganizationWorkspace({
                     <span>Closed or expired</span>
                   )}
                 </div>
-                {canEditEvents && <IntegrationKit event={e} api={apiOrigin} />}
+                {canEditEvents && !e.closed_at && new Date(e.expires_at) > new Date() && (
+                  <IntegrationKit event={e} api={apiOrigin} />
+                )}
               </article>
             ))}
           </div>
@@ -1239,7 +1237,12 @@ export function OrganizationWorkspace({
         )}
       </section>
       {canReadActivity && (
-        <Connections items={connections} audience="organization" refresh={load} canRevoke={canRevoke} />
+        <Connections
+          items={connections}
+          audience="organization"
+          refresh={load}
+          canRevoke={canRevoke}
+        />
       )}
       {canReadActivity && <Activity items={activity} />}
     </>
@@ -1318,7 +1321,7 @@ function CreateEvent({ done, workspaceId }: { done: () => Promise<void>; workspa
       <p>
         {preset === 'research'
           ? 'One public repository. Each approved job consumes one call.'
-          : 'Owners approve protected resource access.'}
+          : 'Define the actions your product will allow. Users review these requirements before connecting an agent.'}
       </p>
       <form
         key={preset}
@@ -1440,7 +1443,10 @@ function CreateEvent({ done, workspaceId }: { done: () => Promise<void>; workspa
         >
           Add role
         </button>
-        <small>Offchain · Published permissions cannot expand.</small>
+        <small>
+          For guided sessions, register your product’s callback before publishing. The starter uses
+          /connect/callback. Changing a callback or expanding access requires new consent.
+        </small>
         <Button type="submit" disabled={busy} aria-busy={busy}>
           {busy ? 'Publishing…' : error ? 'Retry' : 'Publish event rules'}
         </Button>
@@ -1467,7 +1473,13 @@ function Connections({
         <p>No connections yet.</p>
       ) : (
         items.map((c) => (
-          <ConnectionCard key={c.id} connection={c} audience={audience} refresh={refresh} canRevoke={canRevoke} />
+          <ConnectionCard
+            key={c.id}
+            connection={c}
+            audience={audience}
+            refresh={refresh}
+            canRevoke={canRevoke}
+          />
         ))
       )}
     </section>
@@ -1645,6 +1657,23 @@ function Connect({ eventId, sessionId, signedIn }: InvitationProps) {
     </>
   );
 }
+function rememberAgent(id: string) {
+  const url = new URL(window.location.href);
+  url.hash = id ? 'agent=' + id : '';
+  window.history.replaceState(window.history.state, '', url);
+}
+
+function agentCallLimit(
+  event: PlatformEvent,
+  role: string,
+  agentId: string,
+  grants: PlatformConnection[],
+) {
+  const roleLimit = event.roles.find((item) => item.name === role)?.max_calls ?? 1;
+  const existing = grants.find((grant) => grant.agent_id === agentId);
+  return Math.min(roleLimit, existing?.max_calls ?? Infinity);
+}
+
 function Consent({
   event,
   initialRole,
@@ -1677,7 +1706,7 @@ function Consent({
   const selected = agents.find((a) => a.id === agent);
   const existing = connections.find((c) => c.agent_id === agent);
   // An existing connection can be renewed through an app’s link, but never widened.
-  const cap = Math.min(policy?.max_calls ?? 1, existing?.max_calls ?? Infinity);
+  const cap = agentCallLimit(event, role, agent, connections);
   const changed = role !== initialRole || limit !== cap;
   // The API refuses these. Say so before the owner reviews and approves.
   const refusal = !selected || !existing ? '' : refusalFor(existing, sessionId, role);
@@ -1695,65 +1724,60 @@ function Consent({
           : '');
 
   const [create, setCreate] = useState<'managed' | 'external' | null>(null);
-  function limitFor(id: string, known: PlatformConnection[]) {
-    const held = known.find((c) => c.agent_id === id)?.max_calls ?? Infinity;
-    setLimit(Math.min(policy?.max_calls ?? 1, held));
-  }
   function chooseAgent(id: string) {
     setAgreed(false);
     setError('');
     setAgent(id);
-    limitFor(id, connections);
-    // Keep only the selection in the fragment. Reloads must fetch current grants and consent.
-    const url = new URL(window.location.href);
-    url.hash = id ? 'agent=' + id : '';
-    window.history.replaceState(window.history.state, '', url);
+    setLimit(agentCallLimit(event, role, id, connections));
+    rememberAgent(id);
   }
-  const loadAgents = useCallback(async (newId?: string) => {
-    setLoadingAgents(true);
-    setAgreed(false);
-    setError('');
-    try {
-      const overview = await ownerOverview();
-      const a = value<{ items: PlatformAgent[] }>(overview.agents).items.filter(
-        (a) => !a.disabled_at && !('paused_at' in a && a.paused_at),
-      );
-      // Without this list the owner can still continue; the API makes the final check.
-      const known = overview.connections.ok
-        ? value<{ items: PlatformConnection[] }>(overview.connections).items.filter(
-            (c) => c.event_id === event.id,
-          )
-        : [];
-      setAgents(a);
-      setConnections(known);
-      const requested = newId ?? /^#agent=([a-f0-9-]{36})$/.exec(window.location.hash)?.[1];
-      const match = requested
-        ? a.find((item) => item.id === requested)
-        : (a.find((item) => {
-            const held = known.find((c) => c.agent_id === item.id);
-            return !held || !refusalFor(held, sessionId, initialRole);
-          }) ?? a[0]);
-      if (newId && match) chooseAgent(match.id);
-      else {
-        setAgent(match?.id ?? '');
-        limitFor(match?.id ?? '', known);
-      }
-      if (requested && !match)
-        setError(
-          'This agent is unavailable. Select an active agent or resume it in your workspace.',
+  const loadAgents = useCallback(
+    async (newId?: string, requestedRole = initialRole) => {
+      setLoadingAgents(true);
+      setAgreed(false);
+      setError('');
+      try {
+        const overview = await ownerOverview();
+        const a = value<{ items: PlatformAgent[] }>(overview.agents).items.filter(
+          (a) => !a.disabled_at && !('paused_at' in a && a.paused_at),
         );
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setLoadingAgents(false);
-    }
-  }, []);
+        // Without this list the owner can still continue; the API makes the final check.
+        const known = overview.connections.ok
+          ? value<{ items: PlatformConnection[] }>(overview.connections).items.filter(
+              (c) => c.event_id === event.id,
+            )
+          : [];
+        setAgents(a);
+        setConnections(known);
+        const requested = newId ?? /^#agent=([a-f0-9-]{36})$/.exec(window.location.hash)?.[1];
+        const match = requested
+          ? a.find((item) => item.id === requested)
+          : (a.find((item) => {
+              const held = known.find((c) => c.agent_id === item.id);
+              return !held || !refusalFor(held, sessionId, requestedRole);
+            }) ?? a[0]);
+        const id = match?.id ?? '';
+        setAgent(id);
+        setLimit(agentCallLimit(event, requestedRole, id, known));
+        if (newId && match) rememberAgent(id);
+        if (requested && !match)
+          setError(
+            'This agent is unavailable. Select an active agent or resume it in your workspace.',
+          );
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        setLoadingAgents(false);
+      }
+    },
+    [event, initialRole, sessionId],
+  );
   useEffect(() => {
     void loadAgents();
   }, [loadAgents]);
   async function created(id: string) {
     setCreate(null);
-    await loadAgents(id);
+    await loadAgents(id, role);
   }
   const newAgent = (
     <div className="platform-actions">
@@ -1793,7 +1817,7 @@ function Consent({
         </p>
       )}
       <Notice text={error} error />
-      {!loadingAgents && !busy && (
+      {!loadingAgents && !busy && (!error || agents.length > 0) && (
         <>
           {!agents.length && (
             <p>
@@ -1828,7 +1852,7 @@ function Consent({
       {loadingAgents ? (
         <Waiting label="Loading your agents…" tall />
       ) : !agents.length && error ? (
-        <Button onClick={() => void loadAgents()}>Retry</Button>
+        <Button onClick={() => void loadAgents(undefined, role)}>Retry</Button>
       ) : !agents.length ? (
         <p>
           Already registered? <Link href="/platform#agents">Manage or resume an agent</Link>.
@@ -1898,12 +1922,7 @@ function Consent({
               onChange={(e) => {
                 setAgreed(false);
                 setRole(e.target.value);
-                setLimit(
-                  Math.min(
-                    event.roles.find((r) => r.name === e.target.value)?.max_calls ?? 1,
-                    existing?.max_calls ?? Infinity,
-                  ),
-                );
+                setLimit(agentCallLimit(event, e.target.value, agent, connections));
               }}
             >
               {event.roles.map((r) => (
@@ -1928,10 +1947,14 @@ function Consent({
             />
             <b aria-hidden="true">{limit === 1 ? 'call' : 'calls'}</b>
           </label>
-          {changed && <State tone="wait">Unsaved scope changes</State>}
+          {changed && <State tone="wait">Review your updated access before approving</State>}
           <div className="invite-scope">
             <div id={scopeId}>
-              <strong>{event.name}</strong> · {event.resource}
+              <strong>{event.name}</strong>
+              <p>{event.description}</p>
+              <p>
+                Resource <code>{event.resource}</code>
+              </p>
               <div className="invite-permissions">
                 {policy?.permissions.map((p) => (
                   <span key={p}>{p}</span>
@@ -1939,8 +1962,8 @@ function Consent({
               </div>
               {selected && !blocked && (
                 <p>
-                  {event.organization_name} can request up to {limit}{' '}
-                  {limit === 1 ? 'call' : 'calls'} from {selected.name}.
+                  {selected.name} can make up to {limit} {limit === 1 ? 'call' : 'calls'} across
+                  these permissions for {event.organization_name}.
                 </p>
               )}
               <div>
@@ -1952,7 +1975,11 @@ function Consent({
                 Revoking access stops new requests. It leaves completed work and posted comments in
                 place.
               </p>
-              {callback && <div>Return to {callback}</div>}
+              {callback && (
+                <p>
+                  After approval, you’ll return to <strong>{new URL(callback).host}</strong>.
+                </p>
+              )}
               {policy?.permissions.some((p) => p === 'github:repo' || p === 'github:issue') && (
                 <p>Granted GitHub reads run automatically.</p>
               )}
@@ -1968,7 +1995,11 @@ function Consent({
             </div>
             <details>
               <summary>Access details</summary>
-              <p>{event.description}</p>
+              {callback && (
+                <p>
+                  Return address <code>{callback}</code>
+                </p>
+              )}
               <p>
                 {selected?.name} · {selected?.id}
               </p>

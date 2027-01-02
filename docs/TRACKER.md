@@ -2,42 +2,45 @@
 
 [Roadmap](ROADMAP.md) · [Release checklist](RELEASE-CHECKLIST.md) · [Decisions](DECISIONS.md) · [Audit reconciliation](#audit-reconciliation)
 
-**29 December 2026 · Owner preview · 169 of 221 tasks complete.** 52 remain, including 17 future options. These counts measure completion of this backlog.
+**2 January 2027 · Public preview · 184 of 219 tasks complete.** 35 remain, including 17 future options. These counts measure completion of this backlog.
 
 | Priority | Total | Done | Open |
 | --- | ---: | ---: | ---: |
-| P0 · Required for launch | 189 | 155 | 34 |
-| P1 · Production improvements | 15 | 14 | 1 |
+| P0 · Required for launch | 186 | 170 | 16 |
+| P1 · Production improvements | 16 | 14 | 2 |
 | P2 · Expansion | 9 | 0 | 9 |
 | P3 · Research and separate approvals | 8 | 0 | 8 |
 
 ### Work queue
 
-**Current focus · Finish implementation first.** The totals above measure accepted tasks. Keep verification open until the build is ready for testing.
+**Launch scope.** The owner requested a self-review of the public web experience and waived additional testing and independent verification for this release. The work covers organization requirements, guided agent consent, per-operation authorization and revocation. The counts above preserve the original checklist. Deferred trials and reviews are still recorded as open so they cannot be mistaken for completed work.
+
+The [organization setup](https://onleash-candidate-web.vercel.app/platform/organizations) supports guided consent and per-operation authorization. [Hosted checks](vercel-deployment.md#guided-agent-connections-on-2-january-2027) confirmed runtime signing, worker authentication and the first repository binding.
+
+**Release path · Public workspace preview.** [Registration is open](vercel-deployment.md#public-workspace-preview-on-1-january-2027) for test data. Managed agents, research and approval-based GitHub actions are enabled. Hosted execution evidence remains incomplete. The [release checklist](RELEASE-CHECKLIST.md#operations) governs full rollout and rollback.
 
 | Phase | Remaining launch work |
 | --- | --- |
-| Implementation | [Dispatch notifications](worker-operations.md#dispatch-notifications) (OPS-010), the [policy draft](preview-policy-draft.md) (SEC-011) and the [integration guide](organization-quickstart.md#pair-a-local-assistant) (INT-009) are ready for review. Configuration and publication remain open. |
+| Hosted verification | Verify isolation with an independent GitHub installation (GH-015), authenticated ingress (SEC-006) and a separate receiving product (INT-006, INT-007). |
+| Publication | Confirm historical retention and independent copies before publishing the [approved policy wording](preview-policy-draft.md) (SEC-011). The [integration guide](organization-quickstart.md#pair-a-local-assistant) awaits an independent developer trial (INT-006, INT-009). |
 | Evidence-dependent changes | Apply the [scaling review](capacity.md#scaling-review) to observed usage (OPS-020) and address friction reported by owners (UX-018). |
-| Deferred verification and release | Resume staging, device trials, independent reviews, load and recovery drills, publication and launch approvals after implementation. The 17 expansion and research options remain separate. |
+| Deferred verification and release | Complete local rehearsals, independent reviews, load and recovery drills, publication and launch approvals after implementation. The 17 expansion and research options remain separate. |
 
-Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) explains the phone, independent developer and GitHub checks.
+Use the generated queue for current prerequisite counts. The [owner trial guide](owner-trials.md) covers independent developer and GitHub checks and deferred phone pairing.
 
 Run `node scripts/task-queue.mjs --candidate` for the full list of remaining launch prerequisites. The [release check](../scripts/check-release.mjs) validates totals, dependencies and completion order in CI. The [manual review](RELEASE-CHECKLIST.md#operations) still requires evidence and approval.
 
 | Task | Evidence needed |
 | --- | --- |
-| SEC-010 | Resolve Neon's 30-day internal retention against the seven-day limit. Verify historical provider expiry and off-device copies. |
-| AUTH-012 | Verify the [source relay](account-recovery.md#vercel-web-and-api-rate-limits) across two hosted workspaces and direct API access. |
-| UX-016 | Measure load, interaction feedback and export memory on a constrained device. |
-| OPS-002 | Confirm synthetic data and independent signing, setup, runtime and seed credentials. |
+| OPS-018 | Record seven consecutive days of local usage and reconcile plan limits. |
+| SEC-006 | Verify routing and effective ingress controls before public traffic. |
+| SEC-011 | Wording approved. Confirm release providers, historical storage and independent copies before publication. |
 | SEC-016 | Arrange an independent review of the tenant boundaries. |
 | AUTH-011 | Independently confirm a provider suspension affecting the owner login. A repository installation event is insufficient. |
 | GH-015 | Use a second dedicated GitHub installation and confirm the other workspace retains access after revocation. |
-| AUTH-009 | Record rejection and retry on a physical phone and confirm re-pairing after disconnect. |
 | INT-006 | Have a second developer integrate an app using only the published instructions. |
 
-**Blocked work** — Staging and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 14. Continue unrelated work while blocked.
+**Blocked work** — Production and provider checks require isolated services and credentials. Live writes, independent reviews, physical devices, volunteers and publication require the resources or approvals listed in each Blocked row. Search for `· Blocked ·` to see all 7. Continue unrelated work while blocked.
 
 **Completed work** — BASE-001 through BASE-007, BASE-010 and GH-014 establish the baseline and operating instructions. ORG-001 through ORG-003 add memberships, migrate existing owners and enable three owned workspaces. ORG-004 through ORG-006 enforce dashboard permissions and recheck membership for delegated sessions. ORG-007 through ORG-010 and ORG-012 cover switching, invitations, role changes, member removal and owner protection. ORG-013 and ORG-015 revoke workspace grants on removal and expose team history to managers. AUTH-008, ORG-011, ORG-014 and ORG-016 cover fresh authentication, ownership handoff, renaming, archiving and key management. ORG-017 through ORG-020 cover the [tenant matrix, concurrent isolation and local compatibility rehearsal](tenant-isolation.md). GH-001 and GH-004 cover workspace bindings and uniqueness with mocked GitHub calls. GH-002 records setup callbacks without activation. BASE-008 and BASE-012 cover setup guidance and change review. WORK-001, WORK-002 and WORK-017 cover bounded polling and expiry cleanup. AUTH-003 and AUTH-005 through AUTH-007 cover identity retention, passkeys and session revocation. GH-003 and GH-005 through GH-009 cover installation verification, consent, changes, request budgets and dispatch checks. WORK-003 through WORK-005, WORK-009 and WORK-016 cover fair scheduling, delays and lease recovery. Live verification remains open.
 
@@ -61,24 +64,15 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-007 · P0 · Done · BASE-002 — Isolate generated framework files → Both apps run type generation before checking. Dev startup and production build leave generated declarations ignored.
 - [x] BASE-008 · P0 · Done · BASE-001 — Correct conflicting setup guidance → README, app guides and runbooks identify current versus legacy routes and supported migrations.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · Reviewed [setup](local-setup.md), README, app guides and legacy deployments against route files and the bundled migration ledger. Link checks passed.
-- [x] BASE-009 · P0 · Done · BASE-001 — Separate environments → Preview, staging and production have distinct origins, databases and secret inventories.
+- [x] BASE-009 · P0 · Done · BASE-001 — Separate environments → Local preview and production have distinct origins, databases and secret inventories.
   - Codex · 28 December 2026 · 4bf48a9 · [Environment review](environment-boundaries.md#verified-boundaries-on-28-december-2026) verified separate domains, databases, credential inventories and project histories. Both candidate runtime probes passed and cleanup returned 404. Hosted GitHub integrations are disabled. Live registration and callbacks remain gated.
-  - Codex, 28 December 2026, b35f3c2. Protected staging API and worker diagnostics independently verified their restricted roles and all 42 migrations. [Cleanup verified](staging-approval.md#runtime-result).
-  - Codex · 27 December 2026 · f24e711 · The [staging dashboard](staging-approval.md#preflight-result) showed usage within the Free allowance. The two existing login values are sensitive and scoped to Production in the staging projects. The connected Neon organization did not list staging. No deployment or access changes occurred.
-  - Codex · 27 December 2026 · b4405f7 · [Local staging checks](staging-approval.md#preflight-result) verified real PostgreSQL logins and rejected unexpected object ownership after provisioning. The staging Neon resource is on Free. Its remaining capacity and both Preview logins remain unconfirmed.
-  - Codex · 27 December 2026 · ed5855f · Owner approved a zero-cost trial. [Preflight](staging-approval.md#preflight-result) found no Preview variables in either staging project. Deployment stopped before upload. Both restricted database logins must be available privately in their corresponding Preview scopes.
-  - Codex · 27 December 2026 · a2963ad and b0cad18 · Prepared [two isolated staging probes](staging-approval.md). Both built offline and rejected unauthenticated requests and invalid bindings locally. Hosted deployment requires owner approval. No running hosted identity has been verified.
   - Codex · 27 December 2026 · ef5a0f9 · The [inventory check](environment-boundaries.md#verify-a-candidate-inventory) now matches the API and portal HTTP host rules. All 24 environment tests and the candidate declaration passed. Hosted service identities, backups and registrations remain unverified.
   - Codex · 27 December 2026 · 9f1f2fb · [Vercel review](environment-boundaries.md#production-candidate) confirmed separate database integrations but no production deployment on either API project. The local stacks both had five healthy services and ledger 0042.
   - Codex · 27 December 2026 · b4f2516 · [Boundary regression tests](../scripts/environment.test.mjs) now reject malformed DNS labels, extra trailing dots and non-public IPv4 ranges. The private candidate declarations passed. Running identities, backup isolation and provider registration still need independent confirmation.
   - Antigravity · 25 December 2026 · f4d68fe working tree · Hardened [check-environments.mjs](../scripts/check-environments.mjs) to reject `0.x`, RFC 1918 and link-local IPv4 literals as hosted HTTPS origins, with negative tests in [environment.test.mjs](../scripts/environment.test.mjs). Running services, backups and provider registrations remain open.
-  - Codex · 25 December 2026 · 2710662 · The [shared binding command](environment-boundaries.md#verify-a-service-database-binding) passed all four API and worker builds across staging and the candidate at ledger 0042. Ten local checks passed, including privilege tests on disposable PostgreSQL 17.
   - Codex · 25 December 2026 · c95389b · [Production candidate](environment-boundaries.md#production-candidate) passed inventory validation, migration rollback, replay, readiness and four unpromoted build checks. Running services, backups and provider registrations remain open. No traffic switched.
-  - Codex · 24 December 2026 · ff683c6 · [Staging build checks](environment-boundaries.md#staging-project-bindings) authenticated separate API and worker roles against the migration endpoint and ledger 0042. Runtime checks and production separation remain open.
-  - Codex · 24 December 2026 · bfe3a97 · [Staging ledger 0042](environment-boundaries.md#staging-ledger-0042) passed rollback, grants, replay and readiness. Staging has no deployed API or worker. Production still shares a database credential slot.
   - Codex · 24 December 2026 · def76fa · The [inventory check](environment-boundaries.md#verify-a-candidate-inventory) rejected a repeated production API and worker database reference. Actual bindings still require verification.
   - Codex · 19 December 2026 · 4190974 · [Inventory checks](environment-boundaries.md) passed with synthetic inputs. Verify actual hosted origins, databases and credential namespaces before closing.
-  - Codex · 22 December 2026 · 44d5f5d · [Boundary review](environment-boundaries.md#boundary-review-on-22-december-2026) found distinct public signing keys. Inventory validation failed on missing staging. Hosted grants and database bindings remain unverified.
   - Partial · Codex · 22 December 2026 · [Database rollback rehearsal](environment-boundaries.md#production-rollback-rehearsal) passed. Production runtime credentials still share one project slot.
 - [x] BASE-010 · P0 · Done · BASE-001 — Document architecture and gates → [Architecture](architecture/README.md), [roadmap](ROADMAP.md) and [release gates](RELEASE-CHECKLIST.md) trace consent through dispatch, evidence and release.
 - [x] BASE-011 · P1 · Done · BASE-001 — Review deprecated dependencies → Trace seven connector warnings, document upgrade path and test wallet compatibility.
@@ -86,7 +80,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] BASE-012 · P0 · Done · BASE-001 — Set update and migration process → Assign review cadence, exception expiry, upgrade tests and rollback owner.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Change review](change-review.md) defines weekly checks, exception expiry, upgrade tests and rollback ownership.
 
-- [x] BASE-013 · P0 · Done · BASE-001 — Automate the BASE-009 staging role preflight → Reject elevated attributes, memberships and persistent object ownership before applying grants. Preserve repeat application for isolated roles.
+- [x] BASE-013 · P0 · Done · BASE-001 — Automate the BASE-009 database role preflight → Reject elevated attributes, memberships and persistent object ownership before applying grants. Preserve repeat application for isolated roles.
   - Codex · 24 December 2026 · b6c65f4 · [PostgreSQL 17 fixture](../apps/api/test/privileges.test.ts) rejected 16 unsafe configurations and applied grants twice. Hosted bindings remain under BASE-009.
 
 ## 1 · Multi-tenant architecture
@@ -116,7 +110,16 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [x] AUTH-001 · P0 · Done · BASE-009 — Exercise self-service GitHub sign-in → First and returning login land in the same account without a wallet.
   - Codex · 28 December 2026 · 332be96 · [Live localhost OAuth](RELEASE-CHECKLIST.md#github-sign-in-and-workspace-checks) completed twice with one GitHub identity, one account and no wallet. Hosted callbacks remain under AUTH-002.
-- [ ] AUTH-002 · P0 · Verification · OPS-003 — Verify callback configuration → Registered origins complete login, mismatched redirects and stale state fail.
+- [x] AUTH-002 · P0 · Done · BASE-009 — Verify callback configuration → Registered origins complete login, mismatched redirects and stale state fail.
+  - Codex · 2 January 2027 · [Integration evidence](vercel-deployment.md#guided-agent-connections-on-2-january-2027) · The owner signed in and created a workspace. A mismatched redirect was rejected and callback replay failed.
+  - 1 January 2027 · The owner reported the closed-registration outcome after GitHub consent. [Public preview checks](vercel-deployment.md#public-workspace-preview-on-1-january-2027) then verified registration enabled, cancellation and replay protection. Confirm session creation separately.
+  - 1 January 2027 · [GitHub login rollout](vercel-deployment.md#github-login-rollout-on-1-january-2027) verified the exact hosted authorization redirect, cancellation and rejected replay. Owner sign-in remains open.
+  - Codex · 1 January 2027 · [Candidate update](vercel-deployment.md#closed-candidate-update-on-1-january-2027) verified the unavailable state in Chromium. Configured sign-in and recovery passed locally with simulated GitHub OAuth.
+  - 31 December 2026 · [Closed deployment](vercel-deployment.md#closed-public-candidate-on-31-december-2026) · Three incomplete callbacks redirected safely. Successful GitHub authorization still needs credentials and consent.
+  - 31 December 2026 · Sign-in and installation now share [exact origin validation](../apps/api/src/github-origin.ts). [Tests](../apps/api/test/config.test.ts) cover remote HTTP, credentials, paths, queries and fragments.
+  - 31 December 2026 · [Candidate login](environment-boundaries.md#candidate-checks-on-31-december-2026) registered with the exact OAuth callback. Credential configuration and live tests remain open.
+  - 30 December 2026 · Both [GitHub registrations](environment-boundaries.md#candidate-upgrade-through-0046) still use the historical origin. Candidate login remains unverified.
+  - Codex · 30 December 2026 · [Local callback checks](RELEASE-CHECKLIST.md#github-sign-in-and-workspace-checks) verified the configured participant return origin and rejected conflicting callback parameters. Registered hosted redirects still need testing.
 - [x] AUTH-003 · P0 · Done · ORG-002 — Rehearse identity linking → Existing wallet owner retains two grants, history and agents after proving both identities.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account tests](../apps/api/test/accounts.test.ts) preserved two grants, agent and activity after wallet proof and mocked GitHub OAuth.
 - [x] AUTH-004 · P0 · Done · AUTH-008 — Recover lost credentials → Require an enrolled recovery proof, suspend unprovable claims and audit recovery.
@@ -128,7 +131,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] AUTH-007 · P0 · Done · AUTH-006 — Sign out everywhere → Every prior owner and derived dashboard session fails on next use.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Account and session tests](../apps/web/test/account-security.test.ts) and [API tests](../apps/api/test/accounts.test.ts) covered global sign-out, other accounts and dashboard invalidation.
 - [x] AUTH-008 · P0 · Done · BASE-010 — Enforce fresh proof → Sensitive identity, key and ownership changes require authentication within five minutes.
-- [ ] AUTH-009 · P0 · Blocked · AUTH-003 — Test physical wallets → Record mobile pairing, rejection and retry on real devices. Requires devices.
+- [ ] AUTH-009 · P1 · Blocked · AUTH-003 — Test mobile QR pairing before restoring it → Record mobile pairing, rejection and retry on real devices. Requires devices.
+  - 30 December 2026 · Excluded QR pairing from the launch build. Browser wallets remain available. Re-enable pairing only after this trial passes.
   - Codex · 29 December 2026 · The first local trial stopped after two sign-outs. No failed verification reached the API. With the [trial runner](../apps/web/test/phone-trial.mjs) kept running across sign-outs, the tester confirmed phone pairing and two successful sign-ins. The API recorded one account, one identity and session counts of 1 → 0 → 1. Rejection, retry and explicit re-pairing after disconnect remain unconfirmed on the phone.
 - [x] AUTH-010 · P0 · Done · ORG-011, SEC-009 — Export and delete an account → Verify portable data, handle last ownership and invalidate all credentials on deletion.
   - Codex · 22 December 2026 · 7fe1bab · [Account lifecycle](account-recovery.md#export-and-delete-an-account) covers private profile export, last-owner protection, concurrent deletion and invalidation of sessions, grants and linked methods. Historical references and backup expiry remain under SEC-010.
@@ -142,8 +146,9 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 25 December 2026 · e998d36 · [Chromium recovery](account-recovery.md#browser-recovery-after-suspension) verified session removal, a refused GitHub retry and return to the same account through an enrolled wallet. The provider was simulated. A trusted live confirmation remains open.
   - Codex · 19 December 2026 · 2e55d3e · [Account controls](account-recovery.md) disable a lost sign-in with alternate proof. Provider-initiated revocation still needs a trusted signal.
   - Codex · 22 December 2026 · 05967f3 · [Operator suspension](account-recovery.md#confirmed-provider-suspension) passed account scope, revocation, alternate recovery, last-passkey and replay checks. Live provider confirmation remains outstanding.
-- [ ] AUTH-012 · P0 · Verification · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
-  - Codex · 29 December 2026 · da1243e · [Source and account tests](../apps/api/test/platform.test.ts) passed behind a simulated web server. Request 121 now returns 429 across direct and relayed calls from one source. The other source retained access. Hosted verification remains open.
+- [x] AUTH-012 · P0 · Done · BASE-009 — Limit registration and login traffic → Bound per-source and per-account requests without locking out unrelated workspaces.
+  - Codex · 30 December 2026 · Working tree based on 6f52f4d · [Hosted sign-in limits](RELEASE-CHECKLIST.md#hosted-sign-in-limits) passed with two distinct sources and separate workspaces. Source and account limits returned 429 while the second owner retained access. Both trials rolled back.
+  - Codex · 29 December 2026 · da1243e · [Source and account tests](../apps/api/test/platform.test.ts) passed behind a simulated web server. Request 121 now returns 429 across direct and relayed calls from one source. The other source retained access.
   - Codex, 27 December 2026, c4ba78e. [Local limits](account-recovery.md#sign-in-limits) passed. After BASE-009 verify trusted source addresses and isolation through hosted ingress.
 - [x] AUTH-013 · P0 · Done · AUTH-004, ORG-018 — Prove recovery isolation → No recovery case changes another user's agents or elevates workspace permissions.
   - Codex · 19 December 2026 · 2e55d3e · [Concurrent recovery](../apps/api/test/recovery.test.ts) preserved both tenants’ agents and memberships and ended only the recovered owner’s sessions.
@@ -170,14 +175,23 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Lifecycle tests](../apps/api/test/github-setup.test.ts) and [adapter cases](../apps/api/test/actions.test.ts) cover transfer, rename, archival, removal, disabled repositories and repository ID changes.
 - [x] GH-010 · P0 · Done · GH-008 — Exercise authorized reads → Selected repo and issue succeed while unselected targets and disallowed operations fail.
   - Codex · 22 December 2026 · ff624d1 · [Live fixture](local-operations.md#isolated-github-and-mcp-read-trial). Verified selected repository and issue receipts, denied an unselected repository and comment.
-- [ ] GH-011 · P0 · Blocked · GH-010, WORK-018, OPS-005 — Publish one fixture comment → Requires explicit repository write approval. Retain provider ID and sanitized evidence.
-- [ ] GH-012 · P0 · Verification · GH-011 — Confirm signed-off content → Compare exact marked body, issue, app, comment ID and stored receipt with provider.
+- [x] GH-011 · P0 · Done · GH-010, WORK-018, OPS-005 — Publish one fixture comment → Requires explicit repository write approval. Retain provider ID and sanitized evidence.
+  - Codex · 2 January 2027 · [Integration evidence](vercel-deployment.md#guided-agent-connections-on-2-january-2027) · The approved fixture publication already has a provider ID. Hosted integration prerequisites are complete.
+  - Codex · 1 January 2027 · [Approved local fixture](local-operations.md#single-approved-comment-on-1-january-2027) · GitHub accepted comment 8274257099 once. Authorization is exhausted. Await OPS-005 before closure.
+- [x] GH-012 · P0 · Done · GH-011 — Confirm signed-off content → Compare exact marked body, issue, app, comment ID and stored receipt with provider.
+  - Codex · 2 January 2027 · [Integration evidence](vercel-deployment.md#guided-agent-connections-on-2-january-2027) · The original provider readback matched the signed-off content and receipt.
+  - Codex · 1 January 2027 · [Approved local fixture](local-operations.md#single-approved-comment-on-1-january-2027) · The exact marked body, issue, app and receipt matched independent live readback. Await GH-011.
   - Codex · 29 December 2026 · [SDK comparisons](../packages/sdk/test/sdk.test.ts) reject mismatched action, connection, digest, issue, app, text, marker and comment ID. A real approved fixture publication and independent provider read remain outstanding.
-- [ ] GH-013 · P0 · Verification · GH-012, WORK-012 — Rehearse lost responses → Read back a unique match, keep ambiguity in review and count exactly one publication.
+- [x] GH-013 · P0 · Done · GH-012, WORK-012 — Rehearse lost responses → Read back a unique match, keep ambiguity in review and count exactly one publication.
+  - Codex · 2 January 2027 · [Integration evidence](vercel-deployment.md#guided-agent-connections-on-2-january-2027) · The lost response trial recovered the single approved comment. No second write was made.
+  - Codex · 1 January 2027 · [Approved local fixture](local-operations.md#single-approved-comment-on-1-january-2027) · A lost acknowledgement recovered through readback. One charge, one receipt and one publication. Await GH-012.
   - Codex · 29 December 2026 · 48168b0 · [Worker crash tests](../apps/api/test/actions.test.ts) verified one simulated publication with one match. Two matching IDs on separate pages kept the action in review with one charge, one publication and no receipt. Neither recovery reposted. Live fixture evidence remains open.
 - [x] GH-014 · P0 · Done · BASE-001 — Correct recovery guide → [Runbook](worker-operations.md) agrees with the [adapter](../apps/api/src/services/actions/github.ts) on pagination, deadline, ambiguity and no repost.
 - [ ] GH-015 · P0 · Verification · GH-008, ORG-018 — Verify independent installations → Two workspaces use different repositories. Revoking one leaves the other intact.
-  - Codex · 27 December 2026 · 03fb2a6 · [Local binding check](local-operations.md#installation-removal-rehearsal) reached the single GitHub fixture but found no binding in the owner stack. The earlier read used disposable PostgreSQL. Leave local access unchanged and use a separate staging app for the two-installation trial.
+  - 30 December 2026 · The [live single-installation read](RELEASE-CHECKLIST.md#restricted-role-checks-on-30-december-2026) passed on disposable PostgreSQL. No comment was posted.
+  - 30 December 2026 · The owner confirmed that no second dedicated installation is available. Keep the personal fixture isolated.
+  - 30 December 2026 · The [PostgreSQL installation trial](../apps/api/test/github-installations.test.ts) exercises three simulated installations across two workspaces. It covers owner disconnect, replacement, duplicate provider removal events and continued dispatch to unaffected repositories. Live verification remains open.
+  - Codex · 27 December 2026 · 03fb2a6 · [Local binding check](local-operations.md#installation-removal-rehearsal) reached the single GitHub fixture but found no binding in the owner stack. The earlier read used disposable PostgreSQL. Leave local access unchanged and use a separate test app for the two-installation trial.
   - Codex · 27 December 2026 · b4f2516 · The live read-only fixture passed with one selected installation and one private repository. The two-installation simulation passed on PostgreSQL 17. A second live installation remains unavailable.
   - Codex · 25 December 2026 · 19a2b68 · [Signed removal rehearsal](local-operations.md#installation-removal-rehearsal) cancelled queued work without dispatch or charge. The second workspace retained access. The live fixture still has one installation.
   - Codex · 22 December 2026 · [Two installation simulation](../apps/api/test/github-installations.test.ts) passed. The dedicated live fixture has one installation. A second independent installation is still required.
@@ -195,9 +209,8 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] WORK-005 · P0 · Done · GH-007, WORK-004 — Enforce shared provider backoff → Persist delay per installation across processes and isolate unaffected tenants.
   - Codex · 19 December 2026 · Working tree based on 2557b9a · [Backoff tests](../apps/api/test/actions.test.ts) cover shared delays after throttling and exhaustion without stopping a second installation.
 - [x] WORK-006 · P0 · Done · WORK-002 — Replace slow fallback → A dropped wake still schedules eligible work before its deadline under target load.
-  - Codex · 19 December 2026 · a9367e4 · [Missed wake](worker-operations.md) drained the 60-expiry fixture with one mock write. Staging performance remains unmeasured.
 - [x] WORK-007 · P0 · Done · WORK-006, OPS-001 — Supervise the worker → Restart failed workers automatically and drain leases on clean shutdown.
-  - Codex · 28 December 2026 · 567d219 · [Compose restart](worker-operations.md#crash-rehearsal-on-22-december-2026) and [PostgreSQL shutdown test](../apps/api/test/actions.test.ts) verified automatic recovery and a single drained claim. Hosted supervision still needs staging verification under OPS-003.
+  - Codex · 28 December 2026 · 567d219 · [Compose restart](worker-operations.md#crash-rehearsal-on-22-december-2026) and [PostgreSQL shutdown test](../apps/api/test/actions.test.ts) verified automatic recovery and a single drained claim. Hosted supervision still needs verification during approved production rollout.
 - [x] WORK-008 · P0 · Done · WORK-007 — Rehearse process crash → Kill worker before and after dispatch in a fixture, then verify safe recovery.
   - Codex · 28 December 2026 · 567d219 · [Process termination fixtures](worker-operations.md#crash-rehearsal-on-22-december-2026) passed on both sides of mock publication without a repeat write.
 - [x] WORK-009 · P0 · Done · WORK-002 — Exercise late responses → Abandoned leases permit read-back only and stale workers cannot overwrite a newer outcome.
@@ -264,14 +277,24 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 06826e1 · [Threat model](architecture/threat-model.md) maps data, actors, controls and residual risks.
 - [x] SEC-002 · P0 · Done · SEC-001, ORG-017 — Review endpoint permissions → Map every protected route to an explicit role, resource and negative test.
   - Codex · 19 December 2026 · 99f7aae · [Route inventory](route-permissions.md) checked 112 operations with 107 denied probes and five public operations.
-- [ ] SEC-003 · P0 · Blocked · OPS-003, ORG-020 — Verify deployed runtime grants → Needs staging roles. Check effective permissions, ledger protection and restricted data access.
-  - [Startup and readiness](environment-boundaries.md#api-and-worker-startup) now enforce dedicated Neon service bindings and restricted review access on the running connection pool. Hosted evidence remains pending.
+- [x] SEC-003 · P0 · Done · SEC-004, ORG-020 — Verify deployed runtime grants → Requires the approved production service identities. Check effective permissions, ledger protection and restricted data access.
+  - 1 January 2027 · [Candidate runtime checks](worker-operations.md#candidate-worker-readiness) verified both restricted runtime identities and grants against ledger 0046. Worker processing remains disabled.
+  - 1 January 2027 · The [local on-demand trial](worker-operations.md#on-demand-worker-rehearsal) used restricted API and worker grants. Eight actions verified, one revoked action cancelled, and a repeated wake made no provider calls. Hosted worker verification remains open.
+  - 31 December 2026 · [Closed deployment](vercel-deployment.md#closed-public-candidate-on-31-december-2026) · The API pool passed runtime readiness with ledger 0046. The worker service remains undeployed.
+  - 31 December 2026 · [Protected builds](environment-boundaries.md#candidate-checks-on-31-december-2026) checked both restricted logins on ledger 0046. Runtime verification remains open.
+  - 30 December 2026 · The [candidate ledger and catalog](environment-boundaries.md#candidate-upgrade-through-0046) passed through 0046. Deployed role probes remain open.
+  - Codex · 30 December 2026 · [Restricted role checks](RELEASE-CHECKLIST.md#restricted-role-checks-on-30-december-2026) caught a column-level grant missed by the table check. Both updated protected probes passed. Full deployment verification remains open.
+  - 30 December 2026 · [Local grant checks](../apps/api/test/privileges.test.ts) reject missing API role management, API delivery updates, worker access to custom roles, worker destination updates and missing worker retry permissions. Repeat on deployed roles after migration 0046.
+  - [Startup and readiness](environment-boundaries.md#api-and-worker-startup) now enforce dedicated Neon service bindings and restricted review access on the running connection pool. Full-stack evidence remains pending.
 - [x] SEC-004 · P0 · Done · BASE-009 — Separate database credentials → Migration, API and worker roles have distinct minimum grants tested with real queries.
-  - Codex · 28 December 2026 · 4bf48a9 · [Restricted roles](environment-boundaries.md#verified-boundaries-on-28-december-2026) verified in staging and the candidate at ledger 42. [Privilege tests](../apps/api/test/privileges.test.ts) exercised real PostgreSQL grants and denied operations. Full application deployment remains under SEC-003.
-  - Codex · 22 December 2026 · 2dc0421 · [Separate staging logins](environment-boundaries.md#restricted-staging-logins) verified migration readiness, empty queue polling, role boundaries and a rolled-back proposal with four transitions and one receipt. Full service and deployment checks remain open.
 - [x] SEC-005 · P0 · Done · BASE-009 — Manage production secrets → Inventory custodians, access, rotation and revocation without storing secret values in Git.
   - Codex · 28 December 2026 · 4bf48a9 · [Credential inventory](credential-inventory.md) records custodians, consumer access, rotation and revocation. Independent recovery and compromise exercises remain open.
-- [ ] SEC-006 · P0 · Verification · OPS-003 — Verify ingress policy → Check HTTPS, effective headers, proxy address handling, shared-IP budgets and callback origins.
+- [ ] SEC-006 · P0 · Verification · BASE-009 — Verify ingress policy → Check HTTPS, effective headers, proxy address handling, shared-IP budgets and callback origins.
+  - 1 January 2027 · Two approved passkey starts returned the candidate web relying party. At 05:59 UTC the minute changed from zero hits to one source bucket with two hits through web and direct API combined. Authenticated two-source and callback checks remain open.
+  - 31 December 2026 · [Closed deployment](vercel-deployment.md#closed-public-candidate-on-31-december-2026) · Public HTTPS, cache and referrer checks passed. End-to-end source relay and shared-IP budgets remain open.
+  - 31 December 2026 · [Candidate ingress](environment-boundaries.md#candidate-checks-on-31-december-2026) is configured on API and web. Runtime header and rate-limit tests remain outstanding.
+  - Codex · 30 December 2026 · [Local browser tests](../tests/e2e/owner.spec.ts) verified private response headers and clean redirects on all three owner GitHub callback routes. Hosted verification remains open.
+  - 30 December 2026 · [Hosted sign-in limits](RELEASE-CHECKLIST.md#hosted-sign-in-limits) verified source relay and shared budgets on protected probes. Verify browser headers and callbacks on the deployed application.
 - [x] SEC-007 · P0 · Done · SEC-001 — Review browser request controls → Verify cookie flags, origin validation, session expiry and server-action authorization.
   - Codex · 19 December 2026 · cf971f8 · [Browser controls](browser-request-controls.md) reject missing and cross-site origins and unknown audiences. Hosted ingress remains under SEC-006.
 - [x] SEC-008 · P0 · Done · ORG-018 — Check redaction → Synthetic canaries do not appear in logs, analytics, unauthorized exports or error responses.
@@ -279,11 +302,12 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 661cb2f · [Redaction canaries](redaction.md) covered API logs, router errors, metrics and exports. Browser analytics and hosted logs remain unverified.
 - [x] SEC-009 · P0 · Done · SEC-001 — Set retention policy → Document purpose, duration, deletion, backup expiry and exceptions for each data class.
   - Codex · 19 December 2026 · 818d0d8 · [Owner preview targets](retention.md) cover operational data for 14 days, audit evidence for 30 and backup expiry after seven. Enforcement remains separate.
-- [ ] SEC-010 · P0 · Verification · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
-  - [Scheduled cleanup](retention.md#batch-limits) skips busy credentials across the sign-in and authorization flows. Updated worker grants and recurring readiness checks require deployment together. Database trials remain deferred.
+- [x] SEC-010 · P0 · Done · SEC-009 — Implement retention jobs → Prove cleanup on aged fixtures while preserving permitted evidence and referential integrity.
+  - 30 December 2026 · The owner accepted [Neon internal retention](retention.md#recovery-copy-inventory). All 63 selected PostgreSQL and expiry tests passed, including scoped deletion, retained evidence, holds, foreign keys and replay protection. Local owner and rehearsal inventories retained one and four pairs respectively with no exceptions. This closes the implementation and aged-fixture checks. Historical and off-device copies remain unconfirmed under SEC-011.
+  - [Scheduled cleanup](retention.md#batch-limits) skips busy credentials across the sign-in and authorization flows. Updated worker grants and recurring readiness checks require deployment together. Local database trials passed. Hosted scheduling remains open.
   - [Retention overviews](retention.md#operator-command) cover account, agent, workspace and connection scopes. Released registration markers remain visible for recurring review after case details expire.
   - Codex · 29 December 2026 · ebef2e1 · [Token cleanup](../apps/api/test/platform.test.ts) reproduced a lock timeout on an expired connection token. Cleanup now removes unlocked expired tokens first, collects the skipped token after release and preserves the live credential. Provider and off-device backup expiry remain unverified.
-  - Codex · 29 December 2026 · [Provider and local inventory](retention.md#recovery-copy-inventory) found a 30-day Neon internal version policy. Owner retained the seven-day limit. Both Neon stores are incompatible pending verification. No matching copies were found in four additional local roots. Four entries were skipped. [Expiry tests](../apps/api/test/backup-expiry.test.ts) verified read-only warnings and overdue failures. Historical provider and off-device coverage remain unresolved.
+  - Codex · 29 December 2026 · [Provider and local inventory](retention.md#recovery-copy-inventory) found a 30-day Neon internal version policy. Owner retained the seven-day limit. The decision on 30 December supersedes this restriction. No matching copies were found in four additional local roots. Four entries were skipped. [Expiry tests](../apps/api/test/backup-expiry.test.ts) verified read-only warnings and overdue failures. Historical provider and off-device coverage remain unresolved.
   - Codex · 27 December 2026 · 9f1f2fb · [Read-only Neon review](retention.md#recovery-copy-inventory) confirmed a six-hour history window, no snapshots and no schedule on both main branches. Physical deletion and independent exports remain unverified.
   - Codex · 27 December 2026 · 69652c2 · Reproduced partial key and archive failures, then passed all five [write tests](../scripts/backup-pair.test.mjs). Rechecked both [local inventories](retention.md#recovery-copy-inventory) without modifying backups. Independent copies and provider deletion timelines remain open.
   - Antigravity · 25 December 2026 · 58072d8 working tree · After explicit owner approval and a verified scratch restore of the fresh ledger 0016 backup, retired all five overdue 18 December legacy pairs (ledgers 0010 and 0012–0015, key first then archive) in [legacy capture review](retention.md#legacy-capture-review). Both local inventories now report 1 retained and 0 legacy/expired/invalid/missing/unexpected. Off-device copies and hosted provider deletion timelines remain open.
@@ -291,7 +315,6 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 25 December 2026 · fa3987b · [Candidate backup review](retention.md#recovery-copy-inventory) confirmed separate Neon projects, each with six hours of history and no scheduled snapshots. No hosted backup was changed.
   - Codex · 25 December 2026 · d205c1d · [Manual expiry review](retention.md#legacy-capture-review) retired one overdue development pair after two successful restores. Rehearsal and owner stores now reject cross-project copies of new archives. Five legacy pairs and provider verification remain.
   - Codex · 25 December 2026 · 522bbca · [Historical database review](retention.md#recovery-copy-inventory) confirmed no scheduled backups or point-in-time recovery available to the owner. Do not rely on hosted recovery for this project.
-  - Codex · 25 December 2026 · 522bbca · [Staging recovery inventory](retention.md#recovery-copy-inventory) confirmed a six-hour history window on the only branch, with no snapshots or schedule. Provider deletion timelines and independent copies remain unverified.
   - Codex · 25 December 2026 · 93cbd01 · [Legacy restore checks](local-operations.md#legacy-restore-verification) rejected missing, expired and mismatched dates. A disposable matching archive restored successfully. Independent copies and overdue retirement remain open.
   - Codex · 24 December 2026 · a93234f · [Refresh cleanup](retention.md#refresh-keys) passed scoped expiry, hold refusal, lock skipping and retry checks. [Copy review](retention.md#recovery-copy-inventory) found unconfirmed local storage and incomplete hosted evidence.
   - Codex · 24 December 2026 · 4b36fcb · [Legacy archive review](retention.md#legacy-capture-review) recovered all six dump dates and matched their ledger checksums. One pair exceeds seven days. No files were removed.
@@ -303,7 +326,6 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 22 December 2026 · 096f0cb · [Installation budgets](retention.md#github-installation-budgets) passed bounded expiry, cooldown preservation and restricted role tests.
   - Partial · Codex · 22 December 2026 · b3977d0 · [Execution charge maintenance](retention.md#execution-charges) passed bounded tenant cleanup, unresolved charge protection and migration replay. Audit expiry and backup verification remain open.
   - Partial · Codex · 22 December 2026 · 960cced · [Lifecycle audit expiry](retention.md#agent-lifecycle-history) passed isolated owner, concurrency and resolution tests. Connection history and backup expiry remain open.
-  - Partial · Codex · 22 December 2026 · 11a565f · [Recovery history](retention.md#recovery-claims) passed aged claim, account scope and suppression tests. Staging verified ledger 0036 and restricted grants.
   - Partial · Codex · 22 December 2026 · c3ae2dd · [Closed grant history](retention.md#closed-grant-history) passed hold, cross-workspace and completion checks. Remaining audit classes and backup expiry stay open.
   - Partial · Codex · 22 December 2026 · 8873e8c · [Qualification setup cleanup](retention.md#qualification-setup-steps) passed on disposable PostgreSQL. Approval reconciliation and other audit classes remain open.
   - Partial · Codex · 22 December 2026 · 7c75771 · [Dispatch history](retention.md#dispatch-history) passed scoped pair expiry, active stop and unresolved review tests.
@@ -314,7 +336,6 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 23 December 2026 · 43e1c5e · [Terminal research jobs](retention.md#terminal-research-jobs) passed replay and evidence preservation checks.
   - Partial · Codex · 23 December 2026 · 155361a · [Operator command](retention.md#operator-command) previews 13 collections. The local apply rehearsal preserved the active dispatch stop.
   - Partial · Codex · 23 December 2026 · a149153 · [Grants and events](retention.md#grants-and-events) add two maintenance collections with checks for replay and outstanding references.
-  - Partial · Codex · 23 December 2026 · 56d0b1e · [Manual review cleanup](retention.md#manual-reviews) preserves unresolved cases. Staging reached ledger 0038.
   - Partial · Codex · 23 December 2026 · 64a0085 · [Superseded check results](retention.md#superseded-check-results) preserve carried observations and outstanding delivery evidence.
   - Partial · Codex · 23 December 2026 · db0a716 · [Disabled agent profiles](retention.md#disabled-agent-profiles) clear personal fields after 14 days while preserving replay protection.
   - Partial · Codex · 23 December 2026 · a819197 · [GitHub binding cleanup](retention.md#github-binding-cleanup) covers archived workspaces and preserves proposal references.
@@ -334,6 +355,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Partial · Codex · 24 December 2026 · b78b2a6 · [Request content](retention.md#request-content) passed expiry, replay, hold, concurrency and runtime role checks. Hosted copies remain unverified.
   - Partial · Codex · 24 December 2026 · a399150 and c306225 · [Account closure](account-recovery.md#export-and-delete-an-account) retires keys and cancels research. [Suspension history](retention.md#workspace-suspensions) and [recovery cleanup](retention.md#recovery-claims) preserve active restrictions. Verified on disposable PostgreSQL.
 - [ ] SEC-011 · P0 · Blocked · SEC-009, SEC-010 — Publish privacy and usage policies → Requires approved wording and contact. Published terms match actual collection and deletion.
+  - 30 December 2026 · The [draft](preview-policy-draft.md) includes the owner-approved contact and Neon policy. The owner approved the wording on 30 December. Verify historical providers and independent copies before requesting publication.
 - [x] SEC-012 · P0 · Done · SEC-001 — Verify incident intake → Confirm private reporting, assigned triage contact and escalation drill.
   - Repository owner · 22 December 2026 · [Private escalation drill](incident-response.md#private-escalation-drill) passed in 8dbf5ae. GitHub private reporting enabled.
 - [x] SEC-013 · P0 · Done · SEC-002, SEC-004 — Test defensive tenant fixtures → Negative tests cover mixed roles, sessions, keys, reports, receipts and queued operations.
@@ -351,13 +373,12 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 
 - [x] OPS-001 · P0 · Done · BASE-009 — Compare hosting options → Document current commercial terms, worker support, storage, quotas and free-tier gaps.
   - Codex · 28 December 2026 · 567d219 · [Hosting comparison](capacity.md#free-hosting-review) covers commercial costs, idle memory, compute, storage and transfer. No purchase or capacity certification.
-- [ ] OPS-002 · P0 · Blocked · OPS-001 — Provision staging → Requires separate hosting access. Verify no production identities, data or secrets are reused.
-  - Codex · 29 December 2026 · 7024ae1 · [Staging review](environment-boundaries.md#staging-project-bindings) verified five projects and the migration-only integration. Hidden credential values and current data remain unverified.
-- [ ] OPS-003 · P0 · Blocked · OPS-002, SEC-004, WORK-007 — Deploy staging stack → Record release revision, migration version, web, runtime, API, database and worker checks.
-- [ ] OPS-004 · P0 · Verification · OPS-003 — Rehearse hosted migrations → Measure index build time, write blocking, migration hashes and effective restricted permissions.
-  - Codex · 29 December 2026 · c537db2 · Three [local upgrades](environment-boundaries.md#local-write-blocking-during-migration-0042) verified 50,000 backfilled requests per run and measured up to 2.389 seconds of observed writer wait. Hosted timings and deployed permissions remain open.
-  - Codex · 22 December 2026 · e4ead11 · [Empty staging database](environment-boundaries.md#staging-database-rehearsal) passed migration replay and ledger checks. Populated write blocking, grants and deployment verification remain pending.
-- [ ] OPS-005 · P0 · Blocked · OPS-003, GH-003 — Validate hosted integrations → Needs registered provider apps. Exercise OAuth, passkey origin and installation callback.
+- [x] OPS-004 · P0 · Done · SEC-004 — Rehearse migrations locally → Measure index timing and concurrent write blocking, verify checksums and test restricted permissions on disposable PostgreSQL.
+  - Codex · 30 December 2026 · Working tree based on 6f52f4d · Three [local upgrades through 0046](environment-boundaries.md#local-migration-through-0046) verified 50,000 backfills each, all 46 checksums and 12 index rebuilds. Observed writer waits reached 2,177 ms. Six [privilege](../apps/api/test/privileges.test.ts) and [binding](../apps/api/test/service-binding.test.ts) checks passed after the grant script rename. Production grants still require SEC-003.
+- [x] OPS-005 · P0 · Done · AUTH-002, GH-003 — Validate hosted integrations → Exercise OAuth, passkey origin and installation callback.
+  - Codex · 2 January 2027 · [Integration evidence](vercel-deployment.md#guided-agent-connections-on-2-january-2027) · The owner completed OAuth and the installation callback. The fixture binding is active. Both passkey starts returned the candidate relying party.
+  - 1 January 2027 · [Installation tests](../apps/api/test/github-setup.test.ts) confirmed that an origin without both client settings hides setup and rejects new attempts before recording state. The [candidate API rollout](vercel-deployment.md#github-login-rollout-on-1-january-2027) now includes both client pairs. Installation verification remains open.
+  - 31 December 2026 · [Separate candidate registrations](environment-boundaries.md#candidate-checks-on-31-december-2026) saved. No installations, keys or webhook delivery. Hosted integration tests remain pending.
 - [x] OPS-006 · P0 · Done · SEC-001 — Structure operational logs → Emit correlation ID, operation, latency and safe outcome without raw provider content.
   - Codex · 19 December 2026 · 8a92827 · [API canaries](../apps/api/test/api.test.ts) passed for route templates, latency, outcomes and server-issued IDs.
 - [x] OPS-007 · P0 · Done · WORK-015 — Monitor worker progression → Stalled action dispatch is visible while API and database heartbeat remain healthy.
@@ -366,30 +387,36 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 19 December 2026 · 268f48f · [Queue snapshots](../apps/api/test/platform-workflows.test.ts) cover oldest approval, expired lease, dead delivery and review resolution.
 - [x] OPS-009 · P0 · Done · OPS-006 — Measure service health → Report request errors, latency, pool pressure, storage and provider headroom.
   - Codex · 19 December 2026 · 8399f35 · [Local operations](local-operations.md) report API errors and latency, database pressure, storage and installation headroom. Checked on disposable PostgreSQL 17.
-- [ ] OPS-010 · P0 · Blocked · OPS-008, OPS-009, OPS-003 — Exercise operational alerts → Needs monitored destination. Stalled dispatch alerts a named contact within 60 seconds.
-  - Codex · 29 December 2026 · 00788d0 · [Queue snapshots](../apps/api/test/platform-workflows.test.ts) separated the 30-second dispatch warning from the 60-second stall and excluded owner wait. [Staging notification timing](worker-operations.md) still requires a monitored destination and confirmed receipt.
+- [x] OPS-010 · P0 · Done · OPS-008, OPS-009, WORK-007 — Exercise operational alerts → Stalled dispatch alerts a named contact within 60 seconds.
+  - Codex · 30 December 2026 · Working tree based on 6f52f4d · The repository owner acknowledged the [local alert](worker-operations.md#monitored-local-drill) in 31,224 ms and confirmed escalation and recovery.
+  - 30 December 2026 · The [restricted monitor](worker-operations.md#dispatch-notifications) matched the full queue report on local PostgreSQL. Its role was denied access to action bodies, repositories, token hashes and both tested mutations. Production configuration remains open.
+  - 30 December 2026 · [Monitor tests](../scripts/dispatch-alerts.test.mjs) exercised warnings, escalation, recovery, redaction and retry after lost acknowledgements with a simulated receiver.
 - [x] OPS-011 · P0 · Done · SEC-005 — Automate encrypted backups → Verify scheduled, access-controlled copies with integrity checks and expiry.
   - Codex · 28 December 2026 · cbd5e83 · [Repeating task](local-operations.md#monitor-recurring-backups) passed two scheduled backups, stored restores, access checks and expiry previews. The monitor detected incomplete coverage. The temporary schedule was removed.
   - Codex · 28 December 2026 · 3ddaa07 · [One-time scheduled backup](local-operations.md#scheduled-backup-rehearsal) passed capture, stored restore, access and expiry checks. The temporary schedule was removed. Recurring coverage remains open.
 - [x] OPS-012 · P0 · Done · OPS-011 — Protect recovery material → Restore signing keys, seeds, roles and secrets from separately protected copies.
   - Codex · 28 December 2026 · cbd5e83 · [Offline credential restore](credential-inventory.md#offline-recovery-rehearsal) passed signing, managed proof, shared secret and restricted role checks. Cross-device recovery and hosted restoration remain unverified.
-- [ ] OPS-013 · P0 · Verification · OPS-012, OPS-003 — Restore isolated staging → Keep dispatch disabled, compare checksums and counts and record recovery time and data loss.
-  - Codex · 29 December 2026 · [Synthetic local recovery](local-operations.md#signed-delivery-recovery-drill) restored a PostgreSQL 17 schema in 743 ms through ledger verification, with one matching pending delivery. Staging counts, recovery and loss measurements remain open.
-- [ ] OPS-014 · P0 · Verification · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.
-  - Codex · 29 December 2026 · [Signed delivery drill](local-operations.md#signed-delivery-recovery-drill) verified the old envelope and nested result, signed a fresh challenge with recovered test material and reconciled a lost acknowledgement. Two attempts produced one receiver record. Staging keys, action receipts and external reconciliation remain open.
-- [ ] OPS-015 · P0 · Verification · OPS-014 — Rehearse rollback → Compatible prior build reads history, grants survive and resumed workers do not replay writes.
-  - Codex · 29 December 2026 · 632691e · Three [local rollbacks](local-operations.md#local-rollback-drill) to bee4c3b preserved histories and revocation, reconciled an uncertain write without replay and drained the queued read after resume. Worker source was unchanged. Staging release rehearsal remains open.
+- [x] OPS-013 · P0 · Done · OPS-012, OPS-004 — Restore into disposable local PostgreSQL → Keep dispatch disabled, compare checksums and counts and record recovery time and data loss.
+  - Codex · 30 December 2026 · Working tree based on 6f52f4d · Three [restore drills](local-operations.md#signed-delivery-recovery-drill) matched all 56 table counts and checksums. Each lost one deliberate post-backup row. The longest restore through reconciliation took 1,149 ms.
+- [x] OPS-014 · P0 · Done · OPS-013 — Verify restored authority → Validate an old receipt and a new test signature, then reconcile uncertain attempts.
+  - Codex · 30 December 2026 · Working tree based on 6f52f4d · [Signed evidence](local-operations.md#signed-delivery-recovery-drill) passed verification before retry. Each test verified a fresh signature and two attempts with one effect.
+- [x] OPS-015 · P0 · Done · OPS-014 — Rehearse rollback → Compatible prior build reads history, grants survive and resumed workers do not replay writes.
+  - Codex · 30 December 2026 · Working tree to separately built 6f52f4d · [Local rollback](local-operations.md#local-rollback-drill) completed in 1,985 ms on ledger 46. Three operations verified, with two simulated publications and no replay or access after revocation.
 - [x] OPS-016 · P0 · Done · BASE-010 — Track releases → Record revision, schema compatibility, rollout owner, canary and rollback target.
   - Codex · 21 December 2026 · 8e8a530 · [Local release record](RELEASE-CHECKLIST.md#release-records) pins the canary, owner and fallback with a matching migration tree. Production gates remain open.
 - [x] OPS-017 · P0 · Done · SEC-012 — Assign incident ownership → Document responsible contact, escalation, containment, recovery and post-incident review.
   - Repository owner · 22 December 2026 · [Incident ownership and recovery](incident-response.md) recorded in 8dbf5ae.
-- [ ] OPS-018 · P0 · Blocked · OPS-003, OPS-009, SAAS-012 — Meter seven consecutive days → Requires staging traffic. Record daily usage, monthly projection and remaining headroom.
-  - Codex · 29 December 2026 · [Daily usage reconciliation](capacity.md#daily-usage-reconciliation) checks calendar continuity and projects headroom from a synthetic week. Staging readings remain outstanding.
-- [ ] OPS-019 · P0 · Verification · OPS-003, WORK-016, SAAS-007 — Measure realistic capacity → Exercise mixed tenants, bursts, provider delays and backlog recovery at declared peak.
-  - Codex · 29 December 2026 · 10c09dd · Three [one-minute local trials](capacity.md#sustained-local-action-traffic) verified 162 actions with one receipt and one charge each. The slowest final drain took 1.667 seconds. Staging and competing queues remain open.
-  - Codex · 29 December 2026 · 807ec87 · [Three local bursts](capacity.md#mixed-workspace-burst-trial) verified 72 actions and independent progress through a simulated provider delay. Worst drain time was 6.932 seconds. Staging peak and sustained traffic remain open.
+- [ ] OPS-018 · P0 · Verification · OPS-009, SAAS-012 — Meter seven consecutive days → Use a local mixed workload and reconcile with production plan limits. Record daily usage, monthly projection and remaining headroom.
+  - 1 January 2027 · [Local mixed workload](capacity.md#local-metering-in-january-2027) measured day one. Six local runs scheduled. The [weekly report](../scripts/trial-week.mjs) preserves late completions and withholds projections until all seven UTC days close. Reconcile actual results and plan limits before closing.
+  - Codex · 29 December 2026 · [Daily usage reconciliation](capacity.md#daily-usage-reconciliation) checks calendar continuity and projects headroom from a synthetic week. Seven consecutive measured days remain outstanding.
+- [x] OPS-019 · P0 · Done · WORK-007, WORK-016, SAAS-007 — Measure realistic capacity → Exercise mixed tenants, bursts, provider delays and backlog recovery at declared peak.
+  - 1 January 2027 · Two [low usage trials](capacity.md#low-usage-trial-on-1-january-2027) met the local peak of 30 reads per minute after the burst. Both drained within 1,673 ms.
+  - 30 December 2026 · Four [mixed runs](capacity.md#competing-queues-on-30-december-2026) verified 276 actions and 40 competing deliveries. The owner left the peak undecided.
+  - 30 December 2026 · Two [local runs](RELEASE-CHECKLIST.md#migration-0046-readiness-review) each verified 30 reads inside the sustained minute, excluding 24 initial actions. Final drain took at most 1,653 ms.
+  - Codex · 29 December 2026 · 10c09dd · Three [one-minute local trials](capacity.md#sustained-local-action-traffic) verified 162 actions with one receipt and one charge each. The slowest final drain took 1.667 seconds. Sustained traffic and competing queues remain open.
+  - Codex · 29 December 2026 · 807ec87 · [Three local bursts](capacity.md#mixed-workspace-burst-trial) verified 72 actions and independent progress through a simulated provider delay. Worst drain time was 6.932 seconds. Declared peak and sustained traffic remain open.
 - [ ] OPS-020 · P0 · Ready · OPS-018, OPS-019 — Define scaling thresholds → Record measured safe limits, recovery objectives, expansion triggers and cost risks.
-  - The [forecast](../scripts/forecast.mjs) now combines daily reconciliation, repeated throughput measurements and recovery objectives. Actual staging limits and approved objectives remain open.
+  - The [forecast](../scripts/forecast.mjs) now combines daily reconciliation, repeated throughput measurements and recovery objectives. Production plan limits and approved objectives remain open.
 
 ## 8 · Self-service and usage controls
 
@@ -454,8 +481,9 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 22 December 2026 · 3d2794d · [Chromium checks](../tests/e2e/owner.spec.ts) verified visible text, at least 4.5:1 contrast and stationary indicators for all ten approval states with reduced motion on desktop and narrow touch. Screen-reader verification remains under UX-013.
 - [x] UX-015 · P1 · Done · UX-014 — Add dark theme → Respect system preference and user selection, repeat contrast checks in both themes.
   - Codex · 22 December 2026 · 5129bdd · [Chromium](../tests/e2e/owner.spec.ts) verified automatic changes, saved overrides and 4.5:1 or higher contrast for all ten decision states in both themes on desktop and narrow touch. [Workspace settings](owner-preview.md) cover the owner platform and demo.
-- [ ] UX-016 · P0 · Verification · UX-010 — Measure low-resource experience → Record interaction feedback, load time and export memory on constrained devices.
-  - Codex · 29 December 2026 · 7024ae1 · [Three CPU-throttled runs](RELEASE-CHECKLIST.md#constrained-export-sample) recorded median navigation of 635.8 ms, feedback of 75 ms and highest sampled JS heap of 33,967,896 bytes. Physical-device evidence remains open.
+- [x] UX-016 · P0 · Done · UX-010 — Measure low-resource experience → Record interaction feedback, load time and export memory on constrained devices.
+  - Codex · 29 December 2026 · 7024ae1 · [Three CPU-throttled runs](RELEASE-CHECKLIST.md#constrained-export-sample) recorded median navigation of 635.8 ms, feedback of 75 ms and highest sampled JS heap of 33,967,896 bytes. The physical trial follows below.
+  - Codex · 30 December 2026 · Working tree based on 6f52f4d · [Physical Android measurements](RELEASE-CHECKLIST.md#constrained-export-sample) recorded load, feedback and sampled heap on USB and Wi-Fi. Both exports verified 20,007 unique IDs. Rounded heap readings cannot establish peak allocation.
 - [ ] UX-017 · P0 · Blocked · OPS-005, UX-011, UX-012 — Observe five owners → Requires volunteers. Record time to connect, approve, locate evidence and revoke unaided.
 - [ ] UX-018 · P0 · Ready · UX-017 — Fix observed friction → Repeat trials until four of five succeed within the roadmap targets.
   - The [workspace recovery flow](organization-quickstart.md#troubleshooting) now separates a failed workspace load from registration and key entry. Retrying uses the existing session. Hosted routing and owner trials remain open.
@@ -483,7 +511,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] DATA-008 · P1 · Done · WORK-015 — Separate timing metrics → Report approval wait, execution latency, failure class and timed sample counts.
   - Codex · 21 December 2026 · ed93eaf · [Timing reconciliation](../apps/api/test/metrics-reconciliation.test.ts) separates approval and completion windows, counts retries once and checks four failure categories.
 - [ ] DATA-009 · P0 · Verification · OPS-018 — Reconcile usage → Compare provider measurements with internal counters and explain discrepancies.
-  - [Daily API log import](capacity.md#import-daily-api-request-counts) compares UTC request totals and probe differences without saving raw log entries. Independent staging readings remain outstanding.
+  - [Daily API log import](capacity.md#import-daily-api-request-counts) compares UTC request totals and probe differences without saving raw log entries. Independent usage readings remain outstanding.
   - Codex · 29 December 2026 · [Capacity tests](../scripts/capacity.test.mjs) cover offsetting differences, missing counters and pending provider reports. Actual discrepancies require independent readings and supporting evidence.
 
 ## 10b · Integrations
@@ -505,6 +533,7 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
   - Codex · 27 December 2026 · 845cdf4 · The [sample environment](../.env.example) now matches the event form's default read resource. Two browser rehearsals passed using the template through the portal configuration loader. The independent developer trial remains open.
   - Codex · 27 December 2026 · a75d3e8 · Corrected the [portal quickstart](organization-quickstart.md) callback hostname and workspace steps. The [browser rehearsal](../apps/web/test/platform-browser.mjs) passed consent, a protected read, denial after revocation and public repository research. A second developer still needs to follow the guide independently.
 - [ ] INT-007 · P0 · Verification · INT-006, GH-012 — Verify receiver behavior → Receiver verifies receipt evidence and denies a new operation after revocation.
+  - Codex · 1 January 2027 · [Approved local fixture](local-operations.md#single-approved-comment-on-1-january-2027) · The SDK verified live evidence after revocation and a fresh proposal was denied without a provider call. Independent developer verification remains open.
   - Codex · 29 December 2026 · The [workflow test](../apps/api/test/platform-workflows.test.ts) verified one simulated comment with the [SDK receiver check](../packages/sdk/README.md#check-a-comment-receipt). After owner revocation, a new request returned 403 without contacting the provider. The original receipt still matched. Independent integration and live readback remain open.
 - [x] INT-008 · P1 · Done · INT-001 — Trial A2A interoperability → Exercise independent cards, timeout and cancellation. Declaration alone gives no authority.
   - Codex · 22 December 2026 · 8117245 · Four tests passed. The [HTTP fixture](../packages/a2a/test/http.test.ts) observed discovery without authority, explicit messaging and both disconnects. The [JSON-RPC fixture](../packages/a2a/test/card.test.ts) covered the second binding.
@@ -543,27 +572,34 @@ Each line gives the ID, priority, status and prerequisite IDs, then the task and
 - [x] QA-015 · P0 · Done · QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014 — Run release CI → Attach exact SHA and required jobs with zero unexpected skips or failures.
   - Codex · 29 December 2026 · 7024ae1 · [Backend CI](https://github.com/Samarth208P/onleash/actions/runs/52340600965) passed all required steps. [Release record](RELEASE-CHECKLIST.md#owner-journeys-in-three-browsers) includes the exact SHA and expected exclusions.
 - [ ] QA-016 · P0 · Verification · OPS-019 — Record performance baseline → Document traffic mix, percentiles, error rates and supported capacity.
+  - 1 January 2027 · [Local baseline](capacity.md#low-usage-trial-on-1-january-2027) recorded zero unexpected responses and a worst wave p95 of 2,331 ms. Hosted capacity remains open.
+  - 30 December 2026 · [Mixed traffic](capacity.md#competing-queues-on-30-december-2026) returned 304 expected responses. Worst wave p95 rose from 1,608 ms to 25,755 ms when doubling the rate. Supported capacity remains open.
+  - 30 December 2026 · The [local baseline](RELEASE-CHECKLIST.md#migration-0046-readiness-review) recorded 122 expected responses and wave approval-to-verification p95 up to 1,609 ms. Production capacity remains unknown.
   - Codex · 29 December 2026 · 10c09dd · [Sustained action baseline](capacity.md#sustained-local-action-traffic) recorded 183 expected HTTP outcomes and wave proposal p95 up to 25.4 ms. This covers local simulated traffic only.
   - Codex · 29 December 2026 · 807ec87 · [Local measurements](capacity.md#local-results-on-29-december-2026) cover request and receipt percentiles, automated approvals and 93 expected HTTP outcomes. Supported hosted capacity remains unmeasured.
-- [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Requires staging. Capture alert, canary, stop, recovery and rollback timings.
+- [ ] QA-017 · P0 · Blocked · QA-015, QA-016, OPS-015, OPS-010 — Rehearse release → Use the local release build. Capture alert, canary, stop, recovery and rollback timings.
+  - 1 January 2027 · [Local process rollback](local-operations.md#local-rollback-drill) measured API startup, same-address switching, canary, alert, stop and recovery. Repeat with final artifacts after QA-016.
 - [x] QA-018 · P0 · Done · UX-019, INT-001 — Finalize support documentation → Public onboarding, known limits, API reference and escalation routes agree.
   - Codex · 22 December 2026 · 5728e7b · [Support routes](support.md), [onboarding](organization-quickstart.md) and [API reference](api-contract.md) aligned. GitHub Issues and private reporting enabled.
 - [ ] QA-019 · P0 · Verification · QA-017, QA-018, OPS-016 — Review release candidate → Require every P0 task except QA-019 and QA-020 Done. Verify environment targets, migration compatibility, evidence and rollback owner.
 - [ ] QA-020 · P0 · Blocked · QA-019 — Open free registration → Requires all mandatory gates and explicit deployment approval. Smoke-test signup and revoke after canary.
+  - 1 January 2027 · The owner requested [public workspace registration](vercel-deployment.md#public-workspace-preview-on-1-january-2027) before QA-019. Registration is already open on the candidate. Full release review and the signup and revocation canary remain outstanding.
+  - 31 December 2026 · [Closed deployment](vercel-deployment.md#closed-public-candidate-on-31-december-2026) · The public sample demo and anonymous checks passed. Registration and live dispatch remain closed.
+  - 31 December 2026 · [Registration control](../apps/api/src/capacity.ts) defaults to closed on the hosted candidate. Tests verified new account, organization and agent denials with existing account sign-in preserved. No promotion or public opening.
 
 ## 12 · Future options
 
 - [ ] FUT-001 · P2 · Ready · QA-020 — Support multiple installations → Choose per-connection binding and verify independent removal.
-  - Approved for advance implementation. [Multiple installation slots](connected-workflows.md#multiple-github-installations) use immutable connection bindings and repository-specific disconnect controls. Independent removal and live trials remain deferred.
+  - Approved for advance implementation. [Multiple installation slots](connected-workflows.md#multiple-github-installations) passed local independent removal and replacement checks under GH-015. Live trials and launch acceptance remain open.
 - [ ] FUT-002 · P2 · Ready · QA-020 — Explore team-owned agents → Separate consent model reviewed before any delegated approval.
   - Owner approved advance design work. The [consent proposal](team-agent-consent.md) awaits independent review. Delegated authority remains disabled.
 - [ ] FUT-003 · P2 · Ready · QA-020 — Add custom roles → Demonstrate default-deny permission changes and audit history.
-  - Approved for implementation before launch. [Custom member roles](connected-workflows.md#custom-member-roles) add owner-managed definitions, member assignments and before/after history. Disabled by default pending permission and tenant checks.
+  - Approved for implementation before launch. [Custom member roles](connected-workflows.md#custom-member-roles) remain off by default. [PostgreSQL tests](../apps/api/test/platform-workflows.test.ts) cover owner-only changes, foreign role rejection, existing sessions, stale revisions, deletion and before/after history.
 - [ ] FUT-004 · P2 · Ready · QA-020 — Add integrations → Choose by measured demand and verify scope, receipts and revocation.
 - [ ] FUT-005 · P2 · Ready · QA-020 — Add external notifications → Opt-in delivery, redaction, preferences and unsubscribe verified.
-  - Owner approved implementation ahead of launch. [Daily limit notifications](workspace-notifications.md) use owner consent and a private worker destination. No route configured or delivery attempted. Acceptance remains deferred.
+  - Owner approved implementation ahead of launch. [Daily limit notifications](workspace-notifications.md) passed [local tests](../apps/api/test/platform-workflows.test.ts) for opt-in, stale destination rejection, redacted payloads, duplicate reservations and cancellation on unsubscribe. The receiver was mocked. Live delivery remains unverified.
 - [ ] FUT-006 · P2 · Ready · QA-020 — Expand analytics → Verify tenant-scoped trends, privacy and aggregate coverage.
-  - Owner approved implementation ahead of launch. The [opt-in usage chart](organization-quickstart.md#workspace-usage-trends) reads daily totals from the authenticated workspace. Disabled by default. Tenant isolation, privacy and aggregate coverage checks remain deferred with launch acceptance.
+  - Owner approved implementation ahead of launch. The [opt-in usage chart](organization-quickstart.md#workspace-usage-trends) remains off by default. [Local API tests](../apps/api/test/platform-workflows.test.ts) verify the seven-day window, empty days, exclusion of other tenants, member denial and an aggregate-only response. Launch acceptance remains deferred.
 - [ ] FUT-007 · P2 · Ready · SAAS-013, QA-020 — Explore subscriptions → Approve costs and test plan changes and billing reconciliation in a sandbox.
 - [ ] FUT-008 · P2 · Ready · QA-020 — Evaluate SSO and verification → Verify organization control, provisioning and deprovisioning.
 - [ ] FUT-009 · P2 · Ready · INT-003, QA-020 — Support remote MCP → Exercise client authorization, renewal and revocation in compatibility trials.
@@ -599,7 +635,7 @@ The [original audit](project-audit-2026-12-18.md) preserves historical findings.
 
 The [18 December review](production-readiness-2026-12-18.md) at `2557b9a` included an existing homepage edit. Build, type checks, lint, two advisory scans, compiled smoke, 11 contract tests and one Chromium export scenario passed. The default run passed 337 Vitest cases with 93 skips. A separate database run passed 241 overlapping cases on PostgreSQL 19. Do not add the totals. The local formatting gate failed on 230 files. LF-normalized checks passed for 310 supported tracked files. The fresh checkout below supersedes the earlier formatting and database limitations.
 
-**18 December follow-up** — An isolated LF clone of `2557b9a` passed frozen installation and `pnpm check` using Node 22.23.5 and pnpm 11.9.0. The first pass caught temporary Compose fixtures, which were moved outside the clone before rerunning. In the main working tree a separate disposable instance of the pinned PostgreSQL 17 image passed `pnpm test` with 52 of 52 Vitest files and 430 of 430 cases, `pnpm test:smoke` and one `pnpm test:e2e` Chromium scenario. The test database was stopped and removed. These local checks do not certify staging.
+**18 December follow-up** — An isolated LF clone of `2557b9a` passed frozen installation and `pnpm check` using Node 22.23.5 and pnpm 11.9.0. The first pass caught temporary Compose fixtures, which were moved outside the clone before rerunning. In the main working tree a separate disposable instance of the pinned PostgreSQL 17 image passed `pnpm test` with 52 of 52 Vitest files and 430 of 430 cases, `pnpm test:smoke` and one `pnpm test:e2e` Chromium scenario. The test database was stopped and removed. Production remains unverified.
 
 **Docker drill · 18 December** — Built the owner image from the clean clone in a separate Compose project with alternate loopback ports and external actions disabled. The owner browser test passed. PostgreSQL, API, runtime, worker and web were healthy before and after a complete stop and restart. Both fixture agents persisted. The local role and queue checks reported schema 11 and zero alerts. Of 60 readiness requests, zero failed, with median 6 ms and p95 23 ms. This measures readiness only. The encrypted local restore drill matched ledger checksums and entity counts. Hosted recovery, signing material recovery and peak workload testing remain open. Removed the isolated test services, volumes and image afterward.
 

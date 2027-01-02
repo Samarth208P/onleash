@@ -1,4 +1,4 @@
-import { signInDestination } from '../../destination';
+import { RegistrationClosed, signInDestination } from '../../destination';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { api, flowCookie, flowOptions, saveSession } from '../../client';
@@ -15,8 +15,8 @@ export async function GET(request: Request) {
     redirect(signInDestination(invite, 'failed'));
   try {
     await saveSession(await api('github/verify', { state, verifier, code }, false));
-  } catch {
-    redirect(signInDestination(invite, 'failed'));
+  } catch (error) {
+    redirect(signInDestination(invite, error instanceof RegistrationClosed ? 'closed' : 'failed'));
   }
   redirect(signInDestination(invite));
 }

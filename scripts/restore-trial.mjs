@@ -1,3 +1,4 @@
+import { localDockerHost } from './local-docker.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -8,16 +9,14 @@ const image =
   'postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325';
 const container = 'onleash-restore-' + randomUUID();
 const password = randomBytes(32).toString('hex');
+const host = localDockerHost();
 const docker = (...args) =>
-  execFileSync('docker', args, {
+  execFileSync('docker', ['--host', host, ...args], {
     windowsHide: true,
     encoding: 'utf8',
     timeout: 30000,
     env: { ...process.env, POSTGRES_PASSWORD: password },
   }).trim();
-const context = docker('context', 'inspect', '--format', '{{.Endpoints.docker.Host}}');
-if (process.env.DOCKER_HOST || !/^(npipe|unix):\/\//.test(context))
-  throw Error('Use a local Docker daemon');
 
 const id = docker(
   'run',
@@ -39,7 +38,7 @@ try {
   for (let i = 0; ; i++) {
     const ready = spawnSync(
       'docker',
-      ['exec', id, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'],
+      ['--host', host, 'exec', id, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'],
       { windowsHide: true, timeout: 5000 },
     );
     if (ready.status === 0) break;
@@ -62,6 +61,8 @@ try {
       timeout: 120000,
       env: {
         ...process.env,
+        DOCKER_CONTEXT: undefined,
+        DOCKER_HOST: host,
         ONLEASH_RESTORE_FIXTURE: container,
         TEST_DATABASE_URL: 'postgres://postgres:' + password + '@127.0.0.1:' + port + '/postgres',
       },

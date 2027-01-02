@@ -2,12 +2,13 @@
 import { Effect, State, walletError } from '../../features/agents/status';
 import { download } from '../../lib/download';
 import { Passkey } from './passkey';
+import { GithubButton } from './github-button';
+import { registrationNotice } from './destination';
 import { useState, useEffect } from 'react';
 import { useAccount, useSignMessage } from 'wagmi';
 import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { platformRead } from '../platform/actions';
 import {
-  github,
   profileExport,
   deleteAccount,
   sessions,
@@ -32,6 +33,12 @@ export function SignInStatus({ signedIn }: { signedIn: boolean }) {
   }, []);
   // Only a failed link from Settings remains relevant to an authenticated owner.
   if (signedIn && !linkAttempt) return null;
+  if (status === 'closed')
+    return (
+      <p className="platform-note" role="status">
+        {registrationNotice} <a href="/demo">Try the guided demo</a>
+      </p>
+    );
   if (status === 'cancelled')
     return (
       <p className="platform-note" role="status">
@@ -169,9 +176,7 @@ export function AccountSecurity() {
       ))}
       {methods.length === 1 &&
         (methods[0]?.provider === 'wallet' ? (
-          <form action={github.bind(null, true)}>
-            <button className="btn">Link GitHub</button>
-          </form>
+          <GithubButton />
         ) : (
           <>
             {address && (

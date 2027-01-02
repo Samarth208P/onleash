@@ -31,3 +31,4 @@ contracts/broadcast/
 
 # Local browser verification screenshots
 artifacts/platform/
+artifacts/integration/*.tgz

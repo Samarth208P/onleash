@@ -19,7 +19,7 @@ Effort estimates are engineering days for one engineer. They exclude external re
 | M4 · Execution | 5–9 | WORK | Queue pressure, crash and uncertain provider responses produce no duplicate writes in trials. |
 | M5 · Owner control | 4–7 | AGENT | Only the agent owner decides. Revocation and historical verification survive key changes. |
 | M6 · Data protection | 5–9 | SEC | Isolation, retention, deletion, credential custody and incident procedures have evidence. |
-| M7 · Operations | 5–9 | OPS | Staging recovers from outage, restore and rollback. Begin seven-day metering once counters are active. |
+| M7 · Operations | 5–9 | OPS | Rehearse outages, restore and rollback locally. Begin seven-day metering once counters are active. |
 | M8 · Free signup | 4–7 | SAAS | Self-service users create workspaces within atomic usage limits. |
 | M9 · Usability | 5–9 | UX | Owners complete the critical journey across device sizes and assistive technology. |
 | M10 · Developer experience | 4–7 | DATA, INT | Independent receiver verifies evidence and denied follow-up access. |
@@ -69,7 +69,7 @@ Test with five owners using an existing assistant. At least four must connect in
 
 ### Operations and rollout
 
-- Start staging with synthetic accounts and provider fixtures. Introduce two isolated installations and authorized read-only activity before the approved fixture write. Keep public signup disabled until the release candidate passes.
+- Use local preview with synthetic accounts and provider fixtures. Introduce two isolated installations and authorized read-only activity before the approved fixture write. Keep public signup disabled until the release candidate passes.
 - Separate web, API, worker, managed runtime and migration credentials. Measure completed work, queue age, provider failures, throughput, quota headroom and remaining approval lifetime. Test a stopped worker while HTTP stays healthy.
 - Agree recovery time and data-loss targets before the restore. Restore database, credential material and restricted grants separately. Freeze dispatch until outstanding attempts reconcile. Retain the previous compatible release and immutable records.
 - Run seven days of capacity measurements, including bursts and delayed providers. Compare live ceilings with the [starting limits](DECISIONS.md). Flag paid gaps. Open free registration at launch without a customer invitation requirement.

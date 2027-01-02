@@ -2,6 +2,9 @@ import { attest, inspectHistoricalProof, publicKey, summarize, type Job } from '
 import { duringRevocation } from './during-revocation.js';
 import { agentAuditRetention, connectionAuditRetention } from '../src/agent-audit-retention.js';
 import { usageRetention } from '../src/usage-retention.js';
+import * as egress from '../src/egress.js';
+import { deliverNotification, notificationTargets } from '../src/notifications.js';
+import { plan, reserveExecution } from '../src/plan.js';
 import { researchRetention } from '../src/research-retention.js';
 import { workspaceControl } from '../src/workspace-control.js';
 import { teamRetention } from '../src/team-retention.js';
@@ -152,9 +155,9 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         return original(target, { ...init, redirect: 'error' });
       });
       try {
-        const c = await connected(5, ['github:repo', 'github:issue'], 'github:' + repo);
         await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments)
         VALUES (${org.organization_id},${id},${installation},${repo},${repositoryId},true,false)`;
+        const c = await connected(5, ['github:repo', 'github:issue'], 'github:' + repo);
         const submit = (input: object) =>
           post(
             '/actions',
@@ -213,9 +216,9 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
       .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
     try {
-      const grant = await connected(5, ['github:repo'], 'github:acme/first');
       await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments)
         VALUES (${org.organization_id},123,11,'acme/first',1,true,true)`;
+      const grant = await connected(5, ['github:repo'], 'github:acme/first');
       const pair = () => post('/owner/connections/' + grant.id + '/mcp-pair', ownerToken);
       const code = operation === 'exchange' ? (await pair()).json().code : undefined;
       if (operation === 'exchange') expect(code).toBeTruthy();
@@ -237,6 +240,46 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       vi.unstubAllEnvs();
     }
   });
+  it('never attaches a later installation to a pre-existing connection', async () => {
+    vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
+      .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
+      .stubEnv('LEASH_EXTERNAL_WORKER', 'true');
+    try {
+      const connect = () => connected(5, ['github:repo'], 'github:acme/first');
+      const original = await connect();
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id)
+        VALUES (${org.organization_id},123,11,'acme/first',1)`;
+      const current = await connect();
+      const connections = async () => (await get('/owner/connections', ownerToken)).json().items;
+      expect(await connections()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: original.id, github_bound: false }),
+          expect.objectContaining({ id: current.id, github_bound: true }),
+        ]),
+      );
+      const submit = (grant: typeof original) =>
+        post(
+          '/actions',
+          org.api_key,
+          {
+            connection_id: grant.id,
+            access_token: grant.token,
+            action: 'github:repo',
+            repo: 'acme/first',
+          },
+          randomUUID(),
+        );
+      expect((await submit(original)).statusCode).toBe(403);
+      vi.stubEnv('ONLEASH_GITHUB_APP_ID', '456');
+      expect(await connections()).toContainEqual(
+        expect.objectContaining({ id: current.id, github_bound: false }),
+      );
+      expect((await submit(current)).statusCode).toBe(403);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('resolves workspace installations for API and MCP and cancels stale dispatch', async () => {
     vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
@@ -257,6 +300,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       });
     });
     try {
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'acme/first',1,true,true),(${other.organization_id},123,22,'acme/second',1,true,true)`;
       const a = await connected(5, ['github:repo'], 'github:acme/first');
       const b = await connected(5, ['github:repo'], 'github:acme/second', a.agent_id, other);
       const proposal = {
@@ -266,8 +310,6 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         repo: 'acme/first',
       };
       const submit = () => post('/actions', org.api_key, proposal, randomUUID());
-      expect((await submit()).statusCode).toBe(403);
-      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'acme/first',1,true,true),(${other.organization_id},123,22,'acme/second',1,true,true)`;
       expect((await post('/actions', other.api_key, proposal, randomUUID())).statusCode).toBe(403);
       expect((await submit()).statusCode).toBe(202);
       const { code } = (await post('/owner/connections/' + b.id + '/mcp-pair', ownerToken)).json();
@@ -312,6 +354,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       expect((await sql`SELECT state FROM platform_actions WHERE id=${stale.id}`)[0]?.state).toBe(
         'cancelled',
       );
+      expect((await submit()).statusCode).toBe(403);
       expect(paths).toHaveLength(2);
       await post('/mcp/revoke', access_token);
       expect(await profile()).toMatchObject({ paired_assistant: false });
@@ -357,8 +400,8 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         [org, 11],
         [other, 22],
       ] as const) {
-        const c = await connected(5, ['github:repo'], 'github:acme/docs', undefined, workspace);
         await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id) VALUES (${workspace.organization_id},123,${installation},'acme/docs',1)`;
+        const c = await connected(5, ['github:repo'], 'github:acme/docs', undefined, workspace);
         expect(
           (
             await post(
@@ -405,6 +448,10 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     }
   });
   const query = readFileSync(new URL('../../../scripts/queue-status.sql', import.meta.url), 'utf8');
+  const dispatchQuery = readFileSync(
+    new URL('../../../scripts/dispatch-status.sql', import.meta.url),
+    'utf8',
+  );
   // The operator budget applies to each snapshot. Allow setup and all reads to
   // finish before the next test truncates the same tables.
   const snapshot = () =>
@@ -413,6 +460,9 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       const [row] = await tx.unsafe(
         query.slice(query.indexOf('WITH queues'), query.lastIndexOf('COMMIT;')),
       );
+      const [dispatch] = await tx.unsafe(dispatchQuery);
+      const { dispatch_warning, stalled } = row!.json_build_object.actions;
+      expect(dispatch!.status).toEqual({ dispatch_warning, stalled });
       return row!.json_build_object;
     });
 
@@ -1554,8 +1604,8 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
       .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
     try {
-      const c = await connected(max, ['github:repo'], 'github:acme/docs');
       await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id) VALUES (${org.organization_id},123,11,'acme/docs',1)`;
+      const c = await connected(max, ['github:repo'], 'github:acme/docs');
       const submit = (key: string) =>
         post(
           '/actions',
@@ -1884,10 +1934,178 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
       (await post(`/organizations/${created.organization_id}/key`, strangerToken)).statusCode,
     ).toBe(404);
   });
+  it('rechecks custom permissions on existing sessions and records changes', async () => {
+    const id = org.organization_id;
+    const path = '/organizations/' + id + '/team';
+    await sql`INSERT INTO platform_memberships(organization_id,subject,role)
+      VALUES (${id},${owner},'owner'),(${id},${stranger},'member'),
+             (${other.organization_id},${owner},'owner')`;
+    const account = (await get('/organizations', strangerToken)).json().account_id;
+    const { token } = (await post('/organizations/' + id + '/session', strangerToken)).json();
+    const activity = async () => (await get('/organization/activity', token)).statusCode;
+    const team = async () => (await get(path, ownerToken)).json();
+    const change = async (payload: object, status = 200) => {
+      const res = await post(path, ownerToken, payload);
+      expect(res.statusCode, res.body).toBe(status);
+    };
+    const definition = {
+      name: 'Auditor',
+      manage_events: false,
+      read_activity: true,
+      revoke_connections: false,
+    };
+    const create = { action: 'create_role', ...definition };
+    vi.stubEnv('ONLEASH_CUSTOM_ROLES', 'false');
+    try {
+      await change(create, 403);
+      vi.stubEnv('ONLEASH_CUSTOM_ROLES', 'true');
+      expect((await post(path, strangerToken, create)).statusCode).toBe(403);
+      await change(create);
+      const [role] = (await team()).custom_roles;
+      expect(await activity()).toBe(403);
+      const assign = {
+        action: 'assign_role',
+        account,
+        previous: null,
+        id: role.id,
+        revision: role.revision,
+      };
+      expect(
+        (await post('/organizations/' + other.organization_id + '/team', ownerToken, assign))
+          .statusCode,
+      ).toBe(409);
+      await change(assign);
+      expect(await activity()).toBe(200);
+      expect((await get('/organization/usage-trends', token)).statusCode).toBe(403);
+      vi.stubEnv('ONLEASH_CUSTOM_ROLES', 'false');
+      expect(await activity()).toBe(403);
+      vi.stubEnv('ONLEASH_CUSTOM_ROLES', 'true');
+      const edit = { action: 'edit_role', ...role, read_activity: false };
+      await change(edit);
+      await change(edit, 409);
+      expect(await activity()).toBe(403);
+      const {
+        custom_roles: [updated],
+        history,
+      } = await team();
+      expect(history.items[0]).toMatchObject({
+        operation: 'edit_role',
+        allowed: true,
+        role_change: { before: role, after: updated },
+      });
+      await change({ action: 'delete_role', id: updated.id, revision: updated.revision });
+      expect((await team()).members).toContainEqual({
+        account,
+        role: 'member',
+        custom_role_id: null,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('delivers only consented quota alerts and drops pending deliveries on unsubscribe', async () => {
+    const id = org.organization_id;
+    await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${owner},'owner')`;
+    const { token } = (await post('/organizations/' + id + '/session', ownerToken)).json();
+    const endpoint = 'https://alerts.example.test/private/' + randomUUID();
+    const send = vi.spyOn(egress, 'postWebhook').mockResolvedValue(204);
+    vi.stubEnv('ONLEASH_NOTIFICATION_WEBHOOKS', JSON.stringify({ [id]: endpoint }));
+    try {
+      vi.stubEnv('ONLEASH_NOTIFICATION_TARGETS', JSON.stringify(notificationTargets()));
+      const context = await get('/organization/context', token);
+      expect(context.body).not.toContain(endpoint);
+      const { notifications } = context.json();
+      expect(notifications).toMatchObject({
+        comments: 'off',
+        executions: 'off',
+        target: { host: 'alerts.example.test' },
+      });
+      const change = (
+        topic: string,
+        subscribe: boolean,
+        version = notifications.target.version,
+        auth = token,
+      ) =>
+        post('/organization/notifications', auth, {
+          organization_id: id,
+          topic,
+          subscribe,
+          version,
+        });
+      expect((await change('comments', true, sha256('old'))).statusCode).toBe(409);
+      expect((await change('comments', true, undefined, org.api_key)).statusCode).toBe(403);
+      for (const topic of ['comments', 'executions']) {
+        const result = await change(topic, true);
+        expect(result.statusCode, result.body).toBe(200);
+        expect(result.json().notifications[topic]).toBe('on');
+      }
+      await sql`INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
+        SELECT ${id},gen_random_uuid(),CASE WHEN i<${plan.dailyComments} THEN 'comment' ELSE 'read' END,now()
+        FROM generate_series(1,${plan.dailyExecutions - 1}) i`;
+      const operation = randomUUID();
+      const reserve = () => sql.begin((tx) => reserveExecution(tx, id, operation, 'comment'));
+      expect(await reserve()).toBe(true);
+      expect((await change('executions', false)).json().notifications.executions).toBe('off');
+      expect(await deliverNotification(sql)).toBe(true);
+      expect(await reserve()).toBe(true);
+      expect(await deliverNotification(sql)).toBe(false);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith(
+        endpoint,
+        JSON.stringify({ event: 'daily_limit_reached', limit: 'comments' }),
+        expect.any(String),
+      );
+    } finally {
+      send.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('returns only workspace daily aggregates including empty UTC days', async () => {
+    const path = '/organization/usage-trends';
+    const id = org.organization_id;
+    await sql`UPDATE organizations SET created_at=now()-interval '10 days' WHERE id=${id}`;
+    await sql`INSERT INTO platform_execution_usage(organization_id,operation_id,kind,charged_at)
+      VALUES (${id},gen_random_uuid(),'read',now()-interval '7 days'),
+             (${id},gen_random_uuid(),'research',now()-interval '6 days'),
+             (${id},gen_random_uuid(),'comment',now()),
+             (${other.organization_id},gen_random_uuid(),'read',now())`;
+    vi.stubEnv('ONLEASH_WORKSPACE_ANALYTICS', 'false');
+    try {
+      expect((await get(path, org.api_key)).statusCode).toBe(404);
+      vi.stubEnv('ONLEASH_WORKSPACE_ANALYTICS', 'true');
+      const response = await get(path, org.api_key);
+      expect(response.statusCode, response.body).toBe(200);
+      const empty = {
+        date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        partial: false,
+        reads: 0,
+        comments: 0,
+        research: 0,
+      };
+      expect(response.json()).toEqual({
+        organization_id: id,
+        days: [
+          { ...empty, research: 1 },
+          empty,
+          empty,
+          empty,
+          empty,
+          empty,
+          { ...empty, partial: true, comments: 1 },
+        ],
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each(['owner', 'admin', 'member'] as const)(
     'enforces %s permissions on every workspace request',
     async (role) => {
       const id = org.organization_id;
+      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${id},123,11,'Samarth208P/Leash',1,true,true)`;
       const c = await connected(5, ['github:comment']);
       await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${id},${stranger},${role})`;
       expect((await get('/organizations', strangerToken)).json().items).toEqual([
@@ -1913,7 +2131,6 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
           members: 1,
         });
       else expect(usage).toBeUndefined();
-      await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${id},123,11,'Samarth208P/Leash',1,true,true)`;
       vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
         .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
         .stubEnv('LEASH_EXTERNAL_WORKER', 'true');
@@ -2113,6 +2330,7 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
   });
 
   it('keeps verified comment evidence while refusing fresh work after owner revocation', async () => {
+    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'Samarth208P/Leash',1,true,true)`;
     const grant = await connected(5, ['github:comment']);
     const proposal = {
       action: 'github:comment',
@@ -2131,7 +2349,6 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
         },
         randomUUID(),
       );
-    await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'Samarth208P/Leash',1,true,true)`;
     const root = 'https://api.github.com/repos/' + proposal.repo;
     let writes = 0;
     const comment = {
@@ -2199,8 +2416,8 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     async (phase) => {
       const { remove } = await teamFixture();
       const action = phase === 'read' ? 'github:repo' : 'github:comment';
-      const c = await connected(5, [action]);
       await sql`INSERT INTO platform_github_bindings(organization_id,app_id,installation_id,repository,repository_id,allow_issues,allow_comments) VALUES (${org.organization_id},123,11,'Samarth208P/Leash',1,true,true)`;
+      const c = await connected(5, [action]);
       vi.stubEnv('ONLEASH_ACTIONS_ENABLED', 'true')
         .stubEnv('ONLEASH_GITHUB_APP_ID', '123')
         .stubEnv('ONLEASH_GITHUB_PRIVATE_KEY', githubKey);
@@ -2793,6 +3010,20 @@ describe.skipIf(!url)('Connected workflows with PostgreSQL', () => {
     const setting = 'ONLEASH_CAPACITY_PERCENT';
     try {
       vi.stubEnv(setting, '49');
+      vi.stubEnv('ONLEASH_REGISTRATION_OPEN', 'false');
+      expect(await capabilities()).toMatchObject({
+        capacity: 'normal',
+        github_login: false,
+        research_jobs: true,
+        organization_signup: false,
+        managed_agents: false,
+      });
+      expect((await post('/organizations', ownerToken, { name: 'Closed' })).statusCode).toBe(503);
+      expect(
+        (await post('/agents/managed', ownerToken, { name: 'Closed' }, randomUUID())).statusCode,
+      ).toBe(503);
+      expect((await get('/owner/connections', ownerToken)).statusCode).toBe(200);
+      vi.stubEnv('ONLEASH_REGISTRATION_OPEN', 'true');
       expect(await capabilities()).toMatchObject({
         research_jobs: true,
         organization_signup: true,

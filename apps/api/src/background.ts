@@ -1,4 +1,5 @@
-type BackgroundTask = 'notifications' | 'checks' | 'webhooks' | 'maintenance' | 'research' | 'actions' | 'expiry';
+type BackgroundTask =
+  'notifications' | 'checks' | 'webhooks' | 'maintenance' | 'research' | 'actions' | 'expiry';
 
 function positiveLimit(raw: string | undefined, fallback: number, max: number) {
   const n = Number(raw);
@@ -15,12 +16,17 @@ function actionBudget() {
 /** Independent queues, with at most one active operation per queue in this process. */
 export function startBackgroundWorkers(
   tasks: Record<'checks' | 'webhooks', () => Promise<unknown>> &
-    Partial<Record<'notifications' | 'maintenance' | 'research' | 'actions' | 'expiry', () => Promise<unknown>>>,
+    Partial<
+      Record<
+        'notifications' | 'maintenance' | 'research' | 'actions' | 'expiry',
+        () => Promise<unknown>
+      >
+    >,
   onError: (
     task: BackgroundTask,
     details: { category: 'timeout' | 'operation'; durationMs: number; failures: number },
   ) => void,
-  pollIntervalMs = 500,
+  pollIntervalMs: number | 'once' = 500,
   beforeClaim?: () => Promise<void>,
 ) {
   const budget = actionBudget();
@@ -31,8 +37,7 @@ export function startBackgroundWorkers(
     let failures = 0;
     // Action deadlines are short. Keep polling independently of enqueue
     // notifications and leave maintenance and other queues at their own cadence.
-    const cadence = name === 'actions' ? Math.min(1000, pollIntervalMs) : pollIntervalMs;
-    const interval = setInterval(() => {
+    const tick = () => {
       if (active) return;
       active = (async () => {
         const start = Date.now();
@@ -60,19 +65,28 @@ export function startBackgroundWorkers(
       })().finally(() => {
         active = undefined;
       });
-    }, cadence);
+    };
+    if (pollIntervalMs === 'once') tick();
+    const interval =
+      pollIntervalMs === 'once'
+        ? undefined
+        : setInterval(tick, name === 'actions' ? Math.min(1000, pollIntervalMs) : pollIntervalMs);
     return {
       cancel: () => clearInterval(interval),
       drain: () => active,
     };
   });
+  const drain = async () => {
+    await Promise.all(workers.map((worker) => worker.drain()));
+  };
   let stopped: Promise<void> | undefined;
   return {
+    drain,
     stop(): Promise<void> {
       if (!stopped) {
         closing = true;
         for (const worker of workers) worker.cancel();
-        stopped = Promise.all(workers.map((worker) => worker.drain())).then(() => {});
+        stopped = drain();
       }
       return stopped;
     },

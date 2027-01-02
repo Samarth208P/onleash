@@ -5,10 +5,13 @@ import { connectDatabase, createOrganization, migrate, sha256 } from '../src/dat
 import { runAction } from '../src/services/actions/index.js';
 
 const database = process.env.TEST_DATABASE_URL;
+// The plan is read once at module initialization.
+vi.hoisted(() => vi.stubEnv('ONLEASH_MULTI_INSTALLATIONS', 'true'));
 const secret = () => randomBytes(32).toString('base64url');
 const tenants = [
   { id: 11, login: 'north', repository: 101 },
   { id: 22, login: 'south', repository: 201 },
+  { id: 33, login: 'east', repository: 301 },
 ];
 
 // Only the provider is simulated. Exercise OAuth, consent, policy, dispatch and receipt storage.
@@ -37,9 +40,15 @@ it.skipIf(!database)(
         headers: { authorization: 'Bearer ' + token, 'idempotency-key': randomUUID() },
         payload,
       });
-    async function setup({ id, login, repository }: (typeof tenants)[number]) {
-      const org = await createOrganization(sql, login);
+    async function workspace(name: string) {
+      const org = await createOrganization(sql, name);
       await sql`INSERT INTO platform_memberships(organization_id,subject,role) VALUES (${org.organization_id},'owner','owner')`;
+      return { ...org, name };
+    }
+    async function setup(
+      org: Awaited<ReturnType<typeof workspace>>,
+      { id, login, repository }: (typeof tenants)[number],
+    ) {
       const step = async (route: string, payload: object = {}) => {
         const res = await post(
           '/organizations/' + org.organization_id + '/github/' + route,
@@ -59,7 +68,7 @@ it.skipIf(!database)(
         code: login,
       });
       expect(await step('review', { review })).toMatchObject({
-        workspaceName: login,
+        workspaceName: org.name,
         accountLogin: login,
         repositories: [{ id: repository, canComment: true }, { id: repository + 1 }],
       });
@@ -179,7 +188,12 @@ it.skipIf(!database)(
         }
         throw Error('Unexpected provider call');
       });
-      const [north, south] = await Promise.all([setup(tenants[0]!), setup(tenants[1]!)]);
+      const [first, second] = await Promise.all([workspace('north'), workspace('south')]);
+      const [north, south] = await Promise.all([
+        setup(first, tenants[0]!),
+        setup(second, tenants[1]!),
+      ]);
+      const east = await setup(first, tenants[2]!);
       for (const tenant of [north, south]) {
         expect((await tenant.unselected()).statusCode).toBe(403);
         expect((await tenant.read('github:comment')).statusCode).toBe(403);
@@ -195,6 +209,24 @@ it.skipIf(!database)(
       };
       await dispatch(north.read('github:issue'), 1005);
       await dispatch(south.read(), 201);
+      await dispatch(east.read(), 301);
+      const [binding] = await sql`SELECT id FROM platform_github_bindings WHERE installation_id=33`;
+      const disconnect = (org: string) =>
+        post('/organizations/' + org + '/team', owner, {
+          action: 'disconnect_github',
+          binding: binding!.id,
+        });
+      expect((await disconnect(second.organization_id)).statusCode).toBe(403);
+      const queued = await east.read();
+      expect(queued.statusCode).toBe(202);
+      expect((await disconnect(first.organization_id)).statusCode).toBe(200);
+      const replacement = await setup(first, tenants[2]!);
+      expect((await east.read()).statusCode).toBe(403);
+      await runAction(sql);
+      expect(await sql`SELECT state FROM platform_actions WHERE id=${queued.json().id}`).toEqual([
+        { state: 'cancelled' },
+      ]);
+      await dispatch(replacement.read(), 301);
       // Both reads were approved before the installation was removed. The
       // worker must recheck authority even if delivery races a queued action.
       const [removed, unaffected] = await Promise.all([north.read(), south.read()]);
@@ -229,11 +261,15 @@ it.skipIf(!database)(
         { state: 'verified', receipt: { id: 201 }, attempted: true, charged: true },
       ]);
       expect((await north.read()).statusCode).toBe(403);
+      await dispatch(replacement.read(), 301);
       await dispatch(south.read(), 201);
       expect(issued).toEqual([
         'north:docs:{"issues":"read"}',
         'south:docs:{"metadata":"read"}',
+        'east:docs:{"metadata":"read"}',
+        'east:docs:{"metadata":"read"}',
         'south:docs:{"metadata":"read"}',
+        'east:docs:{"metadata":"read"}',
         'south:docs:{"metadata":"read"}',
       ]);
     } finally {

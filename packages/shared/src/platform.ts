@@ -98,6 +98,8 @@ export const managedAgentInput = z
   .strict();
 export const organizationInput = z.object({ name: label }).strict();
 export interface PlatformCapabilities {
+  /** Owner OAuth configuration is independent of the repository installation. */
+  github_login?: boolean;
   capacity?: 'unmeasured' | 'normal' | 'review' | 'reduced' | 'limited';
   organization_signup: boolean;
   managed_agents: boolean;

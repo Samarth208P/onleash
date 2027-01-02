@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Set up your organization' };
 export default async function Organizations() {
-  const receiver = process.env.NEXT_PUBLIC_RECEIVER_URL || 'https://onleash-portal.vercel.app';
+  const receiver = process.env.NEXT_PUBLIC_RECEIVER_URL;
   return (
     <main className="platform organization-setup">
       <header className="organization-intro">
@@ -20,21 +20,23 @@ export default async function Organizations() {
             </em>
           </h1>
           <p>
-            Define access once, then share a hosted invitation or connect your own app. onleash
-            hosts consent and checks permissions; your server protects the resource.
+            Set the requirements for agents in your product. Onleash guides users through choosing
+            an agent and approving access. Your server checks each operation before it runs.
           </p>
           <div className="platform-actions">
             <a className="btn black" href="#organization-access">
               Set up your organization
             </a>
-            <a className="btn" href={new URL('/connect', receiver).href}>
-              Try the live demo
-            </a>
+            {receiver ? (
+              <a className="btn" href={new URL('/connect', receiver).href}>
+                Try the live demo
+              </a>
+            ) : (
+              <Link className="btn" href="/demo">
+                Try with sample data
+              </Link>
+            )}
           </div>
-          <p className="platform-muted">
-            The demo uses real signatures, consent and authorization. Sign in and choose a
-            registered agent. Connecting is free.
-          </p>
         </div>
         <img src="/art/pass.webp" width="800" height="1424" alt="" />
       </header>
@@ -47,17 +49,17 @@ export default async function Organizations() {
           </p>
         </li>
         <li>
-          <strong>Publish your rules</strong>
+          <strong>Define agent requirements</strong>
           <p>
-            Choose a resource, role, allowed actions, end date and call limit. Add your app’s
-            callback if integrating.
+            Choose Create event. Specify the role, resource, actions, expiry and call limit.
+            Register the exact callback URL where your product will receive users.
           </p>
         </li>
         <li>
-          <strong>Invite and verify</strong>
+          <strong>Connect your product</strong>
           <p>
-            Share the invitation or copy the generated server configuration. Run the approved task,
-            inspect the result, then test revocation.
+            Open Integrate this event and copy the server configuration. Start a guided session from
+            your app. Test an allowed operation, then revoke access and confirm it stops.
           </p>
         </li>
       </ol>
@@ -86,11 +88,10 @@ export default async function Organizations() {
             </p>
           </li>
           <li>
-            <h3>Onchain qualification</h3>
+            <h3>Access controls</h3>
             <p>
-              <Link href="/dashboard/new">Create a qualification request</Link> when you need
-              GitHub, ENS and governed-account evidence. This needs additional setup and separate
-              participant approvals. <Link href="/evidence">Review Sepolia status and privacy</Link>
+              Users can review and revoke access from <Link href="/platform#agents">Agents</Link>.
+              Close an event to stop access for all its connections.
             </p>
           </li>
         </ul>

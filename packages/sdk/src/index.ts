@@ -27,6 +27,19 @@ const credential = z.object({
   connection_id: uuid,
   access_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
 });
+const operation = z
+  .object({
+    action: z.string().regex(/^[a-z][a-z0-9_.-]{0,63}:[a-z][a-z0-9_.-]{0,63}$/),
+    resource: z.string().min(1).max(512),
+  })
+  .strict();
+const operationKey = z.string().regex(/^[A-Za-z0-9_.:-]{8,128}$/);
+const decision = z.object({
+  decision_id: uuid,
+  allowed: z.boolean(),
+  reason: z.string().min(1),
+  replay: z.boolean(),
+});
 const outcome = z
   .object({
     id: uuid,
@@ -178,6 +191,10 @@ export function integration(api: string, key?: string) {
           const url = new URL(callback);
           const code = url.searchParams.get('code');
           if (
+            ['iss', 'state', 'code'].some((name) => url.searchParams.getAll(name).length !== 1) ||
+            url.searchParams.has('error') ||
+            url.username ||
+            url.password ||
             url.searchParams.get('iss') !== origin(api) ||
             url.searchParams.get('state') !== state ||
             !code ||
@@ -201,15 +218,27 @@ export function integration(api: string, key?: string) {
         return result;
       }
       return {
+        /** Only a fresh allow permits the receiving server to perform new work. */
+        async authorize(input: z.infer<typeof operation>, idempotency: string) {
+          if (!key) throw Error('Organization key required');
+          const result = decision.parse(
+            await request(
+              '/authorize',
+              { ...operation.parse(input), ...token },
+              operationKey.parse(idempotency),
+            ),
+          );
+          return {
+            ...result,
+            allowed: result.allowed && !result.replay && result.reason === 'allowed',
+          };
+        },
         async propose(input: Proposal, idempotency: string) {
           return scoped(
             await request(
               actions,
               { ...proposal.parse(input), ...token },
-              z
-                .string()
-                .regex(/^[A-Za-z0-9_.:-]{8,128}$/)
-                .parse(idempotency),
+              operationKey.parse(idempotency),
               authorization,
             ),
           );

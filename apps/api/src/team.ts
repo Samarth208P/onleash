@@ -1,4 +1,9 @@
-import { changeCustomRole, customRolesEnabled, listCustomRoles, roleCommands } from './custom-roles.js';
+import {
+  changeCustomRole,
+  customRolesEnabled,
+  listCustomRoles,
+  roleCommands,
+} from './custom-roles.js';
 import { plan } from './plan.js';
 import { githubSetupEnabled } from './github-setup.js';
 import { pageOrder, pageOf } from './paging.js';
@@ -144,9 +149,12 @@ export function registerTeam(
         return record(input.binding, !!removed);
       }
       if (
-        input.action === 'create_role' || input.action === 'edit_role' ||
-        input.action === 'delete_role' || input.action === 'assign_role'
-      ) return changeCustomRole(tx, org, actor, self.role === 'owner', input);
+        input.action === 'create_role' ||
+        input.action === 'edit_role' ||
+        input.action === 'delete_role' ||
+        input.action === 'assign_role'
+      )
+        return changeCustomRole(tx, org, actor, self.role === 'owner', input);
       const target = 'account' in input ? input.account : input.invitation;
       const denied = () => record(target, false);
       if (!permits(self.role, 'members.manage')) return denied();

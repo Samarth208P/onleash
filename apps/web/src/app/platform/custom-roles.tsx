@@ -40,7 +40,10 @@ export function RoleEditor({
           event.preventDefault();
           const form = event.currentTarget;
           const fields = new FormData(form);
-          if (assigned && !window.confirm('Change access for all ' + assigned + ' assigned members?'))
+          if (
+            assigned &&
+            !window.confirm('Change access for all ' + assigned + ' assigned members?')
+          )
             return;
           await update({
             ...(role
@@ -73,7 +76,11 @@ export function RoleEditor({
           Create and close events
         </label>
         <label>
-          <input type="checkbox" checked={activity} onChange={(e) => setActivity(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={activity}
+            onChange={(e) => setActivity(e.target.checked)}
+          />
           View connections, jobs, actions and activity
         </label>
         {activity && (
@@ -92,7 +99,9 @@ export function RoleEditor({
               className="btn"
               disabled={busy}
               onClick={() => {
-                if (window.confirm('Delete ' + role.name + '? Assigned members lose its permissions.'))
+                if (
+                  window.confirm('Delete ' + role.name + '? Assigned members lose its permissions.')
+                )
                   void update({ action: 'delete_role', id: role.id, revision: role.revision });
               }}
             >
@@ -121,7 +130,9 @@ export function RoleAssignment({
         <select value={selected} disabled={busy} onChange={(e) => setSelected(e.target.value)}>
           <option value="">No custom role</option>
           {roles.map((role) => (
-            <option value={role.id} key={role.id}>{role.name}</option>
+            <option value={role.id} key={role.id}>
+              {role.name}
+            </option>
           ))}
         </select>
       </label>

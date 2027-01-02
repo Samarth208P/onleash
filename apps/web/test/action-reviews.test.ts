@@ -49,6 +49,7 @@ it.each([
   [429, 'limit_reached', 'existing agent'],
   [429, 'rate_limited', 'Wait a minute'],
   [503, 'capacity_limited', 'review and revoke'],
+  [503, 'registration_closed', 'Existing accounts can still sign in'],
   [502, 'unknown', 'Wait a moment'],
 ] as const)('gives safe recovery instructions for %s %s', async (status, code, hint) => {
   vi.stubGlobal(

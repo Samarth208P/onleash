@@ -1,5 +1,5 @@
 import { expect, test, vi, beforeEach } from 'vitest';
-import { signInDestination } from '../src/app/auth/destination';
+import { RegistrationClosed, signInDestination } from '../src/app/auth/destination';
 import { GET } from '../src/app/auth/github/callback/route';
 
 const mocks = vi.hoisted(() => ({
@@ -43,6 +43,13 @@ test('cancellation retains the invitation and clears only the matching flow', as
   );
   expect(mocks.set).toHaveBeenCalledWith('flow', '', { path: '/auth/github/callback', maxAge: 0 });
   expect(mocks.api).not.toHaveBeenCalled();
+});
+test('returns a closed registration notice without issuing a session', async () => {
+  mocks.api.mockRejectedValueOnce(new RegistrationClosed());
+  await expect(callback('state=state&code=test')).rejects.toThrow(
+    '/platform/connect?' + invite + '&signin=closed',
+  );
+  expect(mocks.saveSession).not.toHaveBeenCalled();
 });
 test('a stale or duplicate state cannot consume a newer sign-in', async () => {
   for (const q of ['state=wrong&code=test', 'state=state&state=other&code=test'])

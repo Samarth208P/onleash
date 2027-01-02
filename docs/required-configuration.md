@@ -35,9 +35,9 @@ The App now exists: **OnLeash Agents**, slug `onleash-agents`, App ID `6059958`,
 - The legacy participant flow uses the web app’s `/github/callback`. The separate workspace GitHub App uses [installation callbacks and signed webhooks](../apps/api/src/services/actions/README.md) with its own credential set.
 - The implemented participant installation flow uses user OAuth and requires the client ID/secret. Configure them only in the web server environment.
 
-### WalletConnect project ID (web, optional)
+### Browser wallets
 
-The participant page connects wallets through RainbowKit. Browser-extension wallets work with no configuration. To also offer MetaMask, Rainbow and WalletConnect QR (phone wallets), create a free project at [Reown Cloud](https://cloud.reown.com), add the web app's origins (for example `http://127.0.0.1:3000` and the Vercel URL) to its allowed domains, and set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in root `.env` for local builds and the web Vercel project for hosted builds. The ID is public by design; it is not a secret. Stay on the free plan. With an ID set, the participant page contacts Reown's servers when it loads (that is how WalletConnect works); without one, no wallet traffic leaves the browser until the participant uses their extension.
+The launch build accepts wallets provided by the browser. No Reown project is needed. A previously configured WalletConnect ID cannot enable QR pairing. Test mobile pairing under AUTH-009 before restoring it.
 
 ### Managed research runtime
 

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npx --yes pnpm@11.9.0 install --frozen-lockfile --filter @leash/api... --filter onleash",
+  "buildCommand": "npx --yes pnpm@11.9.0 --filter @leash/api... -r build",
+  "outputDirectory": "apps/api/public",
+  "regions": ["bom1"],
+  "functions": {
+    "api/*.mjs": {
+      "maxDuration": 120,
+      "includeFiles": "apps/api/{migrations,certs}/**"
+    }
+  }
+}

@@ -17,24 +17,6 @@
       "githubSigning": "ref:preview/githubsigning"
     }
   },
-  "staging": {
-    "web": "https://staging.example.invalid",
-    "api": "https://api.staging.example.invalid",
-    "database": "db:onleash-staging",
-    "secrets": {
-      "migrationDb": "ref:staging/migrationdb",
-      "apiDb": "ref:staging/apidb",
-      "workerDb": "ref:staging/workerdb",
-      "signing": "ref:staging/signing",
-      "setup": "ref:staging/setup",
-      "runtime": "ref:staging/runtime",
-      "agentSeed": "ref:staging/agentseed",
-      "githubLogin": "ref:staging/githublogin",
-      "githubInstall": "ref:staging/githubinstall",
-      "githubWebhook": "ref:staging/githubwebhook",
-      "githubSigning": "ref:staging/githubsigning"
-    }
-  },
   "production": {
     "web": "https://production.example.invalid",
     "api": "https://api.production.example.invalid",

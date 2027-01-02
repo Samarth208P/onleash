@@ -4,32 +4,9 @@ import '@rainbow-me/rainbowkit/styles.css';
 import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { connectorsForWallets, lightTheme, RainbowKitProvider } from '@rainbow-me/rainbowkit';
-import {
-  injectedWallet,
-  metaMaskWallet,
-  rainbowWallet,
-  walletConnectWallet,
-} from '@rainbow-me/rainbowkit/wallets';
+import { injectedWallet } from '@rainbow-me/rainbowkit/wallets';
 import { createConfig, http, WagmiProvider } from 'wagmi';
 import { sepolia } from 'wagmi/chains';
-
-/**
- * Free WalletConnect (Reown) project ID, public by design. Without it, only wallets
- * injected into the browser are offered, because WalletConnect-based wallets need one.
- */
-const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() ?? '';
-
-export function walletGroups(id: string) {
-  return id
-    ? [
-        { groupName: 'Browser', wallets: [injectedWallet] },
-        {
-          groupName: 'Mobile or desktop app',
-          wallets: [metaMaskWallet, rainbowWallet, walletConnectWallet],
-        },
-      ]
-    : [{ groupName: 'Browser', wallets: [injectedWallet] }];
-}
 
 /** The connect modal in the app's flat sticker style: black on white, no shadows or blur. */
 const theme = (() => {
@@ -66,9 +43,9 @@ export function WalletProviders({ children }: { children: ReactNode }) {
     queryClient: new QueryClient(),
     config: createConfig({
       chains: [sepolia],
-      connectors: connectorsForWallets(walletGroups(projectId), {
+      connectors: connectorsForWallets([{ groupName: 'Browser', wallets: [injectedWallet] }], {
         appName: 'onleash',
-        projectId,
+        projectId: '',
       }),
       // No chain reads are made by this flow; signing happens in the wallet.
       transports: { [sepolia.id]: http() },

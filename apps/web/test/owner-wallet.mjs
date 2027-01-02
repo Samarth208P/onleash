@@ -34,7 +34,10 @@ export async function finishWalletLogin(p) {
   await p.getByText('Already use a wallet?', { exact: true }).click();
   if (!(await p.getByRole('button', { name: 'Sign in', exact: true }).isVisible())) {
     await p.getByRole('button', { name: 'Connect wallet', exact: true }).click();
-    await p.getByRole('button', { name: 'Browser Wallet', exact: false }).click();
+    const browserWallet = p.getByRole('button', { name: 'Browser Wallet', exact: false });
+    await expect(browserWallet).toBeVisible();
+    await expect(p.getByRole('button', { name: /WalletConnect/i })).toHaveCount(0);
+    await browserWallet.click();
   }
   await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(p.getByText(/Signature declined/)).toBeVisible();

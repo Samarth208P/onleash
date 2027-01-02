@@ -89,7 +89,7 @@ export function key(type) {
     .toString();
 }
 
-export async function seed(sql, tenant) {
+export async function seed(sql, tenant, maxCalls = 30) {
   const { organization_id: org, api_key: credential } = await createOrganization(sql, tenant.name);
   const agent = randomUUID(),
     event = randomUUID(),
@@ -103,7 +103,7 @@ export async function seed(sql, tenant) {
   await sql`INSERT INTO platform_agents(id,owner,name,description,endpoint,public_key) VALUES(${agent},${owner},'Trial','','',${'fixture-' + agent})`;
   await sql`INSERT INTO platform_events(id,organization_id,input,expires_at) VALUES(${event},${org},'{}',now()+interval '1 hour')`;
   await sql`INSERT INTO platform_connections(id,agent_id,event_id,role,permissions,resource,max_calls,expires_at)
-    VALUES(${connection},${agent},${event},'docs','["github:repo","github:comment"]',${'github:' + tenant.repo},30,now()+interval '1 hour')`;
+    VALUES(${connection},${agent},${event},'docs','["github:repo","github:comment"]',${'github:' + tenant.repo},${maxCalls},now()+interval '1 hour')`;
   await sql`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES(${sha256(access)},${connection},now()+interval '1 hour')`;
   return {
     tenant,

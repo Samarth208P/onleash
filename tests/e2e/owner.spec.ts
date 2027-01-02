@@ -544,6 +544,25 @@ async function withGithubLogin(
   }
 }
 
+test('GitHub callback redirects keep authorization parameters private', async ({ request }) => {
+  for (const path of [
+    '/auth/github/callback',
+    '/platform/github/callback',
+    '/platform/github/verify',
+  ]) {
+    const response = await request.get(path + '?code=fixture-code&state=fixture-state', {
+      maxRedirects: 0,
+    });
+    expect([302, 303, 307]).toContain(response.status());
+    const headers = response.headers();
+    expect(headers.location).toBeTruthy();
+    expect(headers.location).not.toContain('fixture-');
+    expect(headers['referrer-policy'], path).toBe('no-referrer');
+    expect(headers['cache-control'], path).toContain('no-store');
+    expect(headers['x-robots-tag'], path).toContain('noindex');
+  }
+});
+
 test('@github-signup a returning GitHub owner keeps both workspaces without a wallet', async ({
   page,
   baseURL,

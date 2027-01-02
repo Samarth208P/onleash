@@ -1,4 +1,4 @@
-import { admit, capacity } from './capacity.js';
+import { admit, capacity, registrationOpen } from './capacity.js';
 import { registerTeam } from './team.js';
 import { registerActionReviews } from './action-reviews.js';
 import { registerGithubSetup } from './github-setup.js';
@@ -26,6 +26,7 @@ import type { PlatformRuntime } from './services/platform-runtime.js';
 
 type Query = Database | TransactionSql;
 export interface WorkflowOptions {
+  githubLogin?: boolean;
   runtime?: PlatformRuntime | undefined;
   qualification?: PlatformCapabilities['qualification'] | undefined;
 }
@@ -118,10 +119,12 @@ export function registerPlatformWorkflows(
   const base = '/v1/platform';
   app.get(base + '/capabilities', async (): Promise<PlatformCapabilities> => {
     const state = capacity();
+    const registration = registrationOpen() && state !== 'limited';
     return {
       capacity: state,
-      organization_signup: state !== 'limited',
-      managed_agents: !!options.runtime && state !== 'limited',
+      github_login: options.githubLogin === true,
+      organization_signup: registration,
+      managed_agents: !!options.runtime && registration,
       research_jobs: !!options.runtime && state !== 'limited' && state !== 'reduced',
       qualification: options.qualification ?? { github: false, runtime: false, chain_reads: false },
     };

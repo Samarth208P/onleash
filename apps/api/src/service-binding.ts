@@ -33,16 +33,30 @@ export function neonEndpointFingerprint(value: string): string {
 }
 
 export async function checkServicePrivileges(tx: TransactionSql, service: Service) {
+  // Table-level checks prove required grants. Denials must also cover individual columns.
   const [row] = await tx`SELECT
     has_table_privilege('platform_sessions','INSERT') AS login,
     NOT EXISTS (
-      SELECT FROM unnest(ARRAY[
-        'platform_sessions','platform_connect_sessions','platform_challenges',
-        'platform_codes','platform_github_setup','platform_tokens'
-      ]::regclass[]) AS credential(rel)
-      WHERE NOT has_column_privilege(rel,'expires_at','UPDATE')
+      SELECT FROM (VALUES
+        ('platform_sessions'::regclass, ARRAY['token_hash','expires_at']),
+        ('platform_connect_sessions'::regclass, ARRAY['id','expires_at']),
+        ('platform_challenges'::regclass, ARRAY['id','expires_at']),
+        ('platform_codes'::regclass, ARRAY['code_hash','session_id','expires_at']),
+        ('platform_github_setup'::regclass, ARRAY['state_hash','expires_at']),
+        -- Token validation in the worker requires full read access.
+        ('platform_tokens'::regclass, NULL)
+      ) AS credential(rel,readable)
+      WHERE has_any_column_privilege(rel,'INSERT,REFERENCES')
+        OR EXISTS (
+          SELECT FROM pg_catalog.pg_attribute
+          WHERE attrelid=rel AND attnum>0 AND NOT attisdropped AND (
+            has_column_privilege(rel,attnum,'UPDATE') <> (attname='expires_at')
+            OR has_column_privilege(rel,attnum,'SELECT') <>
+              (readable IS NULL OR attname::text=ANY(readable))
+          )
+        )
         OR NOT has_table_privilege(rel,'DELETE')
-        OR has_table_privilege(rel,'UPDATE,TRIGGER')
+        OR has_table_privilege(rel,'TRUNCATE,TRIGGER')
         OR NOT EXISTS (
           SELECT FROM pg_catalog.pg_trigger t
           WHERE t.tgrelid=rel AND t.tgname='worker_lock_only'
@@ -52,6 +66,34 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
     ) AS cleanup_guarded,
     has_table_privilege('platform_action_receipts','INSERT') AS receipt,
     has_table_privilege('platform_execution_usage','INSERT') AS charge,
+    has_table_privilege('platform_notifications','SELECT') AND
+    CASE WHEN ${service} = 'api' THEN
+      NOT has_any_column_privilege('platform_notifications','UPDATE') AND
+      has_table_privilege('platform_notifications','INSERT') AND
+      has_table_privilege('platform_notifications','DELETE') AND
+      has_table_privilege('platform_custom_roles','SELECT') AND
+      has_table_privilege('platform_custom_roles','INSERT') AND
+      has_table_privilege('platform_custom_roles','UPDATE') AND
+      has_table_privilege('platform_custom_roles','DELETE')
+    ELSE
+      NOT EXISTS (
+        SELECT FROM unnest(ARRAY[
+          'platform_custom_roles','platform_accounts','platform_identities',
+          'platform_passkeys','platform_provider_suspensions'
+        ]::regclass[]) AS private_data(rel)
+        WHERE has_any_column_privilege(rel,'SELECT,INSERT,UPDATE,REFERENCES')
+          OR has_table_privilege(rel,'DELETE,TRUNCATE,TRIGGER')
+      ) AND
+      NOT has_column_privilege('organizations','api_key_hash','SELECT') AND
+      NOT has_any_column_privilege('platform_notifications','INSERT') AND
+      NOT has_table_privilege('platform_notifications','DELETE') AND
+      NOT EXISTS (
+        SELECT FROM pg_catalog.pg_attribute
+        WHERE attrelid='platform_notifications'::regclass AND attnum>0 AND NOT attisdropped
+          AND has_column_privilege(attrelid,attnum,'UPDATE') <>
+            (attname IN ('delivery_id','expires_at','next_at','attempts'))
+      )
+    END AS workspace_permissions,
     has_column_privilege('platform_registration_reviews','provider','SELECT') AND
       has_column_privilege('platform_registration_reviews','marker','SELECT') AND
       has_column_privilege('platform_registration_reviews','reviewed_at','SELECT') AS review_lookup,
@@ -63,8 +105,19 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
       has_table_privilege('platform_registration_reviews','DELETE,TRUNCATE,TRIGGER') OR
       has_any_column_privilege('platform_provider_suspensions','INSERT,UPDATE') OR
       has_table_privilege('platform_provider_suspensions','DELETE,TRUNCATE') OR
+      has_table_privilege('platform_custom_roles','TRUNCATE,TRIGGER') OR
+      has_table_privilege('platform_notifications','TRUNCATE,TRIGGER') OR
       has_table_privilege('agent_requests','DELETE') OR
-      has_table_privilege('leash_migrations','INSERT,UPDATE,DELETE,TRUNCATE') OR
+      has_any_column_privilege('leash_migrations','INSERT,UPDATE,REFERENCES') OR
+      has_table_privilege('leash_migrations','DELETE,TRUNCATE,TRIGGER') OR
+      EXISTS (
+        SELECT FROM unnest(ARRAY[
+          'platform_action_receipts','platform_execution_usage'
+        ]::regclass[]) AS evidence(rel)
+        WHERE has_any_column_privilege(rel,'UPDATE,REFERENCES')
+          OR has_table_privilege(rel,'DELETE,TRUNCATE,TRIGGER')
+          OR (${service} = 'api' AND has_any_column_privilege(rel,'INSERT'))
+      ) OR
       has_schema_privilege(current_schema(),'CREATE') OR
       EXISTS (
         SELECT FROM pg_catalog.pg_shdepend
@@ -75,6 +128,7 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
   if (
     !row ||
     row.elevated ||
+    row.workspace_permissions !== true ||
     (service === 'worker' && row.cleanup_guarded !== true) ||
     row.review_lookup !== (service === 'api') ||
     row.review_access !== (service === 'api') ||
@@ -108,14 +162,17 @@ export async function verifyServiceBinding(service: Service, endpoint: string) {
 // substitute for the identity actually serving HTTP or claiming jobs.
 export function serviceReadiness(
   sql: Database,
-  config: { DATABASE_URL: string; DATABASE_SCHEMA: string; LEASH_EXTERNAL_WORKER?: string | undefined },
+  config: {
+    DATABASE_URL: string;
+    DATABASE_SCHEMA: string;
+    LEASH_EXTERNAL_WORKER?: string | undefined;
+  },
   service: Service,
 ) {
   const endpoint = new URL(config.DATABASE_URL);
   const expected = process.env.ONLEASH_DATABASE_FINGERPRINT;
   const neon = endpoint.hostname.toLowerCase().replace(/\.$/, '').endsWith('.neon.tech');
-  if (!neon && !expected)
-    return (signal: AbortSignal) => assertMigrationReady(sql, signal);
+  if (!neon && !expected) return (signal: AbortSignal) => assertMigrationReady(sql, signal);
 
   return async (signal: AbortSignal) => {
     if (
@@ -139,18 +196,20 @@ export async function verifyServiceDatabase(
   const ledger = bundledMigrations();
   if (!ledger.length) throw Error('Missing service ledger');
   signal.throwIfAborted();
-  await sql.begin('read only', async (tx) => {
-    await tx`SET LOCAL statement_timeout = '4s'`;
-    const [identity] = await tx`SELECT current_user=session_user
+  await sql
+    .begin('read only', async (tx) => {
+      await tx`SET LOCAL statement_timeout = '4s'`;
+      const [identity] = await tx`SELECT current_user=session_user
         AND current_user=${'onleash_' + service} AND current_schema()='leash'
         AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
         AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member=r.oid)
         AS valid FROM pg_catalog.pg_roles r WHERE rolname=current_user`;
-    if (!identity?.valid) throw Error('Service identity mismatch');
-    const rows = await tx<{ version: number; checksum: string }[]>`
+      if (!identity?.valid) throw Error('Service identity mismatch');
+      const rows = await tx<{ version: number; checksum: string }[]>`
         SELECT version,checksum FROM leash_migrations ORDER BY version LIMIT ${ledger.length + 1}`;
-    if (!isCompatibleLedger(rows, ledger)) throw Error('Service ledger mismatch');
-    await checkServicePrivileges(tx, service);
-  }).signal(signal);
+      if (!isCompatibleLedger(rows, ledger)) throw Error('Service ledger mismatch');
+      await checkServicePrivileges(tx, service);
+    })
+    .signal(signal);
   return ledger.length;
 }

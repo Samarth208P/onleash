@@ -16,6 +16,45 @@ describe('background workers', () => {
     vi.unstubAllEnvs();
   });
 
+  it('drains one bounded batch without leaving a polling interval', async () => {
+    vi.stubEnv('ONLEASH_ACTION_BATCH_COUNT', '2');
+    const pending = deferred();
+    const checks = vi.fn(() => pending.promise);
+    const actions = vi.fn(async () => true);
+    const webhooks = vi.fn(async () => true);
+    const ready = vi.fn(async () => {});
+    const workers = startBackgroundWorkers({ checks, actions, webhooks }, vi.fn(), 'once', ready);
+    const done = vi.fn();
+    const finished = workers.drain().then(done);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(done).not.toHaveBeenCalled();
+    pending.resolve();
+    await finished;
+    expect(checks).toHaveBeenCalledTimes(1);
+    expect(webhooks).toHaveBeenCalledTimes(1);
+    expect(actions).toHaveBeenCalledTimes(2);
+    expect(ready).toHaveBeenCalledTimes(4);
+    expect(vi.getTimerCount()).toBe(0);
+    await workers.stop();
+  });
+
+  it('blocks every single-run claim when readiness fails', async () => {
+    const claim = vi.fn();
+    const report = vi.fn();
+    const workers = startBackgroundWorkers(
+      { checks: claim, webhooks: claim },
+      report,
+      'once',
+      async () => {
+        throw Error('sensitive');
+      },
+    );
+    await workers.drain();
+    expect(claim).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(report.mock.calls)).not.toContain('sensitive');
+  });
+
   it.each(['checks', 'webhooks'] as const)(
     'keeps the other queue moving while %s is blocked without overlapping work',
     async (blocked) => {

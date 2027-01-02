@@ -2,7 +2,13 @@
 
 **HOLD · Owner preview.** Free self-service signup is the target. No release candidate has qualified yet. [Tracker](TRACKER.md) · [Roadmap](ROADMAP.md) · [Decisions](DECISIONS.md)
 
-**Migration 0046 rollout.** Review the [connection backfill](connected-workflows.md#multiple-github-installations) and plan fresh invitations for any unmatched GitHub grants. Stop earlier API and worker processes before migrating. Apply all migrations through 0046 and refresh role grants even when notifications are disabled. Use a rollback build compatible with ledger 0046. Keep [notification routes](workspace-notifications.md) unset until authorized. Hosted rollout remains pending.
+**Migration 0046 rollout.** Review the [connection backfill](connected-workflows.md#multiple-github-installations) and plan fresh invitations for any unmatched GitHub grants. Stop earlier API and worker processes before migrating. Apply all migrations through 0046 and refresh role grants even when notifications are disabled. Use a rollback build compatible with ledger 0046. Keep [notification routes](workspace-notifications.md) unset until authorized. The [candidate database upgrade](environment-boundaries.md#candidate-upgrade-through-0046) passed. The [closed web and API rollout](vercel-deployment.md#closed-public-candidate-on-31-december-2026) passed anonymous checks. Worker, runtime and authenticated verification remain open.
+
+**Release path.** Run destructive tests on disposable local data. Verify the exact approved production revision with registration and external actions disabled before opening traffic. Earlier hosted diagnostics are historical only.
+
+**GitHub login.** Check `github_login` on `GET /v1/platform/capabilities` before testing sign-in. This flag reports whether owner OAuth credentials were configured when the API started. The web app shows an unavailable notice if the flag is missing or false. After provisioning, verify that the button enables and the provider returns to the registered callback. Installation and dispatch require separate checks.
+
+**Registration control.** Keep `ONLEASH_REGISTRATION_OPEN=false` on the candidate API during qualification. With the setting absent, Vercel, Netlify and deployments with a configured database fingerprint default to closed. Local development defaults to open. Only the exact value `true` opts in. Capacity limits still apply. Check that `GET /v1/platform/capabilities` reports both `organization_signup` and `managed_agents` as false. Verify new account creation is rejected and an existing owner can sign in and revoke access. Opening requires QA-020 approval.
 
 Copy this checklist for each candidate. Treat missing evidence as open. Link sanitized results next to each checked gate with date, reviewer and exact candidate revision. Local evidence from the [audit](production-readiness-2026-12-18.md) is a starting point only.
 
@@ -12,7 +18,7 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 | Schema version, rollback build and migration owner | Pending |
 | Rollout owner, canary cohort, stop conditions and observed result | Pending |
 | Environment, allowed origins and release contact | Pending |
-| Seven-day expiry for every backup copy | **HOLD** · [Neon retains internal file versions for 30 days](retention.md#recovery-copy-inventory). Require written evidence covering the selected service or a verified compliant replacement. |
+| Backup retention | [Neon internal file versions](retention.md#recovery-copy-inventory) follow the owner-approved 30-day policy. Onleash-managed copies expire after seven days. Check historical storage and off-device copies before publishing terms. |
 | Measured capacity and configured free limits | [Continuous worker exceeds free limits](capacity.md#free-hosting-review). Measurements pending |
 | Agreed recovery time and data-loss objectives | Pending |
 | Test artifacts, skipped checks and exception owners | Pending |
@@ -20,11 +26,88 @@ Copy this checklist for each candidate. Treat missing evidence as open. Link san
 
 ## Release records
 
+### Direct release path on 30 December 2026
+
+The owner retired OPS-002 and OPS-003. [Hosted cleanup](retired-environment.md#removal-on-30-december-2026) was verified. Local preview and production are the only active inventory entries. Earlier deployment records below are historical. Keep production registration closed pending QA-019 and QA-020.
+
+### Retention verification on 30 December 2026
+
+SEC-010 · Working tree based on 6f52f4d. The owner accepted [Neon’s internal recovery policy](retention.md#recovery-copy-inventory). Onleash-managed backups keep their seven-day deadline. Both local deadline inventories passed. The owner store held one pair and the rehearsal store held four. Neither had exceptions or a pair due within 24 hours. No archives were deleted.
+
+All 63 selected tests passed against disposable PostgreSQL and local fixtures. The selection included [content and evidence expiry](../apps/api/test/platform-workflows.test.ts), [delivery retention](../apps/api/test/delivery-retention.test.ts), [qualification cleanup](../apps/api/test/qualification-retention.test.ts) and [locked token handling](../apps/api/test/platform.test.ts). These tests cover aged fixtures, holds, unresolved operations, tenant boundaries and preservation of related evidence. They do not certify physical deletion in historical providers or untracked exports. The owner approved the [draft wording](preview-policy-draft.md) and contact. SEC-011 still requires review of historical copies, provider confirmation and authorization to publish.
+
+### Staging upgrade to 0046
+
+**Protected Preview follow-up on 30 December 2026.** Named-role catalog checks passed for the API and worker, including non-inheritance, ledger protection, review privacy, credential cleanup guards and notification permissions. These checks used the migration connection with explicit role arguments. They do not establish the identities of deployed connections.
+
+The four staging projects had empty Preview scopes, Vercel Authentication on generated domains and no Git link. Fresh signing, setup, runtime, seed and ingress material went only to the corresponding staging Preview consumers. The independent database fingerprint went to the API and worker. Both action flags were set to false. The 17 Preview settings were verified by name, scope and sensitive type (API 8, worker 6, runtime 2, web 1). The owner elected to preserve existing database passwords. With [specific approval](retired-environment.md), only the two existing sensitive staging database URLs gained Preview scope. This brought the total to 19 Preview settings across the four projects.
+
+The two empty staging projects (runtime and web) required initial static 404 deployments in their own Production scopes. Neither received a production alias. A protected runtime Preview built from 6f52f4d exposed only the health route. Anonymous access returned HTTP 302 and the authenticated health request returned HTTP 200 with the expected service and ready status. The temporary automation credential was revoked and protection remained enabled. This did not exercise agent execution, private service routing or a worker loop.
+
+30 December 2026 · Owner-approved staging only. The migration runner checked the direct endpoint against the previously recorded staging fingerprint and matched all 42 prior checksums. Under a migration lock it confirmed that application tables were empty and the seeded scheduling cursor had no prior workspace. The first transaction applied 0043–0046 and refreshed the [restricted grants](../scripts/service-grants.sql), then rolled back to ledger 42. The second committed. Migration and grant checks took 20,307 ms and 1,410 ms respectively, including network time. These timings exclude preflight, commit and verification.
+
+An independent connection matched all 46 checksums. Neither service role could mutate the ledger. Only the API could insert sessions and only the worker could insert receipts. The migration login could not assume the service roles (SQLSTATE 42501). The protected worker readiness check and API startup subsequently verified each dedicated login against the staging endpoint fingerprint, schema, privileges and all 46 migration checksums. Production was untouched. Populated migration performance and deployment qualification remain open.
+
+### Protected service probes
+
+30 December 2026 · Working tree based on 6f52f4d. Anonymous requests redirected to authentication. The authenticated web probe verified the edge address and method and path binding of the ingress proof. The worker returned HTTP 200 after its read-only readiness checks. Neither probe started a queue consumer or enabled external actions.
+
+The first two service packages used incorrect relative imports. Corrected packages resolved the modules. The API probe then returned HTTP 503 during request injection after database checks and plugin initialization completed. The follow-up exposed only the readiness path through the normal hosted HTTP handler. Anonymous access returned HTTP 302 and authenticated readiness returned HTTP 200. Temporary automation credentials were revoked and protection rechecked. The owner approved a separate staging worker test of up to ten minutes subject to free quota, isolation and shutdown checks.
+
+### Restricted role checks on 30 December 2026
+
+SEC-003 · Working tree based on 6f52f4d. The original table-level check accepted an UPDATE grant limited to the migration checksum column. The [readiness check](../apps/api/src/service-binding.ts) now inspects effective column privileges for the ledger, receipts, execution charges and worker cleanup. [Disposable role tests](../apps/api/test/privileges.test.ts) reject extra reads of owner data and key hashes, unauthorized writes, missing cleanup permissions and changes to append-only evidence. No hosted grants were changed.
+
+Two protected readiness builds used the updated code against staging ledger 0046. The API and worker each redirected anonymous requests with HTTP 302, then returned HTTP 200 through their own restricted connection. Both temporary automation credentials were revoked and protection rechecked. These builds exposed only readiness. Qualification of the supervised deployment still depends on OPS-003.
+
+The full local run passed 68 Node tests and 751 Vitest tests in 88 files with disposable PostgreSQL. The one excluded Vitest case passed separately using the [read-only fixture command](../scripts/github-local.mjs) against the single selected private GitHub repository. It does not establish the behavior of a second installation. The workspace build, type checks, lint, formatting and documentation link checks passed.
+
+### Hosted sign-in limits
+
+30 December 2026 · Codex · AUTH-012 · Working tree based on 6f52f4d, staging ledger 0046. Protected Preview functions used the [shared ingress implementation](../packages/shared/src/ingress.ts) and the API's HTTP routes on loopback inside the function. Anonymous requests redirected to authentication. Two generated wallets created separate workspaces within a transaction using the restricted API login. Nested operations used savepoints. Registration remained closed outside the fixture.
+
+- In the first run the web proof matched the same caller at the API edge for all four method and path pairs. A direct challenge consumed the last available source slot and both direct and relayed retries returned 429. The neighboring source was simulated in this run.
+- In the second run the web function called the protected API directly. The API verified that the signed client source and its observed web peer differed. A correctly signed expired challenge returned 403. The relayed client exhausted its source allowance. Signing in as the limited account from the second source still returned 429. The other owner signed in and listed only the second workspace.
+- Both runs primed counters inside the test transaction to reach the boundary without generating a traffic burst. After rollback the accounts, organizations, challenges and rate buckets were empty. The temporary access credentials were revoked and protection rechecked. These probes did not exercise the full browser callback flow or worker supervision.
+
+After owner approval, all seven temporary rate-limit deployments were removed by verified deployment ID. Their endpoints returned HTTP 404. Anonymous requests to the four retained staging probe URLs returned HTTP 302.
+
+All 146 tests in the selected [platform](../apps/api/test/platform.test.ts), web and shared suites passed against local fixtures and disposable PostgreSQL. Regression tests cover the last permitted attempt, equivalent IPv6 spellings across direct and relayed requests, and rejection of ambiguous API paths before sending credentials.
+
+### Staging worker quota check
+
+30 December 2026 · The staging worker project had no daemons. The team dashboard showed 430.1 GB-hours of daemon memory attributed to the separate onleash-api project and 2 hours 33 minutes of active CPU. It showed no memory ceiling and a 10-hour CPU allowance. The [published Hobby limits](https://vercel.com/docs/daemons/limits) specify 420 GB-hours and 5 CPU-hours per month. The function counters in the CLI usage report cover different resources. Free daemon headroom could not be established. No staging daemon was deployed or started.
+
+The historical API worker was stopped at inspection. Check actual production quota and worker health before rollout.
+
+### Migration 0046 readiness review
+
+30 December 2026 · Codex · Working tree based on 6f52f4d. These earlier results cover a read-only staging inspection and separate local trials. Registration stays closed.
+
+**Local release checks.** The web build and `pnpm check` passed. All 41 environment tests passed, including three [dispatch alert tests](../scripts/dispatch-alerts.test.mjs) with a simulated receiver. All 67 required browser tests passed without skips on the local release build (23 Chromium, 22 Firefox, 22 WebKit). Firefox and the quality check were rerun after a process interruption. The browser trials used simulated providers and a virtual passkey device. Physical wallet, constrained device, independent developer and five-owner trials remain open.
+
+**Historical diagnostics (SEC-003, AUTH-012).** A repeatable-read, read-only transaction through the staging migration project's direct connection matched all 42 applied checksums to the first 42 bundled migrations. Of 52 application tables excluding the ledger, only the [scheduling cursor](../apps/api/migrations/0019_action_scheduling.sql) contained rows. The inventory used existence checks without retrieving row contents. It cannot establish historical deletion or secret provenance.
+
+Vercel listed nine API, eight worker, two web and three runtime settings in the staging projects' Production scopes. The migration integration had 23 Development settings. Neither API nor worker listed `ONLEASH_DATABASE_FINGERPRINT`. Neither API nor web listed `LEASH_WEB_INGRESS_SECRET`. No GitHub provider settings were listed. The current build requires ledger 46 and updated grants. Keep the deployment on hold pending [credential isolation](environment-boundaries.md#staging-project-bindings), [ingress configuration](account-recovery.md#vercel-web-and-api-rate-limits), provider setup and deployment approval.
+
+**Local upgrade (OPS-004).** The [migration load trial](../apps/api/test/migration-load.mjs) upgraded schema 41 through 46 on disposable PostgreSQL 17.9. It checked 50,000 historical request digests and one concurrent insert. Migration took 2,631 ms, the insert took 2,594 ms and observed writer blocking lasted 2,538 ms. The sampled index activity window was 402 ms. Only the eligible live connection received an installation binding. An older connection, a revoked grant, an expired grant, a closed event and a different repository remained unbound. A later reassignment failed. This trial includes the schema 42 digest backfill already applied on staging.
+
+**Local recovery (OPS-013 through OPS-015).** The [signed recovery drill](local-operations.md#signed-delivery-recovery-drill) restored synthetic PostgreSQL data in 966 ms, verified the original signed envelope and nested result, and verified a fresh challenge signed with the recovered test key. Two delivery attempts produced one receiver effect. The [rollback drill](local-operations.md#local-rollback-drill) used a separately compiled 6f52f4d API and worker on ledger 46. In 402 ms the earlier build preserved revocation, reconciled an uncertain comment and resumed the queued read. Three operations verified with exactly two simulated publications. The subsequent [three restore measurements](local-operations.md#signed-delivery-recovery-drill) include table checksums, a deliberate post-backup write and reconciliation timing.
+
+**Local capacity (OPS-019, OPS-020, QA-016).** Two [sustained trials](../apps/api/test/capacity-trial.mjs) each verified 24 initial actions and 30 subsequent reads. Each run included a three-second provider throttle, two workspaces, two simulated comment approvals, two expected cross-workspace denials and one expected quota rejection. All 122 HTTP outcomes matched expectations. Each action had one charge and one receipt.
+
+| Run | Wave reads verified within 60 s | Wave proposal p95 | Approval to verification p50 / p95 / max | Final drain |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 30 of 30 | 23.1 ms | 346 / 1,546 / 7,468 ms | 1,547 ms |
+| 2 | 30 of 30 | 27.5 ms | 434 / 1,609 / 7,529 ms | 1,653 ms |
+
+The window starts just before the first wave. It excludes the initial backlog. Latency includes all wave reads, even if they finish late. The trial stops after draining. This local sample cannot establish a supported peak, competing queue performance, provider costs or seven-day headroom.
+
 ### Authentication limits through a web server
 
 29 December 2026 · Codex · AUTH-012 partial evidence at da1243e. The API-wide limiter originally missed synchronously registered routes. The regression test observed HTTP 200 on request 121. After registering routes after the limiter, the same test received 429 across a combination of web and direct requests while another source received 200.
 
-With disposable PostgreSQL, two owners created separate workspaces via one simulated web peer. After exhausting the first source and then the first account from another source, the second owner could still sign in and list only their own workspace. Local tests also checked route, method, expiry and environment separation for [source proofs](account-recovery.md#vercel-web-and-api-rate-limits). The compiled API smoke passed. The browser suite now runs ownership transfer and workspace switching separately, with both required and the production request ceiling unchanged. No hosted credential was provisioned. Confirm actual edge addresses and isolation in staging before closing AUTH-012.
+With disposable PostgreSQL, two owners created separate workspaces via one simulated web peer. After exhausting the first source and then the first account from another source, the second owner could still sign in and list only their own workspace. Local tests also checked route, method, expiry and environment separation for [source proofs](account-recovery.md#vercel-web-and-api-rate-limits). The compiled API smoke passed. The browser suite now runs ownership transfer and workspace switching separately, with both required and the production request ceiling unchanged. No hosted credential was provisioned. Confirm actual edge addresses and isolation on the approved candidate before closing AUTH-012.
 
 ### Owner journeys in three browsers
 
@@ -34,6 +117,8 @@ All 55 browser tests passed with zero skips. Chromium ran 19, Firefox and WebKit
 
 ### Constrained export sample
 
+30 December 2026 · Launch scope update. Mobile QR pairing is deferred under AUTH-009. A release build with a dummy legacy project ID passed five Chromium checks covering callback headers, returning GitHub owners, enrolled wallet recovery, workspace archival and export. The injected wallet test verified the browser option was available without a WalletConnect button. The simulated wallet rejected the first signature and succeeded on retry.
+
 29 December 2026 · Codex · UX-016 partial evidence. The [export profile](../apps/web/README.md) ran three times in sequence on Windows using the 7024ae1 release build, loopback PostgreSQL 17.12 and Chromium with a fourfold CPU slowdown. All three runs verified both JSON parts against all 20,007 database IDs. Each run also exercised CSV feedback, cancellation and retry.
 
 | Run | Navigation load (ms) | CSV click to visible stop control (ms) | Baseline JS heap (bytes) | Highest sampled JS heap (bytes) |
@@ -42,9 +127,20 @@ All 55 browser tests passed with zero skips. Chromium ran 19, Firefox and WebKit
 | 2 | 634.7 | 47.2 | 20,595,776 | 33,967,896 |
 | 3 | 761.0 | 81.4 | 23,240,724 | 30,664,204 |
 
-Navigation timing covers the initial platform document. Feedback includes browser automation overhead. Heap sampling during JSON downloads can miss brief peaks and excludes native memory. Repeat on a constrained device with its normal network and record device, OS, browser and memory before closing UX-016.
+Navigation timing covers the initial platform document. Feedback includes browser automation overhead. Heap sampling during JSON downloads can miss brief peaks and excludes native memory. The physical trial below adds normal Wi-Fi measurements.
+
+30 December 2026 · Codex · UX-016. A Motorola Edge 30 Pro running Android 14 and Chrome 159.0.8154.112 reported 7.11 GiB total RAM and about 1.3–1.5 GiB available during the trials. The phone loaded a local production build based on 6f52f4d with a temporary test script, synthetic sign-in and disposable PostgreSQL. The script timed the initial document and the CSV stop control on the next animation frame after it appeared. It cancelled CSV and generated two JSON blobs in memory without saving files. Each run verified 20,000 and seven rows, 20,007 unique IDs and absence of the private fixture fields.
+
+| Connection | Load (ms) | Feedback (ms) | JSON parts (ms) | Baseline / highest sampled JS heap (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| USB loopback | 325 | 28 | 1,117 / 15 | 12,700,000 / 12,700,000 |
+| Private Wi-Fi | 1,662 | 28 | 2,263 / 28 | 12,700,000 / 12,700,000 |
+
+Chrome returned the same rounded heap value at 50 ms sampling intervals. This records the browser reading only. Actual peak allocation, native memory and file saving costs remain unknown. The additional paced run returned no result before disconnect. No wallet was involved.
 
 ### GitHub sign-in and workspace checks
+
+30 December 2026 · Codex · AUTH-002 and SEC-006. On the local release build based on 6f52f4d, the sign-in callback previously lacked a no-referrer policy. The [browser regression](../tests/e2e/owner.spec.ts) now verifies no-store, no-referrer, noindex and removal of fixture parameters from three owner redirects. It passed alongside the returning-owner journey with simulated GitHub authentication and disposable PostgreSQL. All 25 [participant callback tests](../apps/web/test/github-callback.test.ts) passed. The private setup link now uses the configured origin even behind a proxy. Duplicate state, code, installation ID or setup action and provider errors stop processing before verification or submission. Hosted ingress and live registered redirects remain unverified.
 
 28 December 2026 · AUTH-001 · Local release build from a9e45e7 with the browser test at 332be96. A fresh, loopback-only PostgreSQL database started with zero accounts. The operator completed two real GitHub OAuth flows. Both starts and both callbacks returned 200 at the API. The first created one GitHub-only account. The session count dropped to zero after sign-out and returned to one on the second sign-in. Both successful callbacks resolved to the same account. No wallet or repository grant was required. The local servers stopped and the disposable database was removed. The trial did not exercise hosted ingress or hosted callback registration.
 
@@ -60,17 +156,17 @@ Navigation timing covers the initial platform document. Feedback includes browse
 
 28 December 2026 · Codex · 4bf48a9. BASE-009 and SEC-004 passed for the [isolated candidate](environment-boundaries.md#verified-boundaries-on-28-december-2026). Both protected diagnostic roles matched the expected ledger and privileges. Temporary deployments and automation secrets were removed. SEC-005 documents [credential custody](credential-inventory.md). SEC-013 passed [tenant fixtures](tenant-isolation.md#automated-checks) in the API suite with 412 passes and one opt-in provider read skipped. Live provider registration, deployed stack checks, disaster recovery and independent review remain release requirements.
 
-28 December 2026 - Codex, BASE-009 at b35f3c2. [Both protected staging probes](staging-approval.md#runtime-result) verified service identities and 42 migrations. Cleanup passed. Production candidate runtime, backup isolation and provider registrations remain open.
+28 December 2026 - Codex, BASE-009 at b35f3c2. [Both protected staging probes](retired-environment.md#runtime-result) verified service identities and 42 migrations. Cleanup passed. Production candidate runtime, backup isolation and provider registrations remain open.
 
 27 December 2026 - Codex, AUTH-012 at c4ba78e. All 39 platform, account, recovery, Netlify and privilege tests passed on disposable PostgreSQL 17. [Sign-in limits](account-recovery.md#sign-in-limits) still require hosted ingress and workspace isolation checks.
 
 27 December 2026 · Codex · Local development build at 5984056. The project checks, 54 Node tests, 683 Vitest tests, compiled API smoke test and all 17 browser journeys passed. The opt-in GitHub read test passed separately. After the test fixes in 7ff5728, the [demo](../apps/web/test/check-demo.mjs) passed in both light and dark mode. The [Docker owner journey](../apps/web/test/docker-owner.mjs) passed with a simulated owner and virtual passkey. All five local services were healthy and the local check reported no alerts. Physical wallet and hosted staging checks remain open.
 
-27 December 2026 · Codex · BASE-009 at b4405f7. The [grant regression](../apps/api/test/privileges.test.ts) reproduced unexpected ownership passing service verification. The corrected check passed all six targeted binding and privilege tests. A separate [local rehearsal](staging-approval.md#preflight-result) used distinct PostgreSQL 17 logins, exercised a successful result and rejected swapped roles and later ownership changes. No hosted credentials were changed.
+27 December 2026 · Codex · BASE-009 at b4405f7. The [grant regression](../apps/api/test/privileges.test.ts) reproduced unexpected ownership passing service verification. The corrected check passed all six targeted binding and privilege tests. A separate [local rehearsal](retired-environment.md#preflight-result) used distinct PostgreSQL 17 logins, exercised a successful result and rejected swapped roles and later ownership changes. No hosted credentials were changed.
 
-27 December 2026 · Codex · BASE-009 at ed5855f. Both 171-file staging packages matched fresh exports byte for byte. The owner approved the two temporary checks and cleanup at zero cost. Both projects had empty Preview scopes. [Staging preflight](staging-approval.md#preflight-result) stopped before any deployment or settings change. No hosted cleanup was needed.
+27 December 2026 · Codex · BASE-009 at ed5855f. Both 171-file staging packages matched fresh exports byte for byte. The owner approved the two temporary checks and cleanup at zero cost. Both projects had empty Preview scopes. [Staging preflight](retired-environment.md#preflight-result) stopped before any deployment or settings change. No hosted cleanup was needed.
 
-27 December 2026 · Codex · BASE-009 preparation at a2963ad and b0cad18. Both [probe packages](staging-approval.md) installed offline from the frozen lockfile and built separately. Each loaded 42 migrations locally. GET and unauthenticated POST returned 404, and an invalid database target returned 503 without diagnostics. All 27 environment tests passed. The successful response used a test double. Hosted authentication, quota, valid database bindings and cleanup remain unverified.
+27 December 2026 · Codex · BASE-009 preparation at a2963ad and b0cad18. Both [probe packages](retired-environment.md) installed offline from the frozen lockfile and built separately. Each loaded 42 migrations locally. GET and unauthenticated POST returned 404, and an invalid database target returned 503 without diagnostics. All 27 environment tests passed. The successful response used a test double. Hosted authentication, quota, valid database bindings and cleanup remain unverified.
 
 27 December 2026 · Codex · BASE-009 at ef5a0f9. Reproduced a preview declaration accepted for HTTP on 127.0.0.2 despite the API and portal rejecting that host. The [boundary regression](../scripts/environment.test.mjs) now covers alternative loopback addresses, localhost subdomains and trailing dots. All 24 environment tests passed. Both the synthetic and private candidate inventories passed declaration checks. No hosted changes were made.
 
@@ -230,7 +326,7 @@ Research and evidence · [Pinned source fixtures](../apps/api/test/research-fixt
 
 Consent and input modes · Nine Chromium journeys passed at 2f9249b without skips. [Required coverage](../tests/journey-reporter.ts) checks keyboard and touch variants of agent setup and approval decisions separately. Narrow Chromium viewports cover 360 and 390 CSS pixels. Physical devices and screen-reader results remain open. The [previous preview run](https://github.com/Samarth208P/onleash/actions/runs/50860754590) passed before these changes.
 
-28 December 2026 · Codex · OPS-001, WORK-007, WORK-008 and QA-011 at 567d219. The [hosting comparison](capacity.md#free-hosting-review) rules out continuous free operation. All 59 focused tests passed on local PostgreSQL 17 with mock providers. The [shutdown test](../apps/api/test/actions.test.ts) held the publication response while stopping the worker, verified the live lease and then observed one verified action with the lease cleared and no further claim. The same suite covered transient provider failures, lost responses, process termination and expiry starvation. Staging still needs an actual hosted restart and drain check.
+28 December 2026 · Codex · OPS-001, WORK-007, WORK-008 and QA-011 at 567d219. The [hosting comparison](capacity.md#free-hosting-review) rules out continuous free operation. All 59 focused tests passed on local PostgreSQL 17 with mock providers. The [shutdown test](../apps/api/test/actions.test.ts) held the publication response while stopping the worker, verified the live lease and then observed one verified action with the lease cleared and no further claim. The same suite covered transient provider failures, lost responses, process termination and expiry starvation. Verify worker supervision before opening production traffic.
 
 Worker recovery · [Local restart and process termination](worker-operations.md#crash-rehearsal-on-22-december-2026) preserved one charge and prevented repeat publication. Hosted supervision remains open.
 
@@ -272,7 +368,7 @@ Local capacity, export and entry routes · 585 Vitest tests and seven Chromium j
 
 The [approval race](../tests/e2e/owner.spec.ts) at `9a36319` passed in isolated Chromium sessions. The build, 566 Vitest cases and all seven browser tests passed. The [release guard](../scripts/check-release.mjs) at `a5cdcbd` passed all three local checks. These checks do not establish live provider behavior.
 
-At `5888e73` the production build, type checks, lint, compiled smoke, 565 Vitest cases and six Chromium journeys passed locally. The [usage migration](../apps/api/migrations/0028_execution_usage.sql) requires updated grants and a staging backfill rehearsal. Launch settings still require capacity measurements.
+At `5888e73` the production build, type checks, lint, compiled smoke, 565 Vitest cases and six Chromium journeys passed locally. The [usage migration](../apps/api/migrations/0028_execution_usage.sql) requires updated grants and a local backfill rehearsal. Launch settings still require capacity measurements.
 
 At `81f07be`, an isolated checkout passed 560 Vitest tests in 72 files, the production build and six Chromium journeys. The [metrics fixture](../apps/api/test/metrics-reconciliation.test.ts) reconciled 120 jobs and checked tenant separation. Browser and agent tests used simulated providers.
 
@@ -293,6 +389,8 @@ The next local run based on 13d9f74 passed 533 tests in 63 files against Postgre
 Local evidence for GH-001 and GH-004 on 19 December 2026 covers [migration 0017](../apps/api/migrations/0017_github_bindings.sql), conflicting inserts, mocked API and MCP dispatch, and cancellation after reinstall. Live installation control and independent revocation remain open.
 
 - [ ] GH-015, AGENT-017, QA-005 — Two installations work independently. Only the agent owner can approve. Race decisions, malformed or changed proposals and expiry produce zero unauthorized approvals.
+The [approved fixture trial](local-operations.md#single-approved-comment-on-1-january-2027) recovered one actual GitHub publication after a simulated lost response with zero duplicates. The fixture authorization is exhausted.
+
 - [ ] GH-013, WORK-017, QA-011 — Authorized fixture and simulated outage tests show zero duplicate writes. Check 60 expired proposals, crash, lost response, ambiguous match and manual resolution. Record trial counts.
 - [ ] WORK-018, QA-007, INT-007 — Pause, revocation and provider removal deny every newly attempted protected operation. Independent receiver validates historical evidence.
 - [ ] SAAS-011, QA-010 — Signup requires no operator provisioning. Concurrent requests respect workspace and connection limits. Capacity restrictions preserve revocation.
@@ -302,21 +400,22 @@ Local evidence for GH-001 and GH-004 on 19 December 2026 covers [migration 0017]
 - [ ] UX-013, QA-013, QA-014 — Critical paths pass keyboard, contrast, reduced motion, screen-reader, mobile and WCAG 2.2 AA review.
 - [ ] UX-018 — At least four of five owners connect in under three minutes and finish the approved workflow in under five unaided. Confirm receipt lookup and revocation.
 - [ ] SEC-010, SEC-011, AUTH-010 — Publish reviewed privacy, acceptable-use and service terms. Demonstrate export, deletion, retention expiry and appropriate evidence preservation.
-- [ ] SEC-003, SEC-006, SEC-008, SEC-016 — Verify effective hosted grants, ingress and log redaction. Record [independent review scope](independent-security-review.md), remediation and remaining restrictions.
+- [x] SEC-003 — [Runtime grant checks](worker-operations.md#candidate-worker-readiness) passed on both candidate service identities.
+- [ ] SEC-006, SEC-008, SEC-016 — Verify ingress and log redaction. Record [independent review scope](independent-security-review.md), remediation and remaining restrictions.
 - [ ] INT-004, INT-006, QA-018 — Independent integration, signed delivery and duplicate handling work from the published instructions. Support and private incident reporting contacts are reachable.
 
 ## Operations
 
-- [ ] OPS-005, OPS-016 — Rehearse exact production-like origins, authentication callbacks, application installation and schema-compatible deployment in isolated staging.
-- [ ] OPS-010 — Stop worker progress with healthy HTTP. Detect and deliver an actionable alert within 60 seconds. Verify escalation and recovery.
-- [ ] OPS-013, OPS-014 — Restore encrypted database and separately protected signing material in isolation. Compare observed recovery and loss against agreed targets and verify old and new evidence.
-- [ ] OPS-015 — Stop dispatch, reconcile leases, deploy a compatible rollback build and verify no replay or lost grant history.
-- [ ] OPS-018, OPS-020, QA-016 — Record seven consecutive days, realistic peak traffic, approval latency and monthly projection with headroom. Confirm service terms and no unapproved spending.
+- [ ] OPS-005, OPS-016 — Rehearse installation and schema compatibility locally. Verify registered production origins, callbacks and service routing on the approved revision with public signup closed.
+- [x] OPS-010 — The [local monitored drill](worker-operations.md#monitored-local-drill) verified human receipt in 31.224 seconds, escalation and recovery with healthy HTTP. Verify production alert routing separately.
+- [x] OPS-013, OPS-014 — [Local encrypted restore](local-operations.md#signed-delivery-recovery-drill) and signature checks passed. The owner requested measurements only. Recovery objectives remain undecided for OPS-020.
+- [x] OPS-015 — [Local rollback](local-operations.md#local-rollback-drill) verified dispatch stop, reconciliation, preserved history and revocation without replay. QA-017 still requires a rehearsal with the final release artifacts.
+- [ ] OPS-018, OPS-020, QA-016 — Record seven consecutive days of local mixed workloads, realistic peak traffic, approval latency and monthly projection with headroom. Confirm service terms and no unapproved spending.
 - [ ] QA-019 — Run `node scripts/task-queue.mjs --candidate` on the proposed revision and keep the full result. The command exits with status 1 while any P0 task except QA-019 and QA-020 remains open, including tasks outside the rehearsal chain. A clean result permits manual review only. Confirm evidence for all preceding gates and no unresolved launch blocker. Record approval and named rollback owner.
 
 ## Canary and release
 
-- [ ] QA-020 — After approval, deploy the candidate with new public traffic held back. Confirm readiness, restricted database role, one successful scoped workflow and revocation on a canary account.
+- [ ] QA-020 — After approval, deploy the candidate with new public traffic held back. Confirm web, API, runtime and worker readiness, restricted database roles, one successful scoped workflow and revocation on a canary account.
 - [ ] QA-020 — Open free self-service signup with limits enabled. Verify independent signup, workspace creation, team invitation, pairing, receipt and denial after revocation. Observe queues, errors and consumption before marking the release complete.
 
 ### Stop and roll back

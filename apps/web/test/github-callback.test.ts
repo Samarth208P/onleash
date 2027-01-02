@@ -215,6 +215,40 @@ describe('GitHub existing installation authorization', () => {
 });
 
 describe('GitHub callback', () => {
+  it.each(['state', 'code', 'installation_id', 'setup_action', 'error'])(
+    'rejects ambiguous or unsuccessful responses involving %s before contacting GitHub',
+    async (key) => {
+      const { state, cookie } = started();
+      const url = new URL(config.callbackUrl);
+      url.search = new URLSearchParams({
+        state,
+        code: 'c',
+        installation_id: '42',
+        setup_action: 'install',
+      }).toString();
+      url.searchParams.append(key, 'conflict');
+      const confirm = vi.fn(deps().confirm!);
+      const submit = vi.fn(deps().submit);
+      const response = await handleGithubCallback(
+        new Request(url, { headers: { cookie } }),
+        deps({ confirm, submit }),
+      );
+      expect(response.status).toBe(400);
+      expect(response.headers.has('location')).toBe(false);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
+
+  it('uses the configured web origin for the private setup link behind a proxy', async () => {
+    const { state, cookie } = started();
+    const response = await handleGithubCallback(
+      callback({ state, code: 'c', installation_id: '42' }, cookie),
+      deps({ config: { ...config, callbackUrl: 'https://web.example/github/callback' } }),
+    );
+    expect(location(response).origin).toBe('https://web.example');
+  });
+
   it('confirms the installer, posts a verified state and returns to the setup page', async () => {
     const { state, cookie } = started();
     const submit = vi.fn(deps().submit);

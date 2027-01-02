@@ -11,6 +11,29 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('rejects ambiguous API destinations before sending credentials', async () => {
+  vi.stubEnv('LEASH_API_URL', 'https://api.example');
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  const { apiFetch } = await import('../src/lib/api-fetch');
+  for (const path of [
+    '@other.example/login',
+    '//other.example',
+    '/a/../b',
+    '/a/%2e%2e/b',
+    '/a#b',
+  ]) {
+    await expect(
+      apiFetch(path, {
+        method: 'GET',
+        headers: { authorization: 'Bearer fixture' },
+        signal: AbortSignal.timeout(1000),
+      }),
+    ).rejects.toThrow('API path');
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it('relays only the edge source for wallet and GitHub calls, without exposing the address', async () => {
   vi.stubEnv('VERCEL', '1');
   vi.stubEnv('LEASH_API_URL', 'https://api.example');

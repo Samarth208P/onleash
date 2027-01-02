@@ -9,9 +9,12 @@ import './scout.css';
 import './motion.css';
 import './site.css';
 export const metadata = {
-  title: { default: 'onleash · Agent identity and governance', template: '%s · onleash' },
+  title: {
+    default: 'onleash · AI agent authentication and access control',
+    template: '%s · onleash',
+  },
   description:
-    'Register agents, connect to organizations, and govern access with scoped permissions and usage history.',
+    'Let users connect AI agents to your product. Define permissions, check each request and give users control over access.',
   referrer: 'no-referrer' as const,
   openGraph: { type: 'website' as const, siteName: 'onleash' },
   twitter: { card: 'summary_large_image' as const },

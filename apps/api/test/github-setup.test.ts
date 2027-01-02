@@ -47,6 +47,8 @@ describe.skipIf(!url)('Workspace GitHub installation setup', () => {
     vi.unstubAllEnvs();
     verify.mockReset();
     vi.stubEnv('ONLEASH_GITHUB_CLIENT_ID', '');
+    vi.stubEnv('ONLEASH_GITHUB_CLIENT_SECRET', '');
+    vi.stubEnv('ONLEASH_GITHUB_WEB_ORIGIN', '');
     vi.stubEnv('ONLEASH_GITHUB_APP_SLUG', 'test-app').stubEnv('ONLEASH_GITHUB_APP_ID', '123');
     const org = await createOrganization(sql, 'First');
     workspace = org.organization_id;
@@ -120,15 +122,27 @@ describe.skipIf(!url)('Workspace GitHub installation setup', () => {
     await sql`UPDATE organizations SET disabled=true WHERE id=${workspace}`;
     expect((await post(owner, workspace, 'callback', disabled)).statusCode).toBe(403);
   });
+  const roster = async () =>
+    (
+      await app.inject({
+        method: 'GET',
+        url: '/v1/platform/organizations/' + workspace + '/team',
+        headers: { authorization: 'Bearer ' + admin },
+      })
+    ).json();
+  it('rejects incomplete installation OAuth before issuing a setup state', async () => {
+    vi.stubEnv('ONLEASH_GITHUB_WEB_ORIGIN', 'https://console.example.com');
+    expect((await roster()).github_setup).toBeUndefined();
+    expect((await post(admin, workspace, 'setup')).statusCode).toBe(503);
+    expect(
+      await sql`SELECT 1 FROM platform_github_setup WHERE organization_id=${workspace}`,
+    ).toHaveLength(0);
+    vi.stubEnv('ONLEASH_GITHUB_CLIENT_ID', 'client');
+    vi.stubEnv('ONLEASH_GITHUB_CLIENT_SECRET', 'secret');
+    expect((await roster()).github_setup).toBe(true);
+    await start(admin);
+  });
   it('advertises configured setup to managers and prunes stale states in bounded batches', async () => {
-    const roster = async () =>
-      (
-        await app.inject({
-          method: 'GET',
-          url: '/v1/platform/organizations/' + workspace + '/team',
-          headers: { authorization: 'Bearer ' + admin },
-        })
-      ).json();
     expect((await roster()).github_setup).toBe(true);
     const valid = await start(owner);
     await start(admin);

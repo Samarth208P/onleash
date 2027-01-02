@@ -1,5 +1,6 @@
 /* global document, innerWidth */
 import { checkDemo } from './check-demo.mjs';
+import { integration } from '../../../packages/sdk/dist/index.js';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
@@ -91,6 +92,7 @@ try {
     LEASH_RUNTIME_SECRET: runtimeSecret,
   });
   await ready(apiOrigin + '/ready', api);
+  const nextTrafficWindow = Date.now() + 61000;
   // Load the documented read preset without touching the developer's private .env.
   await copyFile(new URL('../../../.env.example', import.meta.url), join(dir, '.env'));
   const preset = await loadServiceEnvironment('portal', dir, {});
@@ -168,18 +170,40 @@ try {
   ).toBeVisible();
   await receiver.getByRole('button', { name: 'Read protected event resource' }).click();
   await expect(receiver.getByRole('status')).toContainText('your agent is authorized');
+  // Exercise the same app boundary through the Node SDK with this synthetic session.
+  const cookie = (await context.cookies(portalOrigin + '/connect')).find(
+    (item) => item.name === 'leash-portal-connection',
+  );
+  assert.ok(cookie?.httpOnly);
+  const client = integration(apiOrigin, org.api_key).connect(
+    JSON.parse(decodeURIComponent(cookie.value)),
+  );
+  const operation = { action: 'tasks:read', resource: eventInput.resource };
+  assert.equal(
+    (await client.authorize({ ...operation, resource: 'task:outside' }, randomUUID())).allowed,
+    false,
+  );
   await p.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(p.getByText('1 of 2 authorized calls', { exact: false })).toBeVisible();
+  const operationId = randomUUID();
+  assert.equal((await client.authorize(operation, operationId)).allowed, true);
+  const repeated = await client.authorize(operation, operationId);
+  assert.ok(repeated.replay && !repeated.allowed);
+  assert.equal((await client.authorize(operation, randomUUID())).reason, 'limit_reached');
   // Revoking asks for confirmation first.
   await p.getByText('Manage access', { exact: true }).click();
   await p.getByRole('button', { name: 'Revoke connection' }).click();
   await p.getByRole('button', { name: 'Confirm revocation' }).click();
   await expect(p.getByText('Revoked', { exact: true })).toBeVisible();
+  assert.equal((await client.authorize(operation, randomUUID())).reason, 'inactive');
   await receiver.getByRole('button', { name: 'Read protected event resource' }).click();
   await expect(receiver.getByRole('status')).toContainText('Access denied: inactive');
   await p.getByRole('button', { name: 'Refresh', exact: true }).click();
   await p.locator('.desk-nav a[href="#activity"]').click();
-  await expect(p.getByText('Denied: tasks:read', { exact: true })).toBeVisible();
+  // Wrong resource, exhausted quota and both post-revocation requests.
+  const denials = p.getByText('Denied: tasks:read', { exact: true });
+  await expect(denials).toHaveCount(4);
+  await expect(denials.first()).toBeVisible();
   await p.getByRole('button', { name: 'For organizations' }).click();
   await p.getByLabel('Organization API key').fill(org.api_key);
   await p.getByRole('button', { name: 'Open organization workspace' }).click();
@@ -195,11 +219,19 @@ try {
   await p.getByLabel('Name', { exact: true }).fill('Documentation task');
   await p.getByLabel('Rules and purpose').fill('Read documentation and return a summary.');
   await p.getByLabel('Exact resource identifier').fill('task:docs');
+  await p.getByLabel('Permissions (comma separated)').fill('tasks:read, reports:read');
+  await p.getByLabel('Integration callback URL').fill(portalOrigin + '/connect/callback');
   await p
     .getByLabel('Access ends')
     .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
   await p.getByRole('button', { name: 'Publish event rules' }).click();
   await expect(p.getByRole('heading', { name: 'Documentation task', exact: true })).toBeVisible();
+  const task = p
+    .locator('article')
+    .filter({ has: p.getByRole('heading', { name: 'Documentation task', exact: true }) });
+  await task.getByText('Integrate this event', { exact: true }).click();
+  await task.getByLabel('Operation to check').selectOption('reports:read');
+  await expect(task.locator('pre.platform-code')).toContainText('LEASH_EVENT_ACTION=reports:read');
   const organizationCookie = (await context.cookies()).find(
     (cookie) => cookie.name === 'leash-organization-session',
   );
@@ -310,9 +342,9 @@ try {
   await expect(
     p.getByRole('heading', { name: 'Managed browser researcher', exact: true }),
   ).toBeVisible({ timeout: 20000 });
-  // Start a second functional scenario with a fresh rate bucket in this disposable database.
-  // Rate-limit enforcement is covered separately in the API tests.
-  await sql`DELETE FROM rate_buckets WHERE subject=${'owner:' + operator.address.toLowerCase()}`;
+  // Both receiver apps, the dashboard and the owner share one loopback IP.
+  // Let the real request window expire before the second product connects.
+  await delay(Math.max(0, nextTrafficWindow - Date.now()));
 
   const researchEventResponse = await globalThis.fetch(apiOrigin + '/v1/platform/events', {
     method: 'POST',
@@ -395,16 +427,15 @@ try {
     }),
   });
   assert.equal(secondAgentResponse.status, 201);
+  const secondAgent = await secondAgentResponse.json();
   const secondPopupPromise = context.waitForEvent('page');
   await researchPage.getByRole('button', { name: 'Connect with onleash' }).click();
   const secondPopup = await secondPopupPromise;
   await expect(secondPopup.getByRole('heading', { name: 'Review access' })).toBeVisible();
-  await secondPopup.getByRole('combobox', { name: 'Agent', exact: true }).selectOption(
-    await secondPopup
-      .locator('option')
-      .filter({ hasText: /^Second managed researcher ·/ })
-      .getAttribute('value'),
-  );
+  const agentSelector = secondPopup.getByRole('combobox', { name: 'Agent', exact: true });
+  await expect(agentSelector).toBeVisible();
+  await agentSelector.selectOption(secondAgent.id);
+  await expect(agentSelector.locator('option:checked')).toContainText('Second managed researcher');
   await secondPopup.getByRole('checkbox', { name: 'I approve exactly this access' }).check();
   await secondPopup.getByRole('button', { name: 'Approve and connect' }).click();
   await expect(

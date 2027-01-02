@@ -1,6 +1,6 @@
 # Owner preview privacy and usage policy draft
 
-**Internal draft for SEC-011.** Publication requires an approved private contact, confirmation of the providers used by the release and evidence that retention works across all copies. Backup expiry at Neon remains unresolved.
+**Internal draft for SEC-011.** The owner approved this wording and contact on 30 December 2026. Publication still requires separate approval, confirmation of the providers used by the release and evidence that retention works across all copies. Check independent copies and historical providers before publication.
 
 ## What Onleash uses
 
@@ -16,7 +16,7 @@ Your workspace and connected applications can see information needed to manage a
 
 Review the resource, permissions, expiry and call limit before granting access. Revoke connections you no longer need. Use [account settings](account-recovery.md#export-and-delete-an-account) to export data or close your account. Closure ends access. A reviewed new registration starts with an empty account.
 
-Our [retention targets](retention.md) are seven days from backup creation for all backup copies, 14 days for diagnostics and completed work content, and 30 days for decision and recovery evidence after the event or final resolution. We keep active configuration while needed and target removal of obsolete personal fields within 14 days of closure or disconnection. Access restrictions, replay prevention and unresolved incidents can require longer retention of limited identifiers and evidence. We have yet to verify these targets across every storage location.
+Our [retention targets](retention.md) are seven days from original creation for backups we manage, 14 days for diagnostics and completed work content, and 30 days for decision and recovery evidence after the event or final resolution. We keep active configuration while needed and target removal of obsolete personal fields within 14 days of closure or disconnection. Access restrictions, replay prevention and unresolved incidents can require longer retention of limited identifiers and evidence. Neon, our database provider, retains previous storage-file versions for 30 days for its own recovery. This does not guarantee an exact deletion date for individual records. We have yet to verify independent copies and historical storage.
 
 ## Acceptable use
 

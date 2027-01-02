@@ -15,6 +15,8 @@ import { runPlatformJobOnce } from './platform-worker.js';
 
 // No ingress, no migration, no HTTP server. Leases retain crash/retry semantics.
 try {
+  const once = process.argv[2] === '--once';
+  if (process.argv.length > (once ? 3 : 2)) throw Error('Unsupported worker arguments');
   if (process.env.LEASH_EXTERNAL_WORKER === 'true') throw Error('HTTP-only configuration');
   const config = await loadConfig();
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
@@ -54,25 +56,29 @@ try {
         await prune();
       },
     },
-    (task, details) => console.error('Background operation failed:', task, details),
-    5000,
+    (task, details) => {
+      console.error('Background operation failed:', task, details);
+      if (once) process.exitCode = 1;
+    },
+    once ? 'once' : 5000,
     ready,
   );
-  console.info('Leash durable worker ready');
-  let closing = false;
-  const close = async () => {
-    if (closing) return;
-    closing = true;
-    await workers.stop();
-    await sql.end({ timeout: 5 });
-  };
+  if (!once) console.info('Leash durable worker ready');
+  let closing: Promise<void> | undefined;
+  const close = () => (closing ??= workers.stop().then(() => sql.end({ timeout: 5 })));
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.once(signal, () => {
+      if (once) process.exitCode = 1;
       void close().catch(() => {
         process.exitCode = 1;
       });
     });
+  if (once) {
+    await workers.drain();
+    await close();
+    if (!process.exitCode) console.info('Worker batch complete');
+  }
 } catch {
-  console.error('Worker startup failed; check configuration and migration readiness');
+  console.error('Worker failed; check configuration, migration readiness and shutdown');
   process.exitCode = 1;
 }

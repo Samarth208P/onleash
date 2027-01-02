@@ -1,5 +1,5 @@
 -- Apply transactionally as migration owner to dedicated, non-inheriting roles.
--- These grants cover the staging service only. Chain adapters remain disabled.
+-- These grants cover the split API and worker roles only. Chain adapters remain disabled.
 -- Revoking schema privileges cannot remove ownership or SET ROLE authority.
 DO $$
 BEGIN
@@ -13,7 +13,7 @@ BEGIN
           WHERE refclassid = 'pg_catalog.pg_authid'::regclass
             AND refobjid = r.oid AND deptype = 'o'
         )) <> 2 THEN
-    RAISE EXCEPTION 'Unsafe staging runtime role' USING ERRCODE = '42501';
+    RAISE EXCEPTION 'Unsafe service role' USING ERRCODE = '42501';
   END IF;
 END $$;
 

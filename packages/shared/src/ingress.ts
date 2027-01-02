@@ -13,8 +13,12 @@ export function vercelIngress(env = process.env) {
 
   const mac = (value: string) => createHmac('sha256', secret).update(value).digest('base64url');
   function source(ip: string | null | undefined) {
-    if (!ip || !isIP(ip) || ip.includes('%')) return undefined;
-    return mac('source:v1:' + ip);
+    if (!ip || ip.includes('%')) return undefined;
+    const family = isIP(ip);
+    if (!family) return undefined;
+    // Edge services can serialize the same IPv6 address with different zero compression.
+    const address = family === 6 ? new URL('http://[' + ip + ']').hostname.slice(1, -1) : ip;
+    return mac('source:v1:' + address);
   }
   function sign(method: string, path: string, payload: string) {
     return mac(JSON.stringify(['relay:v1', method, path.split('?')[0], payload]));

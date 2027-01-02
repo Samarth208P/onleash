@@ -4,13 +4,17 @@
 
 Recorded 18 December 2026. Accepted product decisions describe the intended release. Implementation defaults can change with evidence. Document a dated replacement and link affected tasks when a decision changes.
 
+## 30 December 2026 · Direct release from local preview
+
+The owner retired the separate staging environment. Remove OPS-002 and OPS-003 from the launch scope. OPS-004 uses populated local PostgreSQL and restricted login tests. Use disposable local data for load, restore and rollback drills. Production requires its own credentials, explicit rollout approval, closed registration during canary checks and a compatible rollback build. Never run fault injection or synthetic load against live users. Earlier [diagnostics](retired-environment.md) are historical.
+
 ## 29 December 2026 · Registration after closure
 
 A deleted account stays closed. A [documented operator review](account-recovery.md#reviewed-registration-after-deletion) may permit a fresh account for one eligible method. Disabled methods remain blocked. Historical access never transfers.
 
 ## Verification scope on 24 December 2026
 
-BASE-013 separates repeatable staging role checks from BASE-009. Testing role restrictions locally leaves hosted environment verification open.
+BASE-013 separates repeatable database role checks from BASE-009. Testing role restrictions locally leaves hosted environment verification open.
 
 SEC-017 covers local archive validation before expiry. SEC-010 still requires reliable age evidence and expiry checks for independent copies.
 
@@ -26,7 +30,7 @@ SEC-017 covers local archive validation before expiry. SEC-010 still requires re
 | Track work in Git | The [Markdown tracker](TRACKER.md) is authoritative. No duplicate GitHub issue queue. |
 | Keep financial authority separate | The core release needs no wallet, cryptocurrency, billing or hosted model account. Future financial milestones require independent approval. |
 
-The invitation-only customer pilot proposed in the [production audit](production-readiness-2026-12-18.md) is superseded. Isolated staging and volunteer trials still verify safety before public signup.
+The invitation-only customer pilot proposed in the [production audit](production-readiness-2026-12-18.md) is superseded. Local rehearsals and volunteer trials still verify safety before public signup.
 
 ## Workspace permissions
 
@@ -66,7 +70,7 @@ Removing a member also revokes that account's agent connections in the workspace
 
 The [server plan](../apps/api/src/plan.ts) supplies launch values. One active GitHub installation remains the default. The owner authorized a separate [multi-installation preview](connected-workflows.md#multiple-github-installations). Migration 0046 bounds the workspace to three unique installation slots and binds each connection to a specific repository installation. A paused agent retains its seat because resuming restores access. Multiple live grants for the same agent share one seat. When all its grants are expired, closed, exhausted or revoked, a new agent can use that seat.
 
-[Migration 0028](../apps/api/migrations/0028_execution_usage.sql) records the first dispatch of a GitHub read or comment and the first claim of a research job. It imports earlier first attempts and known job starts. Pause workers during migration, refresh grants and restart only compatible builds. Measure the backfill against staging history before rollout.
+[Migration 0028](../apps/api/migrations/0028_execution_usage.sql) records the first dispatch of a GitHub read or comment and the first claim of a research job. It imports earlier first attempts and known job starts. Pause workers during migration, refresh grants and restart only compatible builds. Measure the backfill against synthetic local history before rollout.
 
 Each claim and daily charge commit together. Jobs and comments compete for the same execution allowance. Comment capacity is the lower of remaining executions and remaining comments. A queued research job still uses its separate connection allowance when accepted. Each retry of an existing operation retains its original day. An exhausted daily allowance cancels new work at claim without a provider call. An operation already sent may still require reconciliation after a reset.
 
@@ -92,14 +96,14 @@ Do not rely on the fifteen-minute recovery schedule for five-minute proposals. K
 | --- | --- | --- |
 | Which hosting configuration is sustainable? | OPS-001, OPS-018 | Date the terms review and cost projection. Flag any paid gap. |
 | Who handles outages and support? | OPS-017 | Name a primary and backup before release. |
-| What recovery promises are feasible? | OPS-013 | Agree targets before the drill, then record observed results. |
+| What recovery promises are feasible? | OPS-013 | On 30 December the owner requested measurements only. Decide objectives before making a service commitment. |
 | Which external clients are supported? | INT-003, INT-006 | Document tested versions and independent integration evidence. |
 
 Do not infer team assignments from draft planning documents.
 
 ## Owner preview retention · 19 December 2026
 
-The owner selected [14 days for operational records, 30 days for audit evidence and seven days for backups](retention.md). On 29 December 2026 the owner confirmed that the seven-day limit includes provider recovery copies. Neon is [incompatible pending verification](retention.md#recovery-copy-inventory) because its published internal version retention is 30 days. SEC-010 covers enforcement. Hosted backup expiry and recovery still need verification.
+On 30 December 2026 the owner accepted [Neon’s internal recovery policy](retention.md#recovery-copy-inventory) for staging and the production candidate. Previous storage-file versions follow Neon’s 30-day policy. [Operational records, audit evidence and Onleash-managed backups](retention.md) retain their respective 14-day, 30-day and seven-day targets.
 
 ## 27 December 2026 - Independent local work
 

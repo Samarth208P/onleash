@@ -2,6 +2,7 @@ import { addressSchema } from '@leash/shared';
 import { limitAuthSource } from './auth-limits.js';
 import { admit } from './capacity.js';
 import { plan, reserveAgentSeat } from './plan.js';
+import { activeGithubBinding } from './github-binding.js';
 import type { DashboardAuth } from './workspace-policy.js';
 import { pageOrder, pageOf } from './paging.js';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
@@ -114,7 +115,7 @@ export function registerPlatform(
     app,
     sql,
     { owner, organization, integration: authenticateOrg },
-    decisions.workflows ?? {},
+    { ...decisions.workflows, githubLogin: Boolean(decisions.githubLogin) },
   );
   const event = async (id: string, org?: string) => {
     uuid.parse(id);
@@ -134,8 +135,7 @@ export function registerPlatform(
   const connections = async (subject: string, organization: boolean, query: unknown) => {
     const rows =
       await sql`WITH visible AS NOT MATERIALIZED (SELECT c.*, CASE WHEN c.resource LIKE 'github:%' THEN EXISTS (
-        SELECT FROM platform_github_bindings b WHERE b.id=c.github_binding_id AND b.organization_id=e.organization_id
-          AND b.revoked_at IS NULL AND b.slot<=${plan.installations} AND c.resource='github:' || b.repository
+        SELECT FROM platform_github_bindings b WHERE ${activeGithubBinding(sql)}
       ) END AS github_bound, a.owner, a.name AS agent_name, a.endpoint AS agent_endpoint, a.public_key AS agent_public_key, COALESCE(a.disabled_at,a.paused_at) AS disabled_at, e.closed_at,
       e.organization_id, e.input->>'name' AS event_name, o.name AS organization_name, (o.disabled OR workspace_suspended(o.id)) AS organization_disabled
       FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id
@@ -147,7 +147,13 @@ export function registerPlatform(
       ...page,
       items: page.items.map((row) => {
         const view = { ...row };
-        for (const key of ['owner', 'disabled_at', 'closed_at', 'organization_disabled', 'github_binding_id'])
+        for (const key of [
+          'owner',
+          'disabled_at',
+          'closed_at',
+          'organization_disabled',
+          'github_binding_id',
+        ])
           delete view[key];
         return {
           ...view,
@@ -455,10 +461,9 @@ export function registerPlatform(
         )
       ) {
         const [bound] = await tx`SELECT b.id FROM platform_connections c
-          JOIN platform_github_bindings b ON b.id=c.github_binding_id
-          WHERE c.id=${id} AND b.organization_id=${e.organization_id}
-            AND c.resource='github:' || b.repository AND b.revoked_at IS NULL
-            AND b.app_id::text=${process.env.ONLEASH_GITHUB_APP_ID ?? ''} FOR SHARE OF b`;
+          JOIN platform_events e ON e.id=c.event_id
+          JOIN platform_github_bindings b ON ${activeGithubBinding(tx)}
+          WHERE c.id=${id} AND e.organization_id=${e.organization_id} FOR SHARE OF b`;
         if (!bound)
           throw denied('Connect the GitHub repository first, then use a new event invitation.');
       }

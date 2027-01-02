@@ -7,6 +7,7 @@
     "dev": "node ../../scripts/with-env.mjs api tsx watch src/index.ts",
     "build": "tsc",
     "start": "node ../../scripts/with-env.mjs api node dist/index.js",
+    "worker:once": "node ../../scripts/with-env.mjs worker node dist/worker-main.js --once",
     "worker": "node ../../scripts/with-env.mjs worker node dist/worker-main.js",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node ../../scripts/with-env.mjs migration tsx src/cli.ts migrate",
@@ -15,16 +16,17 @@
     "chain": "node ../../scripts/with-env.mjs chain tsx src/cli.ts chain"
   },
   "dependencies": {
-    "@simplewebauthn/server": "14.2.0",
     "@fastify/rate-limit": "11.3.0",
     "@leash/agent": "workspace:*",
     "@leash/github": "workspace:*",
     "@leash/identity": "workspace:*",
     "@leash/operator": "workspace:*",
     "@leash/shared": "workspace:*",
+    "@simplewebauthn/server": "14.2.0",
+    "@vercel/functions": "4.0.10",
     "fastify": "5.12.8",
     "postgres": "4.2.0",
-    "zod": "4.6.7",
-    "viem": "2.58.8"
+    "viem": "2.58.8",
+    "zod": "4.6.7"
   }
 }

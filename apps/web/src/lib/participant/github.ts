@@ -187,6 +187,13 @@ export async function handleGithubCallback(request: Request, deps: CallbackDeps)
   const config = deps.config;
   if (!config) return page(503, 'GitHub installation is not set up on this onleash server.');
   const params = new URL(request.url).searchParams;
+  if (
+    params.has('error') ||
+    ['state', 'code', 'installation_id', 'setup_action'].some(
+      (key) => params.getAll(key).length > 1,
+    )
+  )
+    return page(400, 'GitHub authorization did not complete. Start again from your setup link.');
   const state = verifyInstallState(params.get('state') ?? '', 'start', config.stateSecret);
   if (!state)
     return page(400, 'This GitHub link expired or is invalid. Start again from your setup link.');
@@ -267,7 +274,7 @@ export async function handleGithubCallback(request: Request, deps: CallbackDeps)
   return new Response(null, {
     status: 303,
     headers: {
-      location: new URL(`/participant/${token}?github=${status}`, request.url).toString(),
+      location: new URL(`/participant/${token}?github=${status}`, config.callbackUrl).toString(),
       'set-cookie': cookie(cookieName, '', 0, deps.secure),
       'cache-control': 'no-store',
       'referrer-policy': 'no-referrer',

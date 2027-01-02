@@ -3,6 +3,7 @@ import { vercelIngress } from '@leash/shared/ingress';
 import { bounded } from './adapters.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+import { registerHostedWorker } from './hosted-worker.js';
 import { serviceReadiness } from './service-binding.js';
 import { connectDatabase } from './database.js';
 import { createAdapters } from './integrations.js';
@@ -15,6 +16,7 @@ export async function createHostedApp() {
   const ingress = vercelIngress();
   const sql = connectDatabase(config.DATABASE_URL, config.DATABASE_SCHEMA);
   const databaseReady = serviceReadiness(sql, config, 'api');
+  const workflows = platformWorkflowOptions(config);
   const app = buildApp({
     databaseReady,
     ingress,
@@ -31,7 +33,7 @@ export async function createHostedApp() {
     setupSecret: config.LEASH_SETUP_SECRET,
     publicUrl: config.PUBLIC_API_URL,
     chainConfig: config,
-    workflows: platformWorkflowOptions(config),
+    workflows,
     adapters: createAdapters(config, { sql }),
     logger: true,
   });
@@ -39,6 +41,7 @@ export async function createHostedApp() {
     await sql.end({ timeout: 5 });
   });
   try {
+    registerHostedWorker(app, workflows.runtime);
     await bounded(databaseReady, readinessTimeoutMs);
     await app.ready();
     return app;

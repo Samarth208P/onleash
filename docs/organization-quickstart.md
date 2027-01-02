@@ -45,7 +45,7 @@ Report the revision, elapsed time, whether you completed the work without privat
 
 ## 1. Open your workspace
 
-For a trial, open `/platform` on the agreed test site and choose **Workspaces** after signing in. Use the [historical hosted preview](https://onleash-pearl.vercel.app/platform/organizations) only if that is your intended environment. Keep the workspace, API and integration key in the same environment. If your agents already belong to a wallet account, sign in with that wallet and link GitHub from Settings before using GitHub sign-in.
+Open [organization setup](https://onleash-candidate-web.vercel.app/platform/organizations) for the public preview. Choose **Workspaces** after signing in. Create the workspace within five minutes of signing in. Keep the workspace, API and integration key in the same environment. If your agents already belong to a wallet account, sign in with that wallet and link GitHub from Settings before using GitHub sign-in.
 
 Under **Your organizations**, enter a name and choose **Create organization**. You can own up to three active workspaces. Choose **Reveal integration key**, store the one-time key privately and select **Saved securely**. Choose **Open** next to the new organization. GitHub execution requires a verified installation and repository consent. See [connected workflows](connected-workflows.md) for deployment differences and [ownership and settings](connected-workflows.md#transfer-ownership-or-change-workspace-settings) before a handoff or archive.
 
@@ -79,7 +79,7 @@ Publishing creates immutable rules. Owners approve those exact rules. Changing p
 
 The starter's `/connect/start` creates a state-bound S256 PKCE request. `/connect/callback` checks state and issuer and exchanges the single-use code on the server. The resulting credential stays in an HttpOnly cookie. `/connect/actions.ts` checks authorization before returning the demonstration resource. Disconnect revokes that token. Reconnect after its one-hour expiry; there is no refresh token.
 
-For a different backend, follow the exact [connection protocol](agent-platform.md#organization-integration). Keep the API key out of browser code, URLs, public environment variables and logs. Workspace sessions intentionally cannot call integration endpoints.
+For your own product, select **Operation to check** in the integration kit. A user approves the entire role. Your server checks each requested action and exact resource separately. The [Node SDK example](../packages/sdk/README.md#connect-an-agent-to-your-product) covers session creation, callback exchange and enforcement. For a different backend, follow the [connection protocol](agent-platform.md#organization-integration). Keep the API key out of browser code, URLs, public environment variables and logs. Workspace sessions intentionally cannot call integration endpoints.
 
 ### Pair a local assistant
 

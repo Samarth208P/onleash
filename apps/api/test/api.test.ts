@@ -1336,11 +1336,12 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
         expect(before).toMatchObject([
           { id: deliveryId, state: 'pending', attempts: 1, last_status: null },
         ]);
-        await restoreFixture(
+        const recovery = await restoreFixture(
           restoreContainer,
           schema,
+          sql,
           signingKey,
-          async (restored, pem, restoreMs) => {
+          async (restored, pem) => {
             const rows = await snapshot(restored);
             expect(rows).toEqual(before);
             const row = rows[0]!;
@@ -1364,17 +1365,17 @@ describe.skipIf(!databaseUrl)('PostgreSQL onboarding integration', () => {
             expect(await deliverOnce(restored, receiver.send)).toBe(false);
             expect(receiver.effects()).toBe(1);
             expect(await snapshot(sql)).toEqual(before);
-            process.stdout.write(
-              'Restore evidence: ' +
-                JSON.stringify({
-                  restoreMs,
-                  deliveries: rows.length,
-                  attempts: 2,
-                  effects: receiver.effects(),
-                }) +
-                '\n',
-            );
           },
+        );
+        process.stdout.write(
+          'Restore evidence: ' +
+            JSON.stringify({
+              ...recovery,
+              deliveries: before.length,
+              attempts: 2,
+              effects: receiver.effects(),
+            }) +
+            '\n',
         );
       } finally {
         await receiver.close();

@@ -47,6 +47,7 @@ describe.skipIf(!url)('Account upgrade', () => {
         headers: { authorization: 'Bearer ' + token },
       });
     try {
+      expect((await get('capabilities', '')).json().github_login).toBe(true);
       const migrations = bundledMigrations();
       for (const m of migrations.slice(0, 4)) await sql.unsafe(m.migration);
       const org = await createOrganization(sql, 'Owner test');
@@ -231,7 +232,6 @@ describe.skipIf(!url)('Account upgrade', () => {
           .statusCode,
       ).toBe(403);
 
-      vi.stubEnv('ONLEASH_CAPACITY_PERCENT', '90');
       const signIn = async (account: typeof wallet) => {
         const challenge = (await post('challenge', { address: account.address })).json();
         return post('verify', {
@@ -239,6 +239,11 @@ describe.skipIf(!url)('Account upgrade', () => {
           signature: await account.signMessage({ message: challenge.message }),
         });
       };
+      vi.stubEnv('ONLEASH_REGISTRATION_OPEN', 'false');
+      expect((await signIn(wallet)).json().owner_id).toBe(login.owner_id);
+      expect((await signIn(privateKeyToAccount(generatePrivateKey()))).statusCode).toBe(503);
+      vi.stubEnv('ONLEASH_REGISTRATION_OPEN', 'true');
+      vi.stubEnv('ONLEASH_CAPACITY_PERCENT', '90');
       expect((await signIn(wallet)).json().owner_id).toBe(login.owner_id);
       expect((await signIn(privateKeyToAccount(generatePrivateKey()))).statusCode).toBe(503);
       vi.unstubAllEnvs();

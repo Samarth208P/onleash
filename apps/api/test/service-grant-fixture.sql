@@ -78,6 +78,6 @@ BEGIN
   IF NOT EXISTS (SELECT FROM platform_actions a JOIN platform_action_receipts r ON r.action_id=a.id
       JOIN platform_decisions d ON d.id=a.id WHERE a.id=proposal AND a.state='verified' AND d.allowed)
     OR (SELECT count(*) FROM platform_action_transitions WHERE action_id=proposal) <> 4
-  THEN RAISE EXCEPTION 'Missing staging action evidence'; END IF;
+  THEN RAISE EXCEPTION 'Missing action evidence'; END IF;
 END $$;
 RESET ROLE;

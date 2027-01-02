@@ -4,6 +4,7 @@ import type { TransactionSql } from 'postgres';
 import { z } from 'zod';
 import { plan } from './plan.js';
 import { verifyGithubInstallation } from './github-verification.js';
+import { isGithubWebOrigin } from './github-origin.js';
 import { jsonValue, sha256, type Database } from './database.js';
 import { ApiError } from './errors.js';
 import { permits, type WorkspaceRole } from './workspace-policy.js';
@@ -23,26 +24,22 @@ export const installationSelection = reviewBody.extend({
 });
 type Inventory = Awaited<ReturnType<typeof verifyGithubInstallation>>;
 
-function oauthConfiguration() {
+function installationOAuth() {
   const {
     ONLEASH_GITHUB_CLIENT_ID: clientId,
     ONLEASH_GITHUB_CLIENT_SECRET: clientSecret,
     ONLEASH_GITHUB_WEB_ORIGIN: origin,
   } = process.env;
   if (!clientId && !clientSecret && !origin) return;
-  const url = origin && URL.canParse(origin) ? new URL(origin) : undefined;
-  if (
-    !clientId ||
-    !clientSecret ||
-    !url ||
-    url.origin !== origin ||
-    !(
-      url.protocol === 'https:' ||
-      (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))
-    )
-  )
-    throw new ApiError(503, 'unavailable', 'GitHub installation verification is unavailable.');
+  if (!clientId || !clientSecret || !origin || !isGithubWebOrigin(origin)) return null;
   return { clientId, clientSecret, redirectUri: origin + '/platform/github/verify' };
+}
+
+function oauthConfiguration() {
+  const oauth = installationOAuth();
+  if (oauth === null)
+    throw new ApiError(503, 'unavailable', 'GitHub installation verification is unavailable.');
+  return oauth;
 }
 
 // Tie the PKCE verifier to a fresh random nonce without persisting the verifier.
@@ -87,7 +84,9 @@ function configuration() {
     return { slug, id };
 }
 export function githubSetupEnabled() {
-  return !!configuration();
+  // A standalone installation can stop at pending verification. Once any
+  // OAuth setting is present, the callback requires the full configuration.
+  return !!configuration() && installationOAuth() !== null;
 }
 
 async function authorize(tx: TransactionSql, org: string, actor: string) {
@@ -113,6 +112,7 @@ export function registerGithubSetup(
     reply.header('Cache-Control', 'no-store');
     return sql.begin(async (tx) => {
       const { slug, id } = await authorize(tx, org, actor);
+      oauthConfiguration();
       const state = org + '.' + randomBytes(32).toString('base64url');
       const [row] = await tx<{ expires_at: Date }[]>`
         INSERT INTO platform_github_setup(state_hash,organization_id,actor,app_id,app_slug,expires_at)
@@ -238,7 +238,11 @@ export function registerGithubSetup(
         VALUES (${org},${slot},${app_id},${installation_id},${verified.accountId},${verified.userId},${actor},${repo.fullName},${repo.id},${issues},${comments})
         ON CONFLICT DO NOTHING RETURNING id`;
       if (!binding)
-        throw new ApiError(409, 'conflict', 'This installation or repository is already connected.');
+        throw new ApiError(
+          409,
+          'conflict',
+          'This installation or repository is already connected.',
+        );
       await tx`DELETE FROM platform_github_setup WHERE review_id=${review}`;
       return { status: 'connected', repository: repo.fullName };
     });

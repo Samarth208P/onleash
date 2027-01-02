@@ -4,28 +4,29 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { URL, pathToFileURL } from 'node:url';
-import { buildApp } from '../dist/app.js';
-import { connectDatabase, migrate } from '../dist/database.js';
+import { createDispatchMonitor } from '../../../scripts/dispatch-alerts.mjs';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { restrictedFixture } from './restricted-fixture.mjs';
 import { dispatchCommand } from '../dist/dispatch-command.js';
 import { checkServicePrivileges } from '../dist/service-binding.js';
 import { runAction } from '../dist/services/actions/index.js';
 import { fixtureProvider, key, seed } from './action-fixture.mjs';
 
 // The previous artifact is executable code. Use a trusted, separately built checkout.
-assert.equal(process.argv.length, 3, 'Supply the previous apps/api/dist directory');
+const rehearse = process.argv[3] === '--rehearse';
+assert.equal(
+  process.argv.length,
+  rehearse ? 4 : 3,
+  'Supply previous apps/api/dist and optional --rehearse',
+);
 const previous = realpathSync(process.argv[2]);
 assert.notEqual(previous, realpathSync(new URL('../dist/', import.meta.url)));
 const load = (file) => import(pathToFileURL(join(previous, file)).href);
-const input = process.env.TEST_DATABASE_URL;
-assert.ok(input && URL.canParse(input), 'Expected disposable PostgreSQL');
-const url = new URL(input);
-assert.ok(
-  ['postgres:', 'postgresql:'].includes(url.protocol) &&
-    url.hostname === '127.0.0.1' &&
-    !url.search &&
-    !url.hash,
-  'Use loopback PostgreSQL',
+const { admin, schema, endpoint, provision, close } = restrictedFixture(
+  process.env.TEST_DATABASE_URL,
 );
 const tenants = [
   { name: 'completed', repo: 'fixture/completed', installation: 11 },
@@ -33,6 +34,7 @@ const tenants = [
   { name: 'revoked', repo: 'fixture/revoked', installation: 33 },
 ];
 const provider = fixtureProvider(tenants, { loseResponseFor: tenants[1] });
+const localFetch = globalThis.fetch;
 globalThis.fetch = provider.fetch;
 Object.assign(process.env, {
   ONLEASH_GITHUB_APP_ID: '123',
@@ -40,74 +42,117 @@ Object.assign(process.env, {
   ONLEASH_ACTIONS_ENABLED: 'true',
   ONLEASH_CAPACITY_PERCENT: '0',
 });
-const suffix = randomUUID().replaceAll('-', '');
-const schema = 'rollback_' + suffix;
-const admin = connectDatabase(url.href, schema);
-const roles = { api: 'api_' + suffix, worker: 'worker_' + suffix };
-const passwords = { api: randomBytes(32).toString('hex'), worker: randomBytes(32).toString('hex') };
 const settings = {
   signingKey: key('ed25519'),
   setupSecret: randomBytes(32).toString('hex'),
   publicUrl: 'http://127.0.0.1',
 };
-let created = false;
 
-async function provision() {
-  await admin.begin(async (tx) => {
-    await tx`CREATE SCHEMA ${tx(schema)}`;
-    for (const role of ['api', 'worker']) {
-      // Both interpolated values are generated locally from hex, never supplied by a caller.
-      await tx.unsafe(`CREATE ROLE ${roles[role]} LOGIN NOINHERIT PASSWORD '${passwords[role]}'`);
-    }
-  });
-  created = true;
-  await migrate(admin);
-  const grants = readFileSync(
-    new URL('../../../scripts/staging-grants.sql', import.meta.url),
+// Exercise the real queue clock and alert transitions without notifying anyone.
+function watchQueue() {
+  const query = readFileSync(
+    new URL('../../../scripts/dispatch-status.sql', import.meta.url),
     'utf8',
-  )
-    .replaceAll('onleash_api', roles.api)
-    .replaceAll('onleash_worker', roles.worker)
-    .replace(/\bleash\b/g, schema);
-  await admin.begin(async (tx) => {
-    await tx.unsafe(grants);
-  });
+  );
+  const started = performance.now();
+  const events = [];
+  const poll = createDispatchMonitor(
+    'https://alerts.invalid/',
+    async () => (await admin.unsafe(query))[0].status,
+    async (_, request) => {
+      events.push({
+        status: JSON.parse(request.body).status,
+        elapsedMs: Math.round(performance.now() - started),
+      });
+      return { ok: true };
+    },
+    (message) => assert.fail(message),
+  );
+  return {
+    async waitForWarning() {
+      while (!events.length && performance.now() - started < 45000) {
+        await poll();
+        if (!events.length) await delay(500);
+      }
+      assert.deepEqual(
+        events.map((e) => e.status),
+        ['warning'],
+      );
+      return events[0].elapsedMs;
+    },
+    async verifyRecovery() {
+      await poll();
+      assert.deepEqual(
+        events.map((e) => e.status),
+        ['warning', 'healthy'],
+      );
+      return events[1].elapsedMs - events[0].elapsedMs;
+    },
+  };
 }
 
-async function exercise(build, db, checkPrivileges, work) {
-  function login(role) {
-    const endpoint = new URL(url);
-    endpoint.username = roles[role];
-    endpoint.password = passwords[role];
-    return db.connectDatabase(endpoint.href, schema);
-  }
-  const api = login('api'),
-    worker = login('worker');
-  let app;
+const timings = {};
+let origin;
+async function exercise(dist, db, checkPrivileges, work) {
+  const worker = db.connectDatabase(endpoint('worker'), schema);
+  const started = performance.now();
+  const api = fork(new URL('./rollback-api.mjs', import.meta.url), [], {
+    env: {
+      LEASH_EXTERNAL_WORKER: 'true',
+      ONLEASH_GITHUB_APP_ID: '123',
+      ONLEASH_ACTIONS_ENABLED: 'true',
+      ONLEASH_CAPACITY_PERCENT: '0',
+    },
+    execArgv: [],
+  });
+  const exited = once(api, 'exit');
   try {
-    for (const [role, pool] of Object.entries({ api, worker })) {
-      await db.assertMigrationReady(pool, globalThis.AbortSignal.timeout(5000));
-      await pool.begin('read only', (tx) => checkPrivileges(tx, role));
+    const ready = once(api, 'message', { signal: globalThis.AbortSignal.timeout(15000) });
+    api.send({
+      dist,
+      endpoint: endpoint('api'),
+      schema,
+      settings,
+      port: origin ? Number(new URL(origin).port) : 0,
+    });
+    const [bound] = await Promise.race([ready, exited]);
+    assert.match(bound, /^http:\/\/127\.0\.0\.1:\d+$/);
+    if (origin) {
+      assert.equal(bound, origin);
+      timings.previousStartupMs = Math.round(performance.now() - started);
+    } else {
+      origin = bound;
+      timings.candidateStartupMs = Math.round(performance.now() - started);
     }
-    app = build({ ...settings, sql: api });
+    await db.assertMigrationReady(worker, globalThis.AbortSignal.timeout(5000));
+    await worker.begin('read only', (tx) => checkPrivileges(tx, 'worker'));
     const request = async (token, path, expected, payload) => {
-      const response = await app.inject({
+      const response = await localFetch(origin + '/v1/platform/actions' + path, {
         method: payload ? 'POST' : 'GET',
-        url: '/v1/platform/actions' + path,
-        headers: { authorization: 'Bearer ' + token, 'idempotency-key': randomUUID() },
-        payload,
+        redirect: 'error',
+        signal: globalThis.AbortSignal.timeout(5000),
+        headers: {
+          authorization: 'Bearer ' + token,
+          'idempotency-key': randomUUID(),
+          ...(payload && { 'content-type': 'application/json' }),
+          connection: 'close',
+        },
+        body: JSON.stringify(payload),
       });
-      assert.equal(
-        response.statusCode,
-        expected,
-        'Unexpected action response: ' + response.statusCode,
-      );
+      assert.equal(response.status, expected, 'Unexpected action response: ' + response.status);
       return response.json();
     };
     return await work(request, worker);
   } finally {
-    await app?.close();
-    await Promise.all([api.end(), worker.end()]);
+    if (api.connected) api.disconnect();
+    const timeout = globalThis.setTimeout(() => api.kill(), 5000);
+    try {
+      const [code] = await exited;
+      assert.equal(code, 0, 'Rollback API did not exit cleanly');
+    } finally {
+      globalThis.clearTimeout(timeout);
+      await worker.end();
+    }
   }
 }
 
@@ -115,10 +160,12 @@ try {
   await provision();
   const [first, second, revoked] = await Promise.all(tenants.map((t) => seed(admin, t)));
   await admin`UPDATE platform_connections SET revoked_at=now() WHERE id=${revoked.connection}`;
+  let monitor, stop, start;
+  const canaryStart = performance.now();
   const checkRevocation = (request) =>
     request(revoked.credential, '', 403, { ...revoked.proposal, action: 'github:repo' });
   const { completed, uncertain, queued } = await exercise(
-    buildApp,
+    realpathSync(new URL('../dist/', import.meta.url)),
     await import('../dist/database.js'),
     checkServicePrivileges,
     async (request, worker) => {
@@ -139,6 +186,7 @@ try {
       }
       const completed = await publish(first);
       assert.equal(completed.state, 'verified');
+      timings.canaryMs = Math.round(performance.now() - canaryStart);
       const uncertain = await publish(second);
       assert.equal(uncertain.state, 'unknown');
       const queued = await request(first.credential, '', 202, {
@@ -146,22 +194,26 @@ try {
         action: 'github:repo',
       });
       assert.equal(queued.state, 'approved');
+      monitor = rehearse ? watchQueue() : undefined;
+      if (monitor) timings.warningMs = await monitor.waitForWarning();
+      const stopStart = performance.now();
+      stop = await dispatchCommand(admin, ['stop', 'global']);
+      start = performance.now();
+      timings.stopMs = Math.round(start - stopStart);
       return { completed, uncertain, queued };
     },
   );
-  const stop = await dispatchCommand(admin, ['stop', 'global']);
-  const start = performance.now();
-  const old = await load('app.js');
   const oldWorker = await load('services/actions/index.js');
   const oldOperator = await load('dispatch-command.js');
   const privileges = await load('service-binding.js');
   await exercise(
-    old.buildApp,
+    previous,
     await load('database.js'),
     privileges.checkServicePrivileges,
     async (request, worker) => {
       const status = (tenant, action) => request(tenant.credential, '/' + action.id, 200);
       assert.deepEqual(await status(first, completed), completed);
+      timings.switchMs = Math.round(performance.now() - start);
       assert.deepEqual(await status(second, uncertain), uncertain);
       await request(second.credential, '/' + completed.id, 404);
       const resume = () =>
@@ -177,6 +229,7 @@ try {
       await checkRevocation(request);
       assert.equal(await oldWorker.runAction(worker), true);
       assert.equal((await status(first, queued)).state, 'verified');
+      if (monitor) timings.warningToHealthyMs = await monitor.verifyRecovery();
       assert.equal(await oldWorker.runAction(worker), false);
       assert.equal(provider.publications, 2);
       assert.equal(provider.comments.size, 2);
@@ -204,6 +257,7 @@ try {
       );
       process.stdout.write(
         JSON.stringify({
+          ...timings,
           rollbackMs: Math.round(performance.now() - start),
           publications: provider.publications,
           verified: rows.length,
@@ -212,13 +266,5 @@ try {
     },
   );
 } finally {
-  try {
-    if (created)
-      await admin.begin(async (tx) => {
-        await tx`DROP SCHEMA ${tx(schema)} CASCADE`;
-        await tx`DROP ROLE ${tx(roles.api)}, ${tx(roles.worker)}`;
-      });
-  } finally {
-    await admin.end();
-  }
+  await close();
 }

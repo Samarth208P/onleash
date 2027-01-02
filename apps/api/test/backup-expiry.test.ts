@@ -29,6 +29,7 @@ function fixture() {
           HOME: home,
           USERPROFILE: home,
           PATH: home,
+          DOCKER_HOST: 'tcp://unavailable.invalid:2375',
           ONLEASH_RESTORE_PROJECT: project,
         },
         encoding: 'utf8',
@@ -54,10 +55,11 @@ function fixture() {
     const key = randomBytes(32),
       iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const createdAt = age === undefined ? undefined : Date.now() - age * 3600000;
     const payload = JSON.stringify({
       project: options.project,
       id: legacy ? undefined : wrongId ? randomBytes(16).toString('hex') : id,
-      createdAt: age === undefined ? undefined : Date.now() - age * 3600000,
+      createdAt,
       before,
       archive: contents,
     });
@@ -66,7 +68,13 @@ function fixture() {
     if (corrupt) tag.fill(0);
     writeFileSync(archive, Buffer.concat([iv, tag, ciphertext]));
     writeFileSync(keyFile, key);
-    return { id, archive, keyFile, exists: () => [existsSync(archive), existsSync(keyFile)] };
+    return {
+      id,
+      archive,
+      keyFile,
+      createdAt,
+      exists: () => [existsSync(archive), existsSync(keyFile)],
+    };
   };
   const prepare = (dir: string) => {
     for (const folder of ['backups', 'recovery-keys'])
@@ -79,19 +87,34 @@ it('flags upcoming and overdue archive deadlines independently of the backup sch
   const { home, root, prepare, run, create } = fixture();
   const check = () => run('retention');
   try {
+    expect(run('backup').stderr).toContain('Unset DOCKER_HOST');
     expect(check().status).toBe(1);
     prepare(root);
-    expect(JSON.parse(check().stdout)).toMatchObject({ retained: 0, dueWithinDay: 0 });
+    expect(JSON.parse(check().stdout)).toMatchObject({
+      retained: 0,
+      dueWithinDay: 0,
+      nextExpiryUtc: null,
+    });
     const current = create(120);
     expect(check().status).toBe(0);
     const due = create(145);
+    const nextExpiryUtc = new Date(due.createdAt! + 168 * 3600000).toISOString();
     const warning = check();
     expect(warning.status).toBe(2);
-    expect(JSON.parse(warning.stdout)).toMatchObject({ retained: 2, dueWithinDay: 1, expired: 0 });
+    expect(JSON.parse(warning.stdout)).toMatchObject({
+      retained: 2,
+      dueWithinDay: 1,
+      expired: 0,
+      nextExpiryUtc,
+    });
     const overdue = create(168);
     const failure = check();
     expect(failure.status).toBe(1);
-    expect(JSON.parse(failure.stdout)).toMatchObject({ expired: 1, dueWithinDay: 1 });
+    expect(JSON.parse(failure.stdout)).toMatchObject({
+      expired: 1,
+      dueWithinDay: 1,
+      nextExpiryUtc,
+    });
     expect(run('retention', '--apply').status).toBe(1);
     for (const pair of [current, due, overdue]) {
       expect(pair.exists()).toEqual([true, true]);

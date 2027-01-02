@@ -16,7 +16,7 @@ const config: NextConfig = {
   },
   agentRules: false,
   experimental: { agentUpgrade: false },
-  // Setup links are capabilities: keep them out of caches, referrers and search indexes.
+  // Setup links and OAuth callbacks can contain credentials in paths or query strings.
   async headers() {
     return [
       {
@@ -24,20 +24,12 @@ const config: NextConfig = {
         headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }],
       },
       {
-        source: '/:area(participant|dashboard|platform)/:path*',
+        source: '/:area(participant|dashboard|platform|auth|github)/:path*',
         headers: [
           { key: 'Cache-Control', value: 'no-store' },
           { key: 'Referrer-Policy', value: 'no-referrer' },
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
-        ],
-      },
-      {
-        source: '/github/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'no-store' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
       },
     ];

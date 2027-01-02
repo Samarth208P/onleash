@@ -228,10 +228,13 @@ export function Team({
                         disabled={busy}
                         className="btn small steady"
                         onClick={() => {
-                          if (window.confirm(
-                            'Disconnect ' + binding.repository +
-                            '? Affected agents will need new invitations. Other repositories stay connected.',
-                          ))
+                          if (
+                            window.confirm(
+                              'Disconnect ' +
+                                binding.repository +
+                                '? Affected agents will need new invitations. Other repositories stay connected.',
+                            )
+                          )
                             void update({ action: 'disconnect_github', binding: binding.id });
                         }}
                       >
@@ -242,35 +245,37 @@ export function Team({
                   <p>Disconnecting here leaves the app installed on GitHub.</p>
                 </section>
               )}
-              {team.github_setup && (team.github_bindings?.length ?? 0) < (team.installation_limit ?? 1) && (
-                <section className="platform-note">
-                  <h3>GitHub setup</h3>
-                  <p>
-                    Choose a GitHub installation for {name}. After verification, select one
-                    repository and review permissions before connecting. Connect it before inviting agents.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      setError('');
-                      try {
-                        const result = await startGithubSetup(id);
-                        if (result.ok) location.assign(result.url);
-                        else setError(result.error);
-                      } catch {
-                        setError('GitHub setup could not start. Try again.');
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    Continue to GitHub
-                  </button>
-                </section>
-              )}
+              {team.github_setup &&
+                (team.github_bindings?.length ?? 0) < (team.installation_limit ?? 1) && (
+                  <section className="platform-note">
+                    <h3>GitHub setup</h3>
+                    <p>
+                      Choose a GitHub installation for {name}. After verification, select one
+                      repository and review permissions before connecting. Connect it before
+                      inviting agents.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        setError('');
+                        try {
+                          const result = await startGithubSetup(id);
+                          if (result.ok) location.assign(result.url);
+                          else setError(result.error);
+                        } catch {
+                          setError('GitHub setup could not start. Try again.');
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      Continue to GitHub
+                    </button>
+                  </section>
+                )}
               <p>
                 {team.members.length} {team.members.length === 1 ? 'member' : 'members'} ·{' '}
                 {team.invitations.length} reserved · {team.limit} seats
@@ -454,7 +459,10 @@ export function Team({
                   </time>
                 </p>
                 {entry.role_change && (
-                  <p>{describeRole(entry.role_change.before)}  to  {describeRole(entry.role_change.after)}</p>
+                  <p>
+                    {describeRole(entry.role_change.before)} to{' '}
+                    {describeRole(entry.role_change.after)}
+                  </p>
                 )}
                 <details>
                   <summary>Account and target IDs</summary>

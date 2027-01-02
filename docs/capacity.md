@@ -19,6 +19,16 @@ Run `node scripts/forecast.mjs docs/capacity.daily.example.json` to check the [s
 3. Review every delta (provider minus internal), including opposite changes on adjacent days. Check the [request summary](../scripts/request-summary.mjs) exclusions, retries, unit rounding and shared traffic. Only enter `health_checks`, `retries`, `rounding` or `shared_usage` when supported by evidence. The tool records the operator's explanation and cannot verify it.
 4. Recheck `reporting_delay` once readings are final. Pending delays, missing internal readings, unexplained differences or projected use at or above 100% cause a nonzero exit. Negative headroom shows the projected excess. Retain the dated input, report and supporting evidence together.
 
+### Local metering in January 2027
+
+On 1 January at 05:58 UTC the [mixed trial](../apps/api/test/capacity-trial.mjs) ran with `--mixed-30`. Both HTTP counters recorded 61 responses, including 56 acceptances, two successes, two expected isolation denials and one intentional throttle. The two tenants verified 54 actions with 115 simulated provider calls and ten competing deliveries. The API returned 34,749 payload bytes. Worker elapsed time was 66,062 ms. The disposable schema grew from 1,703,936 to 2,768,896 bytes, including indexes.
+
+The six remaining runs are scheduled for 11:30 local time on 2–7 January while signed in. Each uses the same frozen build and a fresh local database. Check each report's UTC date and both status histograms. A missed or failed day breaks the sequence. Keep the reports private. Payload bytes exclude protocol overhead. Worker elapsed time includes waits. Neither measures billed usage. Compare schema growth within each run, since these are separate databases. Reconcile provider readings and allowances separately before forecasting headroom.
+
+Run `node scripts/report-trials.mjs DIRECTORY 2027-01-01` on the private directory containing the dated JSON files. The [weekly report](../scripts/trial-week.mjs) checks the frozen workload, client and server counts, timing samples and competing queues. It exits unsuccessfully for missing dates, incomplete UTC days, invalid readings or fewer than 30 on-time completions. It retains slower runs in the 30-per-minute tier. Expected access denials and throttling are part of the workload. The trial emits a record only after its assertions pass.
+
+After 8 January 00:00 UTC, a complete week yields a tier for the [scaling review](#scaling-review) and a projection for one synthetic run per day in January. The projection excludes storage because each run starts from a fresh schema. Keep provider billing and backup measurements separate. Use the tier only with comparable workloads and agreed objectives.
+
 ### Import daily API request counts
 
 Pipe the private API log export into `node scripts/forecast.mjs PATH --request-log`. Use a daily forecast file for PATH. Include the complete UTC window for every API replica exactly once. Use newline-delimited JSON with the original numeric millisecond timestamp in `time`. Do not use the local check's truncated sample.
@@ -57,7 +67,7 @@ At 807ec87, three fresh runs on Windows, Node 22.23.5 and PostgreSQL 17.12 produ
 
 Across the three runs, all 93 HTTP responses matched expectations. Each run produced 26 accepted responses including two replays, two approvals, two expected 404 denials and one expected 429. All 72 distinct operations had exactly one charge and one receipt. Each run made 55 simulated provider requests with one retry. All three schemas were removed. Nearest-rank p95 is the maximum for the four quiet samples per run.
 
-This measures a short local burst with a deliberately delayed worker start. OPS-019 and QA-016 still require a declared staging peak, sustained mixed traffic including the other queues, real provider and network timings, resource headroom and repeatable recovery measurements before publishing supported throughput.
+This measures a short local burst with a deliberately delayed worker start. OPS-019 and QA-016 still require a declared peak, sustained mixed traffic including the other queues, real provider and network timings, resource headroom and repeatable recovery measurements before publishing supported throughput.
 
 ### Sustained local action traffic
 
@@ -71,7 +81,31 @@ Three runs on 29 December 2026 produced the following measurements in millisecon
 | 2 | 305.6 | 9.4 / 16.2 | 5.9 | 5732.4 / 7332.6 | 494.7 / 1673.1 | 1667 |
 | 3 | 315.1 | 9.4 / 25.4 | 7.4 | 5833.4 / 7308.4 | 445.3 / 1661.8 | 1618 |
 
-All 183 HTTP responses matched expectations, including six cross-workspace denials and three pending-limit rejections. All 162 actions verified exactly once. Each run made 115 simulated provider calls. The largest observed wave start delay was 15.6 ms. Immediately after each wave the outstanding counts were 13, then three for eight waves, then four. These samples exclude peaks between observations. This local action-only trial leaves staging throughput and competing queues unmeasured.
+All 183 HTTP responses matched expectations, including six cross-workspace denials and three pending-limit rejections. All 162 actions verified exactly once. Each run made 115 simulated provider calls. The largest observed wave start delay was 15.6 ms. Immediately after each wave the outstanding counts were 13, then three for eight waves, then four. These samples exclude peaks between observations. This local action-only trial leaves mixed throughput and competing queues unmeasured.
+
+### Competing queues on 30 December 2026
+
+Run `pnpm test:capacity --mixed-30` and `pnpm test:capacity --mixed-60` against disposable local PostgreSQL after building. Each run starts with 24 actions across two workspaces, then submits ten waves six seconds apart with three or six reads each. The fixture allows 50 calls per connection for mixed runs. Production quotas stay unchanged. Each run also checks ten signed denials and ten webhook deliveries without provisioning agents. The simulated provider adds 25 ms of latency and throttles one installation for three seconds.
+
+| Reads submitted per minute | Verified in minute | Wave p50 (ms) | Wave p95 (ms) | Final drain (ms) |
+| --- | --- | --- | --- | --- |
+| 30 | 30 | 396 | 1,608 | 1,628 |
+| 30 | 30 | 345 | 1,552 | 1,588 |
+| 60 | 60 | 594 | 25,755 | 3,986 |
+| 60 | 60 | 539 | 25,734 | 3,984 |
+
+Wave latency runs from approval to verification. Across four runs on Windows with Node 22 and PostgreSQL 17.9, 276 actions each produced one charge and one receipt. All 304 HTTP responses matched expectations including eight cross-workspace denials and four pending-limit rejections. Eight simulated comments were published. The higher rate incurred a second deferral and p95 rose above 25 seconds. The trial checks that retries respect their deadlines. Neither rate is an agreed peak or a production guarantee.
+
+### Low usage trial on 1 January 2027
+
+For the requested low usage profile, the trial used the lower measured tier of 30 reads per minute after a 24-action burst. Each run used two workspaces, ten competing checks and ten webhook deliveries, 25 ms simulated provider latency and one three-second throttle. The local targets were 30 verified reads within 60 seconds, approval-to-verification p95 at most five seconds and final drain within ten seconds.
+
+| Run | Verified in minute | Wave p50 (ms) | Wave p95 (ms) | Final drain (ms) |
+| --- | --- | --- | --- | --- |
+| 1 | 30 | 434 | 2,295 | 1,609 |
+| 2 | 30 | 453 | 2,331 | 1,673 |
+
+Both runs passed. All 122 HTTP responses matched expectations, including four cross-workspace denials and two deliberate quota rejections. The 108 distinct operations each produced one receipt and one usage record. The runs used 230 simulated provider requests. These measurements cover the local mixed workload. Hosted throughput, network latency and billing headroom still require separate evidence.
 
 ## Apply the [capacity policy](DECISIONS.md)
 
@@ -95,7 +129,7 @@ Reviewed 28 December 2026 for an isolated rehearsal. No paid upgrades are author
 | Vercel Hobby | [Section 4](https://vercel.com/legal/terms) limits use to personal or non-commercial projects. [Daemon limits](https://vercel.com/docs/daemons/limits) allow 5 active CPU-hours and 420 GB-hours of memory monthly. Idle instances count. Either limit can stop the worker. | The [one-instance configuration](../vercel.api.json) needs 720 GB-hours over 30 days at 1 GiB. Memory alone limits operation to 17.5 days. Preview deployments cannot run daemons, so a successful Preview probe verifies connectivity only. |
 | Vercel Pro | The [Pro platform fee](https://vercel.com/docs/plans/pro-plan) is $20 monthly including $20 usage credit. Additional seats, add-ons and overages can increase cost. | For a commercial service, price the actual daemon runtime and all web and API usage. The [16 vCPU and 32 GiB concurrency limits](https://vercel.com/docs/daemons/limits) describe capacity, not prepaid runtime. |
 | Render Free | [Free services](https://render.com/docs/free) include 750 web instance hours per workspace per month. Web services sleep after 15 minutes without inbound traffic. Free Postgres expires after 30 days. | The [continuous queue consumer](https://render.com/docs/background-workers) needs a background worker, which requires [paid compute](https://render.com/pricing) separate from any workspace fee. A sleeping web service cannot guarantee lease recovery. |
-| Neon Free | [Free database limits](https://neon.com/pricing) include 1 GB of storage and monthly allowances of 100 CU-hours and 5 GB transfer per project. | If polling prevents suspension, 720 hours at 0.25 CU consume 180 CU-hours. Even without bursts, the allowance covers only 400 active hours. Use the isolated staging database for bounded tests. |
+| Neon Free | [Free database limits](https://neon.com/pricing) include 1 GB of storage and monthly allowances of 100 CU-hours and 5 GB transfer per project. | If polling prevents suspension, 720 hours at 0.25 CU consume 180 CU-hours. Even without bursts, the allowance covers only 400 active hours. Keep load tests on local PostgreSQL. |
 | Supabase Free | [Billing policy](https://supabase.com/docs/guides/platform/billing-on-supabase) limits free projects across organizations to two for owners and admins. [Pricing](https://supabase.com/pricing) lists 500 MB of database space per project. | Two active projects were visible during inventory. Assume no spare slot until verified. Keep production data separate. |
 
 A seven-day run at the same sizes would consume at least 168 GB-hours of worker memory and 42 CU-hours of database compute if continuously active. That estimate excludes active CPU and does not approve a run. Before scheduling one, verify service eligibility, remaining quotas, a stop time, operator access and a tested shutdown. Confirm the worker has stopped and the database returns to idle afterward. For commercial operation, budget for Vercel Pro or a paid Render worker and web services, plus database costs. At [Neon Launch rates](https://neon.com/pricing), 180 CU-hours at $0.106 plus 1 GB-month at $0.35 totals $19.43 for the database alone, excluding history, backups, extra transfer and bursts. Confirm the selected contract, measure peak usage and price recovery storage before purchase. The personal trial remains on isolated free resources with the continuous worker local.

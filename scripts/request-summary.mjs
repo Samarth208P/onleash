@@ -62,8 +62,13 @@ export async function reconcileRequestLog(daily, lines) {
     if (result.invalid) invalid++;
     const entry = result.entry;
     if (!entry) continue;
-    if (!Number.isSafeInteger(entry.time) || entry.time < 0 || entry.time > 8640000000000000 ||
-        typeof entry.operation !== 'string' || !entry.operation) {
+    if (
+      !Number.isSafeInteger(entry.time) ||
+      entry.time < 0 ||
+      entry.time > 8640000000000000 ||
+      typeof entry.operation !== 'string' ||
+      !entry.operation
+    ) {
       invalid++;
       continue;
     }

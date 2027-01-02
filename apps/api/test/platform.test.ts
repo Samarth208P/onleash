@@ -297,7 +297,7 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
     })!;
     await app.close();
     app = testApp(ingress);
-    const first = '192.0.2.10';
+    const first = '2001:0db8:0:0:0:0:0:10';
     const second = '192.0.2.11';
     const peer = '192.0.2.12';
     function request(ip: string, route: string, body?: object, token?: string) {
@@ -336,7 +336,8 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
         201,
       );
     }
-    const firstId = ingress.resolve(first, undefined, 'POST', base + '/auth/challenge')!;
+    const directSource = '2001:db8::10';
+    const firstId = ingress.resolve(directSource, undefined, 'POST', base + '/auth/challenge')!;
     const sourceBucket = 'auth:start:' + createHash('sha256').update(firstId).digest('hex');
     const accountBucket =
       'auth:account:' + (await get('/organizations', ownerToken)).json().account_id;
@@ -348,8 +349,18 @@ describe.skipIf(!databaseUrl)('Reusable agent platform with real PostgreSQL', ()
       let status = 0;
       for (let retry = 0; retry < 2 && status !== 429; retry++) {
         const changed =
-          await sql`UPDATE rate_buckets SET count=${limit},window_start=date_trunc('minute',now()) WHERE subject=${bucket}`;
+          await sql`UPDATE rate_buckets SET count=${limit - 1},window_start=date_trunc('minute',now()) WHERE subject=${bucket}`;
         expect(changed.count).toBe(1);
+        const lastAllowed =
+          bucket === sourceBucket
+            ? await app.inject({
+                method: 'POST',
+                url: base + '/auth/challenge',
+                headers: { [edgeHeader]: directSource },
+                payload: { address: operator.address },
+              })
+            : await signIn(second, operator);
+        expect(lastAllowed.statusCode).toBe(200);
         status = (await attempt()).statusCode;
       }
       expect(status).toBe(429);

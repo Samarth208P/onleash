@@ -2,6 +2,7 @@ import { addressSchema as address } from '@leash/shared';
 import { createPrivateKey } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
+import { isGithubWebOrigin } from './github-origin.js';
 
 // An empty value in a copied .env.example means unset.
 const optional = <T extends z.ZodTypeAny>(schema: T) =>
@@ -51,7 +52,11 @@ export async function loadConfig(env = process.env) {
       // GitHub verification is enabled only when all three are set.
       LEASH_EXTERNAL_WORKER: optional(z.enum(['true', 'false'])),
       ONLEASH_ACTIONS_ENABLED: optional(z.enum(['true', 'false'])),
-      GITHUB_LOGIN_WEB_ORIGIN: optional(z.string().url()),
+      GITHUB_LOGIN_WEB_ORIGIN: optional(
+        z
+          .string()
+          .refine(isGithubWebOrigin, 'Expected an exact HTTPS origin or local loopback origin'),
+      ),
       GITHUB_LOGIN_CLIENT_ID: optional(z.string().min(1)),
       GITHUB_LOGIN_CLIENT_SECRET: optional(z.string().min(1)),
       GITHUB_APP_ID: optional(z.string().regex(/^\d+$/)),

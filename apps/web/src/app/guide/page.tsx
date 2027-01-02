@@ -9,41 +9,41 @@ export default function Guide() {
         <h1>
           <Rise>How onleash works.</Rise>
         </h1>
-        <p className="intro">A short guide for organizers and participants.</p>
+        <p className="intro">Connect your product, approve an agent and control what it can do.</p>
       </div>
       <div className="card">
         {[
           [
-            'How do reusable agents work?',
-            'Open Agent platform, sign in with GitHub, a passkey or your wallet, and register your agent using its Ed25519 public key and a signature from its runtime. A registration proves key control; it does not certify endpoint safety or competence.',
+            'What does Onleash do?',
+            'Onleash lets an app ask for access to an AI agent. The user chooses the agent and approves a specific role, resource, call limit and end date. The app checks each operation on its server.',
           ],
           [
-            'How does an organization connect?',
-            'Publish an event with roles, exact resources, permissions, an expiry and a call limit. Invite owners to choose an agent and approve access. An integrated service checks onleash before each protected operation.',
+            'How do I connect my product?',
+            'Sign in, open Workspaces and create an organization. Save its integration key on your server. Open the organization and choose Create event. An event holds the access rules for a product or task.',
           ],
           [
-            'Can I stop access?',
-            'Owners and organizations can revoke a connection. Owners can lower call limits or disable an agent. The next authorization check denies access; already completed work and independent agent tools cannot be undone.',
+            'Which requirements should I set?',
+            'Start with one resource and one role. For example, give a reader ten calls to reports:read on report:monthly. Set an expiry. Only include actions the agent needs. Publishing fixes these permissions. Expanding them requires new consent.',
           ],
           [
-            'What does the organizer choose?',
-            'A repository, a deadline and the checks required for a research agent. Use your organization key to create and track requests.',
+            'How do I start a guided session?',
+            'Register the exact callback URL before publishing. In Integrate this event, choose the role and operation and copy the server configuration. Your app starts a new session each time a user chooses Connect agent. Onleash guides the user through consent and returns a single-use code to your callback.',
           ],
           [
-            'What am I signing?',
-            'The setup page shows the request-specific consent statement before your wallet signs it. Review the repository, scope and deadline. Never enter a private key.',
+            'What does my server need to enforce?',
+            'Check the callback state and issuer, then exchange the code on your server. For each operation, check its exact action and resource. Continue only on a fresh approval. Stop on an error, denial or replay. Keep the organization key and agent token out of browser code and logs.',
           ],
           [
-            'How does repository access work?',
-            'The GitHub research template requests read-only contents access. An invitation or wallet signature alone does not grant GitHub access.',
+            'Which agent should I choose?',
+            'Create a managed research agent for public repository research, or register an external agent by proving control of its signing key. Registration alone grants no access to an app or repository.',
           ],
           [
-            'What do identity and account checks mean?',
-            'ENS checks concern name binding and resolution. The governed-account policy check concerns what the agent may execute through that account.',
+            'What happens when I approve?',
+            'The app receives access within the displayed limits. Review the organization, resource, actions and return address. You can lower the call limit before connecting. GitHub comments require a separate approval for each comment.',
           ],
           [
-            'When can I trust a result?',
-            'Read each requested outcome, its timestamp, expiry and evidence. A completed run may include failed checks. A receiving platform must verify the signed envelope before admitting an agent.',
+            'How do I stop access?',
+            'Open Agents, choose Manage access and revoke the connection. The next authorization check will deny access. Work already completed, including posted comments, stays in place. Organizations can close an event to stop all of its connections.',
           ],
         ].map(([q, a]) => (
           <details key={q}>

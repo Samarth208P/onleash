@@ -14,6 +14,15 @@ it('keeps forwarding disabled by default and requires an explicit Vercel binding
     expect(() => ingress.forward(ip, 'GET', '/')).toThrow('request source');
 });
 
+it('shares the direct and relayed budget across equivalent IPv6 spellings', () => {
+  const ingress = vercelIngress(config)!;
+  const proof = ingress.forward('2001:0DB8:0:0:0:0:0:1', 'POST', '/login')[sourceHeader];
+  const direct = ingress.resolve('2001:db8::1', undefined, 'POST', '/login');
+  expect(direct).toBeDefined();
+  expect(ingress.resolve(undefined, proof, 'POST', '/login')).toBe(direct);
+  expect(ingress.resolve('2001:db8::2', undefined, 'POST', '/login')).not.toBe(direct);
+});
+
 it('limits forwarded proofs to their route, method, environment and short lifetime', () => {
   vi.useFakeTimers();
   try {

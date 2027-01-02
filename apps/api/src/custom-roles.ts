@@ -5,9 +5,17 @@ import { ApiError } from './errors.js';
 
 export const customRolesEnabled = () => process.env.ONLEASH_CUSTOM_ROLES === 'true';
 
-const id = z.string().uuid().transform((value) => value.toLowerCase());
+const id = z
+  .string()
+  .uuid()
+  .transform((value) => value.toLowerCase());
 const definition = {
-  name: z.string().trim().min(1).max(40).regex(/^[a-zA-Z0-9][a-zA-Z0-9 _-]*$/),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9 _-]*$/),
   manage_events: z.boolean(),
   read_activity: z.boolean(),
   revoke_connections: z.boolean(),
@@ -16,13 +24,15 @@ export const roleCommands = [
   z.object({ action: z.literal('create_role'), ...definition }).strict(),
   z.object({ action: z.literal('edit_role'), id, revision: id, ...definition }).strict(),
   z.object({ action: z.literal('delete_role'), id, revision: id }).strict(),
-  z.object({
-    action: z.literal('assign_role'),
-    account: id,
-    previous: id.nullable(),
-    id: id.nullable(),
-    revision: id.nullable(),
-  }).strict(),
+  z
+    .object({
+      action: z.literal('assign_role'),
+      account: id,
+      previous: id.nullable(),
+      id: id.nullable(),
+      revision: id.nullable(),
+    })
+    .strict(),
 ] as const;
 
 type Command = z.infer<(typeof roleCommands)[number]>;
@@ -48,7 +58,12 @@ export async function changeCustomRole(
   owner: boolean,
   input: Command,
 ) {
-  const target = input.action === 'assign_role' ? input.account : input.action === 'create_role' ? org : input.id;
+  const target =
+    input.action === 'assign_role'
+      ? input.account
+      : input.action === 'create_role'
+        ? org
+        : input.id;
   async function record(allowed: boolean, before: Definition | null, after: Definition | null) {
     const subject = input.action === 'create_role' && after ? after.id : target;
     await tx`INSERT INTO platform_team_history(organization_id,actor,operation,target,allowed,role_change)
@@ -59,8 +74,10 @@ export async function changeCustomRole(
   if (!owner || !customRolesEnabled()) return record(false, null, null);
   const roles = await listCustomRoles(tx, org);
   const current = input.action === 'create_role' ? null : roles.find((r) => r.id === input.id);
-  if (input.action !== 'create_role' &&
-      ((input.id !== null && !current) || (current?.revision ?? null) !== input.revision))
+  if (
+    input.action !== 'create_role' &&
+    ((input.id !== null && !current) || (current?.revision ?? null) !== input.revision)
+  )
     throw new ApiError(409, 'conflict', 'This role changed. Refresh the team before continuing.');
 
   if (input.action === 'assign_role') {
@@ -78,8 +95,10 @@ export async function changeCustomRole(
   }
   if (input.revoke_connections && !input.read_activity)
     throw new ApiError(400, 'invalid_role', 'Revoking connections requires activity access.');
-  if (/^(owner|member|admin|integration)$/i.test(input.name) ||
-      roles.some((r) => r.id !== current?.id && r.name.toLowerCase() === input.name.toLowerCase()))
+  if (
+    /^(owner|member|admin|integration)$/i.test(input.name) ||
+    roles.some((r) => r.id !== current?.id && r.name.toLowerCase() === input.name.toLowerCase())
+  )
     throw new ApiError(409, 'conflict', 'Choose a unique role name.');
   if (!current && roles.length >= 20)
     throw new ApiError(409, 'conflict', 'This workspace already has 20 custom roles.');

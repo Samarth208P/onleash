@@ -14,7 +14,11 @@ interface JobRow extends ResearchJobContext {
   attempts: number;
 }
 /** Read-only work is at-least-once. A lease fences stale workers; one reservation covers retries. */
-export async function runPlatformJobOnce(sql: Database, runtime?: PlatformRuntime) {
+export async function runPlatformJobOnce(
+  sql: Database,
+  runtime?: PlatformRuntime,
+  scheduleRetry?: (delayMs: number) => void,
+) {
   const job = await sql.begin(async (tx) => {
     const [row] = await tx<JobRow[]>`SELECT * FROM platform_jobs
       WHERE ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())) AND NOT workspace_suspended(organization_id)
@@ -60,7 +64,8 @@ export async function runPlatformJobOnce(sql: Database, runtime?: PlatformRuntim
   } catch {
     /* Provider details and credentials never enter the job record. */
   }
-  await sql.begin(async (tx) => {
+  const retryDelay = 10_000;
+  const retryScheduled = await sql.begin(async (tx) => {
     const [current] =
       await tx`SELECT id FROM platform_jobs WHERE id=${job.id} AND state='running' AND lease_token=${job.lease_token} AND lease_until>now() FOR UPDATE`;
     if (!current) return;
@@ -77,7 +82,9 @@ export async function runPlatformJobOnce(sql: Database, runtime?: PlatformRuntim
     const state = retry ? 'queued' : outcome?.result === 'passed' ? 'succeeded' : 'failed';
     await tx`UPDATE platform_jobs SET state=${state}, result=${outcome && !retry ? tx.json(jsonValue(outcome)) : null},
       error=${state === 'succeeded' ? null : retry ? 'retry_pending' : 'research_unavailable'},
-      available_at=now()+interval '10 seconds', lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=${job.id}`;
+      available_at=now()+${retryDelay} * interval '1 millisecond', lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=${job.id}`;
+    return retry;
   });
+  if (retryScheduled) scheduleRetry?.(retryDelay);
   return true;
 }

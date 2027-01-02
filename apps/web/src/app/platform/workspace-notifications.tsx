@@ -45,9 +45,9 @@ export function WorkspaceNotifications({
       <summary>External notifications</summary>
       {target ? (
         <p>
-          Send an alert to <strong>{target.host}</strong> when a daily limit is reached.
-          Alerts contain only the limit type and a delivery reference. Subscribe only if you
-          recognize this destination.
+          Send an alert to <strong>{target.host}</strong> when a daily limit is reached. Alerts
+          contain only the limit type and a delivery reference. Subscribe only if you recognize this
+          destination.
         </p>
       ) : (
         <p>Delivery is unavailable. You can still unsubscribe below.</p>
@@ -74,8 +74,8 @@ export function WorkspaceNotifications({
         );
       })}
       <p>
-        Unsubscribing cancels pending alerts. A delivery already underway may still arrive.
-        If the destination changes, unsubscribe before choosing the new one.
+        Unsubscribing cancels pending alerts. A delivery already underway may still arrive. If the
+        destination changes, unsubscribe before choosing the new one.
       </p>
       {error && <p role="alert">{error}</p>}
     </details>
