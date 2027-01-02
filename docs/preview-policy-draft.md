@@ -22,4 +22,6 @@ Our [retention targets](retention.md) are seven days from original creation for 
 
 Only connect accounts, repositories and agents you have permission to use. Keep server keys private and give each assistant the minimum access needed. Respect approvals, quotas, revocations and repository rules. Do not impersonate another user, evade limits, send spam, or submit secrets or content you lack permission to share. Access may be suspended during incident review.
 
+For privacy, deletion or support requests, email [samarth208p@gmail.com](mailto:samarth208p@gmail.com). Include only the information needed to locate your request. Never send passwords, recovery phrases, access tokens or private keys.
+
 See [help and recovery](support.md) for general questions and private security reporting. Keep account information and evidence out of public issues.
