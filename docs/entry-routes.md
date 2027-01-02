@@ -8,6 +8,7 @@ Use `/platform` for owner onboarding and `/platform/organizations` for workspace
 | web | `/help` | Public recovery steps, preview limits, integration guidance and separate public and private contact routes. |
 | web | `/platform` | Owner workspace. Sections are owner-home, agents, approvals, activity, settings and developers. The reviews fragment opens Approvals with execution reviews first. An unknown fragment shows home. The invite fragment opens developers. |
 | web | `/platform/organizations` | Organization onboarding and access. The qualification link deliberately enters the older dashboard. |
+| web | `/platform/work` | Personal website connections, scoped MCP consent, jobs and proposal reviews. |
 | web | `/platform/connect` | Review an event or session before granting access. Use the original invitation for the correct context. |
 | web | `/auth/github/callback` | Owner sign-in returns to the workspace, settings, organization access or a validated connection destination. Invalid destinations fall back to the workspace. |
 | web | `/platform/github` | Workspace GitHub installation status. Returns to the developers section. |
@@ -30,6 +31,8 @@ Use `/platform` for owner onboarding and `/platform/organizations` for workspace
 | sample-portal | `/connect/start` | Starts a connection on the configured web origin at the platform connect page. |
 | sample-portal | `/connect/callback` | Checks the response and returns to the portal connect page with success or failure. |
 | sample-portal | `/api/leash/webhook` | Server delivery endpoint. Exclude from browser navigation. |
+| sample-portal | `/api/onleash` | Signed website verification and synthetic resource reads. Server only. |
+| sample-portal | `/onleash/review` | Authenticated sample editor for human application of an accepted revision. |
 
 ## Stale links and redirects
 

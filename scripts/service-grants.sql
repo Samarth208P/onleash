@@ -35,6 +35,10 @@ GRANT USAGE ON SEQUENCE leash.platform_action_transitions_id_seq TO onleash_api,
 
 -- Web requests, delegated sessions and owner decisions.
 GRANT SELECT, INSERT, UPDATE, DELETE ON leash.platform_custom_roles TO onleash_api;
+GRANT SELECT,INSERT,UPDATE ON leash.websites, leash.site_briefs, leash.site_participants, leash.site_tasks, leash.site_proposals, leash.site_checks TO onleash_api;
+GRANT SELECT,INSERT,UPDATE,DELETE ON leash.site_oauth, leash.website_setup_drafts TO onleash_api;
+GRANT SELECT,INSERT ON leash.site_receipts, leash.site_calls, leash.site_personal_connections, leash.site_task_tokens, leash.site_revisions TO onleash_api;
+GRANT UPDATE (feedback,reviewer,decision) ON leash.site_revisions TO onleash_api;
 GRANT SELECT, INSERT, DELETE ON leash.platform_notifications TO onleash_api;
 GRANT SELECT, UPDATE (delivery_id,expires_at,next_at,attempts)
   ON leash.platform_notifications TO onleash_worker;
@@ -93,6 +97,7 @@ GRANT SELECT (token_hash,expires_at), DELETE ON leash.platform_sessions TO onlea
 GRANT SELECT (code_hash,session_id,expires_at), DELETE ON leash.platform_codes TO onleash_worker;
 GRANT SELECT (subject,window_start), UPDATE (count), DELETE ON leash.rate_buckets TO onleash_worker;
 GRANT DELETE ON leash.platform_tokens TO onleash_worker;
+GRANT SELECT (code_hash,expires_at),UPDATE (expires_at),DELETE ON leash.site_oauth TO onleash_worker;
 GRANT UPDATE (expires_at) ON leash.platform_github_setup, leash.platform_challenges,
   leash.platform_connect_sessions, leash.platform_sessions, leash.platform_codes TO onleash_worker;
 
@@ -105,7 +110,7 @@ BEGIN
   FOREACH target IN ARRAY ARRAY['organizations', 'platform_agents', 'platform_events',
     'platform_github_bindings', 'platform_tokens', 'challenges', 'rate_buckets',
     'platform_github_setup', 'platform_challenges', 'platform_connect_sessions',
-    'platform_sessions', 'platform_codes']
+    'platform_sessions', 'platform_codes','site_oauth']
   LOOP
     EXECUTE format(
       'CREATE OR REPLACE TRIGGER worker_lock_only BEFORE UPDATE ON leash.%I

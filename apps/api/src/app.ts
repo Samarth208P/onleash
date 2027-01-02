@@ -325,6 +325,10 @@ function registerRoutes(
     return workspaceTrends(sql, id);
   });
   registerPlatform(app, sql, publicUrl.origin, authenticate, {
+    websiteKey: (id) =>
+      createHmac('sha256', options.setupSecret)
+        .update('onleash.website.v1:' + id)
+        .digest('base64url'),
     authenticateDashboard,
     verifyOrganization,
     authorizeRateLimit: options.authorizeRateLimit ?? 60,

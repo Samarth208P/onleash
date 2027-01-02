@@ -42,6 +42,7 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
         ('platform_connect_sessions'::regclass, ARRAY['id','expires_at']),
         ('platform_challenges'::regclass, ARRAY['id','expires_at']),
         ('platform_codes'::regclass, ARRAY['code_hash','session_id','expires_at']),
+        ('site_oauth'::regclass, ARRAY['code_hash','expires_at']),
         ('platform_github_setup'::regclass, ARRAY['state_hash','expires_at']),
         -- Token validation in the worker requires full read access.
         ('platform_tokens'::regclass, NULL)
@@ -68,6 +69,9 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
     has_table_privilege('platform_execution_usage','INSERT') AS charge,
     has_table_privilege('platform_notifications','SELECT') AND
     CASE WHEN ${service} = 'api' THEN
+      has_table_privilege('websites','INSERT') AND
+      has_table_privilege('site_oauth','INSERT') AND
+      has_table_privilege('site_receipts','INSERT') AND
       NOT has_any_column_privilege('platform_notifications','UPDATE') AND
       has_table_privilege('platform_notifications','INSERT') AND
       has_table_privilege('platform_notifications','DELETE') AND
@@ -79,6 +83,8 @@ export async function checkServicePrivileges(tx: TransactionSql, service: Servic
       NOT EXISTS (
         SELECT FROM unnest(ARRAY[
           'platform_custom_roles','platform_accounts','platform_identities',
+          'websites','website_setup_drafts','site_briefs','site_participants','site_tasks',
+          'site_proposals','site_revisions','site_receipts','site_calls','site_personal_connections','site_task_tokens','site_checks',
           'platform_passkeys','platform_provider_suspensions'
         ]::regclass[]) AS private_data(rel)
         WHERE has_any_column_privilege(rel,'SELECT,INSERT,UPDATE,REFERENCES')

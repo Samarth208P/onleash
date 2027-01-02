@@ -44,6 +44,8 @@ const api = [
 export const scopes = Object.freeze({
   api: [
     ...api,
+    'LEASH_WEB_URL',
+    'ONLEASH_MCP_CLIENTS',
     'LEASH_EXTERNAL_WORKER',
     'ONLEASH_WORKSPACE_ANALYTICS',
     'ONLEASH_CUSTOM_ROLES',
@@ -72,6 +74,8 @@ export const scopes = Object.freeze({
     'LEASH_GITHUB_STATE_SECRET',
   ],
   portal: [
+    'ONLEASH_SITE_KEY',
+    'ONLEASH_DEMO_EDITOR_SECRET',
     'LEASH_API_URL',
     'LEASH_SEPOLIA_RPC_URL',
     'LEASH_RECEIPT_ADDRESS',

@@ -53,6 +53,8 @@ it('lists every registered operation exactly once in the permission review', asy
         .sort(),
     ).toEqual([
       '/.well-known/leash-keys',
+      '/.well-known/oauth-authorization-server',
+      '/.well-known/oauth-protected-resource/mcp',
       '/health',
       '/ready',
       '/v1/platform/auth/passkeys/login/start',
@@ -66,6 +68,8 @@ it('lists every registered operation exactly once in the permission review', asy
 });
 
 const denials: Record<string, number> = {
+  malformed: 400,
+  unsupported: 405,
   anonymous: 401,
   setup: 404,
   'unknown-id': 404,
@@ -133,6 +137,7 @@ it.skipIf(!databaseUrl)(
         if (probe === 'public') continue;
         const id = randomUUID();
         const url = path
+          .replace(':tool', 'list_work')
           .replace(':setupToken', token)
           .replace(':purpose', 'publication')
           .replace(/:requestId|:id/g, id);

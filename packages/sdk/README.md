@@ -2,6 +2,33 @@
 
 Private ESM client for Node 22.16 or newer in the Node 22 line. Import `integration` from `@leash/sdk` in a trusted server process. Pass the API origin and workspace key, then call `connect` with the authorized connection ID and access token. Never ship these values to a browser or log request bodies.
 
+## Website proposals
+
+Follow the [website pilot](../../docs/website-pilot.md) for the setup flow, token scopes and test checklist. Use the generated configuration on the receiving server. The following example assumes your own durable replay store and access checks.
+
+```ts
+import { websiteHandler } from '@leash/sdk';
+
+const site = websiteHandler({
+  api: process.env.LEASH_API_URL!,
+  website: process.env.LEASH_PORTAL_URL!,
+  site: process.env.LEASH_EVENT_ID!,
+  key: process.env.ONLEASH_SITE_KEY!,
+  resources: ['installation', 'quickstart'],
+  consumeNonce: (id, expires) => replayStore.insertIfAbsent(id, expires),
+  async read({ connection, task, resource }) {
+    const principal = task
+      ? await assignments.resolve(connection, task)
+      : await accounts.resolve(connection);
+    if (!principal || !(await canRead(principal, resource))) return null;
+    const page = await docs.read(principal.tenant, resource);
+    return { source: page.version, content: page.text };
+  },
+});
+```
+
+Call `site.receive(rawBody, signature)` at `POST /api/onleash`. Return its JSON result on success. Deny failures without echoing the body. Use `site.lookup(proposal, revision)` on the authenticated editor server. After a human confirms a version-checked edit, call `site.confirmApplied(proposal, revision, nativeChangeId)`. The [sample editor](../../apps/sample-portal/src/app/onleash/review/page.tsx) uses synthetic documents.
+
 ## Connect an agent to your product
 
 In your workspace, create an event for the resource your server protects. Give each role the actions, expiry and call budget it needs. Register your product's exact HTTPS callback. Get the server settings from **Integrate this event**.

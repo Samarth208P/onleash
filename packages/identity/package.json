@@ -18,6 +18,7 @@
     "viem": "2.58.8",
     "@bloxchain/sdk": "2.0.2",
     "@bloxchain/contracts": "2.0.0",
-    "@leash/shared": "workspace:*"
+    "@leash/shared": "workspace:*",
+    "zod": "4.6.7"
   }
 }

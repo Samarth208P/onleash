@@ -39,6 +39,7 @@ import type {
 } from '@leash/shared';
 import { WalletProviders } from '../participant/[token]/wallet';
 import { IntegrationKit } from './integration-kit';
+import { WebsiteDesk } from './website-desk';
 import { ManagedAgent, OwnedOrganizations, OwnerJobs, ServiceReadiness } from './managed-workspace';
 import {
   ownerChallenge,
@@ -333,6 +334,7 @@ function Workspace({ apiOrigin, signedIn }: SessionProps) {
   return (
     <main className="platform desk">
       <DeskBar>
+        <Link href="/platform/work">Website jobs</Link>
         <button onClick={() => setTab(tab === 'owner' ? 'organization' : 'owner')}>
           {tab === 'owner' ? 'For organizations' : 'For agent owners'}
         </button>
@@ -1026,6 +1028,9 @@ export function OrganizationWorkspace({
         </div>
       </div>
       <Notice text={error} error />
+      {(workspace.role === 'owner' || workspace.role === 'admin') && (
+        <WebsiteDesk key={workspace.organization_id} api={apiOrigin} manage />
+      )}
       {canManage && usage && (
         <section className="platform-section">
           <h2>Workspace usage</h2>

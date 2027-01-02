@@ -23,6 +23,10 @@ try {
     await tx`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM onleash_runtime`;
     await tx`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM onleash_runtime`;
     await tx`GRANT SELECT,INSERT,UPDATE,DELETE ON public.platform_custom_roles TO onleash_runtime`;
+    await tx`GRANT SELECT,INSERT,UPDATE ON public.websites, public.site_briefs, public.site_participants, public.site_tasks, public.site_proposals, public.site_checks TO onleash_runtime`;
+    await tx`GRANT SELECT,INSERT,UPDATE,DELETE ON public.site_oauth, public.website_setup_drafts TO onleash_runtime`;
+    await tx`GRANT SELECT,INSERT ON public.site_receipts, public.site_calls, public.site_personal_connections, public.site_task_tokens, public.site_revisions TO onleash_runtime`;
+    await tx`GRANT UPDATE (feedback,reviewer,decision) ON public.site_revisions TO onleash_runtime`;
     await tx`GRANT SELECT,INSERT,UPDATE,DELETE ON public.platform_notifications TO onleash_runtime`;
     await tx`GRANT INSERT ON public.platform_github_bindings TO onleash_runtime`;
     await tx`GRANT SELECT, UPDATE ON public.platform_action_cursor TO onleash_runtime`;

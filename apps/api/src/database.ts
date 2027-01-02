@@ -125,6 +125,7 @@ const migrationFiles = [
   '0044_notifications.sql',
   '0045_custom_roles.sql',
   '0046_installation_slots.sql',
+  '0047_websites.sql',
 ] as const;
 interface BundledMigration {
   version: number;
@@ -231,6 +232,9 @@ export async function pruneExpired(sql: Database | TransactionSql, batch = 1000)
   validateBatch(batch, 1000);
   const grace = sql`now() - interval '1 hour'`;
   const counts = [
+    await sql`DELETE FROM site_oauth WHERE code_hash IN (
+      SELECT code_hash FROM site_oauth WHERE expires_at < ${grace} ORDER BY expires_at,code_hash LIMIT ${batch} FOR UPDATE SKIP LOCKED
+    )`,
     await sql`UPDATE platform_notifications SET delivery_id=NULL,expires_at=NULL,next_at=NULL,attempts=0
       WHERE (organization_id,topic) IN (
         SELECT organization_id,topic FROM platform_notifications WHERE expires_at<=now()

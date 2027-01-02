@@ -4,6 +4,7 @@ export * from './signing.js';
 export * from './chain.js';
 export * from './privacy.js';
 export * from './audit-batch.js';
+export * from './organization-audit.js';
 export * from './audit-anchor.js';
 export * from './transactions.js';
 export * from './governed.js';

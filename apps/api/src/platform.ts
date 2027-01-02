@@ -21,6 +21,7 @@ import { jsonValue, rateLimit, sha256, type Database } from './database.js';
 import { registerRotation } from './services/agents/rotation.js';
 import { agentAssurance } from './services/agents/index.js';
 import { registerPlatformWorkflows, type WorkflowOptions } from './platform-workflows.js';
+import { registerWebsites } from './websites.js';
 
 const uuid = z.string().uuid();
 const secret = () => randomBytes(32).toString('base64url');
@@ -91,6 +92,7 @@ export function registerPlatform(
   decisions: {
     /** Organization key or one-hour organization session, charged to the organization bucket. */
     authenticateDashboard: DashboardAuth;
+    websiteKey: (id: string) => string;
     /** Checks the organization key without charging the organization's management bucket. */
     verifyOrganization: (header?: string) => Promise<string>;
     authorizeRateLimit: number;
@@ -111,6 +113,7 @@ export function registerPlatform(
   registerRotation(app, sql, owner, origin);
   registerAccounts(app, sql, origin, owner, decisions.githubLogin);
   const organization = decisions.authenticateDashboard;
+  registerWebsites(app, sql, origin, owner, organization, decisions.websiteKey);
   registerPlatformWorkflows(
     app,
     sql,
@@ -315,7 +318,7 @@ export function registerPlatform(
     const org = await organization(request.headers.authorization, 'events.read');
     const rows = await sql<
       EventRow[]
-    >`WITH visible AS NOT MATERIALIZED (SELECT e.*,o.name AS organization_name FROM platform_events e JOIN organizations o ON o.id=e.organization_id WHERE organization_id=${org}) ${pageOrder(sql, request.query)}`;
+    >`WITH visible AS NOT MATERIALIZED (SELECT e.*,o.name AS organization_name FROM platform_events e JOIN organizations o ON o.id=e.organization_id WHERE organization_id=${org} AND NOT EXISTS(SELECT 1 FROM websites w WHERE w.id=e.id)) ${pageOrder(sql, request.query)}`;
     const page = pageOf(rows);
     return { ...page, items: page.items.map(eventView) };
   });
@@ -401,6 +404,13 @@ export function registerPlatform(
         AgentRow[]
       >`SELECT * FROM platform_agents WHERE id=${input.agent_id} AND owner=${who} FOR SHARE`;
       if (!e || !a) throw missing();
+      if (
+        (
+          await tx`SELECT 1 FROM websites w WHERE w.id=${e.id} AND (w.phase NOT IN ('test','live')
+          OR (w.phase='test' AND NOT EXISTS(SELECT 1 FROM platform_memberships m WHERE m.organization_id=w.org AND m.subject=${who} AND m.role IN ('owner','admin')))) FOR SHARE OF w`
+        ).length
+      )
+        throw denied('This website is not active.');
       // A simultaneous removal must either see this grant or prevent its creation.
       await tx`SELECT pg_advisory_xact_lock_shared(hashtextextended(${'team:' + e.organization_id},0))`;
       if (
@@ -512,6 +522,9 @@ export function registerPlatform(
         expires = new Date(Math.min(row.expires_at.getTime(), Date.now() + 3600000));
       await tx`UPDATE platform_codes SET consumed_at=now() WHERE code_hash=${sha256(input.code)}`;
       await tx`INSERT INTO platform_tokens(token_hash,connection_id,expires_at) VALUES (${sha256(token)},${row.connection_id},${expires})`;
+      await tx`INSERT INTO site_personal_connections(connection)
+        SELECT c.id FROM platform_connections c JOIN websites w ON w.id=c.event_id
+        WHERE c.id=${row.connection_id} AND w.phase IN ('test','live') ON CONFLICT DO NOTHING`;
       return {
         access_token: token,
         token_type: 'Bearer',
@@ -620,6 +633,8 @@ export function registerPlatform(
         ConnectionRow[]
       >`SELECT c.*,a.owner,COALESCE(a.disabled_at,a.paused_at) AS disabled_at,e.closed_at,e.organization_id,o.disabled AS organization_disabled FROM platform_connections c JOIN platform_agents a ON a.id=c.agent_id JOIN platform_events e ON e.id=c.event_id JOIN organizations o ON o.id=e.organization_id WHERE c.id=${input.connection_id} AND e.organization_id=${org} FOR UPDATE OF c FOR SHARE OF a,e,o`;
       if (!c) throw missing();
+      if ((await tx`SELECT 1 FROM websites WHERE id=${c.event_id}`).length)
+        throw denied('Use the scoped website tools for this connection.');
       const [token] =
         await tx`SELECT 1 FROM platform_tokens WHERE token_hash=${sha256(input.access_token)} AND connection_id=${c.id} AND expires_at>now()`;
       if (!token) throw denied('Connection token is invalid or expired');

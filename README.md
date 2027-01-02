@@ -59,6 +59,8 @@ On **Ethereum Sepolia**, an agent with an ENS name and an ERC-8004 identity reco
 
 ## Build with onleash
 
+**Website pilot.** [Set up your site](./docs/website-pilot.md), connect an agent, publish assignments and review proposals. The optional Sepolia rehearsal uses fictional data and sends no transaction.
+
 **Start with one protected read.** Connect an agent to the sample portal, request a resource, revoke the grant, then repeat the same request. Your server should return the data the first time and deny access the second.
 
 [Follow the integration walkthrough →](./docs/organization-quickstart.md) · [Explore the sample portal](./apps/sample-portal) · [Node SDK source](./packages/sdk) · [API reference](./docs/api-contract.md)

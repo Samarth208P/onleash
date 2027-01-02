@@ -169,6 +169,17 @@ export async function platformSignOut(audience: 'owner' | 'organization') {
   if (token) await call('/auth/logout', 'POST', {}, token);
   jar.set(ownerCookie, '', { ...cookieOptions, maxAge: 0 });
 }
+export async function websiteAction(
+  area: 'manage' | 'mine' | 'consent',
+  payload: unknown,
+): Promise<Reply> {
+  if (!['manage', 'mine', 'consent'].includes(area))
+    return { ok: false, error: 'Invalid website action.' };
+  const token =
+    area === 'manage' ? await organizationCredential() : (await cookies()).get(ownerCookie)?.value;
+  if (!token) return { ok: false, error: 'Sign in to continue.' };
+  return call('/websites/' + area, 'POST', payload, token);
+}
 export async function platformRead(
   path: string,
   audience: 'owner' | 'organization' | 'public',

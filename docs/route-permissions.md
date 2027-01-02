@@ -14,6 +14,17 @@ The [route tests](../apps/api/test/route-permissions.test.ts) compare this table
 | Method and path | Principal | Resource or constraint | Probe |
 | --- | --- | --- | --- |
 | `GET /.well-known/leash-keys` | Public | Service metadata or public keys | public |
+| `GET /.well-known/oauth-authorization-server` | Public | Hosted MCP authorization metadata | public |
+| `GET /.well-known/oauth-protected-resource/mcp` | Public | Hosted MCP resource metadata | public |
+| `GET /oauth/authorize` | Registered client | Exact callback, audience and PKCE | malformed |
+| `POST /oauth/token` | Registered client | One-time code and verifier | malformed |
+| `GET /mcp` | None | Streaming GET disabled | unsupported |
+| `POST /mcp` | Hosted MCP token | Single connection and optional assignment | anonymous |
+| `POST /v1/platform/websites/consent` | Agent owner | Grant a registered client access to one scope | anonymous |
+| `POST /v1/platform/websites/manage` | Human workspace owner or admin | Website setup, assignment, review and synthetic rehearsal | anonymous |
+| `POST /v1/platform/websites/mine` | Account | Job discovery, own connections, personal review and assignment tokens | anonymous |
+| `POST /v1/sites/tools/:tool` | Agent token | Scoped read, proposal, revision or status | anonymous |
+| `POST /v1/sites/native` | Website signature | Accepted revision lookup or application receipt | unsigned |
 | `GET /health` | Public | Service metadata or public keys | public |
 | `GET /participant/:setupToken/revoke` | Setup holder | Request through deadline, signature for withdrawal | setup |
 | `GET /participant/:setupToken` | Setup holder | Single active request, additional proofs for acceptance | setup |

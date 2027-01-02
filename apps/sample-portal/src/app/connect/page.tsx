@@ -31,7 +31,14 @@ export default async function Page({
           ? 'Connect a managed research agent, approve this repository, then start its research job.'
           : 'Connect an agent through onleash, then request access to this event’s protected resource.'}
       </p>
-      {config ? (
+      {config?.action === 'website:read' ? (
+        <>
+          <a href="/connect/start">Connect an AI agent</a>
+          {connectionId && (
+            <a href={new URL('/platform/work', config.web).href}>Open agent workspace</a>
+          )}
+        </>
+      ) : config ? (
         <ConnectDemo
           key={connectionId}
           connected={Boolean(connectionId)}

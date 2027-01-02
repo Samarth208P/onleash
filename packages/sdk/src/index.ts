@@ -1,5 +1,108 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+
+/** Server-only integration. The application must check tenant and resource access in read(). */
+export function websiteHandler(config: {
+  api: string;
+  site: string;
+  key: string;
+  website: string;
+  resources: string[];
+  consumeNonce: (nonce: string, expires: number) => Promise<boolean>;
+  read: (scope: {
+    resource: string;
+    connection: string;
+    task: string | null;
+    operation: string;
+  }) => Promise<{ source: string; content: string } | null>;
+}) {
+  const key = z
+    .string()
+    .regex(/^[\w-]{43}$/)
+    .parse(config.key);
+  const sign = (body: string) => createHmac('sha256', key).update(body).digest('hex');
+  const site = uuid.parse(config.site);
+  const website = origin(config.website);
+  async function native(
+    action: 'lookup' | 'applied',
+    proposal: string,
+    revision: number,
+    nativeId?: string,
+  ) {
+    const body = JSON.stringify({
+      site,
+      proposal: uuid.parse(proposal),
+      revision,
+      action,
+      time: Date.now(),
+      nativeId,
+    });
+    const response = await fetch(origin(config.api) + '/v1/sites/native', {
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'content-type': 'application/json', 'onleash-signature': sign(body) },
+      body,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw Error('Native review request denied');
+    return response.json();
+  }
+  return {
+    async receive(body: string, signature: string) {
+      if (
+        !/^[a-f0-9]{64}$/.test(signature) ||
+        !timingSafeEqual(Buffer.from(sign(body)), Buffer.from(signature))
+      )
+        throw Error('Invalid signature');
+      const msg = z
+        .object({
+          site: z.literal(site),
+          origin: z.literal(website),
+          time: z.number(),
+          nonce: uuid,
+        })
+        .parse(JSON.parse(body));
+      if (
+        Math.abs(msg.time - Date.now()) > 60000 ||
+        !(await config.consumeNonce(msg.nonce, msg.time + 61000))
+      )
+        throw Error('Expired or replayed request');
+      const payload = JSON.parse(body);
+      if (payload.action === 'verify')
+        return { proof: sign(uuid.parse(payload.challenge)), resources: config.resources };
+      const scope = z
+        .object({
+          action: z.literal('read'),
+          connection: uuid,
+          task: uuid.nullable(),
+          operation: uuid,
+          resource: z.string(),
+        })
+        .parse(payload);
+      if (!config.resources.includes(scope.resource)) throw Error('Resource outside scope');
+      const result = await config.read(scope);
+      if (!result) throw Error('Resource access denied');
+      return { source: result.source, content: result.content };
+    },
+    async lookup(proposal: string, revision: number) {
+      return z
+        .object({
+          source: z.string(),
+          resource: z.string(),
+          connection: uuid,
+          task: uuid.nullable(),
+          suggestion: z.string(),
+          status: z.enum(['accepted', 'applied']),
+        })
+        .parse(await native('lookup', proposal, revision));
+    },
+    async confirmApplied(proposal: string, revision: number, nativeId: string) {
+      return z
+        .object({ ok: z.literal(true) })
+        .parse(await native('applied', proposal, revision, nativeId));
+    },
+  };
+}
 
 const repo = z
   .string()

@@ -51,15 +51,15 @@ export default async function Organizations() {
         <li>
           <strong>Define agent requirements</strong>
           <p>
-            Choose Create event. Specify the role, resource, actions, expiry and call limit.
-            Register the exact callback URL where your product will receive users.
+            Open Websites and choose Add website. Select what agents may read and how long access
+            lasts. Agents can suggest changes. Only people can apply them.
           </p>
         </li>
         <li>
           <strong>Connect your product</strong>
           <p>
-            Open Integrate this event and copy the server configuration. Start a guided session from
-            your app. Test an allowed operation, then revoke access and confirm it stops.
+            Choose AI instructions or the developer SDK. Test a proposal and verify that revocation
+            stops access before enabling a live connection.
           </p>
         </li>
       </ol>
