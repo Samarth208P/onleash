@@ -110,13 +110,16 @@ test('platform motion respects pointer and reduced-motion changes', async ({ pag
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const hero = page.locator('.h-hero');
-  const start = hero.getByRole('link', { name: 'Get started', exact: true });
+  const start = hero.getByRole('link', { name: 'Manage agents', exact: true });
   await expect(hero.locator('a.btn.black')).toHaveCount(1);
   await expect(start).toHaveAttribute('href', '/platform');
-  await expect(hero.getByRole('link', { name: 'Try with sample data' })).toHaveAttribute(
+  await expect(hero.getByRole('link', { name: 'Connect your app' })).toHaveAttribute(
     'href',
-    '/demo',
+    '/platform/organizations',
   );
+  await expect(
+    page.getByRole('link', { name: 'Try with sample data', exact: true }),
+  ).toHaveAttribute('href', '/demo');
   await expect(hero.locator('a[href="/setup"]')).toHaveCount(0);
   await expect(
     page.locator('a[href^="/dashboard"],a[href="/setup"]').filter({ hasNotText: /legacy/i }),
@@ -361,10 +364,14 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
         expect(await sql`SELECT id FROM platform_connections`).toHaveLength(0);
       }
       await expect(approval).toHaveAccessibleDescription(
-        new RegExp('github:acme/docs.*tasks:read.*North can request up to 2 calls from ' + name),
+        new RegExp(
+          'github:acme/docs.*tasks:read.*' +
+            name +
+            ' can make up to 2 calls across these permissions for North',
+        ),
       );
       await expect(
-        page.getByText('North can request up to 2 calls from ' + name + '.'),
+        page.getByText(name + ' can make up to 2 calls across these permissions for North.'),
       ).toBeVisible();
       await expect(page.locator('.invite-scope time')).toHaveText(/GMT$/);
       await checkControlNames(page.getByRole('main'));
@@ -377,10 +384,12 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       await fill(page.getByLabel('Call limit'), '1');
       await expect(approval).not.toHaveAccessibleDescription(/Access details/);
       await expect(approval).not.toBeChecked();
-      await expect(approval).toHaveAccessibleDescription(/North can request up to 1 call from/);
+      await expect(approval).toHaveAccessibleDescription(
+        /can make up to 1 call across these permissions for North/,
+      );
       await expect(button('Approve and connect')).toBeDisabled();
       await expect(
-        page.getByText('North can request up to 1 call from ' + name + '.'),
+        page.getByText(name + ' can make up to 1 call across these permissions for North.'),
       ).toBeVisible();
       if (touch) await approval.tap();
       else {
@@ -940,11 +949,11 @@ test('@archive owner renames and archives a workspace with read-only history', a
       .getByRole('link', { name: 'Workspaces' });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await expect(button('Register agent')).toHaveCount(0);
-    await expect(page.getByText('Service configuration')).toHaveCount(0);
+    await expect(page.getByText('Available services')).toHaveCount(0);
     await workspaces.click();
-    await expect(page.getByText('Service configuration')).toHaveCount(0);
+    await expect(page.getByText('Available services')).toHaveCount(0);
     await page.getByRole('link', { name: 'Developer tools', exact: true }).click();
-    await expect(page.getByText('Service configuration')).toBeVisible();
+    await expect(page.getByText('Available services')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Integration examples' })).toHaveAttribute(
       'href',
       /examples\/integrations$/,

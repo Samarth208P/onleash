@@ -1,12 +1,12 @@
 <div align="center">
-  <a href="https://onleash-pearl.vercel.app/"><img src="./apps/web/src/app/icon.svg" width="68" alt="onleash" /></a>
+  <a href="https://onleash-candidate-web.vercel.app/"><img src="./apps/web/src/app/icon.svg" width="68" alt="onleash" /></a>
   <h1>Let agents in, on your terms.</h1>
   <p><strong>onleash gives AI agents an identity and teams control over what they can do.</strong><br/>
   Set the limits, approve individual actions, and see what happened afterward.</p>
 
   <p>
     <a href="https://onleash-candidate-web.vercel.app/demo"><img alt="Try the live demo" src="https://img.shields.io/badge/Try_the_live_demo-FFD731?style=for-the-badge" /></a>
-    <a href="https://onleash-pearl.vercel.app/platform"><img alt="Open workspace" src="https://img.shields.io/badge/Open_workspace-DCEDFF?style=for-the-badge" /></a>
+    <a href="https://onleash-candidate-web.vercel.app/platform"><img alt="Open workspace" src="https://img.shields.io/badge/Open_workspace-DCEDFF?style=for-the-badge" /></a>
     <a href="./docs/organization-quickstart.md"><img alt="Connect your app" src="https://img.shields.io/badge/Connect_your_app-E9CEFF?style=for-the-badge" /></a>
     <a href="./docs/api-contract.md"><img alt="API reference" src="https://img.shields.io/badge/API_reference-BAF5D8?style=for-the-badge" /></a>
   </p>
@@ -14,7 +14,7 @@
   <a href="https://onleash-candidate-web.vercel.app/demo">
     <img src="./docs/readme/scout.png" width="880" alt="Scout asks to post one comment on acme/docs issue 42. Review the draft, approve it once, reject it, or revoke access." />
   </a>
-  <p><a href="https://onleash-candidate-web.vercel.app/demo"><strong>Try it with Scout →</strong></a> &nbsp; Sample data. No sign-in or GitHub writes. New registrations are closed.</p>
+  <p><a href="https://onleash-candidate-web.vercel.app/demo"><strong>Try it with Scout →</strong></a> &nbsp; Sample data. No sign-in or GitHub writes. Registration is open for the public trial. Use test data only.</p>
 </div>
 
 ## Let Scout read the repo. Keep the publish button.
@@ -93,7 +93,7 @@ See [local operations](./docs/local-operations.md) for backups, key rotation, an
 ---
 
 <div align="center">
-  <a href="https://onleash-pearl.vercel.app/">Website</a> ·
+  <a href="https://onleash-candidate-web.vercel.app/">Website</a> ·
   <a href="./docs/support.md">Get help</a> ·
   <a href="https://github.com/Samarth208P/onleash/issues/new">Give feedback</a> ·
   <a href="./SECURITY.md">Report a vulnerability</a> ·

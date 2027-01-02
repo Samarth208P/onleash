@@ -604,7 +604,9 @@ export function WebsiteDesk({ api, manage = false }: { api: string; manage?: boo
       <fieldset disabled={busy}>
         <div className={s.row}>
           <h2>{manage ? 'Websites' : 'Connected agents'}</h2>
-          <button onClick={() => void run('list')}>Refresh</button>
+          <button onClick={() => void run('list')}>
+            {manage ? 'Refresh websites' : 'Refresh website jobs'}
+          </button>
           {manage && setup === undefined && data?.draft && (
             <button
               onClick={() => {

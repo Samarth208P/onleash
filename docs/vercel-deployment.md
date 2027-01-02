@@ -1,5 +1,20 @@
 # Hosted deployment
 
+## Public website onboarding trial
+
+The [owner workspace](https://onleash-candidate-web.vercel.app/platform/organizations) and [website jobs](https://onleash-candidate-web.vercel.app/platform/work) run release `24b6f16` with distinct refresh labels for website jobs and websites, with registration open for synthetic data. See the [integration guide](website-pilot.md) for setup and client restrictions.
+
+| Service | Vercel production deployment |
+| --- | --- |
+| Web | `dpl_7drtK6cx1z9Y5AbGvjP3fzAKP1uN` |
+| API | `dpl_HuWZgvg6LaQT54Cu2fw3Ta6DDtup` |
+| Worker | `dpl_53XJ7WdsLb1PrBrAGGinn55iNWFu` |
+| Runtime | `dpl_EaAiazzG5zok5KQRpSwYooD6uSbY` |
+
+The migration project verified all 46 earlier checksums and rehearsed migration 0047 with the service grants in a rolled-back transaction. The next build committed the migration and grants together. The database now requires ledger 47. **Do not promote older API or worker builds from the history below against this database.** Use a forward fix with the matching ledger.
+
+The public readiness probe, anonymous denial checks, hosted MCP discovery, demo and GitHub sign-in start passed. No live account, external website installation or blockchain publication was exercised.
+
 ## Public web release
 
 Web deployment `dpl_8FrhnhRHEu2hKETzaLVcPZH9Hp6Y` replaced `dpl_DouSdtnJMkfYSrDszgc7dWaALbAS` on [the candidate site](https://onleash-candidate-web.vercel.app). This web-only release updates the homepage, navigation, guide, agent setup and consent screen. Older qualification routes remain available directly. The consent form now uses the selected role and current connection limits when a user creates an agent during a guided session.

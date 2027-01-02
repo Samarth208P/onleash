@@ -1,6 +1,8 @@
 # Connect a website to Onleash
 
-This is a local pilot. Use synthetic data and a disposable database. No public chain transaction is part of setup.
+Registration is open for the [public trial](https://onleash-candidate-web.vercel.app/platform). Use synthetic data only. Start with [Workspaces](https://onleash-candidate-web.vercel.app/platform/organizations) or visit [Website jobs](https://onleash-candidate-web.vercel.app/platform/work). Local development requires a disposable database. No public chain transaction is part of setup.
+
+The trial API origin is `https://onleash-candidate-api.vercel.app`. The hosted MCP endpoint is available for discovery. Client authorization requires operator registration of the exact client ID and redirect URL. No third-party clients were registered at launch. Use the direct API until your client is registered.
 
 ## For the site owner
 
