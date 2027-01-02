@@ -7,12 +7,18 @@ export async function signInTestOwner(context, p, webOrigin, operator) {
   );
   await context.addInitScript((address) => {
     let rejectOnce = true;
+    let authorized = false;
     globalThis.ethereum = {
       isMetaMask: true,
       on() {},
       removeListener() {},
       request: async ({ method, params }) => {
-        if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
+        // A fresh wallet has no authorized accounts until the user connects.
+        if (method === 'eth_accounts') return authorized ? [address] : [];
+        if (method === 'eth_requestAccounts') {
+          authorized = true;
+          return [address];
+        }
         if (method === 'eth_chainId') return '0xaa36a7';
         if (method === 'personal_sign' && rejectOnce) {
           rejectOnce = false;
@@ -31,17 +37,22 @@ export async function signInTestOwner(context, p, webOrigin, operator) {
 
 export async function finishWalletLogin(p) {
   await expect(p.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  await p.getByText('Already use a wallet?', { exact: true }).click();
-  if (!(await p.getByRole('button', { name: 'Sign in', exact: true }).isVisible())) {
-    await p.getByRole('button', { name: 'Connect wallet', exact: true }).click();
+  const wallet = p.locator('.desk-wallet');
+  // The server renders the disclosure before the wallet provider has mounted.
+  await expect(wallet.locator('.platform-actions button').first()).toBeEnabled();
+  await wallet.getByText('Already use a wallet?', { exact: true }).click();
+  const signIn = wallet.getByRole('button', { name: 'Sign in', exact: true });
+  const connect = wallet.getByRole('button', { name: 'Connect wallet', exact: true });
+  await expect(signIn.or(connect)).toBeVisible();
+  if (!(await signIn.isVisible())) {
+    await connect.click();
     const browserWallet = p.getByRole('button', { name: 'Browser Wallet', exact: false });
     await expect(browserWallet).toBeVisible();
     await expect(p.getByRole('button', { name: /WalletConnect/i })).toHaveCount(0);
     await browserWallet.click();
   }
-  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await signIn.click();
   await expect(p.getByText(/Signature declined/)).toBeVisible();
-  const wallet = p.locator('.desk-wallet');
   await expect(wallet).toHaveCSS('outline-style', 'none');
   await expect(wallet.getByRole('alert')).toBeVisible();
   await expect(wallet.locator('.wallet-status code')).toHaveCSS('white-space', 'nowrap');
