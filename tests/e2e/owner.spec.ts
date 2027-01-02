@@ -434,7 +434,11 @@ async function agentSetup({ context, page, baseURL }: Session, touch: boolean) {
       sign(null, Buffer.from(challenge!), keys.privateKey).toString('base64url'),
     );
     await activate(button('Verify and register'), touch);
-    await fill(page.getByLabel('Workspace invitation link'), invitation);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const invitationField = page.getByLabel('Workspace invitation link');
+    if (touch) await invitationField.tap();
+    await fill(invitationField, invitation);
+    await expect(invitationField).toHaveValue(invitation);
     await activate(button('Review invitation'), touch);
     await approve('External Scout');
     await expect(page.getByText(/External agent · Key proof verified · 1 active/)).toBeVisible();
